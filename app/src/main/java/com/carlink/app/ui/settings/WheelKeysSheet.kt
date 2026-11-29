@@ -3,6 +3,7 @@ package com.carlink.app.ui.settings
 import android.view.KeyEvent
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ internal fun WheelKeysSheet(
             WheelAction.entries.forEachIndexed { index, a ->
                 if (index > 0) GroupDivider()
                 SettingsRow(stringResource(a.label), value = keyLabel(keys[a]), icon = a.icon, onClick = { learn(a) },
-                    role = Role.Button, description = if (a == WheelAction.VOICE) stringResource(R.string.carlink_wheel_action_voice_detail) else null) {
+                    role = Role.Button, description = a.detail?.let { stringResource(it) }) {
                     GlassButton(stringResource(R.string.carlink_wheel_key_learn), { learn(a) })
                 }
             }
@@ -103,7 +104,7 @@ internal fun WheelKeysSheet(
 /**
  * "Press a button on the steering wheel…" with a countdown and Cancel. Takes the focus so key
  * events reach it; a key counts on its release, and only when its press also came here (so the
- * Enter that pressed Learn is not learnt). Back cancels; volume, Home and Power pass on.
+ * Enter that pressed Learn is not learnt). Back cancels (it is the key learnt for the Back action); volume, Home and Power pass on.
  */
 @Composable
 internal fun LearnPanel(action: WheelAction, onKey: (Int) -> Unit, onTimeout: () -> Unit, onCancel: () -> Unit) {
@@ -126,6 +127,9 @@ internal fun LearnPanel(action: WheelAction, onKey: (Int) -> Unit, onTimeout: ()
         val listener = WheelMediaLearning.listen(context, remaining * 1000L) { acceptKey(it) }
         onPauseOrDispose { listener.close() }
     }
+    // Predictive back (Android 13+) hands the car's Back button over as a back gesture, never as a key event:
+    // for the Back action that is the button being learnt; for the others it cancels, as the key does.
+    BackHandler { if (action == WheelAction.BACK) acceptKey(KeyEvent.KEYCODE_BACK) else onCancel() }
     LaunchedEffect(action) {
         runCatching { focus.requestFocus() }
         while (remaining > 0) { delay(1_000); remaining-- }
@@ -137,8 +141,8 @@ internal fun LearnPanel(action: WheelAction, onKey: (Int) -> Unit, onTimeout: ()
             val code = native.keyCode
             val down = native.action == KeyEvent.ACTION_DOWN
             when {
-                code == KeyEvent.KEYCODE_BACK -> { if (!down) onCancel(); true }
-                !WheelKeys.canLearn(code) -> false
+                code == KeyEvent.KEYCODE_BACK -> { if (!down) { if (action == WheelAction.BACK) acceptKey(code) else onCancel() }; true }
+                !WheelKeys.canLearn(action, code) -> false
                 down -> { if (native.repeatCount == 0) pressed = code; true }
                 native.action == KeyEvent.ACTION_UP && code == pressed -> {
                     pressed = KeyEvent.KEYCODE_UNKNOWN
@@ -179,6 +183,24 @@ internal val WheelAction.label: Int
         WheelAction.PLAY_PAUSE -> R.string.carlink_wheel_action_play_pause
         WheelAction.NEXT -> R.string.carlink_wheel_action_next
         WheelAction.PREVIOUS -> R.string.carlink_wheel_action_previous
+        WheelAction.LEFT -> R.string.carlink_wheel_action_left
+        WheelAction.RIGHT -> R.string.carlink_wheel_action_right
+        WheelAction.UP -> R.string.carlink_wheel_action_up
+        WheelAction.DOWN -> R.string.carlink_wheel_action_down
+        WheelAction.SELECT -> R.string.carlink_wheel_action_select
+        WheelAction.BACK -> R.string.carlink_wheel_action_back
+        WheelAction.HOME -> R.string.carlink_wheel_action_home
+    }
+
+@get:StringRes
+private val WheelAction.detail: Int?
+    get() = when (this) {
+        WheelAction.VOICE -> R.string.carlink_wheel_action_voice_detail
+        WheelAction.LEFT -> R.string.carlink_wheel_action_left_detail
+        WheelAction.RIGHT -> R.string.carlink_wheel_action_right_detail
+        WheelAction.BACK -> R.string.carlink_wheel_action_back_detail
+        WheelAction.HOME -> R.string.carlink_wheel_action_home_detail
+        else -> null
     }
 
 @get:DrawableRes
@@ -190,6 +212,12 @@ private val WheelAction.icon: Int
         WheelAction.PLAY_PAUSE -> R.drawable.carlink_ic_play_pause
         WheelAction.NEXT -> R.drawable.carlink_ic_skip_next
         WheelAction.PREVIOUS -> R.drawable.carlink_ic_skip_previous
+        WheelAction.LEFT, WheelAction.BACK -> R.drawable.carlink_ic_arrow_back
+        WheelAction.RIGHT -> R.drawable.carlink_ic_arrow_forward
+        WheelAction.UP -> R.drawable.carlink_ic_expand_less
+        WheelAction.DOWN -> R.drawable.carlink_ic_expand_more
+        WheelAction.SELECT -> R.drawable.carlink_ic_check_circle
+        WheelAction.HOME -> R.drawable.carlink_ic_home
     }
 
 /** "MEDIA_NEXT · 87", "Key 312" for a vendor code Android has no name for, or "Not set". */

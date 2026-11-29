@@ -14,6 +14,7 @@ import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.Picture
 import com.carlink.core.settings.UnifiedSettings
 import com.carlink.core.settings.VehicleProfile
+import com.carlink.core.settings.WheelAction
 import com.carlink.core.settings.WheelKeys
 import com.carlink.core.settings.WifiEnvironment
 import com.carlink.core.settings.WirelessPath
@@ -113,8 +114,9 @@ object AaSessionSettings {
             // CommManager.sendKey applies to every key route. CarLink owns the keymap: always written.
             // Back mapped to itself makes AapProjectionActivity send it to the phone instead of opening
             // its exit menu (ProjectionKeyPolicy, #72); the two-finger edge swipe still opens the menu.
+            // A learned Back button owns Back's entry (one physical key per logical key), so "Back to the phone" adds none then.
             put("key-codes", WheelKeys.diAutoKeyCodes(settings.wheelKeys) +
-                if (settings.androidAutoBack) setOf("$BACK-$BACK") else emptySet())
+                if (settings.androidAutoBack && WheelAction.BACK !in settings.wheelKeys) setOf("$BACK-$BACK") else emptySet())
             // Sound levels as DiAuto's own offsets. Android Auto's speech channel (DiAuto's "assistant")
             // carries the spoken directions as well as the Assistant, and its system channel (DiAuto's
             // "navigation") the prompts' chimes, so both follow the navigation level. Calls are not

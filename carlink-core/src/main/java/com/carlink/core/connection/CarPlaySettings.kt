@@ -59,6 +59,8 @@ data class CarPlayEngineSettings(
     val vehicle: CarPlayVehicleSettings,
     /** Learned steering-wheel buttons, physical key code → standard key code ([WheelKeys.remap]), for the CarPlay screen. */
     val wheelKeyRemap: Map<Int, Int> = emptyMap(),
+    /** Learned navigation buttons (left to home), physical key codes: CarPlay's knob takes them even on a touchscreen. */
+    val wheelKnobKeys: Set<Int> = emptySet(),
     /** DiPlay answers and ends CarPlay calls with the call keys (`BydOutputSettings.carPlayCallControls`). */
     val callKeys: Boolean = false,
     /** Levels in dB for DiPlay's media, navigation (and Siri) and call streams, and the call microphone. */
@@ -238,6 +240,7 @@ object CarPlaySettingsPolicy {
                 replaceableOemLabels = setOf(DIPLAY_DEFAULT_OEM_LABEL, brandName, ""),
             ),
             wheelKeyRemap = WheelKeys.remap(settings.wheelKeys),
+            wheelKnobKeys = WheelKeys.carPlayKnobKeys(settings.wheelKeys),
             // Only CarLink sets it (no CarLink screen shows DiPlay's switch): on exactly when a call key is learned.
             callKeys = WheelKeys.needsCarPlayCallKeys(settings.wheelKeys),
             mediaLevelDb = settings.mediaLevelDb,
@@ -296,6 +299,7 @@ object CarPlaySettingsPolicy {
 
         CarPlayHostIntegration.liveSizeWidthsMm = liveWidthsMm(AirPlayPersistence.loadWidthPhysicalMm(context))
         CarPlayHostIntegration.keyRemap = values.wheelKeyRemap
+        CarPlayHostIntegration.knobKeys = values.wheelKnobKeys
         // Read by each new audio stream and microphone; null hooks leave DiPlay's audio untouched.
         HostAudio.playbackPcm = AudioLevels.carPlayPlayback(values.mediaLevelDb, values.navigationLevelDb, values.callLevelDb)
         HostAudio.microphonePcm = AudioLevels.pcmGain(values.micGainDb)

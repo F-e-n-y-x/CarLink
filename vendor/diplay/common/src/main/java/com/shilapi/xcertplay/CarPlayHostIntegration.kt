@@ -34,6 +34,14 @@ object CarPlayHostIntegration {
     @JvmStatic
     var keyRemap: Map<Int, Int> = emptyMap()
 
+    /**
+     * CarLink: physical key codes of the learned navigation buttons (left, right, up, down, select, back, home).
+     * CarPlay's knob takes them (see `CarPlayRemoteKeys`) even on a touchscreen head unit. Empty for standalone DiPlay.
+     */
+    @Volatile
+    @JvmStatic
+    var knobKeys: Set<Int> = emptySet()
+
     /** [event] with its key code replaced per [keyRemap], or [event] itself. */
     internal fun remapKey(event: android.view.KeyEvent): android.view.KeyEvent {
         val code = keyRemap[event.keyCode] ?: return event

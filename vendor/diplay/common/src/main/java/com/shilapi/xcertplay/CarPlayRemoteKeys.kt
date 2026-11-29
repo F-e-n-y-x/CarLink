@@ -92,6 +92,8 @@ internal object CarPlayRemoteKeys {
             KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_BUTTON_B -> Button.BACK
 
+            KeyEvent.KEYCODE_HOME -> Button.HOME // CarLink: a learned Home button (the system's own never reaches the app)
+
             else -> return false
         }
 
@@ -144,11 +146,13 @@ internal object CarPlayRemoteKeys {
 
     private enum class Button {
         SELECT,
-        BACK;
+        BACK,
+        HOME;
 
         fun state(down: Boolean): AirPlayKnobState = when (this) {
             SELECT -> AirPlayKnobState(select = down)
             BACK -> AirPlayKnobState(back = down)
+            HOME -> AirPlayKnobState(home = down) // CarLink
         }
     }
 }
