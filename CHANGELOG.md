@@ -6,6 +6,8 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+- New setting, Settings › Connection › "Always use the stereo's Bluetooth", shown on stereos with their own Bluetooth module. On a stereo where the iPhone is also paired with this screen's Bluetooth, CarLink could judge the module a likely false positive and dial the iPhone over Android's radio, which cannot carry CarPlay. With the setting on (or after picking the stereo's Bluetooth on Home) CarLink keeps using the module, also after a restart. Off leaves the decision to CarLink.
+
 - Fixed: on a stereo with its own Bluetooth module, Home could stay on "Plug in your phone" after the first Bluetooth check ran before the module was up; Home now follows the re-taken check. (A wireless start blocked in that window already starts again by itself once the check changes.)
 
 - Home now says "Turning on the car hotspot…" while CarLink switches the car hotspot on for a start, instead of showing the "car hotspot is off" error with a settings button; the error only appears if switching it on fails.

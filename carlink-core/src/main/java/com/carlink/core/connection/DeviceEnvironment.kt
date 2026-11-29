@@ -223,23 +223,35 @@ class DeviceEnvironment(
          * driver's "Wireless through the stereo's Bluetooth module (experimental)" ([moduleOn]).
          */
         /** The stereo as CarLink routes it: no module when the driver chose Android's own Bluetooth (Home's chip). */
-        fun effective(context: Context, stereo: StereoBluetooth): StereoBluetooth =
-            effective(CarLinkPreferences(context).useAndroidBluetooth, stereo)
+        fun effective(context: Context, report: com.carlink.core.detect.StereoBluetoothReport): StereoBluetooth =
+            CarLinkPreferences(context).let { effective(it.useAndroidBluetooth, it.useStereoBluetooth, report) }
 
-        /** The driver picked this screen's own Bluetooth on Home: the module is ignored, as if absent. */
-        fun effective(useAndroidBluetooth: Boolean, stereo: StereoBluetooth): StereoBluetooth =
-            if (useAndroidBluetooth) StereoBluetooth.NONE else stereo
+        /**
+         * The driver's pick wins over the probe: this screen's own Bluetooth ignores the module, as if
+         * absent; the stereo's module is used even where a phone bonded to Android made the probe call
+         * it a likely false positive.
+         */
+        fun effective(useAndroidBluetooth: Boolean, useStereoBluetooth: Boolean, report: com.carlink.core.detect.StereoBluetoothReport): StereoBluetooth =
+            when {
+                useAndroidBluetooth -> StereoBluetooth.NONE
+                useStereoBluetooth && report.classification == StereoBluetooth.LIKELY_FALSE_POSITIVE -> report.moduleOnly
+                else -> report.classification
+            }
 
-        fun effectiveStereo(context: Context): StereoBluetooth = effective(context, ExternalBluetoothProbe.current(context).classification)
+        fun effectiveStereo(context: Context): StereoBluetooth = effective(context, ExternalBluetoothProbe.current(context))
 
         fun moduleEnabled(stereo: StereoBluetooth, moduleOn: Boolean): Boolean =
             moduleOn || stereo == StereoBluetooth.ZLINK_DAEMON
 
-        /** This stereo's module carries Bluetooth for at least one engine (probe finished; [moduleEnabled]). */
+        /**
+         * This stereo's module carries Bluetooth for at least one engine ([moduleEnabled]). Before the
+         * full probe finishes, the quick one decides: a start right after boot otherwise went out over
+         * Android's Bluetooth although the driver chose the module.
+         */
         fun moduleCarriesBluetooth(context: Context): Boolean =
-            ExternalBluetoothProbe.cached()?.classification?.let { effective(context, it) }?.let { stereo ->
+            effectiveStereo(context).let { stereo ->
                 stereo.blocksWireless && moduleEnabled(stereo, CarLinkPreferences(context).wirelessOnExternalBluetooth)
-            } == true
+            }
 
         /**
          * Whether CarLink blocks wireless [engine] on a stereo classified [stereo]; [moduleOn] is the
