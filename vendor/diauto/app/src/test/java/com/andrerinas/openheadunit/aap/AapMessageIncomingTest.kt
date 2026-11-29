@@ -5,8 +5,8 @@ import org.junit.Test
 
 class AapMessageIncomingTest {
     @Test fun aOneByteMiddleOrLastVideoFragmentIsKept() {
-        assertEquals(1, AapMessageIncoming.minimumPayload(8)) // middle
-        assertEquals(1, AapMessageIncoming.minimumPayload(10)) // last
+        assertEquals(0, AapMessageIncoming.minimumPayload(8)) // middle; CarLink (open-headunit ae83901e): an empty one too
+        assertEquals(0, AapMessageIncoming.minimumPayload(10)) // last
     }
 
     @Test fun aFirstOrSingleFragmentNeedsItsTwoByteType() {

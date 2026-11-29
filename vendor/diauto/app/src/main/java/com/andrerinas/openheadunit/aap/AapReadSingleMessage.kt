@@ -55,6 +55,7 @@ internal class AapReadSingleMessage(
             // Immediate check for Magic Garbage in the header bytes.
             // This is the most reliable path for intentional disconnects from the Helper.
             if (isMagicGarbage(recvHeader.buf, 0, recvHeader.buf.size)) {
+                (ssl as? AapSslContext)?.onPeerClose?.invoke() // CarLink (open-headunit d9dabc8e)
                 AppLog.i("AapRead: Magic Garbage detected in header. Clean disconnect.")
                 return -2
             }
@@ -155,6 +156,10 @@ internal class AapReadSingleMessage(
             // Step 4: Handle the decrypted message
             handler.handle(msg)
             return 0
+        } catch (e: javax.net.ssl.SSLException) {
+            // CarLink (open-headunit ae83901e): the TLS stream failed, so every later record would too.
+            AppLog.e("AapRead: TLS state cannot continue", e)
+            return -1
         } catch (e: Exception) {
             // Stays at 0 on purpose, unlike the read sites above. recvBlocking catches its own
             // IOException and SocketTimeoutException, so anything reaching here was thrown after the

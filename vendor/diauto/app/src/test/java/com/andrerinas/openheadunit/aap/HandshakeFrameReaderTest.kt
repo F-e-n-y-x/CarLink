@@ -1,6 +1,6 @@
 package com.andrerinas.openheadunit.aap
 
-// CarLink: ported from open-headunit 67bcae27, fbe128d0 and 754e257e.
+// CarLink: ported from open-headunit 67bcae27, fbe128d0, 754e257e and 7d6ebd35.
 
 import org.junit.Assert.*
 import org.junit.Test
@@ -209,5 +209,25 @@ class HandshakeFrameReaderTest {
         }
         assertArrayEquals(frame, reader.readFrame(1))
         assertEquals(65539, position)
+    }
+
+    @Test fun `the tail of an envelope read before the request is not taken as its answer`() {
+        // An old session's version response, cut in two by the idle drain, then the real one.
+        val stream = version + version + tls
+        var position = 0
+        var idled = false
+        val reader = HandshakeFrameReader({ 0L }, skipEncryptedFrames = true) { out, size, _ ->
+            if (position == 7 && !idled) { idled = true; 0 } else {
+                val count = minOf(size, if (position < 7) 7 - position else stream.size - position)
+                stream.copyInto(out, 0, position, position + count)
+                position += count
+                count
+            }
+        }
+        assertNull(reader.readFrame(100, stopOnIdle = true))
+        reader.skipPendingFrame()
+        assertArrayEquals(version, reader.readFrame(100)) // the second one: the first's tail was skipped
+        assertEquals(version.size * 2, position)
+        assertArrayEquals(tls, reader.readFrame(100))
     }
 }

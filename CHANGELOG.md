@@ -6,6 +6,11 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+- Android Auto over USB, "SSL Encrypt failed: SSL_write" after the phone says "Connected to your
+  vehicle" (#96): the cause is not known yet. A failed write now ends the attempt at once, so the retry
+  starts sooner, and a TLS failure is logged with its reason. Also fixed from open-headunit: extra
+  encrypted messages a phone sends right after the link opens are handled, and a half-read answer left over
+  from the phone's previous session is no longer mistaken for the new one.
 - Updated the Android Auto engine (DiAuto, upstream e11553c91). Fixed: on Android 7 screens the wireless
   hotspot could be reported as running when it had no address, so the phone never found it. The
   diagnostic report also keeps the connection's own evidence now, which helps when sending a report.

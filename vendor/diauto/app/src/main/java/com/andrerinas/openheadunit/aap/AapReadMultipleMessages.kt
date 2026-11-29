@@ -53,6 +53,11 @@ internal class AapReadMultipleMessages(
             }
             fifo.put(recvBuffer, 0, size)
             processBulk()
+        } catch (e: javax.net.ssl.SSLException) {
+            // CarLink (open-headunit ae83901e): the TLS stream cannot continue, so neither can the session.
+            AppLog.e("AapRead: TLS state cannot continue", e)
+            fifo.clear()
+            return -1
         } catch (e: Exception) {
             AppLog.e("AapRead: Error in processBulk: ${e.message}")
             fifo.clear() // Hard reset on error
@@ -120,6 +125,8 @@ internal class AapReadMultipleMessages(
                 if (msg != null && !injectedDrop) {
                     handler.handle(msg)
                 }
+            } catch (e: javax.net.ssl.SSLException) {
+                throw e // CarLink (open-headunit ae83901e): ends the session in the caller
             } catch (e: Exception) {
                 AppLog.e("AapRead: Decryption/Handling error: ${e.message}")
             }
