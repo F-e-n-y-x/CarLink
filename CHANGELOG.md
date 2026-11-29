@@ -6,6 +6,8 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+- Fixed: on a stereo with its own Bluetooth module, Home could stay on "Plug in your phone" after the first Bluetooth check ran before the module was up; Home now follows the re-taken check. (A wireless start blocked in that window already starts again by itself once the check changes.)
+
 - Home now says "Turning on the car hotspot…" while CarLink switches the car hotspot on for a start, instead of showing the "car hotspot is off" error with a settings button; the error only appears if switching it on fails.
 
 ## [1.0.18] - 2026-11-23
