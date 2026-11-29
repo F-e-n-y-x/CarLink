@@ -39,6 +39,10 @@ internal class AapMessageIncoming(header: EncryptedHeader, ba: ByteArrayWithLimi
             }
 
             val ba = ssl.decrypt(offset, header.enc_len, buf) ?: return null
+            // CarLink (open-headunit ae83901e): a TLS control-only record has no AAP bytes; a first or single
+            // fragment without any is not a message. A continuation keeps its fragment boundary: an empty
+            // LAST must still finish the video frame assembled before it.
+            if (ba.limit == 0 && header.flags and 0x01 != 0) return null
 
             // The payload length is ba.limit, not ba.data.size: the SSL layer hands back one reused
             // buffer whose length is the session ceiling, so data.size is always large enough and
@@ -60,7 +64,7 @@ internal class AapMessageIncoming(header: EncryptedHeader, ba: ByteArrayWithLimi
         }
 
         /** Bytes a decrypted payload needs: a first or single fragment (flag bit 0) starts with its 2-byte type. */
-        internal fun minimumPayload(flags: Int): Int = if (flags and 0x01 != 0) 2 else 1
+        internal fun minimumPayload(flags: Int): Int = if (flags and 0x01 != 0) 2 else 0 // CarLink (open-headunit ae83901e): 0, an empty LAST completes a frame
 
         fun calcOffset(header: EncryptedHeader): Int {
             return 2

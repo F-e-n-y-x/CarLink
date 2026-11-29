@@ -69,7 +69,12 @@ class AapTransport(
         private val externalSsl: AapSslContext? = null)
     : MicRecorder.Listener {
 
-    val ssl: AapSsl = externalSsl ?: AapSslContext(SingleKeyKeyManager(context))
+    // CarLink (open-headunit ae83901e): each transport gets its own engine and control queue; only the
+    // resumption cache is shared. A retiring session can no longer touch its replacement's TLS state.
+    val ssl: AapSsl = externalSsl?.newSession() ?: AapSslContext(SingleKeyKeyManager(context))
+    private val tlsWriter = AapTlsWriter(ssl) { bytes, size -> // CarLink (open-headunit ae83901e)
+        connection?.sendBlocking(bytes, size, 250) ?: -1
+    }
 
     internal val aapAudio: AapAudio
     internal val aapVideo: AapVideo
@@ -163,10 +168,14 @@ class AapTransport(
     }
     private var sendHandler: Handler? = null
     private val sendHandlerCallback = Handler.Callback {
-        this.sendEncryptedMessage(
+        val result = this.sendEncryptedMessage(
             data = it.obj as ByteArray,
             length = it.arg2
         )
+        // CarLink (open-headunit ae83901e): a record that was encrypted but not sent leaves the phone's
+        // TLS stream one record behind for good, so the session ends here instead of failing on every
+        // later write (#96: "SSL Encrypt failed: SSL_write" every 1.5 s until the stall deadline).
+        if (result < 0) quit()
         return@Callback true
     }
 
@@ -467,25 +476,11 @@ class AapTransport(
     }
 
     private fun sendEncryptedMessage(data: ByteArray, length: Int): Int {
-        val ba =
-            ssl.encrypt(AapMessage.HEADER_SIZE, length - AapMessage.HEADER_SIZE, data) ?: return -1
-
-        ba.data[0] = data[0]
-        ba.data[1] = data[1]
-        Utils.intToBytes(ba.limit - AapMessage.HEADER_SIZE, 2, ba.data)
-
-        val size = connection?.sendBlocking(ba.data, ba.limit, 250) ?: -1
-
-        // Silent until it matters. A failed write here is how "the ByeBye went out" and "the link
-        // was already gone" tell themselves apart, which is the whole question for a teardown
-        // racing an interface going down.
-        if (size < 0) AppLog.w("AapTransport: send failed (ret=$size); the link is already gone")
-
-        if (AppLog.LOG_VERBOSE) {
-            AppLog.v("Sent size: %d", size)
-            // AapDump.logvHex("US", 0, ba.data, ba.limit) // AapDump might be removed or changed
-        }
-        return 0
+        // CarLink (open-headunit ae83901e): the writer sends the engine's own records first, in order,
+        // then the message; a failed or short write latches, so no later message follows a gap.
+        if (tlsWriter.send(data, length)) return 0
+        AppLog.w("AapTransport: encrypted write failed or incomplete")
+        return -1
     }
 
     internal fun stop() {
@@ -500,12 +495,22 @@ class AapTransport(
         quit(closeLink = true) // CarLink: USB too, its poll thread sat in a bulk read for the 1 s join
     }
 
-    internal fun quit(clean: Boolean = false, closeLink: Boolean = false) {
-        val cb = onQuit ?: return
-        onQuit = null
+    // CarLink (open-headunit d9dabc8e): the phone's ByeBye or the Helper's close marker ends the session
+    // by choice; a write that fails right after must not turn that into an error.
+    private val quitLock = Any()
+    private var peerRequestedClose = false
+    internal fun notePeerClose() = synchronized(quitLock) { peerRequestedClose = true }
 
-        AppLog.i("AapTransport quitting (clean=$clean)")
-        cb.invoke(clean)
+    internal fun quit(clean: Boolean = false, closeLink: Boolean = false) {
+        // CarLink (open-headunit d9dabc8e): the poll and send threads can both call this when a link
+        // drops; one claims the callback and its reason under a lock, the other returns.
+        val (cb, cleanEnd) = synchronized(quitLock) {
+            val callback = onQuit ?: return
+            onQuit = null
+            callback to (clean || peerRequestedClose)
+        }
+        AppLog.i("AapTransport quitting (clean=$cleanEnd)")
+        cb.invoke(cleanEnd)
         micRecorder.stop()
         micRecorder.listener = null
         sendHandler?.removeCallbacks(focusCycleGainRunnable)
@@ -542,7 +547,7 @@ class AapTransport(
         try {            // Don't join the poll thread from within itself — it would block for the full
             // timeout since the thread can't finish while it's waiting for itself to finish.
             if (Thread.currentThread() != pollThread) pollThread?.join(1000)
-            sendThread?.join(1000)
+            if (Thread.currentThread() != sendThread) sendThread?.join(1000) // CarLink: quit() can now run on the send thread
         } catch (e: InterruptedException) {
             AppLog.e("Failed to join threads", e)
         }
@@ -566,6 +571,7 @@ class AapTransport(
         AppLog.i("Start Aap transport handshake for $connection")
         this.connection = connection
         wasUserExit = false
+        synchronized(quitLock) { peerRequestedClose = false } // CarLink (open-headunit d9dabc8e)
         // This object outlives a session and is re-armed for the next one, so a stamp left by the
         // previous phone would read as a live link for the first seconds of this one.
         lastMessageReceivedMs = 0L
@@ -678,6 +684,7 @@ class AapTransport(
                         drained += n
                     }
                 }
+                frames.skipPendingFrame() // CarLink (open-headunit 7d6ebd35)
                 if (drained > 0) {
                     AppLog.i("Handshake: Drained $drained bytes of stale USB data before version request")
                 }
@@ -777,6 +784,12 @@ class AapTransport(
             }
 
             ssl.postHandshakeReset()
+            (ssl as? AapSslContext)?.onPeerClose = ::notePeerClose // CarLink (open-headunit d9dabc8e)
+            ssl.setControlRecordListener { // CarLink (open-headunit ae83901e)
+                sendHandler?.post {
+                    if (!tlsWriter.flushControl()) quit()
+                }
+            }
             AppLog.d("Handshake: SSL buffers reset after handshake.")
 
             AppLog.d("Handshake: SSL handshake complete. TS: ${SystemClock.elapsedRealtime()}")

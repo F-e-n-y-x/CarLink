@@ -12,13 +12,23 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLEngineResult
 
-class AapSslContext(keyManager: SingleKeyKeyManager): AapSsl {
-    private val sslContext: SSLContext = createSslContext(keyManager)
+class AapSslContext internal constructor(private val sslContext: SSLContext): AapSsl {
+    constructor(keyManager: SingleKeyKeyManager) : this(createSslContext(keyManager))
+
+    /** CarLink (open-headunit ae83901e): share the resumption cache, not the engine, buffers or control queue, between sessions. */
+    internal fun newSession(): AapSslContext = AapSslContext(sslContext)
     private lateinit var sslEngine: SSLEngine
     private lateinit var txBuffer: ByteBuffer
     private lateinit var rxBuffer: ByteBuffer
-    
+    // CarLink (open-headunit ae83901e): application-phase TLS and the records it emits by itself.
+    private lateinit var applicationPump: TlsApplicationPump
+    private val controlRecords = java.util.ArrayDeque<ByteArray>()
+    private var controlRecordBytes = 0
+    @Volatile private var controlRecordListener: (() -> Unit)? = null
+
     @Volatile var isUserDisconnect = false
+    /** CarLink (open-headunit d9dabc8e): told the moment the Helper's close marker is recognised. */
+    @Volatile internal var onPeerClose: (() -> Unit)? = null
 
     override fun performHandshake(connection: AccessoryConnection): Boolean {
         if (prepare() < 0) return false
@@ -152,11 +162,14 @@ class AapSslContext(keyManager: SingleKeyKeyManager): AapSsl {
                 plaintextBuffer = ByteArray(rxBuffer.capacity())
             }
         }
+        controlRecords.clear() // CarLink (open-headunit ae83901e)
+        controlRecordBytes = 0
         sslEngine.beginHandshake()
         return 0
     }
 
     override fun postHandshakeReset() {
+        applicationPump = TlsApplicationPump(sslEngine) // CarLink (open-headunit ae83901e)
         // Clear buffers. In this implementation, the buffers are re-created for each wrap/unwrap
         // operation (implicitly by ByteBuffer.wrap), but clearing them ensures no stale data.
         txBuffer.clear()
@@ -164,7 +177,13 @@ class AapSslContext(keyManager: SingleKeyKeyManager): AapSsl {
     }
 
     override fun release() {
-        // No-op for SSLEngine (garbage collection handles it)
+        // CarLink (open-headunit ae83901e): the engine is left to the collector; the control queue is not.
+        synchronized(this) {
+            controlRecordListener = null
+            onPeerClose = null
+            controlRecords.clear()
+            controlRecordBytes = 0
+        }
     }
 
     private fun getHandshakeStatus(): SSLEngineResult.HandshakeStatus {
@@ -246,21 +265,27 @@ class AapSslContext(keyManager: SingleKeyKeyManager): AapSsl {
         // decrypted packet, which at verbose is several times per video frame.
         var statusLine: String? = null
         val decrypted = synchronized(this) {
-            if (!::sslEngine.isInitialized || !::rxBuffer.isInitialized || !::plaintextBuffer.isInitialized) {
+            if (!::sslEngine.isInitialized || !::rxBuffer.isInitialized || !::plaintextBuffer.isInitialized || !::applicationPump.isInitialized) {
                 AppLog.w("SSL Decrypt: Not initialized yet")
                 return null
             }
             try {
                 rxBuffer.clear()
                 val encrypted = ByteBuffer.wrap(buffer, start, length)
-                val result = sslEngine.unwrap(encrypted, rxBuffer)
-                runDelegatedTasks(result, sslEngine)
-
-                if (AppLog.LOG_VERBOSE || result.bytesProduced() == 0) {
-                    statusLine = "SSL Decrypt Status: ${result.status}, Produced: ${result.bytesProduced()}, Consumed: ${result.bytesConsumed()}"
+                // CarLink (open-headunit ae83901e): every TLS record of the frame, not only the first;
+                // records the engine answers by itself are queued for the writer.
+                applicationPump.unwrap(encrypted, rxBuffer) { record ->
+                    if (controlRecordBytes + record.size > TlsApplicationPump.MAX_ENCRYPTED_BODY) {
+                        throw javax.net.ssl.SSLException("TLS control output queue exceeded its limit")
+                    }
+                    controlRecords.addLast(record)
+                    controlRecordBytes += record.size
+                }
+                val produced = rxBuffer.position()
+                if (AppLog.LOG_VERBOSE || produced == 0) {
+                    statusLine = "SSL Decrypt: produced $produced, consumed ${length - encrypted.remaining()} bytes"
                 }
 
-                val produced = result.bytesProduced()
                 if (produced > plaintextBuffer.size) {
                     // Cannot happen: rxBuffer is what unwrap writes into and plaintextBuffer is its
                     // capacity. Checked anyway, because silently truncating a message here would look
@@ -284,40 +309,55 @@ class AapSslContext(keyManager: SingleKeyKeyManager): AapSsl {
                         }
                     }
                     if (allFF) {
-                        AppLog.i("SSL Decrypt: Magic Garbage detected. Marking as clean user disconnect.")
                         isUserDisconnect = true
+                        onPeerClose?.invoke() // CarLink (open-headunit d9dabc8e): before any log can yield to a failing writer
+                        AppLog.i("SSL Decrypt: Magic Garbage detected. Marking as clean user disconnect.")
                     }
                 }
                 
                 if (!isUserDisconnect) {
                     AppLog.e("SSL Decrypt failed", e)
+                    // CarLink (open-headunit ae83901e): a TLS stream that failed cannot continue; the readers end the session.
+                    throw javax.net.ssl.SSLException("TLS application input failed", e)
                 }
                 null
             }
         }
         statusLine?.let { AppLog.d(it) }
+        if (decrypted != null && synchronized(this) { controlRecords.isNotEmpty() }) {
+            controlRecordListener?.invoke() // CarLink (open-headunit ae83901e)
+        }
         return decrypted
     }
 
     override fun encrypt(offset: Int, length: Int, buffer: ByteArray): ByteArrayWithLimit? {
         synchronized(this) {
-            if (!::sslEngine.isInitialized || !::txBuffer.isInitialized) {
+            if (!::sslEngine.isInitialized || !::txBuffer.isInitialized || !::applicationPump.isInitialized) {
                 AppLog.w("SSL Encrypt: Not initialized yet")
                 return null
             }
             try {
-                txBuffer.clear()
-                val byteBuffer = ByteBuffer.wrap(buffer, offset, length)
-                val result = sslEngine.wrap(byteBuffer, txBuffer)
-                runDelegatedTasks(result, sslEngine)
-                val resultBuffer = ByteArray(result.bytesProduced() + offset)
-                txBuffer.flip()
-                txBuffer.get(resultBuffer, offset, result.bytesProduced())
+                // CarLink (open-headunit ae83901e): the pump keeps the message when the engine first has a
+                // record of its own to write, instead of sending that record in its place.
+                val encrypted = applicationPump.wrap(ByteBuffer.wrap(buffer, offset, length))
+                val resultBuffer = ByteArray(offset + encrypted.size)
+                encrypted.copyInto(resultBuffer, offset)
                 return ByteArrayWithLimit(resultBuffer, resultBuffer.size)
             } catch (e: Exception) {
                 AppLog.e("SSL Encrypt failed", e)
                 return null
             }
+        }
+    }
+
+    override fun setControlRecordListener(listener: (() -> Unit)?) { // CarLink (open-headunit ae83901e)
+        controlRecordListener = listener
+    }
+
+    override fun drainControlRecords(): List<ByteArray> = synchronized(this) { // CarLink (open-headunit ae83901e)
+        controlRecords.toList().also {
+            controlRecords.clear()
+            controlRecordBytes = 0
         }
     }
 
