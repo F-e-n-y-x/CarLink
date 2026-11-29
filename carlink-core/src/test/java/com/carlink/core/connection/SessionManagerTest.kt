@@ -200,6 +200,16 @@ class SessionManagerTest {
         assertEquals(1, starts.size)
     }
 
+    @Test fun anOffCarHotspotShowsTurningOnWhileTheSwitchRuns() {
+        problems = { _, _ -> listOf(Problem.CAR_HOTSPOT_OFF) }
+        env.hotspotAvailable = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertTrue((m.state.value as SessionState.Blocked).turningOnHotspot)
+        env.hotspotDone!!(false); idle()
+        assertFalse((m.state.value as SessionState.Blocked).turningOnHotspot)
+    }
+
     @Test fun aHotspotThatStaysOffIsTriedOnlyOncePerStart() { // #36
         problems = { _, _ -> listOf(Problem.CAR_HOTSPOT_OFF) }
         env.hotspotAvailable = true
