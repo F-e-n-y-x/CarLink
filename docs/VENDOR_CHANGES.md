@@ -5,11 +5,11 @@ CarLink imported both engines with `git subtree`, keeping their history:
 | Path | Upstream | Engine |
 |---|---|---|
 | `vendor/diplay` | https://github.com/shihabal3amri/DiPlay. Imported at 9e244d9, updated to **upstream main 76562fe2f** (2026-11-22, DiPlay 0.2.22+, 215 commits: most of the PRs CarLink had ported (#1206, #1218, #1251, #1254, #1261–#1265, #1270, #1280, #1283, #1294, #1296, #1297, #1299–#1301, #1304, #1307, #1308, #1313, #1317, #1348, #1178), the AirPlay listener serving the other family when one address cannot be bound (#1361), Wi-Fi Direct support check (#1367), wired SYN targets in reports (#1360), silent-Bluetooth retries on proven adapters (#1362), wired music clock trim (#1364), buffered-music skips (#1339), ECARX sensors, cluster Now Playing, Vietnamese; earlier update 615b32ce0 on 2026-10-28 (0.2.22), 9d8963303 on 2026-10-24, 143f4674b on 2026-10-21, 6d3b8a8ce / 0.2.21 on 2026-10-19, bc2bdb3e7 / 0.2.19+ on 2026-10-15, 6ebb5821 / 0.2.16 on 2026-10-10 and 292b2dd, CarLink commit 5eeed506) | CarPlay, main process |
-| `vendor/diauto` | https://github.com/shihabal3amri/DiAuto. Imported at a2119f4, updated to **upstream main a5340bb39** (2026-11-22, DiAuto 0.3.12+: Bluetooth listeners reopened when the car's stack drops them (#77), waking a phone already on the car's hands-free link, a wireless session reconnected when its window changes shape (#61), PR #70's warm-relaunch keyframe recovery, Android Auto audio on BYD's own volume sliders (off), system-bar margins kept on the first connection; earlier update d53dad71e on 2026-10-19) | Android Auto, `:aa` process |
+| `vendor/diauto` | https://github.com/shihabal3amri/DiAuto. Imported at a2119f4, updated to **upstream main e11553c91** (2026-11-29, DiAuto 0.3.12+: PR #88's sideless merge step kept on the guidance screens (taken from upstream, CarLink's port dropped), PR #89 (Android 7 hotspot with no address no longer reported as up), PR #90 (the diagnostic report keeps the connection's own evidence); earlier update a5340bb39 on 2026-11-22: Bluetooth listeners reopened when the car's stack drops them (#77), waking a phone already on the car's hands-free link, a wireless session reconnected when its window changes shape (#61), PR #70's warm-relaunch keyframe recovery, Android Auto audio on BYD's own volume sliders (off), system-bar margins kept on the first connection; earlier update d53dad71e on 2026-10-19) | Android Auto, `:aa` process |
 
 **Neither engine is updated with `git subtree pull`.** For DiAuto the subtree pull found no
 merge base either, so it is updated the same way as DiPlay below (its recorded upstream commit is
-a5340bb39 now; leave out `.github`, `.gitignore` and `.editorconfig`, and use
+e11553c91 now; leave out `.github`, `.gitignore` and `.editorconfig`, and use
 `--directory=vendor/diauto`: the subtree holds DiAuto's repository root). For DiPlay, a history rewrite (filter-repo) changed
 the stored copies of the old DiPlay commits, so the subtree lost its merge base and a subtree pull
 no longer finds what CarLink last imported. Apply the upstream diff since the upstream commit
@@ -30,10 +30,7 @@ into CarLink's root catalog (0.2.19 added `zxing-core` and `androidx-work-runtim
 
 Watch on the next DiAuto update: if it brings open-headunit `1a6bf477` (releasing the video decoder
 in `AapProjectionActivity.onStop`), bring open-headunit PR #1141's delayed release with it, or the
-projection goes black after the reverse camera (open-headunit #1137). DiAuto a5340bb39 doesn't have it either.
-
-DiAuto: CarLink already carries a port of the open upstream PR #88 (row below); when an update brings it,
-take upstream's version and drop the row.
+projection goes black after the reverse camera (open-headunit #1137). DiAuto e11553c91 doesn't have it either.
 
 Watch on the next DiPlay update (open upstream PRs on 2026-11-22, not in 76562fe2f): #1124 refuses
 SETUP/RECORD/TEARDOWN/`/command` before pair-verify and #1130 caps idle AirPlay control
@@ -53,7 +50,7 @@ intent sites are the unmarked exceptions. Keep this list current. To audit it ag
 
 ```sh
 git diff --stat 76562fe2f: HEAD:vendor/diplay    # DiPlay edits since upstream 76562fe2f (0.2.22+)
-git diff --stat a5340bb39: HEAD:vendor/diauto    # DiAuto edits since upstream a5340bb39 (0.3.12+)
+git diff --stat e11553c91: HEAD:vendor/diauto    # DiAuto edits since upstream e11553c91 (0.3.12+)
 grep -rn "CarLink" vendor/
 ```
 
@@ -221,7 +218,6 @@ Not built: `:mobile` (replaced by CarLink's `:app`), `:automotive`, `samples/*`.
 | `connection/NativeAaHandshakeManager.kt` (upstream's #77 listener recovery, `launchAaAcceptLoop`/`launchHfpAcceptLoop`: the AA loop hands the socket to `handleHandshake` through `BluetoothSocketLink`; the HFP loop runs only while `standingInForHfp`, opens its record with `openHfpRecord` and serves it with `serveHfp`; its exit passes `aaListenersClosedForSession` as `closedForSession`), each `// CarLink` | CarLink's own reopen (`ListenerReopenPolicy`, for the same issue) is dropped for upstream's (`AaListenerRecoveryPolicy`, a5340bb39); these are the CarLink hooks that live inside upstream's loops. | Without the `closedForSession` hook the stand-in record CarLink withdraws when a session goes live (PR #1029 row) read as a lost listener and was reopened mid-session. |
 | `aap/AapProjectionActivity.kt` (`scheduleShapeCheck` returns on a turning screen; `onConfigurationChanged` runs both upstream's shape check and `postOrientationCheck`; `redrawIfReshaped` REDRAW sends `ORIENTATION_CHANGED` with `cause=window-shape` when a host listens instead of disconnecting), each `// CarLink` | Upstream's #61 redraw (a wireless session whose window settles in another resolution, e.g. BYD split screen, reconnects) stays, but CarLink restarts the session itself (`AaSessionTracker`: `Restart("the projection window changed shape")`) and a turning screen is never redrawn. | A turning screen follows a turn by margins (rows above); an engine disconnect counted as a lost connection in CarLink (three in a session fail it) and showed "Retrying". The host-restart idea is dorsi90's (CarLink fork, 0498ecba7). |
 | `HostIntegration.kt` (`onLearnMediaButton`); `aap/AapService.kt` (the MediaSession's `onMediaButtonEvent` offers the key to it first), each `// CarLink` | Default null. While Settings › Car › Steering-wheel buttons › Learn waits, CarLink's `settings/WheelMediaLearning` sets it in `:aa` (by an app-only broadcast) and a media key pressed and released during the window is learned instead of going to the phone; cleared when Learn ends. | #81: during Android Auto the wheel's media keys reach DiAuto's media session, not CarLink's Settings window, so they could not be learned. From dorsi90's fork (00054e6f4). |
-| `hud/BydNavigationMapper.kt` (`legacyType`: event 10 without a side → 29), tests in `BydNavigationMapperTest`, each `// CarLink: upstream PR #88` | Port of open DiAuto PR #88: a legacy MERGE without a side is drawn as "continue" (type 29) instead of nothing. | Google Maps sends sideless merges as a matter of course; the HUD, cluster guidance and turn card went blank for the whole step (77 s on a Leopard 5, DiAuto #58). BYD profile only. |
 
 ## Engine wording changed only through CarLink's resources
 

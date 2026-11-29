@@ -6,6 +6,10 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+- Updated the Android Auto engine (DiAuto, upstream e11553c91). Fixed: on Android 7 screens the wireless
+  hotspot could be reported as running when it had no address, so the phone never found it. The
+  diagnostic report also keeps the connection's own evidence now, which helps when sending a report.
+
 ## [1.0.18] - 2026-11-23
 
 - UI polish from a full-app check: the floating ball's "Wireless · Wi-Fi Direct" badge has its own row
