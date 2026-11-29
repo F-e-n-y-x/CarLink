@@ -32,6 +32,8 @@ internal class AaSessionTracker(
         val maxPokeNoAccept: Int = 2,
         /** Projection sessions lost in one CarLink session before failing. */
         val maxLosses: Int = 3,
+        /** A stable projection breaks a streak of wireless losses. */
+        val stableProjectionMillis: Long = 60_000,
         /** No Android Auto channel from the phone by now: say so (DA§11.2 step 4: 45 s). */
         val acceptHintMillis: Long = 45_000,
         /** No Android Auto channel from the phone by now: fail. */
@@ -68,6 +70,7 @@ internal class AaSessionTracker(
     /** A CommManager session (Connecting or later) is under way. */
     private var sessionLive = false
     private var connected = false
+    private var connectedAt: Long? = null
     private var pendingEndSince: Long? = null
     private var phoneJoined = false
     private var readTimeout = false
@@ -105,7 +108,7 @@ internal class AaSessionTracker(
             AaProtocol.CONNECTION_HANDSHAKE_COMPLETE, AaProtocol.CONNECTION_TRANSPORT_STARTED -> {
                 enterSession()
                 out += if (wireless) progress(4, ProgressStage.STARTING_PROJECTION) else progress(3, ProgressStage.STARTING_PROJECTION)
-                if (firstFrame) out += connect()
+                if (firstFrame) out += connect(now)
             }
             AaProtocol.CONNECTION_DISCONNECTED, AaProtocol.CONNECTION_ERROR -> {
                 // A failed USB handshake can go Connecting → Error → Disconnected faster than the
@@ -186,7 +189,7 @@ internal class AaSessionTracker(
             EngineEvent.LINK_READ_TIMEOUT.name -> { readTimeout = true; emptyList() }
             EngineEvent.BOOT_LOOP_PAUSE.name -> fail(FailureReason.ENGINE, "wireless is paused by the engine's boot-loop guard")
             EngineEvent.USB_PERMISSION_DENIED.name -> fail(FailureReason.USB, "USB access was not allowed")
-            EngineEvent.FIRST_VIDEO_FRAME.name -> if (sessionLive) connect() else emptyList()
+            EngineEvent.FIRST_VIDEO_FRAME.name -> if (sessionLive) connect(now) else emptyList()
             EngineEvent.HEAD_UNIT_SERVER_CLOSED.name -> fail(FailureReason.HEAD_UNIT_SERVER_OFF,
                 "Android Auto's head unit server is not running (127.0.0.1:5277)")
             // Only Self Mode and the Head unit server path dial 5277. A server that took the connection
@@ -275,9 +278,16 @@ internal class AaSessionTracker(
         reswitchDeadline = null
     }
 
-    private fun connect(): List<AdapterEvent> {
+    private fun connect(now: Long): List<AdapterEvent> {
         if (connected) return emptyList()
         connected = true
+        connectedAt = now
+        // A picture proves the network and Bluetooth handshake succeeded. Old startup failures
+        // must not consume the next reconnect's budget after an unrelated drop.
+        refusals = 0
+        settleTimeouts = 0
+        bssidUnresolved = 0
+        pokeNoAccept = 0
         return listOf(AdapterEvent.Connected)
     }
 
@@ -285,8 +295,10 @@ internal class AaSessionTracker(
         if (!sessionLive && pendingEndSince == null) return emptyList()
         val hadVideo = connected
         val timedOut = readTimeout
+        val wasStable = connectedAt?.let { now - it >= limits.stableProjectionMillis } == true
         sessionLive = false
         connected = false
+        connectedAt = null
         pendingEndSince = null
         readTimeout = false
         phoneJoined = false
@@ -306,20 +318,23 @@ internal class AaSessionTracker(
                     "the phone was still in an earlier Android Auto session; restarting its USB link"))
             } else fail(FailureReason.USB, STALE_REPLUG)
             else -> {
+                if (wireless && wasStable) losses = 0
                 losses++
-                // Starved (no frame on an established link) or idle for the read timeout: the link
-                // is too weak (DA§3.3.2, §3.3.4). Otherwise an unexplained drop.
-                val reason = when {
-                    !wireless -> FailureReason.USB
-                    timedOut || !hadVideo -> FailureReason.LINK_TOO_WEAK
-                    else -> FailureReason.ENGINE
+                // An unexpected wireless loss is recoverable. LINK_TOO_WEAK is a historical enum name,
+                // not a signal-strength measurement; Home calls it an interrupted projection.
+                val reason = if (wireless) FailureReason.LINK_TOO_WEAK else FailureReason.USB
+                val detail = when {
+                    !wireless -> null
+                    timedOut -> "the Android Auto stream timed out"
+                    !hadVideo -> "Android Auto stopped before the first picture"
+                    else -> null
                 }
                 if (losses >= limits.maxLosses) {
-                    fail(reason, "the connection dropped $losses times" + (lastError?.let { " ($it)" } ?: ""))
+                    fail(reason, "the connection dropped $losses times" + ((detail ?: lastError)?.let { " ($it)" } ?: ""))
                 } else {
                     backToWaiting(now)
                     if (wireless) nextRepokeAt = now + limits.repokeAfterLossMillis
-                    listOf(AdapterEvent.Retrying(losses, reason))
+                    listOf(AdapterEvent.Retrying(losses, reason, detail))
                 }
             }
         }

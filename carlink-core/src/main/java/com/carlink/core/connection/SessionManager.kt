@@ -61,7 +61,12 @@ sealed interface SessionState {
     data object Idle : SessionState
 
     /** The request cannot start until the driver fixes [problems]. */
-    data class Blocked(val request: SessionRequest, val problems: List<Problem>) : SessionState
+    data class Blocked(
+        val request: SessionRequest,
+        val problems: List<Problem>,
+        /** CarLink is switching the car hotspot on itself; the driver only needs its settings if that fails. */
+        val turningOnHotspot: Boolean = false,
+    ) : SessionState
 
     data class Active(
         val request: SessionRequest,
@@ -264,6 +269,21 @@ class SessionManager(
     private var everConnected = false
     /** [AdapterEvent.Stalled] restarts used by the current request ([MAX_QUICK_RETRIES]). */
     private var quickRetries = 0
+    /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
+    private var wirelessRecoveryCount = 0
+    /** When the current projection's first picture came; a minute of it starts a fresh recovery budget. */
+    private var connectedSince: Long? = null
+    private var wirelessRecovery: Runnable? = null
+
+    /** A minute of working projection starts a fresh recovery budget after a later drop. */
+    private fun recordProjectionLoss() {
+        if (connectedSince?.let { clock() - it >= 60_000L } == true) {
+            wirelessRecoveryCount = 0
+            recoveries.clear()
+            quickRetries = 0
+        }
+        connectedSince = null
+    }
 
     /** When the driver last stopped a session (uptime); see [onUsbPhone]. */
     private var driverStoppedAt = -REENUMERATION_WINDOW_MILLIS
@@ -439,6 +459,12 @@ class SessionManager(
     /** A paired phone's Bluetooth link came up. Never interrupts a running session. */
     fun onBluetoothPhone(address: String, kind: PhoneKind, phoneName: String?) {
         val engine = kind.engine ?: return
+        val failed = _state.value as? SessionState.Failed
+        if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
+            failed.request.engine == engine && failed.request.transport == Transport.WIRELESS &&
+            (failed.request.phoneAddress == null || failed.request.phoneAddress.equals(address, ignoreCase = true))) {
+            return note("wireless recovery budget exhausted for this phone; waiting for Try again")
+        }
         when {
             !environment.autoConnectBluetooth -> note("Bluetooth $engine phone: automatic start is off")
             // Nothing wireless can start here; neither a start nor a switch offer would help.
@@ -649,6 +675,9 @@ class SessionManager(
 
     /** Stops whatever runs and goes idle. */
     fun stop() {
+        wirelessRecovery?.let(main::removeCallbacks)
+        wirelessRecovery = null
+        connectedSince = null
         if (_state.value.isActive) lastSessionEndedAt = SystemClock.uptimeMillis()
         // An offer from a Bluetooth phone must not outlive the session (a late tap started a phone that left);
         // a USB phone still plugged in is offered again on its next attach.
@@ -677,6 +706,7 @@ class SessionManager(
         recoveries.clear()
         everConnected = false
         quickRetries = 0
+        wirelessRecoveryCount = 0
         // Before any engine, warm-up or path: a wireless start cannot work on this stereo.
         if (request.transport == Transport.WIRELESS && !request.selfMode && environment.wirelessUnavailable(request.engine)) {
             note("${request.engine} blocked: wireless is not available on this stereo (external Bluetooth module)")
@@ -727,14 +757,17 @@ class SessionManager(
             // The hotspot was the only thing missing: switch it on and start again (once per start).
             if (problems == listOf(Problem.CAR_HOTSPOT_OFF) && hotspotTriedFor !== request) {
                 hotspotTriedFor = request
+                // Home shows "Turning on the car hotspot…", not the error, while the switch runs.
+                _state.value = SessionState.Blocked(request, problems, turningOnHotspot = true)
                 val trying = environment.turnOnCarHotspot { on ->
                     main.post {
                         if (sessionToken != token || _state.value !is SessionState.Blocked) return@post
                         note(if (on) "car hotspot is on; starting again" else "could not switch the car hotspot on")
                         if (on) begin(request, paths, index, sessionToken, phase, notice, warm)
+                        else _state.value = SessionState.Blocked(request, problems)
                     }
                 }
-                if (trying) note("switching the car hotspot on")
+                if (trying) note("switching the car hotspot on") else _state.value = SessionState.Blocked(request, problems)
             }
             return
         }
@@ -773,6 +806,7 @@ class SessionManager(
             is AdapterEvent.Retrying -> {
                 val now = clock()
                 if (current.phase == SessionState.Phase.Connected) {
+                    recordProjectionLoss()
                     // The picture was lost and the engine reconnects: a new wait, with fresh deadlines.
                     a.startedAt = now
                     a.totalFired = false
@@ -794,6 +828,7 @@ class SessionManager(
                     profiles.recordSuccess(request, plan.path, took)
                 }
                 everConnected = true
+                if (connectedSince == null) connectedSince = now
                 note("${plan.engine} connected on ${where(plan.path, plan.selfMode)} in $took ms")
                 if (plan.path != null && request.phoneAddress != null) {
                     environment.rememberWorkingPath(plan.engine, request.phoneAddress, plan.path)
@@ -842,6 +877,8 @@ class SessionManager(
             }
             is AdapterEvent.Failed -> {
                 profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
+                // A link that worked before is retried on the same path first (bounded).
+                if (scheduleWirelessRecovery(a, event.reason, event.detail)) return
                 val next = a.index + 1
                 if (event.reason.pathRelated && next < a.paths.size) {
                     note("${plan.engine} on ${plan.path} failed (${event.reason}${event.detail?.let { ": $it" } ?: ""}); trying ${a.paths[next]}")
@@ -1025,6 +1062,7 @@ class SessionManager(
 
     /** Stops [a]'s engine and starts path [index] (the same one, or the next) once it has stopped. */
     private fun replaceAttempt(a: Attempt, index: Int, phase: SessionState.Phase, notice: Notice?, networkSuspect: Boolean = true) {
+        recordProjectionLoss()
         endAttempt()
         val current = _state.value as? SessionState.Active ?: return
         _state.value = current.copy(phase = phase, notice = notice)
@@ -1037,6 +1075,8 @@ class SessionManager(
     }
 
     private fun failSession(a: Attempt, reason: FailureReason, detail: String?) {
+        recordProjectionLoss()
+        if (scheduleWirelessRecovery(a, reason, detail)) return
         note("${a.plan.engine} failed: $reason${detail?.let { " ($it)" } ?: ""}")
         // The engine's stop re-enumerates a USB phone; that attach must not restart the failed
         // session over and over while the failure ("unplug and plug in again") is on screen.
@@ -1048,6 +1088,56 @@ class SessionManager(
         stopEngine(a.plan.engine)
         _state.value = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage)
     }
+
+    /**
+     * Once wireless Android Auto has worked, a transient failure must not require a tap while
+     * driving. Stop the failed engine attempt and retry after a 10 second pause, at most four
+     * times (the budget starts again after a minute of stable picture). Never retry blocked permissions, USB, self mode or
+     * a deliberate exit. A failed recovery then leaves the driver's Try again action available.
+     */
+    private fun scheduleWirelessRecovery(a: Attempt, reason: FailureReason, detail: String?): Boolean {
+        recordProjectionLoss()
+        if (!recoveringWireless(a) ||
+            environment.autoConnectPaused || reason !in RECOVERABLE_WIRELESS_FAILURES ||
+            wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES) return false
+        val current = _state.value as? SessionState.Active ?: return false
+        val delay = WIRELESS_RECOVERY_DELAY_MILLIS
+        wirelessRecoveryCount++
+        val sessionToken = token
+        endAttempt()
+        // Retain cleanup ownership during the pause: Disconnect must release a kept P2P group
+        // even when the adapter has already finished stopping its service.
+        running = a.plan.engine
+        environment.onEngaged(null)
+        // Give the phone its known network back on the first recovery. A repeated failure
+        // gets a fresh group, after the old engine has completely stopped.
+        stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 &&
+            a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED)
+        val phase = SessionState.Phase.Retrying(wirelessRecoveryCount, reason,
+            ProgressStage.WAITING_FOR_PHONE, detail ?: reason.retryText(a.plan.engine))
+        _state.value = current.copy(phase = phase, notice = null)
+        note("wireless recovery in ${delay / 1000}s after $reason (${detail.orEmpty()})")
+        val resume = Runnable {
+            wirelessRecovery = null
+            if (sessionToken != token || !_state.value.isActive) return@Runnable
+            if (environment.autoConnectPaused) { stop(); return@Runnable }
+            recoveries.clear()
+            quickRetries = 0
+            // begin rechecks permissions/radios, and waits for stop completion before starting.
+            begin(a.request, a.paths, a.index, sessionToken, phase)
+            if (_state.value is SessionState.Blocked) {
+                running = null
+                stopEngine(a.plan.engine)
+            }
+        }
+        wirelessRecovery = resume
+        main.postDelayed(resume, delay)
+        return true
+    }
+
+    private fun recoveringWireless(a: Attempt): Boolean = everConnected &&
+        a.request.engine == Engine.ANDROID_AUTO && a.request.transport == Transport.WIRELESS &&
+        !a.request.selfMode
 
     private fun endAttempt() {
         attempt = null
@@ -1109,6 +1199,14 @@ class SessionManager(
          * stuck twice (no StartSession, then no TCP) and the third try connected in 4.0 s.
          */
         const val MAX_QUICK_RETRIES = 2
+
+        private const val MAX_WIRELESS_RECOVERIES = 4
+        private const val WIRELESS_RECOVERY_DELAY_MILLIS = 10_000L
+        private val RECOVERABLE_WIRELESS_FAILURES = setOf(
+            FailureReason.LINK_TOO_WEAK, FailureReason.PHONE_DID_NOT_ANSWER,
+            FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR,
+            FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED,
+        )
 
         private fun order(stage: ProgressStage) = when (stage) {
             ProgressStage.WAITING_FOR_PHONE, ProgressStage.PHONE_NOT_ANSWERING -> 0

@@ -127,14 +127,14 @@ class AaSessionTrackerTest {
         val timedOut = wireless()
         timedOut.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
         timedOut.event(EngineEvent.LINK_READ_TIMEOUT, "millis=15000")
-        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK)),
+        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK, "the Android Auto stream timed out")),
             timedOut.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false"))
     }
 
     @Test fun aSessionWithoutVideoThatDropsIsAWeakLink() {
         val t = wireless()
         t.state(P.CONNECTION_HANDSHAKE_COMPLETE)
-        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK)),
+        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK, "Android Auto stopped before the first picture")),
             t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false"))
     }
 
@@ -240,7 +240,7 @@ class AaSessionTrackerTest {
         t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
         assertEquals(emptyList<AdapterEvent>(), t.state(P.CONNECTION_DISCONNECTED))
         assertEquals(emptyList<AdapterEvent>(), t.after(1_000))
-        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.ENGINE)), t.after(1_000))
+        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK)), t.after(1_000))
     }
 
     @Test fun anEndEventAfterTheDisconnectStateDecides() {
@@ -285,7 +285,7 @@ class AaSessionTrackerTest {
     @Test fun aQuickReconnectIsARetryOfTheSameSessionWithNoRepoke() {
         val t = wireless()
         t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
-        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.ENGINE)), t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false"))
+        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK)), t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false"))
         assertEquals(listOf(AdapterEvent.Progress(2, 4, ProgressStage.HANDSHAKE)), t.event(EngineEvent.QUICK_RECONNECT, "result=started"))
         assertFalse("a repoke would re-arm the engine and close the held channel", t.shouldRepoke(now + 3_000))
         assertEquals(emptyList<AdapterEvent>(), t.after(limits.acceptTimeoutMillis))
@@ -375,6 +375,31 @@ class AaSessionTrackerTest {
         val failure = self().event(EngineEvent.HEAD_UNIT_SERVER_STUCK, "endpoint=127.0.0.1:5277;count=1").failure()
         assertEquals(FailureReason.HEAD_UNIT_SERVER_STUCK, failure.reason)
         assertEquals(com.carlink.core.core.LinkProblem.HEAD_UNIT_SERVER_STUCK, failure.reason.toLinkProblem())
+    }
+
+    @Test fun stableWirelessProjectionResetsTheLossStreak() {
+        val t = wireless()
+        repeat(2) {
+            t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+            t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false")
+        }
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        t.after(limits.stableProjectionMillis)
+        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK)),
+            t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false"))
+    }
+
+    @Test fun successfulProjectionClearsOldStartupFailuresBeforeReconnecting() {
+        val t = wireless()
+        t.event(EngineEvent.PHONE_WIFI_STATUS, "type=6;status=-11")
+        t.event(EngineEvent.SETTLE_TIMEOUT, "seconds=45")
+        t.event(EngineEvent.POKE_ANSWERED_NO_ACCEPT)
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false")
+        assertTrue(t.event(EngineEvent.PHONE_WIFI_STATUS, "type=6;status=-11").single() is AdapterEvent.Retrying)
+        assertTrue(t.event(EngineEvent.SETTLE_TIMEOUT, "seconds=45").single() is AdapterEvent.Retrying)
+        assertTrue(t.event(EngineEvent.POKE_ANSWERED_NO_ACCEPT).single() is AdapterEvent.Retrying)
+        assertFalse(t.terminal)
     }
 
     @Test fun selfModeWaitsWithoutTimeoutAndFailsOnADrop() {

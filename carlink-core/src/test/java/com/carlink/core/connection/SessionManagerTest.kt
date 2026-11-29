@@ -140,6 +140,124 @@ class SessionManagerTest {
 
     // --- Basic flow ---------------------------------------------------------------------------
 
+    @Test fun wirelessRecoveryRetriesFourTimesThenOffersTryAgain() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        for (delay in listOf(10_000L, 10_000L, 10_000L, 10_000L)) {
+            val before = starts.size
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "stream timeout")); idle()
+            assertTrue(m.state.value is SessionState.Active)
+            advance(delay - 1)
+            assertEquals(before, starts.size)
+            advance(1)
+            assertEquals(before + 1, starts.size)
+        }
+        assertTrue(log.any { it == "ANDROID_AUTO stop keep" })
+        assertTrue(notes.any { "wireless recovery in 10s" in it })
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        advance(60_000)
+        assertEquals(5, starts.size)
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("a repeated Bluetooth event must not reset the budget", 5, starts.size)
+        m.retry(); idle()
+        assertEquals(6, starts.size)
+    }
+
+    @Test fun recoveryWaitsForTeardownAndIgnoresOldEvents() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.stopsAtOnce = false
+        val oldListener = androidAuto.listener!!
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        oldListener(AdapterEvent.Ended(true)); idle()
+        advance(10_000)
+        assertEquals(1, starts.size)
+        androidAuto.completeStop(); idle()
+        assertEquals(2, starts.size)
+        m.disconnect(); idle()
+        advance(60_000)
+        androidAuto.completeStop(); idle()
+        assertEquals(2, starts.size)
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun disconnectDuringRecoveryCancelsTheScheduledStart() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        m.disconnect(); idle()
+        advance(60_000)
+        assertEquals(1, starts.size)
+        assertTrue(env.autoConnectPaused)
+        assertEquals(SessionState.Idle, m.state.value)
+        assertTrue("Disconnect releases the preserved group", log.last { "stop" in it } == "ANDROID_AUTO stop")
+    }
+
+    @Test fun recoveryRechecksRadioPermissionsBeforeStarting() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        problems = { _, _ -> listOf(Problem.WIFI_OFF) }
+        advance(10_000)
+        assertEquals(1, starts.size)
+        assertEquals(listOf(Problem.WIFI_OFF), (m.state.value as SessionState.Blocked).problems)
+    }
+
+    @Test fun aStableProjectionResetsAnExhaustedRecoveryBudget() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        repeat(4) {
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+            advance(10_000)
+        }
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        advance(60_000)
+        androidAuto.emit(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK)); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        advance(10_000)
+        assertEquals(6, starts.size)
+    }
+
+    @Test fun noEndlessRetryBeforeTheFirstPictureOrAfterExplicitEnd() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        advance(60_000)
+        assertTrue(m.state.value is SessionState.Failed)
+        assertEquals(1, starts.size)
+        m.retry(); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Ended(false)); idle()
+        advance(60_000)
+        assertEquals(2, starts.size)
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun switchingPhoneDuringCooldownDoesNotRestartTheOldPhone() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        advance(60_000)
+        assertEquals(2, starts.size)
+        assertEquals(Engine.CARPLAY, m.state.value.engine)
+    }
+
     @Test fun connectWritesSettingsThenStartsOnTheFirstPath() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel")
@@ -198,6 +316,16 @@ class SessionManagerTest {
         problems = { _, _ -> emptyList() }
         env.hotspotDone!!(true); idle()
         assertEquals(1, starts.size)
+    }
+
+    @Test fun anOffCarHotspotShowsTurningOnWhileTheSwitchRuns() {
+        problems = { _, _ -> listOf(Problem.CAR_HOTSPOT_OFF) }
+        env.hotspotAvailable = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertTrue((m.state.value as SessionState.Blocked).turningOnHotspot)
+        env.hotspotDone!!(false); idle()
+        assertFalse((m.state.value as SessionState.Blocked).turningOnHotspot)
     }
 
     @Test fun aHotspotThatStaysOffIsTriedOnlyOncePerStart() { // #36
