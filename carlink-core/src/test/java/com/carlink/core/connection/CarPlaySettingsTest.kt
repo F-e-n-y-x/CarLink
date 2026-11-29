@@ -87,7 +87,7 @@ class CarPlaySettingsTest {
         CarPlaySettingsPolicy.apply(app, values)
         assertNotNull(HostAudio.playbackPcm)
         assertNotNull(HostAudio.microphonePcm)
-        assertTrue(HostAudio.callsAsMedia)
+        assertTrue(AirPlayPersistence.loadCallMediaOutput(app))
         assertTrue(CarPlaySettingsPolicy.resumeMusic)
         assertTrue(HostAudio.duckMediaForPrompts) // on by default (#83)
         CarPlaySettingsPolicy.apply(app, map(UnifiedSettings(duckMusicForDirections = false)))
@@ -96,7 +96,7 @@ class CarPlaySettingsTest {
         CarPlaySettingsPolicy.apply(app, map())
         assertNull(HostAudio.playbackPcm)
         assertNull(HostAudio.microphonePcm)
-        assertFalse(HostAudio.callsAsMedia)
+        assertFalse(AirPlayPersistence.loadCallMediaOutput(app))
         assertFalse(CarPlaySettingsPolicy.resumeMusic)
     }
 

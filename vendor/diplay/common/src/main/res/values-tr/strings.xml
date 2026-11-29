@@ -587,8 +587,9 @@
     <string name="video_play">Oynat</string>
     <string name="video_pause">Duraklat</string>
     <string name="video_cannot_play">Bu video araç ekranında oynatılamıyor. Apple TV+ gibi korumalı videolar lisanslı bir alıcı gerektirir.</string>
-    <string name="video_cannot_load">Bu video araç ekranında yüklenemedi. Ana ünitenin internet bağlantısını kontrol edin, sonra videoyu yeniden oynatın.</string>
+    <string name="video_cannot_load">Videonun yüklenmesi durdu. Bağlantıyı kontrol edip yeniden deneyin.</string>
     <string name="video_cannot_play_here">Bu video araç ekranında oynatılamıyor: ana ünite biçimini okuyamıyor veya çözemiyor.</string>
+    <string name="video_cannot_play_on_car">Bu video araç ekranında oynatılamıyor.</string>
     <string name="navigation_widget_label">CarPlay navigasyonu</string>
     <string name="navigation_widget_description">CarPlay\'den sonraki dönüş, mesafe, varış ve parça</string>
     <string name="widget_not_connected">CarPlay bağlı değil</string>
@@ -667,6 +668,11 @@
     <string name="wheel_keys_adb_failed">ADB kullanılamıyor: %1$s</string>
     <string name="wheel_keys_open_settings">Erişilebilirlik ayarlarını aç</string>
     <string name="wheel_keys_no_settings">Bu ana ünitede erişilebilirlik ayarları ekranı yok. ADB düğmesini kullanın.</string>
+    <string name="settings_wheel_keys_restart">Hizmeti başlatmak için DiPlay\'i yeniden başlat · ADB</string>
+    <string name="settings_wheel_keys_restart_description">DiPlay hizmete yeniden izin verdi, ancak Android onu başlatmadı. DiPlay\'i aracın ADB\'si üzerinden yeniden başlatmak bunu düzeltebilir. CarPlay bağlantısı kesilir.</string>
+    <string name="settings_wheel_keys_restart_title">DiPlay yeniden başlatılsın mı?</string>
+    <string name="settings_wheel_keys_restart_message">DiPlay kapanır ve yeniden açılır. CarPlay bağlıysa bağlantısı kesilir. Bunu yalnızca park halindeyken yapın. İşe yararsa direksiyon tuşları, DiPlay açıldıktan yaklaşık 10 saniye sonra geri gelir.\n\nBir kez işe yaradıktan sonra, araç DiPlay\'i başlattığında hizmet yine takılmışsa DiPlay aynısını kendisi yapar: her çalıştırmada bir kez ve yalnızca CarPlay bağlanmadan önce.</string>
+    <string name="settings_wheel_keys_restart_confirm">DiPlay\'i yeniden başlat</string>
     <string name="wheel_zoom_behaviour">Mod tuşu</string>
     <string name="wheel_zoom_behaviour_toggle">tekrar basılana kadar değiştirir</string>
     <string name="wheel_zoom_behaviour_timed">5 saniye boyunca yakınlaştır</string>
@@ -752,9 +758,11 @@
     <string name="side_panel_show">Yan panel</string>
     <string name="side_panel_full_screen">⤢ Tam ekran</string>
     <string name="main_buffered_audio">Arabelleğe alınmış müzik (deneysel)</string>
-    <string name="main_buffered_audio_description">Apple Music gibi destekleyen uygulamalar yaklaşık iki dakikaya kadar müziği önceden gönderir, böylece kısa süreli Wi-Fi kopmaları duyulmaz. Diğer uygulamalar normal akışı sürdürür. CarPlay\'i yeniden bağlar.</string>
+    <string name="main_buffered_audio_description">Apple Music gibi destekleyen uygulamalar yaklaşık iki dakikaya kadar müziği önceden gönderir, böylece kısa süreli Wi-Fi kopmaları duyulmaz. Diğer uygulamalar normal akışı sürdürür. Sonraki bağlantıda uygulanır.</string>
     <string name="settings_car_bluetooth_audio">Aracın Bluetooth\'u üzerinden CarPlay sesi (deneysel)</string>
-    <string name="settings_car_bluetooth_audio_description">DiPlay, iPhone\'a CarPlay sesi sunmaz; böylece müzik, navigasyon ve aramalar iPhone\'un araçla olan Bluetooth bağlantısı üzerinden gider. iPhone\'u araçla eşleştirilmiş halde tutun ve aracın ses kaynağı olarak Bluetooth\'u seçin. Ses bunun yerine iPhone\'da çalarsa bunu kapatın. CarPlay\'i yeniden bağlar.</string>
+    <string name="settings_car_bluetooth_audio_description">DiPlay, iPhone\'a CarPlay sesi sunmaz; böylece müzik, navigasyon ve aramalar iPhone\'un araçla olan Bluetooth bağlantısı üzerinden gider. iPhone\'u araçla eşleştirilmiş halde tutun ve aracın ses kaynağı olarak Bluetooth\'u seçin. Ses bunun yerine iPhone\'da çalarsa bunu kapatın. Etkin bir oturumda bu değişikliği uygulamak CarPlay bağlantısını yeniden kurar.</string>
+    <string name="settings_car_music_link_drop">CarPlay sırasında aracın Bluetooth müziğini kes (deneysel)</string>
+    <string name="settings_car_music_link_drop_description">Bazı ana ünitelerde aracın iPhone ile kendi Bluetooth müzik bağlantısı, CarPlay müziğini başlar başlamaz duraklatır. Bu açıkken DiPlay, CarPlay çalışırken yalnızca bu oturumdaki iPhone ile olan müzik bağlantısını keser ve CarPlay bitince yeniden bağlamayı dener; bazı ana ünitelerde bu mümkün değildir ve CarPlay bittikten sonra aracın Bluetooth müziği kapalı kalabilir. Aracın Bluetooth\'u üzerinden aramalar ve eşleştirme korunur. CarPlay sesi aracın Bluetooth\'u üzerinden çalıyorsa hiçbir şey yapmaz. Kabloyla bağlanırken DiPlay\'de seçilen iPhone kullanılır. Bir sonraki bağlantıda geçerli olur.</string>
     <string name="call_echo_cancellation">Arama yankı engelleme (deneysel)</string>
     <string name="call_echo_cancellation_description">CarPlay aramaları sırasında karşı tarafa gönderilen hoparlör yankısını azaltmaya çalışır. Sonuçlar ana üniteye bağlıdır. Bir sonraki CarPlay bağlantısında geçerli olur.</string>
     <string name="call_voice_filter">Daha net arama sesleri (deneysel)</string>
@@ -764,13 +772,13 @@
     <string name="phone_audio_route_apps">Diğer uygulamalardaki VoIP aramaları için araç telefon sesi (deneysel)</string>
     <string name="phone_audio_route_apps_description">WhatsApp, Telegram veya Zoom gibi başka bir uygulama sesli veya görüntülü aramadayken aynısını yapar. Sesli notlar ve düz kayıtlar kendi haline bırakılır çünkü araç bu durumda düz mikrofonu sessize alır. DiPlay\'in çalışmasını gerektirir, bu nedenle direksiyon tuşu erişilebilirlik hizmetini de açar. Varsayılan olarak kapalıdır.</string>
     <string name="smooth_video">Akıcı video (deneysel)</string>
-    <string name="smooth_video_description">Ana ekran CarPlay karesini kodu çözülür çözülmez göstermek yerine, iPhone\'un damgaladığı zamanda artı kısa bir gecikmeyle gösterir. Gecikme, çoğu karenin zamanında çözülmesini sağlayacak şekilde kendini ayarlar; zamanına kadar henüz hazır olmayan kareler hemen gösterilir. Kaydırma daha dengeli görünebilir ancak dokunuşlar daha geç yanıt verir. Görüntü ayarlamaları geçerli değildir. CarPlay\'i yeniden bağlar.</string>
+    <string name="smooth_video_description">Ana ekran CarPlay karesini kodu çözülür çözülmez göstermek yerine, iPhone\'un damgaladığı zamanda artı kısa bir gecikmeyle gösterir. Gecikme, çoğu karenin zamanında çözülmesini sağlayacak şekilde kendini ayarlar; zamanına kadar henüz hazır olmayan kareler hemen gösterilir. Kaydırma daha dengeli görünebilir ancak dokunuşlar daha geç yanıt verir. Görüntü ayarlamaları geçerli değildir. Sonraki bağlantıda uygulanır.</string>
     <string name="settings_mtk_decoder_tuning">MTK kod çözücü düşük gecikme süresi (deneysel)</string>
     <string name="settings_mtk_decoder_tuning_description">Seçilen video biçimi için %1$s algılandı. Mevcut olduğunda özel bir MTK düşük gecikmeli kod çözücü kullanır. Eski OMX kod çözücüler ise yeniden sıralama yok artı düşük gecikmeyi, ardından tek başına düşük gecikmeyi dener. Kod çözücü reddederse veya başarısız olursa otomatik olarak geri döner. Video gecikmesini azaltabilir ancak bazı donanım yazılımları takılabilir veya başarısız olabilir. Sonraki CarPlay bağlantısında geçerli olur.</string>
     <string name="settings_direct_video_output">Doğrudan video çıkışı (deneysel)</string>
-    <string name="settings_direct_video_output_description">CarPlay resmini DiPlay penceresinin içine çizmek yerine doğrudan ana ünitenin kompozitörüne gönderir. Gecikmeyi yaklaşık bir ekran yenilemesi kadar azaltabilir. Görüntü ayarlamaları geçerli değildir. CarPlay\'i yeniden bağlar.</string>
+    <string name="settings_direct_video_output_description">CarPlay resmini DiPlay penceresinin içine çizmek yerine doğrudan ana ünitenin kompozitörüne gönderir. Gecikmeyi yaklaşık bir ekran yenilemesi kadar azaltabilir. Görüntü ayarlamaları geçerli değildir. Sonraki bağlantıda uygulanır.</string>
     <string name="settings_low_latency_decoder">Düşük gecikmeli kod çözme (deneysel)</string>
-    <string name="settings_low_latency_decoder_description">Qualcomm video kod çözücülerinden sonraki kareleri tutmak yerine her kareyi kodu çözülür çözülmez çıkarmasını ister ve kodu çözülen her kareyi bir sonrakinin gelmesini beklemeden özel bir iş parçacığından gösterir. Gecikmeyi onlarca milisaniye azaltabilir. Resimde bozulmalar varsa veya donuyorsa kapatın. Sonraki bağlantıda uygulanır.</string>
+    <string name="settings_low_latency_decoder_description">Video kod çözücülerinden sonraki kareleri tutmak yerine her kareyi kodu çözülür çözülmez çıkarmasını ister ve kodu çözülen her kareyi bir sonrakinin gelmesini beklemeden özel bir iş parçacığından gösterir. Düşük gecikme isteğinin kendisi yalnızca Qualcomm kod çözücüler için geçerlidir; Spreadtrum dahil diğer kod çözücülerde bu ayar yine de özel çıkış iş parçacığını etkinleştirir. Gecikmeyi onlarca milisaniye azaltabilir. Resimde bozulmalar varsa veya donuyorsa kapatın. Sonraki bağlantıda uygulanır.</string>
     <string name="settings_fps_counter">FPS sayacı</string>
     <string name="settings_fps_counter_description">CarPlay\'in sağ üst köşesinde bir sayaç gösterir: saniye başına gösterilen kareler (50\'den itibaren yeşil, 30\'dan itibaren sarı, altında kırmızı), iPhone\'dan saniyede alınan kareler ve kod çözme süresi. Hareketsiz bir ekran az sayıda kare gösterir çünkü iPhone hiç kare göndermez.</string>
     <string name="car_button_in_carplay">CarPlay\'de araç düğmesi</string>
@@ -913,8 +921,8 @@
     <string name="settings_gesture_disabled_action">Hızlı menü · kaydırma devre dışı (değiştirmek için dokunun)</string>
     <string name="bt_suspend_delay">Bluetooth duraklatma gecikmesi</string>
     <string name="bt_suspend_delay_option">Bağlandıktan sonra %1$d sn</string>
-    <string name="bt_suspend_during_carplay">CarPlay sırasında araç Bluetooth\'unu duraklat · ADB gerektirir</string>
-    <string name="bt_suspend_during_carplay_description">Telefon araçla olan eller serbest bağlantısını korur, bu nedenle bir arama hem araç Bluetooth telefonunda hem de CarPlay\'de çalar. CarPlay çalışırken, aramaların yalnızca CarPlay\'de çalması için ADB üzerinden araç Bluetooth\'unu duraklatın; Bluetooth kapalıyken CarPlay aramaları telefon SCO yerine kabin hoparlörü ve mikrofonunda çalar. Bluetooth, CarPlay bittiğinde ve bir sonraki kablosuz el sıkışmasından önce tekrar açılır. Eşleştirmeye asla dokunulmaz. Değişiklikler bir sonraki bağlantıda geçerli olur.</string>
+    <string name="bt_suspend_during_carplay">CarPlay sırasında araç Bluetooth\'unu duraklat</string>
+    <string name="bt_suspend_during_carplay_description">Telefon araçla olan eller serbest bağlantısını korur, bu nedenle bir arama hem araç Bluetooth telefonunda hem de CarPlay\'de çalar. CarPlay çalışırken, aramaların yalnızca CarPlay\'de çalması için araç Bluetooth\'unu duraklatın; Bluetooth kapalıyken CarPlay aramaları telefon SCO yerine kabin hoparlörü ve mikrofonunda çalar. Bluetooth, CarPlay bittiğinde ve bir sonraki kablosuz el sıkışmasından önce tekrar açılır. Eşleştirmeye asla dokunulmaz. Değişiklikler bir sonraki bağlantıda geçerli olur. Android 13 ve daha yenisinde ADB gerekir.</string>
     <string name="cluster_small_window_card_theme">Küçük pencere dönüş kartı teması</string>
     <string name="cluster_small_window_card_theme_follow">Dönüş kartı temasını takip et</string>
     <string name="cluster_small_window_card_size">Küçük pencere dönüş kartı · boyut</string>
@@ -937,7 +945,7 @@
     <string name="settings_harman_fullscreen_experimental_description">Desteklenen Harman ana ünitelerinde CarPlay\'in OEM yan panel alanını kaplamasına izin verin. CarPlay penceresi bir sonraki açılışında geçerli olur; diğer donanım yazılımları hatalı görüntülenebilir.</string>
     <string name="settings_hotspot_name_non_english">Çince veya diğer İngilizce olmayan karakterler içeren adlar CarPlay\'i “CarPlay hazırlanıyor…” ekranında bırakabilir: bazı ana üniteler bunları iPhone\'un bulamadığı bir biçimde yayınlar. Bu gerçekleşirse araç erişim noktasını İngilizce harf ve rakamlarla yeniden adlandırın.</string>
     <string name="settings_speech_without_low_rates">USB üzerinden daha net navigasyon sesi (deneysel)</string>
-    <string name="settings_speech_without_low_rates_description">USB üzerinden iPhone navigasyon istemlerini ve Siri\'nin sesli yanıtlarını 8 kHz telefon kalitesinde ses olarak gönderebilir. Bu ayar o ses için 8 ve 16 kHz sunmayı durdurur, böylece iPhone daha yüksek bir oran seçer. İstemler sessiz kalırsa kapatın. CarPlay\'i yeniden bağlar.</string>
+    <string name="settings_speech_without_low_rates_description">USB üzerinden iPhone navigasyon istemlerini ve Siri\'nin sesli yanıtlarını 8 kHz telefon kalitesinde ses olarak gönderebilir. Bu ayar o ses için 8 ve 16 kHz sunmayı durdurur, böylece iPhone daha yüksek bir oran seçer. İstemler sessiz kalırsa kapatın. Sonraki bağlantıda uygulanır.</string>
     <string name="bluetooth_connections_not_real">Bu ana ünitenin Android Bluetooth\'u bir bağlantı bildiriyor ancak iPhone\'a hiçbir şey ulaşmıyor: var olmayan bir hizmete bağlantı bile başarılı oluyor. Buradaki Bluetooth üreticinin kendi modülü tarafından yönetilir ve uygulamalar bunu kullanamaz; bu nedenle kablosuz CarPlay bu ana ünitede çalışamaz. USB bağlantısını deneyin.</string>
     <string name="bluetooth_cannot_open_connections">Bu ana ünitenin Android Bluetooth\'u uygulamalar için bağlantı açamıyor: donanım yazılımı uygulamaların bağlandığı kısmı dışarıda bırakıyor. Aracın kendi Bluetooth\'u üzerinden yapılan aramalar ve müzik etkilenmez ancak kablosuz CarPlay bu ana ünitede çalışamaz. USB bağlantısını deneyin.</string>
     <string name="bluetooth_will_not_stay_on_hint">Bluetooth orada açık kalmıyorsa, bu ana ünite Bluetooth\'u kendi aramaları ve müziği için saklıyordur ve uygulamalar bunu kullanamaz. Bu durumda kablosuz CarPlay çalışamaz: USB kablosu kullanın.</string>
@@ -967,6 +975,8 @@
     <string name="settings_mfi_target_description">Yalnızca ana üniteye bir CH341 kimlik doğrulama adaptörü bağlıyken USB/CH341\'i seçin. Adaptör yoksa Yerel çevrimdışı\'nı seçin. Sonraki bağlantıda geçerli olur.</string>
     <string name="settings_call_speakerphone">Hoparlörden aramalar</string>
     <string name="settings_call_speakerphone_description">Ana ünite olarak kullanılan bir Android telefon veya tablet içindir: CarPlay aramalarını ahize yerine hoparlörden oynatır ve eller serbest mikrofonunu kullanır. Araç ana ünitesinde kapalı bırakın. Sonraki aramadan itibaren geçerli olur.</string>
+    <string name="settings_call_media_output">Medya çıkışından aramalar (deneysel)</string>
+    <string name="settings_call_media_output_description">Müziğin çaldığı ama CarPlay aramalarının sessiz kaldığı ana üniteler içindir: aramaları müzik gibi, Android\'in arama modu olmadan oynatır ve normal mikrofonla kaydeder. Android\'in aramalar için yankı ve gürültü azaltması çalışmaz; karşı taraf yankı duyarsa arama yankı engellemeyi açın. Arama, medya ses düzeyini izler. CarPlay aramaları için araç telefon sesi açıkken etkisi yoktur. Aramalarda zaten ses varsa kapalı bırakın. Sonraki aramadan itibaren geçerli olur.</string>
     <string name="settings_navigation_attenuation">Navigasyon yönlendirme ses düzeyi</string>
     <string name="settings_navigation_attenuation_value">%1$d dB</string>
     <string name="settings_navigation_attenuation_description">Müzik veya arama sesini değiştirmeden CarPlay navigasyon yönlendirmesini azaltın. Hemen geçerli olur; ana ünitenizin navigasyon ses düzeyi çalışmaya devam eder.</string>
@@ -1016,7 +1026,7 @@
     <string name="settings_hotspot_interface_description">Yalnızca erişim noktasını Android\'in Wi-Fi erişim noktası olarak bildirmediği bir ağ arayüzünde (örneğin bazı Geely, Lynk &amp; Co ve diğer Qualcomm ünitelerinde eth0.3) çalıştıran ana üniteler içindir. Otomatik bulmak için boş bırakın.</string>
     <string name="wifi_direct_refused_beside_hotspot">Araç erişim noktası açık ve Wi-Fi Direct onun yanında başlatılamıyor</string>
     <string name="connection_help_wifi_direct_beside_hotspot">Araç erişim noktasını kapatıp tekrar deneyin veya Bağlantı kurulumunda Aracın dahili erişim noktası\'nı seçip adını ve parolasını kaydedin.</string>
-    <string name="adb_network_not_answering">USB hata ayıklama açık, ancak ağ üzerinden ADB yanıt vermiyor. Ana ünitenin geliştirici seçeneklerinden ağ üzerinden ADB\'yi açın. Zaten açıksa, kapatıp tekrar açın.</string>
+    <string name="adb_network_not_answering">USB hata ayıklama açık, ancak ağ üzerinden ADB yanıt vermiyor. Ana ünitenin geliştirici seçeneklerinden ağ üzerinden ADB\'yi açın. Zaten açıksa, kapatıp tekrar açın. Böyle bir seçenek yoksa USB ile bağlı bir bilgisayardan “adb tcpip 5555” komutunu çalıştırın; ana ünite her yeniden başlatıldığında tekrarlayın.</string>
     <string name="car_hotspot_details_differ">Araç erişim noktası ayarları DiPlay\'de kayıtlı olanlardan farklı</string>
     <string name="car_sees_no_usb_device">Araç henüz herhangi bir USB cihazı görmüyor</string>
     <string name="car_sees_usb_device_not_iphone">Araç bir USB cihazı görüyor, ancak bu bir iPhone değil</string>
@@ -1050,6 +1060,8 @@
     <string name="settings_call_at_call_rate_description">Orijinal CarPlay alıcısının yaptığı gibi, aramaları 48 kHz Opus yerine aramanın kendi hızında (8, 16, 24 veya 32 kHz) PCM olarak sunar. Yalnızca USB kablosu: Wi-Fi üzerinden iPhone bu durumda tüm CarPlay sesini kendinde tutuyordu, bu yüzden kablosuz bağlantı olağan biçimleri sunar. Bir sonraki bağlantıda geçerli olur. Bir aramada ses yoksa bunu kapatın.</string>
     <string name="settings_wheel_long_press_seek">Sonraki/önceki uzun basışla ileri-geri sar (deneysel)</string>
     <string name="settings_wheel_long_press_seek_description">Direksiyonu sonraki ve önceki için kendi uzun basış tuşlarını gönderen ana ünitelerde (BYD DiLink 3), uzun basış hiçbir şey yapmamak yerine yaklaşık 2,5 saniye ileri veya geri sarar. Henüz bir iPhone ile denenmedi. Bir sonraki bağlantıda geçerli olur.</string>
+    <string name="settings_declare_automatic_appearance">iPhone\'a CarPlay görünümünün otomatik olduğunu bildir (deneysel)</string>
+    <string name="settings_declare_automatic_appearance_description">iPhone bağlandığında ona CarPlay\'in ve haritasının açık veya koyu görünümü otomatik seçtiğini bildirir; DiPlay 0.2.16\'dan beri böyle yapıyor. CarPlay, CarPlay gündüz/gece modu ayarını takip etmiyorsa bu ayarı kapatın. Sonraki bağlantıda geçerli olur.</string>
     <string name="settings_carplay_same_task">CarPlay\'i başlatıcı kartında tut (deneysel)</string>
     <string name="settings_carplay_same_task_description">BYD\'nin DiYou masaüstü gibi DiPlay\'i bir kartta veya pencere içinde pencere görünümünde gösteren başlatıcılar içindir. CarPlay, ayrı bir tam ekran pencere yerine 0.2.11 ve önceki sürümlerdeki gibi DiPlay\'in kendi penceresinde açılır. Bağlantıyı kesmeden, CarPlay\'in bir sonraki açılışında geçerli olur.</string>
     <string name="settings_cluster_speedometer_album_color">Hız göstergesi arka planı için albüm rengini kullan</string>
@@ -1070,4 +1082,5 @@
     <string name="settings_safe_area_fitted_summary">Güvenli alan: çentiğe ve köşelere uyarlandı, %5$d x %6$d içinde (%3$d, %4$d) konumunda %1$d x %2$d</string>
     <string name="settings_wifi_direct_unavailable">Kullanılamıyor</string>
     <string name="settings_wifi_direct_unsupported_help">Bağlantı kurulumunda Aracın dahili erişim noktası veya Mevcut Wi-Fi / Aynı Yerel Ağ seçeneğini seçin, ardından tekrar deneyin.</string>
+    <string name="wired_teardown_pending">USB temizliği hâlâ sürüyor. iPhone bağlantısını kesin, bekleyin ve “%1$s” seçeneğine dokunun.</string>
 </resources>

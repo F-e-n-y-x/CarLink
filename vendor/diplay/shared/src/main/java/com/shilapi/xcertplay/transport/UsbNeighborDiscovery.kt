@@ -1,4 +1,3 @@
-// CarLink: ported from upstream DiPlay PR #1212 (head 4d8fe6a41)
 package com.shilapi.xcertplay.transport
 
 /** Neighbor discovery for the Ethernet side of the NCM/TUN adapter (RFC 4861 sections 7.1/7.2).

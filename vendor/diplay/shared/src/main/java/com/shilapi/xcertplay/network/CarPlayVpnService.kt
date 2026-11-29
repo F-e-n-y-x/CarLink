@@ -121,7 +121,7 @@ class CarPlayVpnService : VpnService() {
                 ?: throw IOException("VpnService.establish returned null")
             tun = tunFd
 
-            val ipv6Bridge = Ipv6NcmBridge(ncm, tunFd, hostMac, address.address) { error -> // CarLink: upstream PR #1212
+            val ipv6Bridge = Ipv6NcmBridge(ncm, tunFd, hostMac, address.address) { error ->
                 onTransportError(generation, listener, error)
             }
             ipv6Bridge.start()

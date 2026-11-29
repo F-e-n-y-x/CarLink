@@ -12,6 +12,7 @@ import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A blocking NCM data pipe that moves Ethernet frames as NTB16 blocks over bulk endpoints.
@@ -36,6 +37,7 @@ class NcmUsbBridge internal constructor(
     private val stateLock = Any()
     private val readLock = Any()
     private val writeLock = Any()
+    private val directAdvertisements = AtomicInteger() // CarLink: upstream #1212's counter
     private var closed = false
     private var failure: IphoneUsbException? = null
     private var sequence = 0
@@ -96,10 +98,31 @@ class NcmUsbBridge internal constructor(
      * within [timeoutMillis]. The block now waits in a bounded queue until the phone accepts it, so
      * the first replies after link-up are not lost. When the queue is full this waits up to
      * [timeoutMillis] for room (upstream's backpressure), then drops the oldest block.
-     * Returns true once queued (upstream PR #1212 returns whether the phone accepted the write;
-     * here the queue keeps a refused frame until it does).
+     * Returns true once queued (upstream returns whether the phone accepted the write; here the
+     * queue keeps a refused frame until it does).
      */
-    fun send(frame: ByteArray, timeoutMillis: Int): Boolean = synchronized(writeLock) { // CarLink: #1212's Boolean
+    fun send(frame: ByteArray, timeoutMillis: Int): Boolean = synchronized(writeLock) { // CarLink
+        queue(frame, timeoutMillis)
+    }
+
+    /**
+     * CarLink: upstream's `trySendAdvertisement` (#1212). A neighbor reply never waits behind the
+     * writer: false while earlier blocks are still queued or in flight, and the caller leaves the
+     * solicitation to the kernel; otherwise the reply is queued like any frame.
+     */
+    internal fun trySendAdvertisement(frame: ByteArray, timeoutMillis: Int): Boolean {
+        require(timeoutMillis > 0) { "timeoutMillis must be positive" }
+        if (!synchronized(outLock) { outbound.isEmpty() }) return false
+        val queued = synchronized(writeLock) {
+            if (!synchronized(outLock) { outbound.isEmpty() }) false else queue(frame, timeoutMillis)
+        }
+        if (queued && directAdvertisements.incrementAndGet() == 1) {
+            runCatching { onDiagnostic("NCM answered first USB neighbor solicitation directly") }
+        }
+        return queued
+    }
+
+    private fun queue(frame: ByteArray, timeoutMillis: Int): Boolean {
         checkOpen()
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         val sequence = synchronized(stateLock) {
@@ -129,7 +152,7 @@ class NcmUsbBridge internal constructor(
             }
             outLock.notifyAll()
         }
-        true
+        return true
     }
 
     // CarLink
@@ -279,7 +302,7 @@ class NcmUsbBridge internal constructor(
         runCatching { statusToClose?.cancel() } // CarLink
         if (Thread.currentThread() !== writerThread) {
             try {
-                // CarLink: upstream PR #1212. Wait out an in-flight bulkTransfer before closing the
+                // CarLink: wait out an in-flight bulkTransfer before closing the
                 // connection: unlinking that URB panics the MT6580 musb driver (musb_advance_schedule).
                 writerThread.join(writeTimeoutMillis + WRITER_JOIN_MILLIS)
             } catch (_: InterruptedException) {
@@ -297,6 +320,8 @@ class NcmUsbBridge internal constructor(
         connection.close()
         runCatching { requestToClose?.close() }
         runCatching { statusToClose?.close() } // CarLink
+        val answered = directAdvertisements.get()
+        if (answered > 0) runCatching { onDiagnostic("NCM directly answered USB neighbor solicitations=$answered") }
     }
 
     /**

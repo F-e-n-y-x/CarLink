@@ -43,6 +43,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.PixelCopy
@@ -1275,6 +1276,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        WheelKeyServiceReset.cancelPendingRestart()
         WheelKeyService.restoreIfNeeded(this)
         hostAppearanceResumed = true
         updateCallPopupGuard()
@@ -1474,7 +1476,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         presentation.setOnDismissListener {
             if (clusterPresentation === presentation) {
                 clusterPresentation = null
-                com.shilapi.xcertplay.hud.BydNavigationOutputs.setClusterMapShown(false)
+                com.shilapi.xcertplay.hud.BydNavigationOutputs.setClusterMapShown(false, mirrored = false)
                 updateClusterMapShown()
             }
         }
@@ -1605,7 +1607,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         clusterSurface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
         clusterSurface = null
         presentations.forEach { runCatching { it.dismiss() } }
-        com.shilapi.xcertplay.hud.BydNavigationOutputs.setClusterMapShown(false)
+        com.shilapi.xcertplay.hud.BydNavigationOutputs.setClusterMapShown(false, mirrored = false)
         controller?.setDashboardMapOutputVisible(false)
     }
 
@@ -2010,8 +2012,15 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     // The dashboard map pause must not stop the stream while a copy of the map is on screen.
     private fun updateClusterMapShown() {
-        com.shilapi.xcertplay.hud.BydNavigationOutputs.setClusterMapShown((clusterPresentation != null ||
-            (ClusterActivityOutput.hasConfirmedRoute() && clusterSurface != null)) && (!MapMirrors.any || playerMode()))
+        val outputs = com.shilapi.xcertplay.hud.BydNavigationOutputs
+        val signal = outputs.clusterMapSignal(
+            presentation = clusterPresentation != null,
+            confirmedRoute = ClusterActivityOutput.hasConfirmedRoute(),
+            clusterSurface = clusterSurface != null,
+            mirrors = MapMirrors.any,
+            player = playerMode(),
+        )
+        outputs.setClusterMapShown(signal.shown, signal.mirrored)
         // Wheel zoom needs a physical map; centre-screen copies must not suppress that eligibility.
         val surface = clusterSurface?.takeIf { it.isValid }
         val presentation = clusterPresentation
@@ -2091,6 +2100,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         stopPlayerSettings?.invoke(); stopPlayerSettings = null
         dismissClusterPresentation()
         mainHandler.removeCallbacks(applyDisplaySize)
+        mainHandler.removeCallbacks(recheckSizeAfterVideoPlayer)
+        videoPlayerSettling = false
+        videoPlayerHeldSize = false
         mainHandler.removeCallbacks(expireOldLogLines)
         mainHandler.removeCallbacks(pollConfiguration)
         videoSurfaceOwner.clear()
@@ -5262,6 +5274,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             entertainmentSampleRates = musicOutput.offeredSampleRates,
             speechWithout8And16Khz = AirPlayPersistence.loadSpeechWithout8And16Khz(this),
             callAtCallRate = AirPlayPersistence.loadCallAtCallRate(this),
+            declareAutomaticAppearance = AirPlayPersistence.loadDeclareAutomaticAppearance(this),
             disableAudioOutput = carBluetoothAudio,
             mediaSeekKeys = AirPlayPersistence.loadWheelLongPressSeek(this),
         )
@@ -5504,6 +5517,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             callEchoCancellation = AirPlayPersistence.loadCallEchoCancellation(this),
             callVoiceFilter = AirPlayPersistence.loadCallVoiceFilter(this),
             callSpeakerphone = { AirPlayPersistence.loadCallSpeakerphone(this) },
+            callMediaOutput = { AirPlayPersistence.loadCallMediaOutput(this) },
             // Only a SurfaceView honours release timestamps; smooth video always selects one.
             videoPacingDelayMillis = if (smoothVideo) smoothVideoDelayMillis(fps) else 0,
             mainVideoFrameRate = fps,
@@ -5635,8 +5649,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             override fun onDebugLog(message: String) {
                 if (DiagnosticRedactor.redact(message) == null) return
                 if (message.startsWith(CarPlayController.CONNECTION_DIAGNOSTIC_PREFIX + " ")) {
-                    // Retain old-controller teardown evidence without accepting its UI/session state.
-                    AsyncDiagnosticLog.append(diagnosticLog, message)
+                    // Retain old-controller teardown evidence without accepting its UI/session state, also once
+                    // this screen has closed its log.
+                    AsyncDiagnosticLog.append(diagnosticLog, message, afterClose = true)
                     return
                 }
                 runOnUiThread {
@@ -5803,6 +5818,10 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun startCarPlay(size: DisplaySize) {
         if (CarPlayBackgroundSession.hasSession() && !CarPlayBackgroundSession.isOwner(this)) return
         if (shuttingDown.get() || menuOpen || handshakeResetInProgress || controller != null) return
+        if (!wirelessEnabled && showPendingWiredTeardown("start")) return
+        // This is a new attempt: a stop left by a blocked start must not hide its failure or its end.
+        startupRetryStopped = false
+        startupRetryButton?.visibility = View.GONE
         val controllerGeneration = restartGeneration
         // Settings → Connection can change the target while this screen stays open (#696).
         mfiTarget = AirPlayPersistence.loadMfiTarget(this)
@@ -5999,6 +6018,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             maybeStartCarPlay()
             return
         }
+        // The player covering the host now may close before the debounced apply runs; still check the window
+        // again once the bars it hid are back, or that apply reconnects at the player's size (#1180).
+        if (sessionDisplay != null && videoPlayerCoversHost()) videoPlayerHeldSize = true
         pendingDisplaySize = size
         // With a turning screen's square canvas nothing reconnects, so the turn need not wait for the size to settle.
         // CarLink: the first size has nothing to settle; only later changes are debounced (0.5 s per start).
@@ -6085,8 +6107,10 @@ open class CarPlayHostActivity : ComponentActivity() {
      * DiPlay's video player is open or opening over this screen, or DiPlay has just come back from it and the
      * system bars the player hid have not returned yet. Size changes then wait instead of reconnecting (#1180).
      */
-    private fun videoPlayerOverHost(): Boolean =
-        videoPlayerSettling || (CarPlayVideo.playerOnScreen && !hostAppearanceResumed)
+    private fun videoPlayerOverHost(): Boolean = videoPlayerSettling || videoPlayerCoversHost()
+
+    /** DiPlay's video player is open or opening, and this screen is not in front of it. */
+    private fun videoPlayerCoversHost(): Boolean = CarPlayVideo.playerOnScreen && !hostAppearanceResumed
 
     /**
      * Entering or leaving the head unit's split screen, or turning the screen with a square canvas, moves
@@ -6207,8 +6231,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     /**
      * Why the window no longer matches the session's layout, or null: the screen turned, the saved system
      * bars changed, or (with "Adapt multi-window resolution") the window took another shape in multi-window
-     * or picture-in-picture. Outside those, a new shape is the system bars coming and going, for example as
-     * another app opens on DiLink 2.0, and must not reconnect (#1219).
+     * or in a launcher card or launcher PiP on another display. A full-screen window on the main display
+     * changes shape only as the system bars come and go, for example as another app opens on DiLink 2.0,
+     * and must not reconnect (#1219).
      */
     private fun layoutChange(newSize: DisplaySize? = activeDisplaySize): String? {
         val display = sessionDisplay ?: return null
@@ -6218,21 +6243,32 @@ open class CarPlayHostActivity : ComponentActivity() {
             return "saved bars hideTop=${display.hideTopBar} -> $hideTopBar hideBottom=${display.hideBottomBar} -> $hideBottomBar"
         }
         if (newSize != null && newSize.width > 0 && newSize.height > 0 &&
-            display.windowWidth > 0 && display.windowHeight > 0 && multiWindowOrPip()) {
+            display.windowWidth > 0 && display.windowHeight > 0) {
+            val where = sharedWindowPlace() ?: return null
             // The negotiated canvas may be square to support screen rotation; compare the
             // actual startup window instead, or every return to a landscape window looks like PiP.
             val baseAspect = display.windowWidth.toDouble() / display.windowHeight
             val currentAspect = newSize.width.toDouble() / newSize.height
             val aspectDiff = kotlin.math.abs(currentAspect / baseAspect - 1.0)
             if (aspectDiff > 0.08 && AirPlayPersistence.loadAdaptPipResolution(this)) {
-                return String.format(Locale.ROOT, "multi-window aspect %.2f -> %.2f, adapt multi-window resolution on",
-                    baseAspect, currentAspect)
+                return String.format(Locale.ROOT, "%s aspect %.2f -> %.2f, adapt multi-window resolution on",
+                    where, baseAspect, currentAspect)
             }
         }
         return null
     }
 
-    private fun multiWindowOrPip(): Boolean = isMultiWindowActive() || isInPictureInPictureMode
+    /**
+     * Where DiPlay's window shares the screen, so "Adapt multi-window resolution" may refit the canvas to its
+     * shape: "multi-window" (split screen, freeform), "display N" when a launcher shows DiPlay on another
+     * display (a launcher card or launcher PiP, which is not Android picture-in-picture and does not report
+     * multi-window), or null for a window on the main display outside multi-window.
+     */
+    private fun sharedWindowPlace(): String? {
+        if (isMultiWindowActive()) return "multi-window"
+        val displayId = (videoView?.display ?: window?.peekDecorView()?.display)?.displayId ?: return null
+        return if (displayId != Display.DEFAULT_DISPLAY) "display $displayId" else null
+    }
 
 
 
@@ -6447,8 +6483,18 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     /** The waiting screen's Retry after startup recovery stopped. CarLink: a function for retryNow. */
     private fun manualRetry(): Boolean {
-        if (!CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity) ||
-            shuttingDown.get() || menuOpen || handshakeResetInProgress) return false
+        if (shuttingDown.get() || menuOpen || handshakeResetInProgress) return false
+        // A wired start blocked after a disconnect has no session and no owner yet.
+        if (controller == null && !CarPlayBackgroundSession.hasSession()) {
+            startupRetryBudget.manualRetry()
+            startupRetryStopped = false
+            reconnectAttempts = 0
+            startupRetryButton?.visibility = View.GONE
+            setConnectionStage(R.string.connecting_to_your_iphone)
+            maybeStartCarPlay()
+            return true
+        }
+        if (!CarPlayBackgroundSession.isOwner(this@CarPlayHostActivity)) return false
         startupRetryBudget.manualRetry()
         startupRetryStopped = false
         reconnectAttempts = 0
@@ -6484,6 +6530,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         updateCallPopupGuard()
         val oldController = controller
         val oldSink = sink
+        if (oldController?.isWiredTransport == true) WiredTeardownGuard.hold(oldController)
         CarPlayMediaKeys.detach(oldController)
         CarPlayBackgroundSession.clear(oldController, keepOwner = true)
         controller = null
@@ -6496,32 +6543,55 @@ open class CarPlayHostActivity : ComponentActivity() {
         val diagnosticLog = sessionLog
         teardownExecutor.execute {
             val started = System.nanoTime()
-            oldController?.close()
-            var completed = oldController?.awaitClosed(CONTROLLER_CLOSE_TIMEOUT_MILLIS) ?: true // CarLink: upstream PR #1212
+            closeRetiringController(oldController)
+            val completed = oldController?.awaitClosed(
+                if (oldController.isWiredTransport) WIRED_RESTART_CLOSE_TIMEOUT_MILLIS else CONTROLLER_CLOSE_TIMEOUT_MILLIS,
+            ) ?: true
             AsyncDiagnosticLog.append(
                 diagnosticLog,
                 "${CarPlayController.CONNECTION_DIAGNOSTIC_PREFIX} generation=$generation " +
                     "restart teardownWaitCompleted=$completed " +
                     "elapsedMs=${((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0)}",
             )
-            // CarLink: upstream PR #1212
-            // A new wired controller can force-claim the iPhone's NCM interface. Do not start it
-            // while an older controller may still own a USB transfer on that interface.
-            while (!completed && oldController?.isWiredTransport == true &&
-                !shuttingDown.get() && !Thread.currentThread().isInterrupted
-            ) {
-                completed = oldController.awaitClosed(CONTROLLER_CLOSE_TIMEOUT_MILLIS)
-            }
             oldSink?.let(::closeRetiringSink)
-            if (!completed && oldController?.isWiredTransport == true) return@execute // CarLink: upstream PR #1212
             runOnUiThread {
                 if (!shuttingDown.get() && generation == restartGeneration) {
                     handshakeResetInProgress = false
                     // The display can rotate again while the old stack is closing. Use the
                     // latest accepted size, and wait for any pending resize to settle first.
-                    maybeStartCarPlay()
+                    if (wirelessEnabled || !showPendingWiredTeardown("restart")) maybeStartCarPlay()
                 }
             }
+        }
+    }
+
+    private fun showPendingWiredTeardown(operation: String): Boolean {
+        val attempts = WiredTeardownGuard.pendingControllerAttempts()
+        if (attempts.isEmpty()) return false
+        AsyncDiagnosticLog.append(
+            sessionLog,
+            "${CarPlayController.CONNECTION_DIAGNOSTIC_PREFIX} generation=$restartGeneration " +
+                "$operation blocked wiredTeardown=PENDING controllerAttempts=${attempts.joinToString(",")}",
+        )
+        startupRetryStopped = true
+        startupRetryButton?.visibility = View.VISIBLE
+        setConnectionStage(wiredTeardownPendingMessage())
+        return true
+    }
+
+    private fun wiredTeardownPendingMessage() =
+        getString(R.string.wired_teardown_pending, getString(R.string.retry_carplay_connection))
+
+    /** A wired close can block before its teardown thread starts. Keep that work inside the wait bound. */
+    private fun closeRetiringController(owner: CarPlayController?) {
+        if (owner == null) return
+        if (owner.isWiredTransport) {
+            Thread(owner::close, "diplay-retiring-controller").apply {
+                isDaemon = true
+                start()
+            }
+        } else {
+            owner.close()
         }
     }
 
@@ -6705,6 +6775,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         mainHandler.removeCallbacks(applyDisplaySize)
         val oldController = controller
         val oldSink = sink
+        if (oldController?.isWiredTransport == true) WiredTeardownGuard.hold(oldController)
         CarPlayMediaKeys.detach(oldController)
         CarPlayBackgroundSession.clear(oldController)
         controller = null
@@ -6716,7 +6787,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         Log.i(TAG, "shutdown reason=$reason terminateProcess=$terminateProcess")
         teardownExecutor.execute {
             val teardownStarted = System.nanoTime() // CarLink: teardown duration
-            oldController?.close()
+            closeRetiringController(oldController)
             val clean = oldController?.awaitClosed(CONTROLLER_CLOSE_TIMEOUT_MILLIS) ?: true
             Log.i(TAG, "shutdown controller closed clean=$clean elapsedMs=${(System.nanoTime() - teardownStarted) / 1_000_000L}") // CarLink
             oldSink?.let(::closeRetiringSink)
@@ -7154,6 +7225,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         message == getString(R.string.could_not_start_carplay_return_to_diplay_and_check_app_per) -> message
         message == getString(R.string.waiting_for_mfi_coprocessor) ||
             message == getString(R.string.requesting_mfi_usb_permission) -> message
+        message == wiredTeardownPendingMessage() -> message
         // A startup failure that names its cause, and a line saying the retries stopped, are shown as they are.
         // "Getting CarPlay ready…" or "Retrying…" in their place said DiPlay was still connecting (#809).
         message == getString(R.string.hotspot_network_not_ready) || message == getString(R.string.first_tcp_timeout) ||
@@ -7358,6 +7430,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         const val BLUETOOTH_QUICK_RETRIES = 8
         const val IAP_TUNNEL_RECONNECT_DELAY_MILLIS = 15_000L
         const val CONTROLLER_CLOSE_TIMEOUT_MILLIS = 4_000L
+        const val WIRED_RESTART_CLOSE_TIMEOUT_MILLIS = 20_000L
         const val AUDIO_CAPTURE_MARKER = "audio-capture.enabled"
         const val AUDIO_CAPTURE_DIRECTORY = "audio-captures"
         const val PROTOCOL_TRACE_PREFIX = "TRACE "
