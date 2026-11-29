@@ -6,6 +6,13 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+- Updated the CarPlay engine (DiPlay, 2026-11-29): wireless CarPlay no longer drops after about 50 seconds
+  while its screen is hidden, as long as the iPhone is still sending sound or picture; music that goes
+  silent while the stream is still running is rebuilt on its own; "Call audio plays as: Media" now uses
+  DiPlay's own call media output; a wired start that was blocked after an unplug can be retried; the
+  CarPlay picture keeps its size across split screen and the video player; and the stereo's own
+  Bluetooth is paused without adb on more head units.
+
 ## [1.0.18] - 2026-11-23
 
 - UI polish from a full-app check: the floating ball's "Wireless · Wi-Fi Direct" badge has its own row

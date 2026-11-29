@@ -66,7 +66,7 @@ data class CarPlayEngineSettings(
     val navigationLevelDb: Int = 0,
     val callLevelDb: Int = 0,
     val micGainDb: Int = 0,
-    /** Calls play as media (`HostAudio.callsAsMedia`, GitHub #32). */
+    /** Calls play as media (DiPlay's "Calls through the media output", `AirPlayPersistence.saveCallMediaOutput`, GitHub #32). */
     val callAudioAsMedia: Boolean = false,
     val resumeMusic: Boolean = false,
     /** Music lowered during navigation prompts (`HostAudio.duckMediaForPrompts`, GitHub #83). */
@@ -270,6 +270,7 @@ object CarPlaySettingsPolicy {
         }
         AirPlayPersistence.saveRightHandDrive(context, values.rightHandDrive)
         AirPlayPersistence.saveCarBluetoothAudio(context, values.carBluetoothAudio)
+        AirPlayPersistence.saveCallMediaOutput(context, values.callAudioAsMedia)
         AirPlayPersistence.saveMediaBufferMillis(context, wireless = true, millis = values.wirelessMediaBufferMillis)
         AirPlayPersistence.saveMediaBufferMillis(context, wireless = false, millis = values.wiredMediaBufferMillis)
         AirPlayPersistence.saveLocationReportingEnabled(context, values.locationReporting)
@@ -299,7 +300,6 @@ object CarPlaySettingsPolicy {
         // Read by each new audio stream and microphone; null hooks leave DiPlay's audio untouched.
         HostAudio.playbackPcm = AudioLevels.carPlayPlayback(values.mediaLevelDb, values.navigationLevelDb, values.callLevelDb)
         HostAudio.microphonePcm = AudioLevels.pcmGain(values.micGainDb)
-        HostAudio.callsAsMedia = values.callAudioAsMedia
         HostAudio.duckMediaForPrompts = values.duckMusicForDirections
         HostAudio.legacyStreamTypes = values.legacyStreamTypes
         resumeMusic = values.resumeMusic
