@@ -5,7 +5,6 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
-
 - Steering-wheel buttons (Settings › Car) can now be learned for Left and Right (a navigation knob's turns), Up, Down, Select, Back and Home, for CarPlay and Android Auto (#106). Learn Back by pressing the car's Back button on the Back row: it no longer cancels there.
 - Updated the CarPlay engine (DiPlay, 2026-11-29): wireless CarPlay no longer drops after about 50 seconds
   while its screen is hidden, as long as the iPhone is still sending sound or picture; music that goes
@@ -23,11 +22,8 @@ is what the in-app update popup shows.
   diagnostic report also keeps the connection's own evidence now, which helps when sending a report.
 - Wireless Android Auto now recovers by itself after a drop. Once a wireless link has shown a picture, a failure is retried on the same path after a 10 s pause, up to four times, before Try again is offered; a minute of stable picture starts the count again, and so does the earlier "three drops and out" rule. The pause re-checks Wi-Fi and permissions first, and Disconnect cancels it.
 - A drop now says what happened ("the Android Auto stream timed out", "stopped before the first picture") instead of "the wireless link was too weak", which was a guess; the failure screen reads "Wireless projection was interrupted". Old start-up problems no longer count against the next reconnect once a picture has come.
-
 - New setting, Settings › Connection › "Always use the stereo's Bluetooth", shown on stereos with their own Bluetooth module. On a stereo where the iPhone is also paired with this screen's Bluetooth, CarLink could judge the module a likely false positive and dial the iPhone over Android's radio, which cannot carry CarPlay. With the setting on (or after picking the stereo's Bluetooth on Home) CarLink keeps using the module, also after a restart. Off leaves the decision to CarLink.
-
 - Fixed: on a stereo with its own Bluetooth module, Home could stay on "Plug in your phone" after the first Bluetooth check ran before the module was up; Home now follows the re-taken check. (A wireless start blocked in that window already starts again by itself once the check changes.)
-
 - Home now says "Turning on the car hotspot…" while CarLink switches the car hotspot on for a start, instead of showing the "car hotspot is off" error with a settings button; the error only appears if switching it on fails.
 
 ## [1.0.18] - 2026-11-23
