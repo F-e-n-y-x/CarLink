@@ -221,6 +221,10 @@ with their full history:
 Thank you to the authors of both engines and of the projects they build on. CarLink's About
 screen lists the other components and shows the full license texts.
 
+### Sponsors
+
+Thank you to [@thehijacker](https://github.com/thehijacker) for sponsoring CarLink.
+
 ## License
 
 CarLink as a whole is distributed under the **GNU Affero General Public License v3.0**
