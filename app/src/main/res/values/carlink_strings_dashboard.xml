@@ -159,8 +159,8 @@
     <string name="carlink_home_error_unreached_body">It got the Wi-Fi details but never connected to this screen. Try again. On your own Wi-Fi the router may block CarPlay: choose Wi-Fi Direct, or plug in with a cable.</string>
     <string name="carlink_home_error_wifi_phone_off_title">Turn on your iPhone’s Wi-Fi</string>
     <string name="carlink_home_error_wifi_phone_off_body">Wireless CarPlay needs it. Open Settings › Wi-Fi on the iPhone and switch it on, then try again. Or plug in with a cable.</string>
-    <string name="carlink_home_error_weak_title">The wireless link was too weak</string>
-    <string name="carlink_home_error_weak_body">Keep your phone close to the screen and try again, or plug in with a cable.</string>
+    <string name="carlink_home_error_weak_title">Wireless projection was interrupted</string>
+    <string name="carlink_home_error_weak_body">Try connecting again. If it keeps happening, keep your phone close to the screen, check the connection log in Diagnostics, or plug in with a cable.</string>
     <string name="carlink_home_error_no_answer_title">Your phone didn’t answer</string>
     <string name="carlink_home_error_no_answer_body">Unlock your phone, make sure its Bluetooth is on and connected to this screen, then try again.</string>
     <string name="carlink_home_error_bluetooth_title">Bluetooth connection failed</string>
