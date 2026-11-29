@@ -277,6 +277,17 @@
     <string name="carlink_wheel_action_play_pause">Play / Pause</string>
     <string name="carlink_wheel_action_next">Next</string>
     <string name="carlink_wheel_action_previous">Previous</string>
+    <string name="carlink_wheel_action_left">Left (knob turns left)</string>
+    <string name="carlink_wheel_action_left_detail">Moves the focus on the CarPlay or Android Auto screen</string>
+    <string name="carlink_wheel_action_right">Right (knob turns right)</string>
+    <string name="carlink_wheel_action_right_detail">Moves the focus on the CarPlay or Android Auto screen</string>
+    <string name="carlink_wheel_action_up">Up</string>
+    <string name="carlink_wheel_action_down">Down</string>
+    <string name="carlink_wheel_action_select">Select / OK</string>
+    <string name="carlink_wheel_action_back">Back</string>
+    <string name="carlink_wheel_action_back_detail">Press the car\'s Back button to learn it; it then goes to the phone, not to CarLink</string>
+    <string name="carlink_wheel_action_home">Home</string>
+    <string name="carlink_wheel_action_home_detail">CarPlay\'s Home button; Android Auto\'s home screen</string>
     <!-- The learned key: its Android name and code, e.g. "MEDIA_NEXT · 87". -->
     <string name="carlink_wheel_key_value">%1$s · %2$d</string>
     <string name="carlink_wheel_key_unnamed">Key %1$d</string>
@@ -288,7 +299,7 @@
         <item quantity="one">Waiting %d second</item>
         <item quantity="other">Waiting %d seconds</item>
     </plurals>
-    <string name="carlink_wheel_key_waiting_note">Volume, Back and Home buttons cannot be used.</string>
+    <string name="carlink_wheel_key_waiting_note">Volume and Home buttons cannot be used. Back cancels, except when learning Back.</string>
     <string name="carlink_wheel_key_timed_out">No button arrived. The stereo may keep that one for itself.</string>
     <string name="carlink_wheel_key_cancel">Cancel</string>
     <string name="carlink_settings_setup_again">Set up again</string>

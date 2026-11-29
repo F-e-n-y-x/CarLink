@@ -6,15 +6,30 @@ import android.view.KeyEvent
  * What a learned steering-wheel button does (Settings › Car › Steering-wheel buttons). Each action
  * is the standard Android key both engines already handle: DiPlay's CarPlay screen opens Siri on
  * VOICE_ASSIST, answers or ends a CarPlay call on CALL/ENDCALL and sends the media keys to CarPlay;
- * DiAuto sends all six to the phone (VOICE_ASSIST as Android Auto's SEARCH).
+ * DiAuto sends them to the phone (VOICE_ASSIST as Android Auto's SEARCH).
+ *
+ * The navigation actions (LEFT to HOME) move CarPlay's focus through its knob HID (a turn per press,
+ * select, back, home) and go to Android Auto as keys; [autoKeyCode] differs where Android Auto has a
+ * better key: its rotary turn (SOFT_LEFT/RIGHT, a scroll step) for a knob's left and right.
  */
-enum class WheelAction(val standardKeyCode: Int) {
+enum class WheelAction(val standardKeyCode: Int, val autoKeyCode: Int = standardKeyCode) {
     VOICE(KeyEvent.KEYCODE_VOICE_ASSIST),
     ANSWER(KeyEvent.KEYCODE_CALL),
     HANG_UP(KeyEvent.KEYCODE_ENDCALL),
     PLAY_PAUSE(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
     NEXT(KeyEvent.KEYCODE_MEDIA_NEXT),
     PREVIOUS(KeyEvent.KEYCODE_MEDIA_PREVIOUS),
+    LEFT(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_SOFT_LEFT),
+    RIGHT(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_SOFT_RIGHT),
+    UP(KeyEvent.KEYCODE_DPAD_UP),
+    DOWN(KeyEvent.KEYCODE_DPAD_DOWN),
+    SELECT(KeyEvent.KEYCODE_DPAD_CENTER),
+    BACK(KeyEvent.KEYCODE_BACK),
+    HOME(KeyEvent.KEYCODE_HOME),
+    ;
+
+    /** Moves focus, selects, goes back or home, rather than a media, call or voice key. */
+    val isNavigation: Boolean get() = ordinal >= LEFT.ordinal
 }
 
 /**
@@ -23,10 +38,14 @@ enum class WheelAction(val standardKeyCode: Int) {
  */
 object WheelKeys {
     /**
-     * Keys a button cannot be learned as: Back cancels learning, volume must keep working (Android
-     * Auto never sees it anyway), and Home and Power belong to the system.
+     * Keys a button cannot be learned as: volume must keep working (Android Auto never sees it
+     * anyway), and Home and Power belong to the system. Back is the Back action's alone ([canLearn] with the action).
      */
     fun canLearn(keyCode: Int): Boolean = keyCode > KeyEvent.KEYCODE_UNKNOWN && keyCode !in reserved
+
+    /** [canLearn], and the car's Back button (it acts as Android's Back key) for the Back action. */
+    fun canLearn(action: WheelAction, keyCode: Int): Boolean =
+        canLearn(keyCode) || (action == WheelAction.BACK && keyCode == KeyEvent.KEYCODE_BACK)
 
     private val reserved = setOf(
         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER,
@@ -41,9 +60,17 @@ object WheelKeys {
     fun remap(keys: Map<WheelAction, Int>): Map<Int, Int> =
         keys.entries.filter { it.value != it.key.standardKeyCode }.associate { it.value to it.key.standardKeyCode }
 
-    /** DiAuto's `key-codes` set (Settings.keyCodes): "logical-physical", applied by CommManager.sendKey to every route. */
+    /**
+     * DiAuto's `key-codes` set (Settings.keyCodes): "logical-physical", applied by CommManager.sendKey to every route.
+     * Back is always listed, even as "4-4": that is what makes the projection send Back to the phone (ProjectionKeyPolicy).
+     */
     fun diAutoKeyCodes(keys: Map<WheelAction, Int>): Set<String> =
-        remap(keys).entries.map { (physical, standard) -> "$standard-$physical" }.toSet()
+        keys.filter { (action, physical) -> physical != action.autoKeyCode || action == WheelAction.BACK }
+            .map { (action, physical) -> "${action.autoKeyCode}-$physical" }.toSet()
+
+    /** The learned keys CarPlay's knob handles (DiPlay's `CarPlayHostIntegration.knobKeys`), also on a touchscreen. */
+    fun carPlayKnobKeys(keys: Map<WheelAction, Int>): Set<Int> =
+        keys.filterKeys { it.isNavigation }.values.toSet()
 
     /** A learned answer or hang-up key needs DiPlay's call-key handling on (`BydOutputSettings.carPlayCallControls`). */
     fun needsCarPlayCallKeys(keys: Map<WheelAction, Int>): Boolean =
@@ -55,6 +82,6 @@ object WheelKeys {
     fun decode(text: String?): Map<WheelAction, Int> = text.orEmpty().split(',').mapNotNull { entry ->
         val (name, code) = entry.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
         val action = WheelAction.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
-        code.toIntOrNull()?.takeIf(::canLearn)?.let { action to it }
+        code.toIntOrNull()?.takeIf { canLearn(action, it) }?.let { action to it }
     }.toMap()
 }

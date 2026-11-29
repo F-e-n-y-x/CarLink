@@ -29,6 +29,29 @@ class WheelKeysTest {
         }
     }
 
+    @Test fun navigationActionsReachBothEngines() {
+        val keys = mapOf(WheelAction.LEFT to 700, WheelAction.RIGHT to KeyEvent.KEYCODE_DPAD_RIGHT, WheelAction.SELECT to 701,
+            WheelAction.HOME to 702, WheelAction.BACK to KeyEvent.KEYCODE_BACK, WheelAction.NEXT to 88)
+        // Android Auto: a knob turn is its rotary step (SOFT_LEFT/RIGHT, also from a D-pad key); Back is listed even as "4-4".
+        assertEquals(setOf("1-700", "2-22", "23-701", "3-702", "4-4", "87-88"), WheelKeys.diAutoKeyCodes(keys))
+        // CarPlay: D-pad keys turn the knob wheel; the physical codes of the navigation actions reach the knob on a touchscreen.
+        assertEquals(mapOf(700 to KeyEvent.KEYCODE_DPAD_LEFT, 701 to KeyEvent.KEYCODE_DPAD_CENTER, 702 to KeyEvent.KEYCODE_HOME,
+            88 to KeyEvent.KEYCODE_MEDIA_NEXT), WheelKeys.remap(keys))
+        assertEquals(setOf(700, KeyEvent.KEYCODE_DPAD_RIGHT, 701, 702, KeyEvent.KEYCODE_BACK), WheelKeys.carPlayKnobKeys(keys))
+        assertFalse(WheelKeys.needsCarPlayCallKeys(keys))
+    }
+
+    @Test fun backIsLearnableForTheBackActionOnly() {
+        assertTrue(WheelKeys.canLearn(WheelAction.BACK, KeyEvent.KEYCODE_BACK))
+        assertFalse(WheelKeys.canLearn(WheelAction.VOICE, KeyEvent.KEYCODE_BACK))
+        assertFalse(WheelKeys.canLearn(WheelAction.BACK, KeyEvent.KEYCODE_HOME))
+        assertEquals(mapOf(WheelAction.BACK to KeyEvent.KEYCODE_BACK), WheelKeys.decode("BACK=4,VOICE=4"))
+        // A learned Back button owns DiAuto's Back entry: "Back to the phone" adds no second one.
+        val aa = AaSessionSettings.values(UnifiedSettings(wheelKeys = mapOf(WheelAction.BACK to 312)), Transport.USB, null,
+            VehicleProfile.GENERIC, "Car", 160).values
+        assertEquals(setOf("4-312"), aa["key-codes"])
+    }
+
     @Test fun translatesToTheStandardKeysBothEnginesHandle() {
         val keys = mapOf(WheelAction.VOICE to 84, WheelAction.ANSWER to 600, WheelAction.HANG_UP to 601,
             WheelAction.PLAY_PAUSE to KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, WheelAction.NEXT to 88, WheelAction.PREVIOUS to 87)

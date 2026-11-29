@@ -959,6 +959,10 @@ open class CarPlayHostActivity : ComponentActivity() {
                         closePicturePanel()
                     } else if (menuOpen) {
                         if (safeAreaEditorActive) closeSafeAreaEditor() else leaveSettingsMenu()
+                    } else if (CarPlayHostIntegration.knobKeys.contains(KeyEvent.KEYCODE_BACK) && // CarLink: a learned Back button is CarPlay's Back (predictive back never delivers the key)
+                        activeAirPlaySession != null) { // CarLink
+                        controller?.sendKnob(com.shilapi.xcertplay.airplay.AirPlayKnobState(back = true), false) // CarLink
+                        controller?.sendKnob(com.shilapi.xcertplay.airplay.AirPlayKnobState(), false) // CarLink
                     } else {
                         showDiPlayHome()
                     }
@@ -1790,6 +1794,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (remappedMedia != WheelZoomKeys.Action.PASS) return true
         if (!menuOpen &&
             (AndroidTvInputMode.shouldUseKnobAsPrimaryInput(this) ||
+                original.keyCode in CarPlayHostIntegration.knobKeys || // CarLink: learned navigation buttons
                 CarPlayRemoteKeys.fromExternalController(event, AirPlayPersistence.loadExternalController(this))) &&
             CarPlayRemoteKeys.dispatch(event, controller)) {
             if (event.repeatCount == 0) {
