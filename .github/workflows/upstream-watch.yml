@@ -1,0 +1,76 @@
+# Weekly report of new upstream engine commits. It only reads upstream and opens or updates one
+# issue labelled "upstream-watch"; it never changes code. The baselines are the "upstream main <sha>"
+# commits recorded in docs/VENDOR_CHANGES.md, so the report empties itself after each engine update.
+name: Watch upstream engines
+
+on:
+  schedule:
+    - cron: '30 3 * * 1'   # Mondays 03:30 UTC (09:00 in India)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/VENDOR_CHANGES.md
+          sparse-checkout-cone-mode: false
+
+      - name: Compare upstream with the recorded baselines and report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          LABEL: upstream-watch
+          DRY_RUN: ${{ vars.UPSTREAM_WATCH_DRY_RUN }}
+        run: |
+          set -euo pipefail
+          baseline() {  # the "upstream main <sha>" recorded for vendor/<dir>
+            grep -F "| \`vendor/$1\`" docs/VENDOR_CHANGES.md | grep -oE 'upstream main [0-9a-f]{7,40}' | head -1 | awk '{print $3}'
+          }
+          report=""; tips=""; total=0
+          section() {  # <title> <owner/repo> <dir>
+            local title=$1 repo=$2 base
+            base=$(baseline "$3")
+            if [ -z "$base" ]; then report+=$'\n'"### $title"$'\n'"No baseline found in docs/VENDOR_CHANGES.md."$'\n'; return; fi
+            local json ahead tip
+            json=$(gh api "repos/$repo/compare/$base...main")
+            ahead=$(jq -r '.ahead_by' <<<"$json")
+            tip=$(jq -r '.commits[-1].sha // empty' <<<"$json")
+            tips+=" $3=${tip:-$base}"
+            if [ "$ahead" = "0" ]; then return; fi
+            total=$((total + ahead))
+            report+=$'\n'"### $title: $ahead new commits since \`$base\`"$'\n'
+            report+="[Compare on GitHub](https://github.com/$repo/compare/$base...main)"$'\n\n'
+            report+=$(jq -r '[.commits[] | select(.parents | length == 1)] | reverse | .[:60][]
+              | "- [`\(.sha[0:9])`](\(.html_url)) \(.commit.author.date[0:10]) \(.commit.message | split("\n")[0])"' <<<"$json")
+            report+=$'\n'
+          }
+          section "DiPlay (vendor/diplay, CarPlay)" shihabal3amri/DiPlay diplay
+          section "DiAuto (vendor/diauto, Android Auto)" shihabal3amri/DiAuto diauto
+
+          since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          oh=$(gh api "repos/andreknieriem/open-headunit/commits?since=$since&per_page=100" \
+            --jq '[.[] | select(.parents | length == 1)] | .[:40][] | "- [`\(.sha[0:9])`](\(.html_url)) \(.commit.author.date[0:10]) \(.commit.message | split("\n")[0])"')
+          if [ -n "$oh" ]; then
+            report+=$'\n'"### Open Headunit (DiAuto's source): commits in the last 7 days"$'\n'"$oh"$'\n'
+          fi
+
+          if [ "$total" = "0" ] && [ -z "$oh" ]; then echo "Nothing new upstream."; exit 0; fi
+          marker="<!-- upstream-watch tips:${tips} -->"
+          body="New upstream engine commits to review (report only; port them with the procedure in \`docs/VENDOR_CHANGES.md\`, never \`git subtree pull\`)."$'\n'"$report"$'\n'"$marker"
+
+          if [ "${DRY_RUN:-}" = "true" ]; then printf '%s\n' "$body"; exit 0; fi
+          gh label create "$LABEL" -R "$REPO" --color 0E8A16 --description "Weekly upstream engine report" 2>/dev/null || true
+          open=$(gh issue list -R "$REPO" --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$open" ]; then
+            gh issue create -R "$REPO" --label "$LABEL" --title "Upstream engine updates to review" --body "$body"
+          elif gh issue view "$open" -R "$REPO" --json body,comments --jq '[.body] + [.comments[].body] | join("\n")' | grep -qF "$marker" && [ -z "$oh" ]; then
+            echo "Issue #$open already reports these commits."
+          else
+            gh issue comment "$open" -R "$REPO" --body "$body"
+          fi
