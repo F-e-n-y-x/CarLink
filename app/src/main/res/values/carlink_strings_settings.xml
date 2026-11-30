@@ -60,7 +60,7 @@
     <string name="carlink_settings_method_same_wifi">Same Wi-Fi</string>
     <string name="carlink_settings_method_hotspot">Car hotspot</string>
     <string name="carlink_settings_method_direct">Wi-Fi Direct</string>
-    <string name="carlink_settings_method_auto_detail">Picks the best path before each connection: same Wi-Fi, then the car hotspot, then Wi-Fi Direct.</string>
+    <string name="carlink_settings_method_auto_detail">Wi-Fi Direct, or the car hotspot when its details are saved. Never Same Wi-Fi.</string>
     <string name="carlink_settings_method_same_wifi_detail">Phone and car on one router, the fastest path. Needs the Wi-Fi password once.</string>
     <string name="carlink_settings_method_hotspot_detail">The phone joins the Wi-Fi hotspot the car creates. Works with every phone.</string>
     <string name="carlink_settings_method_direct_detail">A direct link between phone and car. No network needed.</string>
