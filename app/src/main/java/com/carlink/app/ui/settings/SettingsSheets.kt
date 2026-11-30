@@ -558,6 +558,8 @@ private fun WifiField(value: String, onChange: (String) -> Unit, label: String, 
                       password: Boolean = false, reveal: Boolean = false, onReveal: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val colors = CarLinkTokens.colors
+    @Suppress("DEPRECATION") // shortcut: SecureTextField needs a TextFieldState, these fields are String-based; migrate when they move to TextFieldState.
+    val mask = if (password && !reveal) PasswordVisualTransformation() else VisualTransformation.None
     OutlinedTextField(
         value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
         label = { Text(label) },
@@ -569,7 +571,7 @@ private fun WifiField(value: String, onChange: (String) -> Unit, label: String, 
                 modifier = Modifier.padding(end = 12.dp).clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button, onClick = onReveal).padding(12.dp))
         }) else null,
-        visualTransformation = if (password && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = mask,
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text),
         isError = error != null,
         supportingText = error?.let { { Text(it) } },

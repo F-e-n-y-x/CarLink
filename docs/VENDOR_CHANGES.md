@@ -69,6 +69,7 @@ After a pull, run `python3 scripts/resource_collisions.py` and the build and tes
 | File | Change | Why |
 |---|---|---|
 | `common/build.gradle.kts` | `project(":shared")` → `project(":carplay-shared")` | Module renamed in CarLink's settings. |
+| `common/build.gradle.kts` (`compileSdk` 37 → 37.1, `// CarLink`) | `release(37) { minorApiLevel = 1 }` | CarLink's Compose BOM 2026.11.01 (Compose 1.13, Material 3 1.5) needs compileSdk 37.1 in every module that uses it; this module shares the app's Compose libraries. |
 | `shared/src/main/jni/Android.mk`, `shared/.../network/LegacyHotspotRadio.kt` | Native library `local_hotspot_radio` → `diplay_hotspot_radio` | DiAuto ships a library with the same file name (same C source, different JNI package). |
 | `shared/.../hud/BydStandaloneHudOutput.kt`, `shared/.../hud/BydStarterBridge.kt` | Added `com.carlink.app` / `com.carlink.app.hudtest` to the package allowlists | These are the authors' own safety gates; the firmware side is still verified by signature and fingerprint. |
 | `shared/.../orchestration/CarPlayStatusBus.kt` (new) and two lines in `CarPlayController.kt` | Publish each status and the close | CarLink's Home and dispatcher show CarPlay progress outside `CarPlayHostActivity`. |

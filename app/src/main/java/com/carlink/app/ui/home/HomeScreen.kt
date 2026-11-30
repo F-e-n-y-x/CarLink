@@ -593,6 +593,8 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
     var reveal by rememberSaveable { mutableStateOf(false) }
     val valid = password.isNotEmpty() && WifiDetails(ssid, password).isValid()
     val showError = password.isNotEmpty() && password.length !in 8..63
+    @Suppress("DEPRECATION") // shortcut: SecureTextField needs a TextFieldState, these fields are String-based; migrate when they move to TextFieldState.
+    val mask = if (reveal) VisualTransformation.None else PasswordVisualTransformation()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -615,7 +617,7 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
                     label = { Text(stringResource(R.string.carlink_home_same_wifi_password)) },
                     isError = showError,
                     supportingText = if (showError) {{ Text(stringResource(R.string.carlink_home_same_wifi_invalid)) }} else null,
-                    visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                    visualTransformation = mask,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
                         TextButton(onClick = { reveal = !reveal }) {
