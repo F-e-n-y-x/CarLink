@@ -8,7 +8,8 @@ import java.io.File
 
 /**
  * CarLink's own FileProvider (authority `<applicationId>.carlink.files`), so shared reports
- * don't depend on either engine's provider. It serves only `cache/shared/`.
+ * don't depend on either engine's provider. It serves `cache/shared/` (reports) and
+ * `cache/updates/` (the checked update APK for "Install manually").
  */
 class CarLinkFileProvider : FileProvider() {
     companion object {

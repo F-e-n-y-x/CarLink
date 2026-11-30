@@ -64,6 +64,7 @@ class HomeActivity : ComponentActivity() {
                 override fun download() = updater.download()
                 override fun cancel() = updater.cancel()
                 override fun openSettings() = updater.openInstallPermission()
+                override fun installManually() = updater.installManually()
                 override fun dismiss() = updater.dismiss()
             }
         }

@@ -181,11 +181,62 @@ class UpdateControllerTest {
         c.download()
         assertEquals(UpdateState.Installing(release), c.state.value)
         assertEquals(apkBytes, installer.installed.single())
-        assertTrue("the verified file is deleted once the session has it", downloadDir.listFiles().isNullOrEmpty())
+        assertEquals("the checked APK stays until Android answers", 1, downloadDir.listFiles()!!.size)
         c.onInstallStatus(InstallStatus.WaitingForUser)
         assertEquals(UpdateState.Installing(release), c.state.value)
         c.onInstallStatus(InstallStatus.Aborted)
         assertEquals(UpdateError.INSTALL_CANCELLED, (c.state.value as UpdateState.Failed).error)
+        assertTrue(c.state.value.offersManualInstall)
+        c.dismiss()
+        assertTrue("closing the failure deletes it", downloadDir.listFiles().isNullOrEmpty())
+    }
+
+    @Test fun aSuccessfulInstallDeletesTheApk() {
+        val c = controller()
+        c.checkNow()
+        c.download()
+        c.onInstallStatus(InstallStatus.Success)
+        assertEquals(UpdateState.Idle, c.state.value)
+        assertTrue(downloadDir.listFiles().isNullOrEmpty())
+    }
+
+    @Test fun anInstallScreenThatNeverComesCanBeInstalledByHand() {
+        val c = controller()
+        c.checkNow()
+        c.download()
+        assertTrue(c.state.value.offersManualInstall)
+        c.installManually()
+        assertEquals(apkBytes, installer.openedManually.single().readText())
+        assertEquals("Installing stays up", UpdateState.Installing(release), c.state.value)
+    }
+
+    @Test fun aFailedInstallKeepsTheCheckedApkForAManualInstall() {
+        installer.installFails = true
+        val c = controller()
+        c.checkNow()
+        c.download()
+        assertEquals(UpdateError.INSTALL, (c.state.value as UpdateState.Failed).error)
+        c.installManually()
+        assertEquals(apkBytes, installer.openedManually.single().readText())
+    }
+
+    @Test fun noAppForTheManualInstallIsAFailureThatKeepsTheApk() {
+        installer.viewerExists = false
+        val c = controller()
+        c.checkNow()
+        c.download()
+        c.installManually()
+        val failed = c.state.value as UpdateState.Failed
+        assertEquals(UpdateError.INSTALL, failed.error)
+        assertEquals(1, downloadDir.listFiles()!!.size)
+    }
+
+    @Test fun noManualInstallAfterAFailedCheck() {
+        facts = facts!!.copy(signerSha256 = setOf("f".repeat(64)))
+        val c = assertFailure(UpdateError.WRONG_SIGNER)
+        assertFalse(c.state.value.offersManualInstall)
+        c.installManually()
+        assertTrue(installer.openedManually.isEmpty())
     }
 
     @Test fun askForInstallPermissionThenContinue() {
@@ -261,9 +312,16 @@ class UpdateControllerTest {
     private class FakeInstaller : UpdateInstaller {
         var allowed = true
         var openedSettings = false
+        var installFails = false
+        var viewerExists = true
         val installed = mutableListOf<String>()
+        val openedManually = mutableListOf<File>()
         override fun canInstall() = allowed
         override fun openInstallPermissionSettings() { openedSettings = true }
-        override fun install(file: File) { installed += file.readText() }
+        override fun install(file: File) {
+            if (installFails) throw IOException("session refused")
+            installed += file.readText()
+        }
+        override fun openForManualInstall(file: File): Boolean = viewerExists.also { if (it) openedManually += file }
     }
 }

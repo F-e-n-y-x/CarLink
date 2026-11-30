@@ -37,7 +37,10 @@ val UpdateState.showsDialog: Boolean
     get() = this is UpdateState.Available || this is UpdateState.Downloading || this is UpdateState.Verifying ||
         this is UpdateState.NeedsPermission || this is UpdateState.Installing || this is UpdateState.Failed
 
-/** Why an update did not install. The downloaded file is deleted in every case. */
+/**
+ * Why an update did not install. The downloaded file is deleted in every case but [keepsApk]: an
+ * install that did not finish leaves the checked APK for [UpdateController.installManually].
+ */
 enum class UpdateError(val canRetry: Boolean) {
     DOWNLOAD(true),
     CHECKSUM_MISSING(true),
@@ -48,7 +51,14 @@ enum class UpdateError(val canRetry: Boolean) {
     WRONG_SIGNER(false),
     INSTALL(true),
     INSTALL_CANCELLED(true),
+    ;
+
+    val keepsApk: Boolean get() = this == INSTALL || this == INSTALL_CANCELLED
 }
+
+/** The dialog offers "Install manually" (the checked APK is kept in these states). */
+val UpdateState.offersManualInstall: Boolean
+    get() = this is UpdateState.Installing || (this is UpdateState.Failed && error.keepsApk)
 
 private fun VerifyFailure.toError(): UpdateError = when (this) {
     VerifyFailure.CHECKSUM_MISMATCH -> UpdateError.CHECKSUM_MISMATCH
@@ -201,7 +211,8 @@ class UpdateController(
     /** Close an answer or a failure. */
     fun dismiss() {
         when (_state.value) {
-            UpdateState.UpToDate, is UpdateState.CheckFailed, is UpdateState.Failed -> _state.value = UpdateState.Idle
+            UpdateState.UpToDate, is UpdateState.CheckFailed -> _state.value = UpdateState.Idle
+            is UpdateState.Failed -> { deleteVerified(); _state.value = UpdateState.Idle }
             // Android's install screen is up (or never came); closing ours leaves the decision there.
             is UpdateState.Installing -> _state.value = UpdateState.Idle
             is UpdateState.Available -> later()
@@ -278,6 +289,25 @@ class UpdateController(
     /** Opens Android's "Install unknown apps" page; the install continues when Home resumes. */
     fun openInstallPermission() = installer.openInstallPermissionSettings()
 
+    /**
+     * "Install manually": opens the kept, checked APK in Android's own installer screen. Some head
+     * units block PackageInstaller sessions silently, so the automatic install never shows a screen.
+     */
+    fun installManually() {
+        val release = when (val s = _state.value) {
+            is UpdateState.Installing -> s.release
+            is UpdateState.Failed -> s.release.takeIf { s.error.keepsApk }
+            else -> null
+        } ?: return
+        val file = verifiedFile?.takeIf { it.isFile } ?: return
+        if (installer.openForManualInstall(file)) {
+            log("manual install: opened ${file.name}")
+        } else {
+            log("manual install: no app opened ${file.name}")
+            fail(release, UpdateError.INSTALL, null, "no app opened the file")
+        }
+    }
+
     private fun resumeAfterPermission() {
         val waiting = _state.value as? UpdateState.NeedsPermission ?: return
         val file = verifiedFile ?: return
@@ -293,12 +323,12 @@ class UpdateController(
         awaitSessionQuiet()
         _state.value = UpdateState.Installing(release)
         try {
+            // The file stays until Android answers: when its install screen never comes, it is what
+            // "Install manually" opens.
             withContext(io) { installer.install(file) }
-            // The session holds its own copy now.
-            deleteVerified()
         } catch (e: IOException) {
             log("install failed: ${e.message}")
-            fail(release, UpdateError.INSTALL, file, e.message)
+            fail(release, UpdateError.INSTALL, null, e.message)
         }
     }
 
@@ -314,14 +344,14 @@ class UpdateController(
             InstallStatus.WaitingForUser -> Unit
             // Usually not seen: Android stops CarLink to replace it.
             InstallStatus.Success -> { deleteVerified(); _state.value = UpdateState.Idle }
-            InstallStatus.Aborted -> fail(installing.release, UpdateError.INSTALL_CANCELLED, verifiedFile)
-            is InstallStatus.Failure -> fail(installing.release, UpdateError.INSTALL, verifiedFile, status.message)
+            InstallStatus.Aborted -> fail(installing.release, UpdateError.INSTALL_CANCELLED, null)
+            is InstallStatus.Failure -> fail(installing.release, UpdateError.INSTALL, null, status.message)
         }
     }
 
     private fun fail(release: ReleaseInfo, error: UpdateError, file: File?, detail: String? = null) {
         file?.delete()
-        deleteVerified()
+        if (!error.keepsApk) deleteVerified()
         _state.value = UpdateState.Failed(release, error, detail)
     }
 

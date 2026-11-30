@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.FileProvider
+import com.carlink.app.diagnostics.CarLinkFileProvider
 import java.io.File
 import java.io.IOException
 
@@ -22,6 +24,9 @@ interface UpdateInstaller {
 
     /** Writes [file] into a PackageInstaller session and commits it. Blocking; throws [IOException]. */
     fun install(file: File)
+
+    /** Opens the checked [file] in Android's installer screen (ACTION_VIEW). False when no app took it. */
+    fun openForManualInstall(file: File): Boolean
 }
 
 /** What the PackageInstaller session reported. */
@@ -48,6 +53,15 @@ class PackageInstallerUpdater(context: Context) : UpdateInstaller {
             // Some head-unit builds lack the per-app page; the general "unknown apps" list then.
             runCatching { app.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
+    }
+
+    override fun openForManualInstall(file: File): Boolean {
+        // A content:// URI from CarLink's provider (cache/updates only), read access granted to the installer.
+        val uri = runCatching { FileProvider.getUriForFile(app, CarLinkFileProvider.authority(app), file) }.getOrNull()
+            ?: return false
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { app.startActivity(view) }.isSuccess
     }
 
     override fun install(file: File) {

@@ -45,6 +45,9 @@ internal fun updateEntries(): List<GalleryEntry> = with(HomeFakes) {
         entry("downloading", UpdateState.Downloading(galleryRelease, 19_400_000L, galleryRelease.apkSize)),
         entry("verify-failed", UpdateState.Failed(galleryRelease, UpdateError.WRONG_SIGNER)),
         entry("permission", UpdateState.NeedsPermission(galleryRelease)),
+        // Install manually: for head units whose install screen never comes.
+        entry("installing", UpdateState.Installing(galleryRelease)),
+        entry("install-failed", UpdateState.Failed(galleryRelease, UpdateError.INSTALL)),
         // About › Updates after "Check for updates" found nothing newer.
         GalleryEntry("about", "updates-up-to-date", configs = updateConfigs) {
             AboutContent(previewFacts, onBack = {}, updates = previewUpdates.copy(state = UpdateState.UpToDate,

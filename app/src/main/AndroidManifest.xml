@@ -75,7 +75,7 @@
             android:name=".update.UpdateInstallReceiver"
             android:exported="false" />
 
-        <!-- Shares Diagnostics' connection log (cache/shared only); independent of the engines' providers. -->
+        <!-- Shares Diagnostics' connection log (cache/shared) and hands the checked update APK (cache/updates) to Android's installer; independent of the engines' providers. -->
         <provider
             android:name=".diagnostics.CarLinkFileProvider"
             android:authorities="${applicationId}.carlink.files"

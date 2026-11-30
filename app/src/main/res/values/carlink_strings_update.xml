@@ -29,7 +29,7 @@
 
     <!-- e.g. "Installing CarLink 1.1.0". -->
     <string name="carlink_update_installing_title">Installing CarLink %1$s</string>
-    <string name="carlink_update_installing_body">Confirm on Android’s install screen. CarLink closes while it updates; open it again when it’s done.</string>
+    <string name="carlink_update_installing_body">Confirm on Android’s install screen. If it doesn’t open, tap Install manually. CarLink closes while it updates; open it again when it’s done.</string>
 
     <string name="carlink_update_failed_title">Update not installed</string>
     <string name="carlink_update_error_download">The download didn’t finish. Check the internet connection and try again.</string>
@@ -45,6 +45,8 @@
     <string name="carlink_update_error_install_cancelled">The installation was cancelled.</string>
     <string name="carlink_update_try_again">Try again</string>
     <string name="carlink_update_close">Close</string>
+    <!-- Opens the checked APK in Android's own installer screen (head units that block the automatic install). -->
+    <string name="carlink_update_install_manually">Install manually</string>
 
     <!-- ===== About › Updates ===== -->
     <string name="carlink_about_updates">Updates</string>
