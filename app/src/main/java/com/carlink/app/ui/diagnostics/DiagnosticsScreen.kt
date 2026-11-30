@@ -91,6 +91,8 @@ import com.carlink.app.ui.components.formatElapsed
 import com.carlink.app.ui.components.ltr
 import com.carlink.app.ui.components.transportName
 import com.carlink.app.ui.premium.GlassButton
+import com.carlink.app.ui.settings.SettingsRow
+import androidx.compose.ui.semantics.Role
 import com.carlink.app.ui.premium.GlassCard
 import com.carlink.app.ui.premium.GlyphDisc
 import com.carlink.app.ui.premium.PremiumScreen
@@ -253,16 +255,17 @@ private fun rememberConnectionLog(): List<LogLine>? {
 }
 
 @Composable
-internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, initialFilter: LogFilter = LogFilter.ALL) {
+internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, initialFilter: LogFilter = LogFilter.ALL,
+                                initialPassedOpen: Boolean = false) = com.carlink.app.ui.flow.FlowMaterial {
     val dimens = CarLinkTokens.dimens
     val compact = CarLinkTokens.layout.width == WidthClass.COMPACT
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
     PremiumScreen(stringResource(R.string.carlink_diag_title), onBack = actions::back) { margin ->
         val gap = if (isCar) 24.dp else 16.dp
         val twoPane = maxWidth >= 840.dp && maxHeight >= 420.dp
-        // With no session to watch, what needs attention comes first (on a 1280×720 stereo it
-        // would otherwise sit below the fold under two empty cards).
-        val checksFirst = ui.link.stage == LinkStage.IDLE && (ui.checks?.let(Checks::problemCount) ?: 0) > 0
+        // What needs attention comes first (on a 1280×720 stereo it would otherwise sit below the
+        // fold under the session cards).
+        val checksFirst = (ui.checks?.let(Checks::problemCount) ?: 0) > 0
         if (twoPane) {
             Row(Modifier.fillMaxSize().padding(horizontal = margin)) {
                 Column(
@@ -270,11 +273,11 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                         .padding(top = 8.dp, bottom = dimens.gutter),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    Summary(ui.checks)
-                    if (checksFirst) ChecksCard(ui.checks, actions)
+                    Summary(ui.checks, actions::reportProblem)
+                    if (checksFirst) ChecksCard(ui.checks, actions, initialPassedOpen)
                     SessionCard(ui)
                     PhonesHealthCard(ui.health)
-                    if (!checksFirst) ChecksCard(ui.checks, actions)
+                    if (!checksFirst) ChecksCard(ui.checks, actions, initialPassedOpen)
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
                 }
                 Spacer(Modifier.width(dimens.gutter * 1.5f))
@@ -289,11 +292,11 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                         .padding(horizontal = margin).padding(top = 8.dp, bottom = dimens.gutter * 2),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    Summary(ui.checks)
+                    Summary(ui.checks, actions::reportProblem)
                     if (compact || checksFirst) {
-                        ChecksCard(ui.checks, actions); SessionCard(ui); PhonesHealthCard(ui.health)
+                        ChecksCard(ui.checks, actions, initialPassedOpen); SessionCard(ui); PhonesHealthCard(ui.health)
                     } else {
-                        SessionCard(ui); PhonesHealthCard(ui.health); ChecksCard(ui.checks, actions)
+                        SessionCard(ui); PhonesHealthCard(ui.health); ChecksCard(ui.checks, actions, initialPassedOpen)
                     }
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
                     LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, actions::reportProblem, Modifier.fillMaxWidth().height(logHeight))
@@ -305,9 +308,9 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
 
 // ---- Summary ------------------------------------------------------------------------------
 
-/** The headline: are we ready? One glyph, one sentence. */
+/** The headline: are we ready? One glyph, one sentence, and "Report on GitHub" always in sight. */
 @Composable
-private fun Summary(checks: List<CheckResult>?) {
+private fun Summary(checks: List<CheckResult>?, onReport: () -> Unit) {
     val colors = CarLinkTokens.colors
     val scheme = MaterialTheme.colorScheme
     val problems = checks?.let(Checks::problemCount)
@@ -334,6 +337,8 @@ private fun Summary(checks: List<CheckResult>?) {
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.carlink_diag_summary_body), style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant)
+            Spacer(Modifier.height(if (isCar) 16.dp else 10.dp))
+            GlassButton(stringResource(R.string.carlink_report_action), onReport)
         }
     }
 }
@@ -474,7 +479,7 @@ private fun rememberElapsed(since: Long?): Long? {
 // ---- Checks -------------------------------------------------------------------------------
 
 @Composable
-private fun ChecksCard(checks: List<CheckResult>?, actions: DiagnosticsActions) {
+private fun ChecksCard(checks: List<CheckResult>?, actions: DiagnosticsActions, initialPassedOpen: Boolean = false) {
     GlassGroup(header = { GroupHeader(stringResource(R.string.carlink_diag_checks), icon = R.drawable.carlink_ic_check_circle) }) {
         Spacer(Modifier.height(4.dp))
         if (checks == null) {
@@ -483,9 +488,22 @@ private fun ChecksCard(checks: List<CheckResult>?, actions: DiagnosticsActions) 
                 modifier = Modifier.padding(start = rowPadding, end = rowPadding, bottom = rowPadding))
             return@GlassGroup
         }
-        checks.forEachIndexed { index, result ->
+        // Problems and notes in full; the passes fold into one row that opens them.
+        val (passed, open) = checks.partition { it.status == CheckStatus.PASS }
+        var showPassed by rememberSaveable { mutableStateOf(initialPassedOpen) }
+        Checks.sorted(open).forEachIndexed { index, result ->
             if (index > 0) GroupDivider()
             CheckLine(result, actions)
+        }
+        if (passed.isNotEmpty()) {
+            if (open.isNotEmpty()) GroupDivider()
+            SettingsRow(pluralStringResource(R.plurals.carlink_diag_checks_passed, passed.size, passed.size),
+                icon = R.drawable.carlink_ic_check_circle_filled, onClick = { showPassed = !showPassed }, role = Role.Button,
+                value = stringResource(if (showPassed) R.string.carlink_diag_checks_hide else R.string.carlink_diag_checks_show))
+            if (showPassed) passed.forEach { result ->
+                GroupDivider()
+                CheckLine(result, actions)
+            }
         }
         Spacer(Modifier.height(8.dp))
     }

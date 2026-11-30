@@ -345,4 +345,11 @@
     <string name="carlink_diag_call_test_failed">The microphone could not be opened.</string>
     <string name="carlink_diag_call_test_permission">CarLink needs the microphone permission (Readiness checks above).</string>
     <string name="carlink_diag_call_test_busy">Not during a session: the phone is using the microphone.</string>
+    <!-- Concept E Diagnostics: the passed checks fold into one row. -->
+    <plurals name="carlink_diag_checks_passed">
+        <item quantity="one">%d check passed</item>
+        <item quantity="other">%d checks passed</item>
+    </plurals>
+    <string name="carlink_diag_checks_show">Show</string>
+    <string name="carlink_diag_checks_hide">Hide</string>
 </resources>
