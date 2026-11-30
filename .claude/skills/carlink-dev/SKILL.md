@@ -116,7 +116,7 @@ The hooks CarLink sets (where):
 | | `chromeStyler`, `exitMenuHomeLabel` | `engine/EngineChrome` |
 | | `microphonePcm` (microphone level), `playbackPcm` (level boosts, soft clip), `onPhonePlaying` (resume music) | `connection/aa/AaEngineHooks` |
 | | `onLearnMediaButton` (wheel Learn during Android Auto, #81) | `settings/WheelMediaLearning` (installed by `AaEngineHooks`) |
-| | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not the phone) | `switcher/ProjectionVisibility.installInEngineProcess` (`:aa`) |
+| | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not the phone; asked by the projection's key dispatch and by `CommManager.sendKey`, so broadcast and media keys too) | `switcher/ProjectionVisibility.installInEngineProcess` (`:aa`) |
 | DiPlay `CarPlayHostIntegration` | `homeActivity`, `appName`, `mediaSessionTag`, `toastHandler` | `CarLinkApplication.brandEngines` |
 | | `accessoryName` (from `CarLinkConfig`), `resetDebugLogsOnBootstrap`, `vehicleIntegrations`, `onHostState`, `waitingView` (`CarLinkConfig.waitingView` = `ui/home/CarPlayWaitingContent`) | `connection/CarPlayAdapter.install` (via `CarLinkCore.install`), `CarPlayWaitingView` |
 | | `hasSession`, `stopSession`, `retryNow`, `selectPhone`, `selectedPhoneAddress`, `authenticationError`, `homeIntent` (calls) | `CarPlayAdapter`, `CarPlayPreflight`, `CarPlayWaitingView` |
@@ -124,7 +124,7 @@ The hooks CarLink sets (where):
 | | `palette`, `chromeStyler`, `menuItems` | `engine/EngineChrome` |
 | DiPlay `HostAudio` | `playbackPcm` (Sound levels), `microphonePcm`, `duckMediaForPrompts` (#83), `legacyStreamTypes` (Joying streams, `QzdHeadUnit.audioStreams`) | `CarPlaySettingsPolicy.apply` (also writes upstream's `call_media_output` for "Call audio plays as: Media") |
 | DiPlay `CarPlayHostIntegration` | `keyRemap`, `knobKeys` (learned wheel buttons, incl. navigation) | `CarPlaySettingsPolicy.apply` |
-| | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not CarPlay) | `switcher/SwitcherController.install` |
+| | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not CarPlay; asked by the CarPlay screen's key dispatch and by its media session's buttons) | `switcher/SwitcherController.install` |
 | DiPlay `CarPlayController` / `CarPlayHostIntegration` | `onPhonePlaying` / `pressPlay` (resume music, `connection/ResumeMusic`) | `CarPlayAdapter.install` |
 | DiPlay `WirelessStartupTimeline` | `milestoneListener` (wireless milestones as progress) | `CarPlayAdapter` |
 | DiPlay `CarPlayController` | `openCarScreen` (the iPhone's car tile → Settings) | `CarLinkApplication.brandEngines` |

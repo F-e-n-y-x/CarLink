@@ -130,4 +130,27 @@ class SwitcherRulesTest {
         assertEquals(listOf(iphone), switchCandidates(all, null, "Pixel 8"))
         assertEquals(listOf(iphone, pixel), switchCandidates(all, null, null))
     }
+
+    @Test fun controlsKeyIsClaimedOnEveryDeliveryAndTogglesOnRelease() {
+        // Not learned (null, or ":aa"'s 0), or another key: the engine keeps it.
+        assertEquals(null, controlsKeyToggles(null, 300, released = true))
+        assertEquals(null, controlsKeyToggles(0, 0, released = true))
+        assertEquals(null, controlsKeyToggles(300, 87, released = true))
+        // The learned key is CarLink's on press and release; only an uncancelled release toggles the panel.
+        assertEquals(false, controlsKeyToggles(300, 300, released = false))
+        assertEquals(true, controlsKeyToggles(300, 300, released = true))
+        assertEquals(false, controlsKeyToggles(300, 300, released = true, canceled = true))
+    }
+
+    @Test fun onePressDeliveredTwiceTogglesOnce() {
+        val gate = ToggleGate()
+        assertTrue(gate.accept(10_000))
+        // The same press again through a broadcast or DiAuto's re-broadcast, milliseconds later.
+        assertFalse(gate.accept(10_004))
+        assertFalse(gate.accept(10_299))
+        // The driver's next press.
+        assertTrue(gate.accept(10_300))
+        assertFalse(gate.accept(10_301))
+        assertTrue(gate.accept(11_000))
+    }
 }

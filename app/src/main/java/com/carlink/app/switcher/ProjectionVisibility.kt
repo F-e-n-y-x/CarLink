@@ -79,12 +79,10 @@ object ProjectionVisibility {
     fun installInEngineProcess(app: Application) {
         val prefs = app.getSharedPreferences(com.andrerinas.openheadunit.utils.Settings.PREFS_NAME, Context.MODE_PRIVATE)
         com.andrerinas.openheadunit.HostIntegration.hostKey = { event ->
-            val code = prefs.getInt(AaSessionSettings.CONTROLS_KEY, 0)
-            if (code == 0 || event.keyCode != code) false
-            else {
-                // On the release, so the press does not land in the panel that opens.
-                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) app.sendBroadcast(Intent(ACTION_CONTROLS_KEY).setPackage(app.packageName))
-                true
+            when (controlsKeyToggles(prefs.getInt(AaSessionSettings.CONTROLS_KEY, 0), event.keyCode, event.action == KeyEvent.ACTION_UP, event.isCanceled)) {
+                null -> false
+                true -> { app.sendBroadcast(Intent(ACTION_CONTROLS_KEY).setPackage(app.packageName)); true }
+                false -> true
             }
         }
         app.registerActivityLifecycleCallbacks(object : LifecycleAdapter() {

@@ -599,6 +599,7 @@ class CommManager(
      *                 a user's log readable.
      */
     fun sendKey(keyCode: Int, isPress: Boolean, downTime: Long? = null, source: String = "unknown") {
+        if (com.andrerinas.openheadunit.HostIntegration.hostKey?.invoke(KeyEvent(if (isPress) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode)) == true) return // CarLink: the host's own key, from every delivery path
         if (_connectionState.value !is ConnectionState.TransportStarted) {
             return
         }

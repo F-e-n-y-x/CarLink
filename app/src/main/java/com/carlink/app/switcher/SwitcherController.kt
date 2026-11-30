@@ -306,15 +306,20 @@ object SwitcherController {
 
     /** CarPlay's screen asks first (DiPlay's hostKey hook): the learned "CarLink controls" button is CarLink's, never the phone's. */
     private fun hostKey(event: KeyEvent): Boolean {
-        if (event.keyCode != (controlsKey() ?: return false)) return false
-        // On the release: opening on the press would hand its release to the new panel, which would close again.
-        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) main.post { onWheelKey() }
+        val toggles = controlsKeyToggles(controlsKey(), event.keyCode, event.action == KeyEvent.ACTION_UP, event.isCanceled) ?: return false
+        if (toggles) main.post { onWheelKey() }
         return true
     }
 
-    /** "CarLink controls" pressed over a projection: opens the panel focused on its first row, or closes it. */
+    private val wheelGate = ToggleGate()
+
+    /**
+     * "CarLink controls" pressed over a projection or in the open panel: opens the panel focused on its
+     * first row, or closes it. Every delivery of the button comes here, so a press that arrives twice
+     * (see [ToggleGate]) cannot close and reopen the panel.
+     */
     private fun onWheelKey() {
-        if (!installed) return
+        if (!installed || !wheelGate.accept(SystemClock.uptimeMillis())) return
         when {
             panel != null -> closePanel()
             prompt != null -> Unit
@@ -374,7 +379,7 @@ object SwitcherController {
         phones = repository
         allPhones = repository.phones.value
         panelUi = ui.copy(otherPhones = candidates())
-        val view = PanelWindow(themedContext(), windowManager, place = null, onBack = ::onBack, onClose = { closePanel() },
+        val view = PanelWindow(themedContext(), windowManager, place = null, onBack = ::onBack, onClose = ::onWheelKey,
             onActivity = ::restartPanelIdle, keyFor = { code -> panelKey(UnifiedSettingsStore(app).load().wheelKeys, code) }) {
             Themed {
                 val shown = panelUi ?: return@Themed

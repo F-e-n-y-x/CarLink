@@ -659,6 +659,7 @@ internal class CarPlayMediaCallback(
     override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
         @Suppress("DEPRECATION")
         val event = mediaButtonIntent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+        if (CarPlayHostIntegration.hostKey?.invoke(event) == true) return true // CarLink: the host's own key (stereos that send wheel keys to the media session)
         val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
         seekKeys.seekFor(event.keyCode)?.takeIf { longPressSeek() }?.let { seekIndex ->
             seek(seekIndex, KeyEvent.keyCodeToString(event.keyCode), event)

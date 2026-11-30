@@ -171,6 +171,34 @@ sealed interface PanelKey {
     data object Pass : PanelKey
 }
 
+/**
+ * The learned "CarLink controls" button, asked on every path a key takes to the phone: both projection
+ * screens' key dispatch, CarPlay's media session, and DiAuto's `CommManager.sendKey` (its stereo key
+ * receivers, FYT, media session and media button broadcasts). Null: [keyCode] is not it ([learned] null
+ * or 0 = none learned), the engine keeps the key. Otherwise CarLink claims it so the phone never gets it,
+ * and true means this delivery toggles the panel: the release, as opening on the press would hand its
+ * release to the new panel.
+ */
+fun controlsKeyToggles(learned: Int?, keyCode: Int, released: Boolean, canceled: Boolean = false): Boolean? =
+    if (learned == null || learned == 0 || keyCode != learned) null else released && !canceled
+
+/**
+ * One press of the controls button can arrive more than once: a stereo that sends a broadcast and a
+ * KeyEvent, DiAuto's car-key receivers that call sendKey and re-broadcast the key. Toggles closer
+ * together than [windowMs] count as one.
+ */
+class ToggleGate(private val windowMs: Long = 300) {
+    private var last: Long? = null
+
+    /** Whether a toggle at [now] (uptime ms) acts; it then starts a new window. */
+    fun accept(now: Long): Boolean {
+        val previous = last
+        if (previous != null && now - previous < windowMs) return false
+        last = now
+        return true
+    }
+}
+
 /** [keyCode] in the open panel, with the driver's learned wheel buttons [keys]. Pure, so it is unit-tested. */
 fun panelKey(keys: Map<WheelAction, Int>, keyCode: Int): PanelKey {
     if (keyCode == keys[WheelAction.CARLINK]) return PanelKey.Close
