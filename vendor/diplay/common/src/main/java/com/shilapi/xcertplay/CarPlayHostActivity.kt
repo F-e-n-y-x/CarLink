@@ -1762,6 +1762,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     // Hardware navigation belongs to the iPhone-rendered CarPlay UI, not Android View focus.
     override fun dispatchKeyEvent(original: KeyEvent): Boolean {
+        if (CarPlayHostIntegration.hostKey?.invoke(original) == true) return true // CarLink: the host's own key
         val event = CarPlayHostIntegration.remapKey(original) // CarLink: learned steering-wheel keys
         val physicalKey = Triple(event.deviceId, event.keyCode, event.scanCode)
         val downOrUp = event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP

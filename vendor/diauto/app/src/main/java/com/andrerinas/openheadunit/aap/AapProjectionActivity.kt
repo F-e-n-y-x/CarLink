@@ -1931,6 +1931,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (HostIntegration.hostKey?.invoke(event) == true) return true // CarLink: the host's own key
         val action = event.action
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) {
             return super.dispatchKeyEvent(event)
