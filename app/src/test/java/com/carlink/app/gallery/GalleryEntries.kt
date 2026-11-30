@@ -89,7 +89,8 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     // Live steps with core's timings, on step 3 (joining Wi-Fi).
     home("connecting-steps") {
         HomeContent(ui(link = connecting(3), phones = listOf(iphoneConnected, pixel),
-            attemptStartedAt = remember { SystemClock.elapsedRealtime() - 6_000 }), actions)
+            attemptStartedAt = remember { SystemClock.elapsedRealtime() - 6_000 })
+            .copy(usual = com.carlink.app.ui.home.PhoneUsual(5_200, com.carlink.core.settings.WirelessPath.WIFI_DIRECT)), actions)
     },
     home("connecting-carplay-usb") {
         HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.USB, iphone.name, 2, 6,
@@ -135,12 +136,6 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(link = LinkState(LinkStage.WAITING, Engine.ANDROID_AUTO, Transport.USB, pixel.name, 1, 4,
             DETAIL_PHONE_NOT_ANSWERING, notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.NOT_ANSWERING)),
             phones = listOf(pixel)), actions)
-    },
-    // A known phone's record under the headline.
-    home("ready-iphone-usual") {
-        HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT,
-            ssid = null)).copy(usual = com.carlink.app.ui.home.PhoneUsual(5_200,
-            com.carlink.core.settings.WirelessPath.WIFI_DIRECT)), actions)
     },
     home("connected-carplay") {
         val since = remember { SystemClock.elapsedRealtime() - 754_000 }

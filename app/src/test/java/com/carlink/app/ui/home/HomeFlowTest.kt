@@ -75,6 +75,7 @@ class HomeFlowTest {
         assertEquals(NodeState.FAIL, line(HomeMode.BLUETOOTH_OFF, bt = BluetoothAvailability.OFF).bluetooth.state)
         val module = line(HomeMode.READY_PHONE, bt = BluetoothAvailability.OFF, module = true).bluetooth
         assertEquals(LineStop(NodeState.DONE, LineValue.MODULE), module)
+        assertEquals("nothing is plugged in yet", LineValue.USE_CABLE, line(HomeMode.CABLE_ONLY).bluetooth.value)
     }
 
     @Test fun everyModeHasAPanel() {

@@ -122,6 +122,8 @@ internal data class HomeUi(
     val lastUsed: String? = null,
     /** elapsedRealtime when the current attempt started, for the live steps' timer. */
     val attemptStartedAt: Long? = null,
+    /** A failure's [report] is being built (a placeholder shows meanwhile). */
+    val reportPending: Boolean = false,
 ) {
     /**
      * Wireless cannot start for the default phone's engine here (for either engine when no phone is
@@ -191,14 +193,18 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit) {
     // A failure gets its report ready at once, so the driver only scans the code on Home.
     val reportContext = androidx.compose.ui.platform.LocalContext.current
     var failureReport by remember { mutableStateOf<com.carlink.app.diagnostics.GitHubIssueReport.Report?>(null) }
+    var reportPending by remember { mutableStateOf(false) }
     LaunchedEffect(home.link.stage, home.link.problem, home.link.detail) {
-        failureReport = if (home.link.stage != com.carlink.core.core.LinkStage.FAILED) null
+        val failed = home.link.stage == com.carlink.core.core.LinkStage.FAILED
+        reportPending = failed
+        failureReport = if (!failed) null
         else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 com.carlink.app.diagnostics.IssueReporter.build(reportContext, com.carlink.app.diagnostics.IssueReporter.Inputs(
                     vm.lastSessions(), vm.health.value, vm.carBrandName(), vm.savedSecrets(), vm.reportSettings()))
             }.getOrNull()
         }
+        reportPending = false
     }
     var choosingBluetooth by remember { mutableStateOf(false) }
     // The module's own markers, so the choice is offered where a phone bonded to Android made the
@@ -240,7 +246,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit) {
     }
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
     HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
-        attemptStartedAt), actions)
+        attemptStartedAt, reportPending && failureReport == null), actions)
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
     val pendingSwitch by vm.pendingSwitch.collectAsStateWithLifecycle()

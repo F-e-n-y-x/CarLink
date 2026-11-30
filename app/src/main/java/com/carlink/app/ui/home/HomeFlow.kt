@@ -18,7 +18,7 @@ internal enum class NodeState { DONE, READY, ACTIVE, WAIT, FAIL }
 
 /** What a line stop says under its dot; [LineStop.path], [LineStop.engine] and [LineStop.step] fill the gaps. */
 internal enum class LineValue {
-    ON, OFF, NO_PERMISSION, UNSUPPORTED, MODULE, CABLE,
+    ON, OFF, NO_PERMISSION, UNSUPPORTED, MODULE, CABLE, USE_CABLE,
     PATH, USB_CABLE, WIFI_OFF, HOTSPOT_OFF, PASSWORD_NEEDED, LOCATION_OFF, NOT_JOINED,
     PHONE, NO_PHONE, STEP, NO_ANSWER,
     ENGINE, STARTING, NOT_STARTED,
@@ -86,7 +86,8 @@ internal fun connectionLine(
     fun broken(node: LineNode, stop: LineStop) = if (failed == node) stop.copy(state = NodeState.FAIL) else stop
 
     val bt = broken(LineNode.BLUETOOTH, when {
-        usb || mode == HomeMode.CABLE_ONLY -> LineStop(NodeState.DONE, LineValue.CABLE)
+        usb -> LineStop(NodeState.DONE, LineValue.CABLE)
+        mode == HomeMode.CABLE_ONLY -> LineStop(NodeState.READY, LineValue.USE_CABLE)
         // Broken for a reason the radio's own state does not say: name the reason.
         failed == LineNode.BLUETOOTH && (link.problem == LinkProblem.EXTERNAL_BLUETOOTH || link.problem == LinkProblem.EXTERNAL_MODULE) ->
             LineStop(NodeState.FAIL, LineValue.MODULE)

@@ -46,6 +46,8 @@ object CarPlayWaitingContent {
             override fun fix(problem: LinkProblem) = openHome(context)
             override fun openBluetoothSettings() = openHome(context)
             override fun openPhones() = openHome(context)
+            // No report is built here; Home has it.
+            override fun reportProblem() = openHome(context)
             override fun turnOnDirectVideo() {
                 AirPlayPersistence.saveDirectVideoOutput(context, true)
                 session.retry()

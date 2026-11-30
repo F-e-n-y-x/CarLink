@@ -33,7 +33,7 @@ internal fun statusItems(mode: HomeMode, ui: HomeUi, taps: StatusTaps): List<Sta
     val inSession = mode == HomeMode.CONNECTING || mode == HomeMode.NOT_ANSWERING || mode == HomeMode.CONNECTED
     // The running session's own path (a fallback changes it), else the one the next start takes.
     val path = if ((inSession && link.transport == Transport.USB) || mode == HomeMode.CABLE_ONLY) null
-        else link.path.takeIf { inSession } ?: ui.network?.path
+        else link.path.takeIf { inSession } ?: ui.network?.path ?: WirelessPath.WIFI_DIRECT
     val phones = ui.home.phones
     val phone = ui.home.defaultPhone
     // USB sessions have no Bluetooth address, so the paired list may not hold the phone; its name still does.

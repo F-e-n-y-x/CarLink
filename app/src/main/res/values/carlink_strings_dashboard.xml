@@ -221,7 +221,7 @@
     <string name="carlink_notice_retry_usb">Trying again: the USB link restarted</string>
     <string name="carlink_notice_retry_plain">Trying again…</string>
     <!-- A known phone's record under Home's headline: "Usually connects in 5 s by Wi-Fi Direct". -->
-    <string name="carlink_seconds_short">%1$s s</string>
+    <string name="carlink_seconds_short">%1$s&#160;s</string>
     <!-- Android Auto on this screen (experimental Self Mode against Android Auto's head unit server). -->
     <string name="carlink_home_aa_on_screen">Run Android Auto on this screen</string>
     <string name="carlink_home_open_aa_settings">Open Android Auto settings</string>
@@ -230,12 +230,6 @@
     <string name="carlink_home_error_hu_server_stuck_body">Android Auto’s head unit server is stuck on an earlier connection.\n1. Tap Open Android Auto settings.\n2. In the ⋮ menu, tap Stop head unit server, then Start head unit server.\n3. Come back here: CarLink tries again by itself.</string>
     <string name="carlink_home_error_hu_server_body">Android Auto on this screen needs Android Auto’s head unit server, and it is off.\n1. Tap Open Android Auto settings.\n2. Scroll to Version and tap it 10 times, then allow developer settings.\n3. Open the ⋮ menu at the top right and tap Start head unit server.\n4. Come back here: CarLink tries again by itself.</string>
     <!-- A failure's timeline: the step it stopped on is red. -->
-    <string name="carlink_home_fail_step_bluetooth">Bluetooth</string>
-    <string name="carlink_home_fail_step_cable">Cable</string>
-    <string name="carlink_home_fail_step_handshake">Handshake</string>
-    <string name="carlink_home_fail_step_wifi">Wi-Fi</string>
-    <string name="carlink_home_fail_step_link">Link</string>
-    <string name="carlink_home_fail_step_picture">Picture</string>
     <!-- Forget and re-pair (Home's failure card, Settings › Connection). -->
     <string name="carlink_repair_action">Forget and re-pair</string>
     <string name="carlink_repair_title">Forget %1$s and pair again?</string>
@@ -253,6 +247,7 @@
     <string name="carlink_home_auto_body">Known phones connect as they come near</string>
     <string name="carlink_home_line_cable">Cable</string>
     <string name="carlink_home_line_plugged">Plugged in</string>
+    <string name="carlink_home_line_use_cable">Use a cable</string>
     <string name="carlink_home_line_not_started">Not started</string>
     <string name="carlink_home_line_starting">Starting</string>
     <string name="carlink_home_line_hotspot_off">Hotspot off</string>

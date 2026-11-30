@@ -16,9 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -66,15 +66,6 @@ internal fun offersRepair(link: LinkState): Boolean =
     link.transport == Transport.WIRELESS && (failedStep(link) ?: -1) in 0..1 &&
         link.problem != LinkProblem.BLUETOOTH_OFF && link.problem != LinkProblem.EXTERNAL_BLUETOOTH &&
         link.problem != LinkProblem.EXTERNAL_MODULE
-
-/** The failure timeline's step names: what a cable or a wireless start goes through. */
-@Composable
-internal fun failureStepNames(transport: Transport?): List<String> = listOf(
-    stringResource(if (transport == Transport.USB) R.string.carlink_home_fail_step_cable else R.string.carlink_home_fail_step_bluetooth),
-    stringResource(R.string.carlink_home_fail_step_handshake),
-    stringResource(if (transport == Transport.USB) R.string.carlink_home_fail_step_link else R.string.carlink_home_fail_step_wifi),
-    stringResource(R.string.carlink_home_fail_step_picture),
-)
 
 /**
  * "Forget and re-pair": asks first, names what goes, and lets the driver pick the phone when

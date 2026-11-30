@@ -68,11 +68,11 @@ class AnimationRecompositionTest {
     @Test fun fullRenderingAnimatesWithoutRecomposing() {
         val runs = runsDuringOneSecond(lite = false)
         assertEquals("ProgressLine runs", 0, runs["ProgressLine"] ?: 0)
-        assertTrue("nothing recomposes while the dial charges: $runs", runs.isEmpty())
+        assertTrue("nothing recomposes while the step pulses: $runs", runs.isEmpty())
     }
 
     @Test fun liteRenderingAnimatesWithoutRecomposing() {
         val runs = runsDuringOneSecond(lite = true)
-        assertTrue("nothing recomposes while the dial charges: $runs", runs.isEmpty())
+        assertTrue("nothing recomposes while the step pulses: $runs", runs.isEmpty())
     }
 }

@@ -87,6 +87,9 @@ import com.carlink.core.settings.ConnectionMethod
 import com.carlink.core.settings.WirelessPath
 import kotlinx.coroutines.delay
 
+/** A hero sentence longer than this is set at the smallest size, with less air around it. */
+private const val LONG_BODY = 150
+
 /** What Home's zones open itself: its dialogs and sheets (state hoisted to [HomeContent]). */
 internal class HomeLocal(
     val cableHelp: () -> Unit = {},
@@ -132,7 +135,7 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
                     Column(Modifier.weight(1f).fillMaxHeight().widthIn(max = if (car) 1240.dp else 900.dp)
                         .verticalScroll(rememberScrollState())) {
                         Column(Modifier.heightIn(min = columnHeight).padding(start = ring), verticalArrangement = Arrangement.SpaceBetween) {
-                            Hero(mode, ui, actions, local, primary, Modifier.padding(top = s.gap * 1.8f, bottom = s.gap))
+                            Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = s.gap), top = s.gap * 1.8f)
                             Column {
                                 Notice(mode, ui)
                                 FlowLine(line, ui, Modifier.padding(bottom = s.gap))
@@ -144,7 +147,7 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
                 }
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.margin / 2)) {
-                    Hero(mode, ui, actions, local, primary, Modifier.padding(top = s.gap, bottom = s.gap * 2))
+                    Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = s.gap * 2), top = s.gap)
                     Notice(mode, ui)
                     // Too narrow for four stops side by side (split screen, phone portrait): one stop per row.
                     if (narrowLine) FlowLineRows(line, ui, Modifier.padding(bottom = s.gap))
@@ -230,12 +233,15 @@ private fun FlowButton(text: String, style: ButtonStyle, onClick: () -> Unit, mo
 private class HeroAction(val text: String, val onClick: () -> Unit)
 
 @Composable
-private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLocal, primary: FocusRequester, modifier: Modifier) {
+private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLocal, primary: FocusRequester, modifier: Modifier,
+                 top: Dp) {
     val c = flowColors
     val s = flowSizes
     val link = ui.home.link
     val (title, body) = heroCopy(mode, ui)
-    Column(modifier.fillMaxWidth()) {
+    // A long sentence gives back some of the air above and below it, so the line stays above the dock.
+    val long = body.length > LONG_BODY
+    Column(modifier.fillMaxWidth().padding(top = if (long) top * 0.4f else top)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).background(stateColor(mode), CircleShape))
             Spacer(Modifier.width(12.dp))
@@ -255,9 +261,9 @@ private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLo
         Spacer(Modifier.height(s.gap * 0.8f))
         // Long troubleshooting sentences step down to the smallest size, so the line stays in view.
         Text(body, Modifier.widthIn(max = s.panelWidth * 1.45f),
-            style = flowText(if (body.length > 150) s.label else s.body, line = 1.45f).copy(lineBreak = LineBreak.Paragraph),
+            style = flowText(if (long) s.label else s.body, line = 1.45f).copy(lineBreak = LineBreak.Paragraph),
             color = c.dim)
-        Spacer(Modifier.height(s.gap * 2))
+        Spacer(Modifier.height(if (long) s.gap * 1.2f else s.gap * 2))
         val (first, second, outline) = heroActions(mode, ui, actions, local)
         FlowRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(s.gap),
             verticalArrangement = Arrangement.spacedBy(s.gap)) {
@@ -479,7 +485,8 @@ private fun FlowLineRows(line: ConnectionLine, ui: HomeUi, modifier: Modifier = 
 
 @Composable
 private fun lineLabels(line: ConnectionLine) = listOf(
-    stringResource(if (line.bluetooth.value == LineValue.CABLE) R.string.carlink_home_line_cable else R.string.carlink_home_chip_bluetooth),
+    stringResource(if (line.bluetooth.value == LineValue.CABLE || line.bluetooth.value == LineValue.USE_CABLE) R.string.carlink_home_line_cable
+        else R.string.carlink_home_chip_bluetooth),
     stringResource(R.string.carlink_home_chip_network), stringResource(R.string.carlink_home_chip_phone),
     stringResource(R.string.carlink_home_step_picture))
 
@@ -513,6 +520,7 @@ private fun lineValueText(stop: LineStop, ui: HomeUi): String {
         LineValue.UNSUPPORTED -> stringResource(R.string.carlink_home_bt_chip_unsupported)
         LineValue.MODULE -> stringResource(R.string.carlink_home_bt_chip_module)
         LineValue.CABLE -> stringResource(R.string.carlink_home_line_plugged)
+        LineValue.USE_CABLE -> stringResource(R.string.carlink_home_line_use_cable)
         LineValue.PATH -> pathLabel(stop.path)
         LineValue.USB_CABLE -> stringResource(R.string.carlink_transport_usb_cable)
         LineValue.WIFI_OFF -> stringResource(R.string.carlink_home_line_wifi_off)
@@ -741,8 +749,10 @@ private fun ColumnScope.ReportPanel(ui: HomeUi, actions: HomeActions, local: Hom
     val c = flowColors
     val s = flowSizes
     PanelHeader(stringResource(R.string.carlink_home_report_title))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = s.gap * 0.7f), verticalAlignment = Alignment.CenterVertically) {
-        val report = ui.report
+    // The code once the report is built; a placeholder only while it is being built (none where it cannot be).
+    val report = ui.report
+    if (report != null || ui.reportPending) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = s.gap * 0.7f),
+        verticalAlignment = Alignment.CenterVertically) {
         if (report != null) {
             // A tap shows the code full size: easier for a phone camera from the passenger seat.
             QrCode(report.quickUrl, s.qr, stringResource(R.string.carlink_report_qr_a11y),
