@@ -1297,10 +1297,8 @@ class NativeAaHandshakeManager(
     }.getOrNull()
 
     /** CarLink: don't defer merely because Android Auto is connected; the restore is needed during that session. */
+    /** CarLink: wait for in-flight radio operations; an active Android Auto session is safe. */
     private fun restoreBusy(): Boolean = isHandshakeInFlight() || isHandoffSettling() || pokeAttemptInFlight
-
-    /** CarLink: the radio is in use for something a hands-free connect must not interrupt. */
-    private fun restoreBusy(): Boolean = commManager.isConnected || isHandshakeInFlight() || isHandoffSettling() || pokeAttemptInFlight
 
     /**
      * CarLink: ported from open-headunit c86332be. Holds a connected poke for [holdMs], speaking
