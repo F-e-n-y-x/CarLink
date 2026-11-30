@@ -7,6 +7,7 @@ import com.carlink.core.core.Engine
 import com.carlink.core.core.Transport
 import com.carlink.core.settings.CarLinkPreferences
 import com.carlink.core.settings.WheelAction
+import com.carlink.core.settings.WheelKeyBroadcasts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -87,6 +88,18 @@ class FytZLinkBridgeTest {
         assertNull(FytZLinkBridge.action(key(5), learned, carPlayInFront = false))
         assertNull(FytZLinkBridge.action(key(1500), learned, carPlayInFront = false))
         assertEquals(WheelAction.VOICE, FytZLinkBridge.action(key(6), learned, carPlayInFront = false))
+    }
+
+    @Test fun whileLearnWaitsTheStereoKeyOnlyGetsLearnt() {
+        FytZLinkBridge.follow(app, Transport.USB)
+        WheelKeyBroadcasts.learning = true
+        try {
+            assertNull(FytZLinkBridge.action(key(5), emptyMap(), carPlayInFront = false))
+            assertNull(FytZLinkBridge.action(key(1500), emptyMap(), carPlayInFront = false))
+        } finally {
+            WheelKeyBroadcasts.learning = false
+        }
+        assertEquals(WheelAction.VOICE, FytZLinkBridge.action(key(1500), emptyMap(), carPlayInFront = false))
     }
 
     @Test fun stereoKeysAreKeyCodesForLearnAndTheCarPlayScreen() {
