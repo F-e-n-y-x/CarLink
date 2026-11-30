@@ -109,7 +109,8 @@ object FytZLinkBridge {
      *   sends that action: it may also arrive as a key, and a second hook-switch press would hang up.
      */
     fun action(intent: Intent, learned: Map<WheelAction, Int>, carPlayInFront: Boolean): WheelAction? {
-        if (announced == null) return null
+        // While Learn waits, the press is the button being learnt: no Siri, no call answered.
+        if (announced == null || WheelKeyBroadcasts.learning) return null
         val code = keyCode(intent) ?: return null
         val mine = learned.entries.firstOrNull { it.value == code }?.key
         return when {

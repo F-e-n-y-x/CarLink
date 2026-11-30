@@ -63,6 +63,9 @@ object WheelKeyBroadcasts {
     /** The CarPlay screen is resumed, so learned broadcast keys go to it ([installForCarPlay]). */
     @Volatile var carPlayInFront = false
         private set
+    /** Learn is waiting for a button ([WheelMediaLearning.listen]): a stereo command is the button being learnt, not an action. */
+    @Volatile var learning = false
+        internal set
 
     /**
      * Main process: while the CarPlay screen ([isCarPlay]: DiPlay's CarPlayHostActivity) is resumed, its
