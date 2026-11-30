@@ -74,10 +74,10 @@ class ProjectionActivityRequest: Intent(action) {
     }
 }
 
-/** CarLink's navigation bar Back button: route a Back key to the active Android Auto session. */
-class NavigationBarBackIntent : Intent(action) {
+/** CarLink's navigation bar Back button: route a Back key to the active Android Auto session. */ // CarLink
+class NavigationBarBackIntent : Intent(action) { // CarLink
     companion object {
-        const val action = "${HeadUnit.packageName}.ACTION_NAVIGATION_BAR_BACK"
+        const val action = "${HeadUnit.packageName}.ACTION_NAVIGATION_BAR_BACK" // CarLink
     }
 }
 
