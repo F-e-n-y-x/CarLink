@@ -543,6 +543,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             }
             else -> fixIntent(problem)?.let { intent ->
                 runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
+                    // No "turn on Bluetooth" dialog on this skin: its Bluetooth settings page has the switch.
+                    if (problem == com.carlink.core.core.LinkProblem.BLUETOOTH_OFF) openBluetoothSettings()
                     // No hotspot screen on this skin: the wireless settings hold it everywhere.
                     if (problem == com.carlink.core.core.LinkProblem.CAR_HOTSPOT_OFF) runCatching {
                         app.startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

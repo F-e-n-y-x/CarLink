@@ -764,7 +764,8 @@ private fun ColumnScope.HeroCopy(mode: HomeMode, ui: HomeUi, actions: HomeAction
         when (mode) {
             HomeMode.PERMISSION -> IonButton(stringResource(R.string.carlink_home_permission_action), actions::requestPermissions,
                 icon = R.drawable.carlink_ic_check)
-            HomeMode.BLUETOOTH_OFF -> IonButton(stringResource(R.string.carlink_home_bt_off_action), actions::openBluetoothSettings,
+            // Android's one-tap "turn on Bluetooth" dialog, not its settings page (apps cannot switch it on themselves).
+            HomeMode.BLUETOOTH_OFF -> IonButton(stringResource(R.string.carlink_home_bt_off_action), { actions.fix(LinkProblem.BLUETOOTH_OFF) },
                 icon = R.drawable.carlink_ic_bluetooth)
             // Phones pair with the module (its own settings), not through Android's pairing.
             HomeMode.READY_EMPTY -> if (!ui.bluetoothViaModule) GlassButton(stringResource(R.string.carlink_home_pair_action),
