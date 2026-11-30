@@ -5,8 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import com.carlink.app.ui.about.AboutScreen
 import com.carlink.app.ui.diagnostics.DiagnosticsScreen
 import com.carlink.app.ui.home.HomeScreen
@@ -39,6 +37,12 @@ enum class Route {
     SETUP_PAIR,
 }
 
+/**
+ * Where an update offer ("Version x is available") may open: Home and About. Setup, Settings and
+ * Diagnostics are never covered by it; a download the driver started shows anywhere.
+ */
+internal fun offersUpdateOn(route: Route) = route == Route.HOME || route == Route.ABOUT
+
 /** Back on Settings that the car tile opened goes back to the phone's picture while it is live. */
 internal fun backReturnsToProjection(route: Route, fromCar: Boolean, live: Boolean) =
     route == Route.SETTINGS && fromCar && live
@@ -51,6 +55,7 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
     // The Settings category another screen asked to open (Diagnostics), or null for the default.
     var settingsStart by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     val route = stack.last()
+    LaunchedEffect(route) { vm.route.value = route }
     val navigate: (Route) -> Unit = { target ->
         if (target == Route.SETTINGS) settingsStart = null
         stack = when {
@@ -74,8 +79,9 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
     BackHandler(enabled = route != Route.HOME) { back() }
     BackHandler(enabled = route == Route.HOME) { onExitToCarHome() }
 
-    val reduceMotion = LocalReduceMotion.current
-    val travel = with(LocalDensity.current) { 48.dp.roundToPx() }
+    // A short cross-fade, or none on lite rendering and with "Remove animations": a full-screen
+    // slide and fade per route was the most expensive frame CarLink drew on weak head units.
+    val still = LocalReduceMotion.current || com.carlink.app.ui.theme.LocalLiteRendering.current
     // A Surface (not a plain background) so every screen's text defaults to onBackground.
     androidx.compose.material3.Surface(
         Modifier.fillMaxSize(),
@@ -87,14 +93,8 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
             AnimatedContent(
                 targetState = route,
                 transitionSpec = {
-                    val duration = if (reduceMotion) 0 else CarMotion.LONG
-                    // Shared-axis X: deeper screens enter from the end, going back returns from the start.
-                    val forward = targetState.ordinal > initialState.ordinal || initialState == Route.HOME
-                    val direction = if (forward) 1 else -1
-                    (slideInHorizontally(tween(duration, easing = CarMotion.EmphasizedDecelerate)) { direction * travel } +
-                        fadeIn(tween(duration))) togetherWith
-                        (slideOutHorizontally(tween(duration, easing = CarMotion.EmphasizedAccelerate)) { -direction * travel } +
-                            fadeOut(tween(duration / 2)))
+                    if (still) EnterTransition.None togetherWith ExitTransition.None
+                    else fadeIn(tween(CarMotion.SHORT)) togetherWith fadeOut(tween(CarMotion.SHORT / 2))
                 },
                 label = "route",
             ) { current ->

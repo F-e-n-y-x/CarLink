@@ -395,6 +395,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     val settingsFromCar = MutableStateFlow(false)
 
+    /** The screen in front (CarLinkApp writes it): an update offer waits off Setup, Settings and Diagnostics. */
+    val route = MutableStateFlow(Route.HOME)
+
     /** Bring the running engine's projection back to the front. */
     fun returnToProjection() {
         val intent = when (link.value.engine) {
@@ -691,6 +694,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     fun openAppSettings() = start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         android.net.Uri.fromParts("package", app.packageName, null)))
+
+    /** Android's info screen of another app (disable or force-stop a vendor projection app). */
+    fun openAppDetails(packageName: String) = start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        android.net.Uri.fromParts("package", packageName, null)))
 
     private fun start(intent: Intent) {
         runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

@@ -22,6 +22,10 @@ class CarButtonTest {
         assertFalse("deeper screen (About)", backReturnsToProjection(Route.ABOUT, fromCar = true, live = true))
     }
 
+    @Test fun updateOffersNeverCoverSetupSettingsOrDiagnostics() {
+        assertEquals(setOf(Route.HOME, Route.ABOUT), Route.entries.filter { offersUpdateOn(it) }.toSet())
+    }
+
     @Test fun carSettingsIntentOpensHomeOnTheSettingsPage() {
         val intent = HomeActivity.carSettingsIntent(RuntimeEnvironment.getApplication())
         assertEquals(HomeActivity::class.java.name, intent.component?.className)
