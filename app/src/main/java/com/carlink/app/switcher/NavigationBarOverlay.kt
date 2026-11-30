@@ -113,8 +113,8 @@ internal class NavigationBarReplayStroke {
  * An overlay window cannot hand a touch it has received to the app below, so a touch on a closed
  * strip that is not an inward swipe (a tap, a long press, a vertical drag) is replayed to the app
  * underneath with [AccessibilityService.dispatchGesture] while the strip is briefly untouchable.
- * Back and Home are [AccessibilityService.performGlobalAction]s, which is why this runs in an
- * accessibility service ([NavigationBarService]): that is also what allows a
+ * Home (and Back outside Android Auto) use [AccessibilityService.performGlobalAction], which is
+ * why this runs in an accessibility service ([NavigationBarService]): that is also what allows a
  * `TYPE_ACCESSIBILITY_OVERLAY` window, which needs no "Display over other apps" permission.
  */
 internal class NavigationBarOverlay(private val service: AccessibilityService) {
