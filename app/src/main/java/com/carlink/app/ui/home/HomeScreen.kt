@@ -193,6 +193,8 @@ internal interface HomeActions {
     fun forgetAndRepair(phone: PairedPhone) {}
     /** A phone not known yet (paired with the stereo's module): connect it through the module. */
     fun connectNew(kind: PhoneKind) {}
+    /** Opens the Phones sheet (Home's own sheet state). */
+    fun openPhones() {}
     fun retry() {}
     fun disconnect() {}
     fun returnToProjection() {}
@@ -440,9 +442,10 @@ private data class DialSpot(val center: Offset, val radius: Float)
 internal fun HomeContent(ui: HomeUi, actions: HomeActions) {
     var phonesOpen by rememberSaveable { mutableStateOf(false) }
     var networkOpen by rememberSaveable { mutableStateOf(false) }
-    HomeStageScreen(ui, actions, onPhones = { phonesOpen = true }, onNetwork = { networkOpen = true })
-    if (phonesOpen) PhonesSheet(ui, actions, onDismiss = { phonesOpen = false })
-    if (networkOpen) NetworkSheet(ui, actions, onDismiss = { networkOpen = false })
+    val withSheets = remember(actions) { object : HomeActions by actions { override fun openPhones() { phonesOpen = true } } }
+    HomeStageScreen(ui, withSheets, onPhones = { phonesOpen = true }, onNetwork = { networkOpen = true })
+    if (phonesOpen) PhonesSheet(ui, withSheets, onDismiss = { phonesOpen = false })
+    if (networkOpen) NetworkSheet(ui, withSheets, onDismiss = { networkOpen = false })
 }
 
 @Composable
@@ -767,9 +770,11 @@ private fun ColumnScope.HeroCopy(mode: HomeMode, ui: HomeUi, actions: HomeAction
             // Android's one-tap "turn on Bluetooth" dialog, not its settings page (apps cannot switch it on themselves).
             HomeMode.BLUETOOTH_OFF -> IonButton(stringResource(R.string.carlink_home_bt_off_action), { actions.fix(LinkProblem.BLUETOOTH_OFF) },
                 icon = R.drawable.carlink_ic_bluetooth)
-            // Phones pair with the module (its own settings), not through Android's pairing.
-            HomeMode.READY_EMPTY -> if (!ui.bluetoothViaModule) GlassButton(stringResource(R.string.carlink_home_pair_action),
-                actions::pairPhone, icon = R.drawable.carlink_ic_bluetooth)
+            // Phones pair with the module (its own settings), not through Android's pairing: the Phones
+            // sheet offers to connect a new iPhone or Android phone through it.
+            HomeMode.READY_EMPTY -> if (ui.bluetoothViaModule) GlassButton(stringResource(R.string.carlink_home_add_phone),
+                actions::openPhones, icon = R.drawable.carlink_ic_add)
+            else GlassButton(stringResource(R.string.carlink_home_pair_action), actions::pairPhone, icon = R.drawable.carlink_ic_bluetooth)
             HomeMode.CABLE_ONLY -> {
                 var cableHelp by rememberSaveable { mutableStateOf(false) }
                 IonButton(stringResource(R.string.carlink_home_how_to_connect), { cableHelp = true }, icon = R.drawable.carlink_ic_usb)

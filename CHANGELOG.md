@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- On a stereo with its own Bluetooth module, Home's Ready screen without a known phone now has an Add a new phone button: it opens the phones list, which offers to connect a new iPhone or Android phone through the module. Before, it showed only text.
 - Every failure on Home now offers the same buttons: its fix (where there is one), Try again and Diagnostics, next to the report's QR code. Before, some failures showed only the fix, others no Try again or no Diagnostics.
 - Home's "Turn on Bluetooth" now asks Android to turn Bluetooth on (one tap in the system dialog) instead of opening the Bluetooth settings page; the settings page opens only where that dialog is missing.
 - Steering-wheel buttons (Settings › Car) can now be learned for Left and Right (a navigation knob's turns), Up, Down, Select, Back and Home, for CarPlay and Android Auto (#106). Learn Back by pressing the car's Back button on the Back row: it no longer cancels there.
