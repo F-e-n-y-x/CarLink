@@ -56,8 +56,20 @@ jobs:
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
 
+      - name: Install Android 17 preview packages
+        run: sdkmanager --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0"
+
       - name: Check resource collisions
         run: python3 scripts/resource_collisions.py --check
 
-      - name: Run Android Auto engine unit tests
-        run: ./gradlew --no-daemon :androidauto:testGithubDebugUnitTest
+      - name: Run unit tests
+        run: |
+          ./gradlew --no-daemon \
+            :app:testDebugUnitTest \
+            :carlink-core:testDebugUnitTest \
+            :androidauto:testGithubDebugUnitTest \
+            :carplay-shared:testDebugUnitTest \
+            :carplay-common:testDebugUnitTest
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon :app:assembleDebug
