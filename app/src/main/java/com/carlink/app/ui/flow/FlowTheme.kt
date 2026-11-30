@@ -21,7 +21,7 @@ import com.carlink.app.ui.theme.UiProfile
 
 /*
  * Concept E "Flow Pro" tokens (design board /DATA/carlink-ui-concepts/concepts/E/build.py), used by
- * every CarLink screen (FlowKit.kt); the floating switcher keeps the Graphite and Ion theme.
+ * every CarLink screen (FlowKit.kt), the floating switcher included.
  * On the car canvas (810 dp short side) the board's pixels are dp.
  */
 

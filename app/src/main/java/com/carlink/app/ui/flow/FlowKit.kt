@@ -45,8 +45,8 @@ import com.carlink.app.ui.theme.LocalCarLinkColors
 /*
  * Concept E building blocks shared by Home, Settings, Setup, Diagnostics and About, and the scope
  * that puts the older Graphite components (GlassCard, IonButton, Material switches and dialogs)
- * into E's colours and type while those screens move over. The floating switcher and the
- * projection waiting view are outside it.
+ * into E's colours and type while those screens move over. The floating switcher uses them too; the
+ * projection waiting view is outside it.
  */
 
 /** True inside [FlowMaterial]: the Graphite components draw flat, in E's colours. */
@@ -119,9 +119,10 @@ internal fun Modifier.flowFocus(shape: Shape = RoundedCornerShape(flowSizes.radi
 
 internal enum class ButtonStyle { SOLID, OUTLINE, GHOST }
 
-/** E's button: solid blue for the one next step, a grey fill for the quiet one. [compact] drops the hero's minimum width. */
+/** E's button: solid blue for the one next step, a grey fill for the quiet one. [compact] drops the hero's minimum width; [sidePadding] narrows it for two in a panel. */
 @Composable
-internal fun FlowButton(text: String, style: ButtonStyle, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+internal fun FlowButton(text: String, style: ButtonStyle, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false,
+                        sidePadding: Dp = Dp.Unspecified) {
     val c = flowColors
     val s = flowSizes
     val shape = RoundedCornerShape(s.radius)
@@ -140,7 +141,7 @@ internal fun FlowButton(text: String, style: ButtonStyle, onClick: () -> Unit, m
                 ButtonStyle.GHOST -> Modifier.background(c.hi, shape)
             })
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (compact) s.buttonPad * 0.7f else s.buttonPad, vertical = 8.dp),
+            .padding(horizontal = if (sidePadding != Dp.Unspecified) sidePadding else if (compact) s.buttonPad * 0.7f else s.buttonPad, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = flowText(s.body, FontWeight.Medium), color = if (style == ButtonStyle.SOLID) c.onAcc else c.fg,
@@ -173,21 +174,23 @@ internal fun Hairline(start: Dp = 0.dp) {
  */
 @Composable
 internal fun <T> FlowSegmented(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, modifier: Modifier = Modifier,
-                               enabled: Boolean = true) {
+                               enabled: Boolean = true, wrapBelow: Dp = Dp.Unspecified, optionHeight: Dp = Dp.Unspecified) {
     val c = flowColors
     val s = flowSizes
     val outer = RoundedCornerShape(s.radius)
     val inner = RoundedCornerShape(s.radius * 0.7f)
     // Too narrow for every option side by side (a ⅓ split, a phone): two rows, no word cut.
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val perRow = if (options.size > 2 && maxWidth / options.size < s.buttonMin * 0.62f) (options.size + 1) / 2 else options.size
+        // [wrapBelow]: the narrowest option before the row wraps (0 dp: never, for short labels such as Off · 1 · 2 · 3).
+        val narrowest = if (wrapBelow == Dp.Unspecified) s.buttonMin * 0.62f else wrapBelow
+        val perRow = if (options.size > 2 && maxWidth / options.size < narrowest) (options.size + 1) / 2 else options.size
         Column(Modifier.fillMaxWidth().background(c.hi, outer).padding(4.dp).focusGroup()) {
             options.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEach { (value, label) ->
                         val on = value == selected
                         Box(
-                            Modifier.weight(1f).heightIn(min = s.button * 0.68f)
+                            Modifier.weight(1f).heightIn(min = if (optionHeight == Dp.Unspecified) s.button * 0.68f else optionHeight)
                                 .flowFocus(inner)
                                 .then(if (on) Modifier.background(if (c.dark) c.fg else c.panel, inner)
                                     .then(if (c.dark) Modifier else Modifier.border(1.dp, c.line, inner)) else Modifier)

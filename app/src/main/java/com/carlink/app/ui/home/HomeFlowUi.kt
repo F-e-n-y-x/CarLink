@@ -88,6 +88,7 @@ import com.carlink.app.ui.theme.LocalLiteRendering
 import com.carlink.app.ui.theme.UiProfile
 import com.carlink.core.core.LinkNoticeKind
 import com.carlink.core.core.LinkProblem
+import com.carlink.core.core.LinkState
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
 import com.carlink.core.detect.BluetoothAvailability
@@ -359,15 +360,22 @@ private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = whe
 private fun Notice(mode: HomeMode, ui: HomeUi) {
     val text = if (mode == HomeMode.CONNECTING) noticeText(ui.home.link) else null
     if (text == null) return
+    val s = flowSizes
+    NoticeBox(text, noticeIcon(ui.home.link), Modifier.padding(bottom = s.gap).widthIn(max = s.panelWidth * 1.64f))
+}
+
+/** The notice's box: its glyph and sentence on the raised grey (also in the floating switcher). */
+@Composable
+internal fun NoticeBox(text: String, @DrawableRes icon: Int, modifier: Modifier = Modifier) {
     val c = flowColors
     val s = flowSizes
     Row(
-        Modifier.padding(bottom = s.gap).widthIn(max = s.panelWidth * 1.64f).background(c.hi, RoundedCornerShape(s.radius))
+        modifier.background(c.hi, RoundedCornerShape(s.radius))
             .padding(horizontal = s.gap * 1.3f, vertical = s.gap * 0.9f)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(noticeIcon(ui.home.link)), null, Modifier.size(s.icon * 0.93f), tint = c.accText)
+        Icon(painterResource(icon), null, Modifier.size(s.icon * 0.93f), tint = c.accText)
         Spacer(Modifier.width(16.dp))
         Text(text, style = flowText(s.label, line = 1.35f), color = c.fg)
     }
@@ -518,7 +526,7 @@ private fun lineValueText(stop: LineStop, ui: HomeUi): String {
 
 /** A wireless path's name as the dock and the line say it ("Wi-Fi Direct", "Car hotspot"). */
 @Composable
-private fun pathLabel(path: WirelessPath?): String = stringResource(when (path) {
+internal fun pathLabel(path: WirelessPath?): String = stringResource(when (path) {
     WirelessPath.SAME_WIFI -> R.string.carlink_home_net_same_wifi
     WirelessPath.CAR_HOTSPOT -> R.string.carlink_home_net_hotspot
     WirelessPath.HEADUNIT_SERVER -> R.string.carlink_home_net_server
@@ -549,7 +557,7 @@ private fun Panel(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeL
 }
 
 @Composable
-private fun PanelHeader(title: String, meta: String? = null) {
+internal fun PanelHeader(title: String, meta: String? = null) {
     val s = flowSizes
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = s.gap * 0.6f).heightIn(min = s.kvRow * 0.75f),
         verticalAlignment = Alignment.CenterVertically) {
@@ -560,7 +568,7 @@ private fun PanelHeader(title: String, meta: String? = null) {
 
 /** A panel row: glyph, name and one quiet line, and what is on its right (a chevron unless given). */
 @Composable
-private fun PanelRow(@DrawableRes icon: Int, name: String, sub: String?, onClick: (() -> Unit)?, first: Boolean = false,
+internal fun PanelRow(@DrawableRes icon: Int, name: String, sub: String?, onClick: (() -> Unit)?, first: Boolean = false,
                      right: (@Composable () -> Unit)? = null) {
     val c = flowColors
     val s = flowSizes
@@ -649,14 +657,29 @@ private fun ColumnScope.StepsPanel(mode: HomeMode, ui: HomeUi) {
     val elapsed by rememberElapsedMillis(ui.attemptStartedAt)
     PanelHeader(stringResource(R.string.carlink_home_steps_title),
         ui.attemptStartedAt?.let { stringResource(R.string.carlink_seconds_short, (elapsed / 1000).toString()) })
+    StepRows(link, notAnswering = mode == HomeMode.NOT_ANSWERING)
+    Spacer(Modifier.height(s.gap * 0.9f))
+    Hairline()
+    // The phone's usual time to picture on this path, where its record has one (no Wi-Fi band: CarLink cannot read it).
+    val usual = ui.usual?.takeIf { it.path == link.path || (it.path == null && link.transport == Transport.USB) }
+        ?.let { stringResource(R.string.carlink_home_steps_usually, secondsText(it.millis)) }
+    Text(listOfNotNull(link.phoneName?.let(::isolate), sessionPathLabel(ui), usual).joinToString(" · "),
+        Modifier.padding(start = 8.dp, end = 8.dp, top = s.gap * 0.9f), style = flowText(s.label, line = 1.4f), color = c.dim)
+}
+
+/** Reaching phone → Phone answered → Linking → Picture: each step's mark, name and time (also in the floating switcher). */
+@Composable
+internal fun StepRows(link: LinkState, notAnswering: Boolean) {
+    val c = flowColors
+    val s = flowSizes
     val names = stepNames()
-    val rows = if (mode == HomeMode.NOT_ANSWERING) stepRows(link.copy(step = 1)) else stepRows(link)
+    val rows = if (notAnswering) stepRows(link.copy(step = 1)) else stepRows(link)
     Column(Modifier.padding(horizontal = 8.dp)) {
         rows.forEachIndexed { i, row ->
             if (i > 0) Hairline()
             val active = row.state == NodeState.ACTIVE
             val color = when {
-                active && mode == HomeMode.NOT_ANSWERING -> c.warn
+                active && notAnswering -> c.warn
                 active -> c.accText
                 row.state == NodeState.WAIT -> c.faint
                 else -> c.fg
@@ -675,7 +698,7 @@ private fun ColumnScope.StepsPanel(mode: HomeMode, ui: HomeUi) {
                     overflow = TextOverflow.Ellipsis)
                 val value = when {
                     row.millis != null && row.state == NodeState.DONE -> secondsText(row.millis)
-                    active && mode == HomeMode.NOT_ANSWERING -> stringResource(R.string.carlink_home_eyebrow_not_answering)
+                    active && notAnswering -> stringResource(R.string.carlink_home_eyebrow_not_answering)
                     active && i == 2 && link.transport == Transport.WIRELESS -> stringResource(R.string.carlink_home_steps_joining_wifi)
                     else -> null
                 }
@@ -684,13 +707,6 @@ private fun ColumnScope.StepsPanel(mode: HomeMode, ui: HomeUi) {
             }
         }
     }
-    Spacer(Modifier.height(s.gap * 0.9f))
-    Hairline()
-    // The phone's usual time to picture on this path, where its record has one (no Wi-Fi band: CarLink cannot read it).
-    val usual = ui.usual?.takeIf { it.path == link.path || (it.path == null && link.transport == Transport.USB) }
-        ?.let { stringResource(R.string.carlink_home_steps_usually, secondsText(it.millis)) }
-    Text(listOfNotNull(link.phoneName?.let(::isolate), sessionPathLabel(ui), usual).joinToString(" · "),
-        Modifier.padding(start = 8.dp, end = 8.dp, top = s.gap * 0.9f), style = flowText(s.label, line = 1.4f), color = c.dim)
 }
 
 /** The running session's path: "USB cable", "Wi-Fi Direct"…; null for Android Auto on this screen. */
@@ -747,18 +763,9 @@ private fun ColumnScope.SessionPanel(ui: HomeUi, local: HomeLocal) {
     val minutes = (elapsed / 60_000).toInt()
     PanelHeader(stringResource(R.string.carlink_home_connection_title),
         ui.home.connectedSince?.let { pluralStringResource(R.plurals.carlink_home_connection_minutes, minutes, minutes) })
-    @Composable fun kv(key: Int, value: String, first: Boolean = false) {
-        if (!first) Box(Modifier.padding(horizontal = 8.dp)) { Hairline() }
-        Row(Modifier.fillMaxWidth().heightIn(min = s.kvRow).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(key), style = flowText(s.value), color = c.dim)
-            Spacer(Modifier.width(s.gap))
-            Text(value, style = flowText(s.value), color = c.fg, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-    kv(R.string.carlink_home_kv_phone, link.phoneName?.let(::isolate) ?: "", first = true)
-    kv(R.string.carlink_home_kv_running, link.engine?.let { engineName(it) } ?: "")
-    sessionPathLabel(ui)?.let { kv(R.string.carlink_home_kv_path, it) }
+    KvRow(R.string.carlink_home_kv_phone, link.phoneName?.let(::isolate) ?: "", first = true)
+    KvRow(R.string.carlink_home_kv_running, link.engine?.let { engineName(it) } ?: "")
+    sessionPathLabel(ui)?.let { KvRow(R.string.carlink_home_kv_path, it) }
     val others = ui.home.phones.filter { it.name != link.phoneName && it.kind != PhoneKind.UNKNOWN }
     if (others.isNotEmpty()) {
         Text(stringResource(R.string.carlink_home_switch_phone_heading), style = flowText(s.label), color = c.dim,
@@ -766,15 +773,53 @@ private fun ColumnScope.SessionPanel(ui: HomeUi, local: HomeLocal) {
         others.forEachIndexed { i, phone ->
             val kind = stringResource(if (phone.kind == PhoneKind.IPHONE) R.string.carlink_home_kind_iphone else R.string.carlink_home_kind_android_short)
             val sub = listOfNotNull(kind, ui.lastPaths[phone.address]?.let { pathLabel(it) }).joinToString(" · ")
-            PanelRow(phoneIcon(phone.kind), isolate(phone.name), sub, { local.switchTo(phone) }, first = i == 0) {
-                Text(stringResource(R.string.carlink_home_switch_mini), style = flowText(s.label), color = c.fg,
-                    modifier = Modifier.background(c.hi, RoundedCornerShape(12.dp)).padding(horizontal = 22.dp * (s.icon / 28.dp), vertical = 12.dp * (s.icon / 28.dp)))
-            }
+            PanelRow(phoneIcon(phone.kind), isolate(phone.name), sub, { local.switchTo(phone) }, first = i == 0) { SwitchMini() }
         }
     }
 }
 
+/** A key and its value on one line, a hairline above all but the first ("Phone · Sara's iPhone"). */
+@Composable
+internal fun KvRow(key: Int, value: String, first: Boolean = false) {
+    val c = flowColors
+    val s = flowSizes
+    if (!first) Box(Modifier.padding(horizontal = 8.dp)) { Hairline() }
+    Row(Modifier.fillMaxWidth().heightIn(min = s.kvRow).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(key), style = flowText(s.value), color = c.dim)
+        Spacer(Modifier.width(s.gap))
+        Text(value, style = flowText(s.value), color = c.fg, modifier = Modifier.weight(1f), textAlign = TextAlign.End,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The small grey "Switch" on a phone row's right. */
+@Composable
+internal fun SwitchMini() {
+    val s = flowSizes
+    Text(stringResource(R.string.carlink_home_switch_mini), style = flowText(s.label), color = flowColors.fg,
+        modifier = Modifier.background(flowColors.hi, RoundedCornerShape(12.dp))
+            .padding(horizontal = 22.dp * (s.icon / 28.dp), vertical = 12.dp * (s.icon / 28.dp)))
+}
+
 // --- Dock --------------------------------------------------------------------------------------
+
+/** A dock cell's glyph, name and value ([value] null: the name alone), a red dot before a broken value. Also the switcher's tiles. */
+@Composable
+internal fun DockCellBody(@DrawableRes icon: Int, name: String, value: String?, error: Boolean, modifier: Modifier = Modifier) {
+    val c = flowColors
+    val s = flowSizes
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, Modifier.size(s.icon * 1.07f), tint = c.dim)
+        Spacer(Modifier.width(16.dp * (s.icon / 28.dp)))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = flowText(s.label), color = c.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (value != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (error) { Box(Modifier.size(9.dp).background(c.err, CircleShape)); Spacer(Modifier.width(8.dp)) }
+                Text(value, style = flowText(s.label), color = if (error) c.err else c.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 /** One dock cell: a status and its value, which opens its sheet or screen. */
 private class DockCell(@DrawableRes val icon: Int, val name: String, val value: String, val error: Boolean, val onClick: () -> Unit)
@@ -814,18 +859,7 @@ private fun Dock(mode: HomeMode, ui: HomeUi, line: ConnectionLine, actions: Home
                     .semantics(mergeDescendants = true) { contentDescription = "${cell.name}: ${cell.value}" },
                     contentAlignment = if (full) Alignment.CenterStart else Alignment.Center) {
                     if (full) {
-                        Row(Modifier.padding(horizontal = 20.dp * (s.icon / 28.dp)), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(painterResource(cell.icon), null, Modifier.size(s.icon * 1.07f), tint = c.dim)
-                            Spacer(Modifier.width(16.dp * (s.icon / 28.dp)))
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(cell.name, style = flowText(s.label), color = c.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (cell.error) { dot(); Spacer(Modifier.width(8.dp)) }
-                                    Text(cell.value, style = flowText(s.label), color = if (cell.error) c.err else c.dim, maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
+                        DockCellBody(cell.icon, cell.name, cell.value, cell.error, Modifier.padding(horizontal = 20.dp * (s.icon / 28.dp)))
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Box {
