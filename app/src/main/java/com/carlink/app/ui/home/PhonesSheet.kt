@@ -2,6 +2,7 @@ package com.carlink.app.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,7 +74,8 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
         Spacer(Modifier.height(dimens.gutter))
         // One glass group, rows split by hairlines: the same anatomy as Home's status bar and Settings.
         GlassCard(Modifier.fillMaxWidth(), shape = statusPanelShape(), contentPadding = PaddingValues(0.dp)) {
-            Column {
+            // The wheel comes back to the row it left (after a confirm dialog), as in Settings' lists.
+            Column(Modifier.focusRestorer().focusGroup()) {
                 ui.home.phones.forEachIndexed { index, phone ->
                     if (index > 0) {
                         Box(Modifier.fillMaxWidth().padding(start = dimens.gutter * 2 + dimens.avatarRow, end = dimens.gutter)
