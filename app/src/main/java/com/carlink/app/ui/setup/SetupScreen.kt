@@ -222,7 +222,9 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             step = SetupStep.entries.getOrElse(step.ordinal + 1) { SetupStep.DONE }
         }
         override fun back() {
-            if (step == start || step == SetupStep.WELCOME) exit() else step = SetupStep.entries[step.ordinal - 1]
+            // Back out of the first step only leaves: a stray (wheel) Back must not end first-time setup for
+            // good, so it runs again at the next launch. Close and Done still mark it finished.
+            if (step == start || step == SetupStep.WELCOME) onExit() else step = SetupStep.entries[step.ordinal - 1]
         }
         override fun exit() = exit()
         override fun allowAll() {
