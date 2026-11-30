@@ -190,6 +190,7 @@ internal val WheelAction.label: Int
         WheelAction.SELECT -> R.string.carlink_wheel_action_select
         WheelAction.BACK -> R.string.carlink_wheel_action_back
         WheelAction.HOME -> R.string.carlink_wheel_action_home
+        WheelAction.CARLINK -> R.string.carlink_wheel_action_carlink
     }
 
 @get:StringRes
@@ -200,6 +201,7 @@ private val WheelAction.detail: Int?
         WheelAction.RIGHT -> R.string.carlink_wheel_action_right_detail
         WheelAction.BACK -> R.string.carlink_wheel_action_back_detail
         WheelAction.HOME -> R.string.carlink_wheel_action_home_detail
+        WheelAction.CARLINK -> R.string.carlink_wheel_action_carlink_detail
         else -> null
     }
 
@@ -218,6 +220,7 @@ private val WheelAction.icon: Int
         WheelAction.DOWN -> R.drawable.carlink_ic_expand_more
         WheelAction.SELECT -> R.drawable.carlink_ic_check_circle
         WheelAction.HOME -> R.drawable.carlink_ic_home
+        WheelAction.CARLINK -> R.drawable.carlink_ic_link
     }
 
 /** "MEDIA_NEXT · 87", "Key 312" for a vendor code Android has no name for, or "Not set". */

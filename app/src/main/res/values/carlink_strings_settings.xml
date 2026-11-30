@@ -290,6 +290,8 @@
     <string name="carlink_wheel_action_back">Back</string>
     <string name="carlink_wheel_action_back_detail">Press the car\'s Back button to learn it; it then goes to the phone, not to CarLink</string>
     <string name="carlink_wheel_action_home">Home</string>
+    <string name="carlink_wheel_action_carlink">CarLink controls</string>
+    <string name="carlink_wheel_action_carlink_detail">Opens and closes CarLink\'s panel over CarPlay or Android Auto; it does not reach the phone</string>
     <string name="carlink_wheel_action_home_detail">CarPlay\'s Home button; Android Auto\'s home screen</string>
     <!-- The learned key: its Android name and code, e.g. "MEDIA_NEXT · 87". -->
     <string name="carlink_wheel_key_value">%1$s · %2$d</string>
