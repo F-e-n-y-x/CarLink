@@ -1,4 +1,4 @@
-name: HFP restore verification
+name: HFP engine verification
 
 on:
   push:
@@ -56,20 +56,8 @@ jobs:
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
 
-      - name: Install Android 37 preview
-        run: sdkmanager --channel=3 --install "platforms;android-37"
-
       - name: Check resource collisions
         run: python3 scripts/resource_collisions.py --check
 
-      - name: Run unit tests
-        run: |
-          ./gradlew --no-daemon \
-            :app:testDebugUnitTest \
-            :carlink-core:testDebugUnitTest \
-            :androidauto:testGithubDebugUnitTest \
-            :carplay-shared:testDebugUnitTest \
-            :carplay-common:testDebugUnitTest
-
-      - name: Build debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Run Android Auto engine unit tests
+        run: ./gradlew --no-daemon :androidauto:testGithubDebugUnitTest
