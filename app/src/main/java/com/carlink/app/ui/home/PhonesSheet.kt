@@ -103,9 +103,9 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
                             val plugged = phone.kind in ui.home.usbKinds &&
                                 !(link.isActive && link.transport == com.carlink.core.core.Transport.USB && phone.kind == sessionKind)
                             val (icon, text) = when {
-                                current -> com.carlink.app.ui.premium.transportIcon(link.transport, ui.network?.path) to
+                                current -> com.carlink.app.ui.premium.transportIcon(link.transport, link.path ?: ui.network?.path) to
                                     stringResource(R.string.carlink_transport_with_path, stringResource(R.string.carlink_home_eyebrow_connected),
-                                        com.carlink.app.ui.premium.transportLabel(link.transport!!, ui.network?.path))
+                                        com.carlink.app.ui.premium.transportLabel(link.transport!!, link.path ?: ui.network?.path))
                                 plugged -> R.drawable.carlink_ic_usb to stringResource(R.string.carlink_transport_plugged_in)
                                 else -> com.carlink.app.ui.premium.transportIcon(com.carlink.core.core.Transport.WIRELESS) to
                                     stringResource(R.string.carlink_transport_wireless)

@@ -87,6 +87,10 @@ internal fun connectionLine(
 
     val bt = broken(LineNode.BLUETOOTH, when {
         usb || mode == HomeMode.CABLE_ONLY -> LineStop(NodeState.DONE, LineValue.CABLE)
+        // Broken for a reason the radio's own state does not say: name the reason.
+        failed == LineNode.BLUETOOTH && (link.problem == LinkProblem.EXTERNAL_BLUETOOTH || link.problem == LinkProblem.EXTERNAL_MODULE) ->
+            LineStop(NodeState.FAIL, LineValue.MODULE)
+        failed == LineNode.BLUETOOTH && link.problem == LinkProblem.PERMISSIONS -> LineStop(NodeState.FAIL, LineValue.NO_PERMISSION)
         viaModule -> LineStop(NodeState.DONE, LineValue.MODULE)
         bluetooth == BluetoothAvailability.READY -> LineStop(NodeState.DONE, LineValue.ON)
         bluetooth == BluetoothAvailability.OFF -> LineStop(NodeState.FAIL, LineValue.OFF)

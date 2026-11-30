@@ -120,18 +120,24 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val car = CarLinkTokens.profile == UiProfile.CAR
             val narrowLine = maxWidth < (if (car) 760.dp else 440.dp)
-            val wide = maxWidth >= (if (car) 1000.dp else 680.dp) && maxHeight >= (if (car) 520.dp else 300.dp)
+            // Side by side only in a landscape window with room for both; portrait and short windows stack and scroll.
+            val wide = maxWidth >= (if (car) 1000.dp else 680.dp) && maxWidth > maxHeight && maxHeight >= (if (car) 520.dp else 300.dp)
             if (wide) {
                 val panelWidth = (maxWidth * 0.347f).coerceAtMost(s.panelWidth)
                 // The hero scrolls (and so clips): room inside it for the focus ring around its buttons.
                 val ring = s.focusGap + 8.dp
+                val columnHeight = maxHeight
                 Row(Modifier.fillMaxSize().padding(start = s.margin - ring, end = s.endMargin)) {
-                    Column(Modifier.weight(1f).fillMaxHeight().widthIn(max = if (car) 1240.dp else 900.dp)) {
-                        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                            Hero(mode, ui, actions, local, primary, Modifier.padding(start = ring, top = s.gap * 1.8f, bottom = s.gap))
+                    // Hero on top, the notice and line at the bottom; a hero too tall for the room scrolls them all together.
+                    Column(Modifier.weight(1f).fillMaxHeight().widthIn(max = if (car) 1240.dp else 900.dp)
+                        .verticalScroll(rememberScrollState())) {
+                        Column(Modifier.heightIn(min = columnHeight).padding(start = ring), verticalArrangement = Arrangement.SpaceBetween) {
+                            Hero(mode, ui, actions, local, primary, Modifier.padding(top = s.gap * 1.8f, bottom = s.gap))
+                            Column {
+                                Notice(mode, ui)
+                                FlowLine(line, ui, Modifier.padding(bottom = s.gap))
+                            }
                         }
-                        Box(Modifier.padding(start = ring)) { Notice(mode, ui) }
-                        FlowLine(line, ui, Modifier.padding(start = ring, bottom = s.gap))
                     }
                     Spacer(Modifier.width(s.columnGap))
                     Panel(mode, ui, actions, local, Modifier.width(panelWidth).fillMaxHeight().padding(vertical = s.gap), scroll = true)
@@ -244,10 +250,12 @@ private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLo
             }
         }
         Spacer(Modifier.height(18.dp * (s.title.value / 60f)))
-        Text(title, style = flowTitle(if (title.length > 34) s.title * 0.8f else s.title).copy(lineBreak = LineBreak.Heading),
+        Text(title, style = flowTitle(if (title.length > 26) s.title * 0.8f else s.title).copy(lineBreak = LineBreak.Heading),
             color = c.fg, modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
         Spacer(Modifier.height(s.gap * 0.8f))
-        Text(body, Modifier.widthIn(max = s.panelWidth * 1.45f), style = flowText(s.body, line = 1.45f).copy(lineBreak = LineBreak.Paragraph),
+        // Long troubleshooting sentences step down to the smallest size, so the line stays in view.
+        Text(body, Modifier.widthIn(max = s.panelWidth * 1.45f),
+            style = flowText(if (body.length > 150) s.label else s.body, line = 1.45f).copy(lineBreak = LineBreak.Paragraph),
             color = c.dim)
         Spacer(Modifier.height(s.gap * 2))
         val (first, second, outline) = heroActions(mode, ui, actions, local)
@@ -806,8 +814,9 @@ private fun Dock(mode: HomeMode, ui: HomeUi, line: ConnectionLine, actions: Home
     val s = flowSizes
     val items = statusItems(mode, ui, StatusTaps(actions::chooseBluetooth, local.network, actions::openPhones))
     val networkFailed = line.network.state == NodeState.FAIL
+    val bluetoothFailed = line.bluetooth.state == NodeState.FAIL && line.bluetooth.value != LineValue.CABLE
     val cells = listOf(
-        DockCell(items[0].icon, items[0].label, items[0].value, line.bluetooth.state == NodeState.FAIL && line.bluetooth.value != LineValue.CABLE,
+        DockCell(items[0].icon, items[0].label, if (bluetoothFailed) lineValueText(line.bluetooth, ui) else items[0].value, bluetoothFailed,
             actions::chooseBluetooth),
         DockCell(items[1].icon, items[1].label, if (networkFailed) lineValueText(line.network, ui) else items[1].value, networkFailed,
             local.network),

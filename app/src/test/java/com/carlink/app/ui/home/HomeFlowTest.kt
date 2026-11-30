@@ -61,6 +61,7 @@ class HomeFlowTest {
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.LINK_TOO_WEAK)).picture.state)
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH)).bluetooth.state)
         assertEquals(LineValue.WIFI_OFF, line(HomeMode.FAILED, failed(LinkProblem.WIFI_OFF)).network.value)
+        assertEquals(LineStop(NodeState.FAIL, LineValue.MODULE), line(HomeMode.FAILED, failed(LinkProblem.EXTERNAL_BLUETOOTH)).bluetooth)
         // No step of its own: the step the attempt was on.
         assertEquals(LineNode.PHONE, failedNode(failed(LinkProblem.ENGINE, step = 2)))
         assertEquals(LineNode.PICTURE, failedNode(failed(LinkProblem.ENGINE, step = 4)))
