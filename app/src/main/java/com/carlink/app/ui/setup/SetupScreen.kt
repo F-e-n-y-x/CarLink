@@ -337,7 +337,12 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         }
         override fun fix(problem: LinkProblem) = fixProblem(problem)
         override fun openOtherApp() {
-            (otherApps?.fix as? com.carlink.app.diagnostics.CheckFix.OpenAppDetails)?.let { vm.openAppDetails(it.packageName) }
+            when (val fix = otherApps?.fix) {
+                // The stereo's zLink: its own pause, then the warning re-reads (Car Link or another app may remain).
+                com.carlink.app.diagnostics.CheckFix.PauseZLink -> { vm.setPauseZLink(true); reads++ }
+                is com.carlink.app.diagnostics.CheckFix.OpenAppDetails -> vm.openAppDetails(fix.packageName)
+                else -> Unit
+            }
         }
         override fun continueAnyway() { otherAppsAck = true }
         override fun openAppSettings() = vm.openAppSettings()
@@ -375,6 +380,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         blocked = blocked && permissions.any { it.item.group == SetupGroup.FIND && !it.granted },
         declined = declined.mapNotNull { n -> SetupItem.entries.firstOrNull { it.name == n } }.toSet(),
         noPhoneYet = noPhoneYet,
+        otherAppPausesZLink = otherApps?.fix == com.carlink.app.diagnostics.CheckFix.PauseZLink,
     )
 
     // The screens hand over by themselves: a phone found, the connection up, a phone dropped; and Allow done.
@@ -591,7 +597,8 @@ private fun copyOf(ui: SetupUi): Copy {
         SetupStep.PAIR, SetupStep.CONNECT -> if (ui.step == SetupStep.PAIR && showOtherAppWarning(ui)) {
             val name = ui.otherApps.first()
             Copy(stringResource(R.string.carlink_setup_other_eyebrow), c.warn, plain(stringResource(R.string.carlink_setup_other_app_title, name)),
-                stringResource(R.string.carlink_setup_other_app_body, name))
+                stringResource(if (ui.otherAppPausesZLink) R.string.carlink_setup_other_app_zlink_body
+                    else R.string.carlink_setup_other_app_body, name))
         } else pairCopy(ui)
         SetupStep.DONE -> {
             val session = sessionOf(ui)
@@ -853,7 +860,9 @@ private fun OtherAppControls(ui: SetupUi, actions: SetupActions, first: Modifier
     NoticeLine(stringResource(R.string.carlink_setup_other_app_card, name) + ". " +
         stringResource(R.string.carlink_setup_other_app_card_detail), R.drawable.carlink_ic_warning)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
-        IonButton(stringResource(R.string.carlink_setup_other_app_action, name), actions::openOtherApp, first)
+        // The stereo's zLink is paused with its own command; its app info usually cannot disable it.
+        IonButton(stringResource(if (ui.otherAppPausesZLink) R.string.carlink_setup_other_app_pause
+            else R.string.carlink_setup_other_app_action, name), actions::openOtherApp, first)
         GlassButton(stringResource(R.string.carlink_setup_other_app_anyway), actions::continueAnyway)
     }
 }

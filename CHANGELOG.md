@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- New: on stereos with the stock zLink app (ZLink/Topway units), the setup's warning before pairing and Diagnostics now offer Pause zLink, which pauses zLink with its own command instead of opening its app info, and Settings › Connection has "Pause the stereo's zLink". zLink took the USB port about 3 seconds after an iPhone was plugged in, so wired CarPlay failed (likely #97). Off unless you turn it on; turn it off again before uninstalling CarLink if you want zLink back (thanks j0hann3sk).
 - Android Auto: going back to CarLink's Home during a session no longer leaves the video decoder writing to a closed screen.
 - Wireless CarPlay now works through the stereo's own Bluetooth module on ZLink-type stereos that pass the phone's data through a ZJ socket (seen on a Topway/Unisoc Ford head unit with ZLink 5). Until now only Android Auto could go that way there. It is on by default with Settings › Connection › Show advanced › "Wireless through the stereo's Bluetooth module (experimental)"; pair the iPhone with the stereo's own Bluetooth and turn off the stereo's ZLink or TLink app first (#97).
 - Android Auto on this screen: when Android Auto's head unit server takes CarLink's connection and never answers, Home now says so and shows how to restart the server, instead of a general "stopped unexpectedly" that Try again could not fix (#162, reported by fitzysean1123-ux).

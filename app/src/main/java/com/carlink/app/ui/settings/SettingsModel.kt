@@ -118,6 +118,8 @@ interface SettingsActions {
     fun restoreSettings() {}
     /** Android's app info of the first of [SettingsUi.otherProjectionApps], to disable or stop it. */
     fun openOtherProjectionApp() {}
+    /** "Pause the stereo's zLink" (connection/ZLinkPause): sends zLink its pause or resume command at once. */
+    fun setPauseZLink(on: Boolean) {}
     /** An Advanced view is open (true) or closed: the engines' values are read only while one is. */
     fun engineRowsVisible(visible: Boolean) {}
 }

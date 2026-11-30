@@ -26,6 +26,7 @@ fun checkText(result: CheckResult): CheckText {
         null -> null
         CheckFix.ResumeAutoConnect -> stringResource(R.string.carlink_diag_resume)
         CheckFix.TryWifiDirectAgain -> stringResource(R.string.carlink_diag_p2p_try_again)
+        CheckFix.PauseZLink -> stringResource(R.string.carlink_diag_pause_zlink)
         else -> stringResource(R.string.carlink_diag_fix)
     }
     @Composable fun s(id: Int) = stringResource(id)
@@ -100,7 +101,8 @@ fun checkText(result: CheckResult): CheckText {
             else CheckText(s(R.string.carlink_diag_vpn_other), s(R.string.carlink_diag_vpn_body))
         CheckId.COMPETING_APPS -> if (ok) CheckText(s(R.string.carlink_diag_competing_ok))
             else CheckText(s(R.string.carlink_diag_competing_found),
-                stringResource(R.string.carlink_diag_competing_body, result.apps.joinToString(", ")))
+                stringResource(if (result.fix == CheckFix.PauseZLink) R.string.carlink_diag_competing_zlink_body
+                    else R.string.carlink_diag_competing_body, result.apps.joinToString(", ")))
         CheckId.HEVC_DECODER -> if (ok) CheckText(s(R.string.carlink_diag_hevc_ok), decoderDetail(result.decoder))
             else CheckText(s(R.string.carlink_diag_hevc_missing), s(R.string.carlink_diag_hevc_missing_body))
     }

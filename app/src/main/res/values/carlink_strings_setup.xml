@@ -136,6 +136,9 @@
     <string name="carlink_setup_other_app_card_detail">Two projection apps on one phone block each other.</string>
     <string name="carlink_setup_other_app_action">Open %1$s settings</string>
     <string name="carlink_setup_other_app_anyway">Continue anyway</string>
+    <!-- The vendor app is the stereo's zLink: its own pause command (connection/ZLinkPause) instead of its app info. -->
+    <string name="carlink_setup_other_app_zlink_body">%1$s takes the USB port when a phone is plugged in. Pause it here; you can turn it back on in Settings › Connection.</string>
+    <string name="carlink_setup_other_app_pause">Pause %1$s</string>
 
     <!-- 6 Connecting -->
     <string name="carlink_setup_pair_accept_iphone">Accept “Use CarPlay” on your iPhone</string>

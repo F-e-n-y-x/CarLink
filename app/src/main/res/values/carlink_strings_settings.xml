@@ -379,6 +379,8 @@
     <string name="carlink_settings_picture_more_detail">Sharpness, 60 fps, HEVC and the interface width, for CarPlay and Android Auto</string>
     <string name="carlink_settings_group_other_apps">Other projection apps</string>
     <string name="carlink_settings_other_apps_title">Turn off %1$s</string>
+    <string name="carlink_settings_pause_zlink">Pause the stereo’s zLink</string>
+    <string name="carlink_settings_pause_zlink_detail">zLink takes the USB port when a phone is plugged in, so wired CarPlay drops. This sends zLink its own pause command, which it keeps after a restart. Turn it off before uninstalling CarLink if you want zLink back. Applies now.</string>
     <string name="carlink_settings_other_apps_detail">It takes the phone before CarLink can. In its app info, choose Disable, or Force stop.</string>
     <string name="carlink_settings_daynight_projection">CarPlay and Android Auto</string>
     <string name="carlink_settings_appearance_carlink">CarLink’s own screens</string>
