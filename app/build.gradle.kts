@@ -231,8 +231,9 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:${libs.versions.lifecycleRuntimeKtx.get()}")
     debugImplementation(libs.androidx.compose.ui.tooling)
-    // QR codes for source and project links in About (same version the Android Auto engine uses).
-    implementation("com.google.zxing:core:3.5.3")
+    // QR codes for source and project links in About (the catalog's version; it also wins over the
+    // Android Auto engine's own 3.5.3).
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.androidx.compose.bom))
