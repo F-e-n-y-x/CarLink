@@ -25,7 +25,7 @@
 
     <!-- Shared -->
     <string name="carlink_settings_custom">Custom (set in Advanced)</string>
-    <string name="carlink_settings_custom_detail">Exact values are set under Show advanced.</string>
+    <string name="carlink_settings_custom_detail">Exact values are set in Display › Resolution, frame rate and video.</string>
     <string name="carlink_settings_applies_next">Applies at next connection</string>
     <string name="carlink_settings_loading">Loading…</string>
     <string name="carlink_settings_not_set">Not set</string>
@@ -33,12 +33,12 @@
 
     <!-- Connection -->
     <string name="carlink_settings_group_start">Start</string>
-    <string name="carlink_settings_auto_bluetooth">Connect automatically</string>
+    <string name="carlink_settings_auto_bluetooth">Connect over Bluetooth automatically</string>
     <string name="carlink_settings_auto_bluetooth_detail">Start CarPlay or Android Auto when a paired phone’s Bluetooth connects</string>
-    <string name="carlink_settings_auto_usb">Connect when plugged in</string>
+    <string name="carlink_settings_auto_usb">Connect over USB automatically</string>
     <string name="carlink_settings_auto_usb_detail">Start as soon as a phone is connected with a USB cable</string>
-    <string name="carlink_settings_start_boot">Start with the car</string>
-    <string name="carlink_settings_start_boot_detail">Open CarLink when the head unit turns on</string>
+    <string name="carlink_settings_start_boot">Start when the car turns on</string>
+    <string name="carlink_settings_start_boot_detail">Open CarLink when the stereo turns on. Some stereos also need CarLink allowed in their own auto-start list.</string>
     <string name="carlink_settings_paused_title">Automatic connection is paused</string>
     <string name="carlink_settings_paused_body">You disconnected, so CarLink won’t reconnect on its own until you connect again.</string>
     <string name="carlink_settings_resume">Resume</string>
@@ -123,6 +123,7 @@
     <string name="carlink_settings_daynight">Day and night</string>
     <string name="carlink_settings_daynight_detail">When maps and screens turn dark</string>
     <string name="carlink_settings_daynight_auto">Automatic</string>
+    <string name="carlink_settings_daynight_auto_short">Auto</string>
     <string name="carlink_settings_daynight_day">Day</string>
     <string name="carlink_settings_daynight_night">Night</string>
     <string name="carlink_settings_daynight_schedule">Schedule</string>
@@ -166,7 +167,7 @@
     <string name="carlink_settings_call_stream_phone">Phone call</string>
     <string name="carlink_settings_call_stream_phone_detail">Recommended. The head unit treats it as a call and cancels the echo.</string>
     <string name="carlink_settings_call_stream_media">Media</string>
-    <string name="carlink_settings_call_stream_media_detail">For head units that play calls too quietly or not at all. The other person may hear an echo: if so, turn on Call echo cancellation under Show advanced, or go back to Phone call.</string>
+    <string name="carlink_settings_call_stream_media_detail">For head units that play calls too quietly or not at all. The other person may hear an echo: if so, turn on Call echo cancellation in Sound › Advanced, or go back to Phone call.</string>
     <string name="carlink_settings_resume_music">Resume music after reconnecting</string>
     <string name="carlink_settings_resume_music_detail">If music was playing when the phone disconnected, press play once it is back</string>
     <string name="carlink_settings_aa_back">Back button goes back in Android Auto</string>
@@ -234,7 +235,7 @@
         <item quantity="other">Tap %1$d more times to show Lab</item>
     </plurals>
     <string name="carlink_settings_lab_toggle">Show Lab settings</string>
-    <string name="carlink_settings_lab_toggle_detail">Experimental and debug options, framed in amber</string>
+    <string name="carlink_settings_lab_toggle_detail">Experimental and debug options, at the end of each Advanced view</string>
     <string name="carlink_settings_about_open">About CarLink</string>
 
     <!-- Advanced and Lab -->
@@ -333,4 +334,32 @@
     <string name="carlink_restore_error_title">This file can\'t be restored</string>
     <string name="carlink_restore_error_body">It is not a CarLink settings backup, or it was changed (%1$s). Nothing was changed.</string>
     <string name="carlink_restore_error_ok">OK</string>
+    <!-- Concept E Settings (ui/settings/SettingsPages.kt). -->
+    <string name="carlink_settings_applies_now">Applies now</string>
+    <string name="carlink_settings_advanced_intro">For experienced drivers. Changes apply at the next connection unless marked Applies now. A picture or size value set here turns Picture or Interface size to Custom.</string>
+    <string name="carlink_settings_advanced_connection">Wi-Fi Direct channel, iPhone charging, the car hotspot, root mode</string>
+    <string name="carlink_settings_advanced_sound">Audio delay, call audio, audio streams, buffer, microphone</string>
+    <string name="carlink_settings_advanced_car">Session menu gesture, rotary controller, media buttons, Back button</string>
+    <string name="carlink_settings_advanced_general">Debug logs and frame counter</string>
+    <string name="carlink_settings_experimental">Experimental</string>
+    <string name="carlink_settings_group_this_stereo">This stereo</string>
+    <string name="carlink_settings_picture_more">Resolution, frame rate and video</string>
+    <string name="carlink_settings_picture_more_detail">Sharpness, 60 fps, HEVC and the interface width, for CarPlay and Android Auto</string>
+    <string name="carlink_settings_group_other_apps">Other projection apps</string>
+    <string name="carlink_settings_other_apps_title">Turn off %1$s</string>
+    <string name="carlink_settings_other_apps_detail">It takes the phone before CarLink can. In its app info, choose Disable, or Force stop.</string>
+    <string name="carlink_settings_daynight_projection">CarPlay and Android Auto</string>
+    <string name="carlink_settings_appearance_carlink">CarLink’s own screens</string>
+    <string name="carlink_settings_group_size">Size</string>
+    <string name="carlink_settings_sound_bluetooth_short">Car’s Bluetooth</string>
+    <string name="carlink_settings_levels">Volume levels</string>
+    <string name="carlink_settings_levels_detail">Media, directions and calls, louder or quieter</string>
+    <plurals name="carlink_settings_levels_changed">
+        <item quantity="one">%d changed</item>
+        <item quantity="other">%d changed</item>
+    </plurals>
+    <string name="carlink_settings_level_quieter">Quieter</string>
+    <string name="carlink_settings_level_louder">Louder</string>
+    <string name="carlink_settings_backup_restore">Back up and restore</string>
+    <string name="carlink_settings_backup_restore_detail">Save these settings to a file, or load them from one</string>
 </resources>

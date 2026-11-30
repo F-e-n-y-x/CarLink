@@ -107,8 +107,10 @@ public API (with CarLink's version in the user agent).
 - **Native settings.** Every screen is CarLink's own, never an engine's settings app. Settings
   shared by both engines (picture, interface size, day/night, driving side, sound routing,
   location, connection method) are one setting written into each engine before each session.
-  **Show advanced** adds every engine-only option inside its category; **Lab** (seven taps on the
-  version) holds experimental and debug options.
+  Each category ends in **Advanced**, every engine-only option with a CarPlay | Android Auto tab;
+  **Display › Resolution, frame rate and video** holds the picture settings (resolution, 60 fps,
+  HEVC, interface width). **Lab** (seven taps on the version in General) adds experimental and
+  debug options at the end of each Advanced view.
 - **A floating switcher** over CarPlay and Android Auto: a small bubble that opens a panel to
   switch to another paired phone or open CarLink's Home.
 - **Diagnostics.** Device checks with one-tap fixes, the live session, and a connection log

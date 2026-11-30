@@ -69,7 +69,7 @@ screens with sample data, not captured from a phone. Every screen and state, on 
 - **Switch phones.** A second phone asks "Switch to &lt;phone&gt;?" instead of taking over, and a
   floating switcher over CarPlay and Android Auto changes phones or returns to CarLink.
 - **Simple by default, complete when you need it.** Home shows one status and one action, with a
-  one-tap fix when something is wrong; **Show advanced** in Settings has every engine option.
+  one-tap fix when something is wrong; each Settings category's **Advanced** has every engine option.
 - **Any Android head unit or tablet**, with car-display and phone/tablet layouts, dark and light.
 - **Low-end mode.** Lite rendering on head units with little memory or processor power.
 - **In-app updates** from GitHub Releases, checked before they are installed.
@@ -180,7 +180,7 @@ steering-wheel keys). The brand never reaches the phone.
 
 **Something doesn't work.** See [troubleshooting](docs/TROUBLESHOOTING.md) for every message
 Home shows. To report a bug from the stereo itself, tap **Report on GitHub** (on Home when it
-couldn't connect, or in **Settings › General › Diagnostics**): the stereo's browser opens a new
+couldn't connect, or at the top of **Diagnostics**, at the foot of the Settings rail): the stereo's browser opens a new
 issue with the version, the screen, the error and a log excerpt filled in, and you tap Submit
 (the browser must be signed in to GitHub). Or use **Share log** and
 [open an issue](https://github.com/F-e-n-y-x/CarLink/issues/new/choose) yourself.

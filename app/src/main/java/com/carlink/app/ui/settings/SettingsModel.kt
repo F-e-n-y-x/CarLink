@@ -62,6 +62,10 @@ data class SettingsUi(
     val liveEngine: String? = null,
     /** Paired phones: Connection › "Forget and re-pair" offers them. */
     val phones: List<com.carlink.core.detect.PairedPhone> = emptyList(),
+    /** An `su` binary exists on disk (checked by file, never by running it): Root mode is offered. */
+    val rootAvailable: Boolean = false,
+    /** Enabled vendor projection apps that take the phone first (ZLink, FYT's Car Link), by name. */
+    val otherProjectionApps: List<String> = emptyList(),
 )
 
 /** What Settings can change; the ViewModel implements it, previews fake it. */
@@ -110,12 +114,15 @@ interface SettingsActions {
     fun backupSettings() {}
     /** Restore: picks a file, checks it and asks before anything changes. */
     fun restoreSettings() {}
+    /** Android's app info of the first of [SettingsUi.otherProjectionApps], to disable or stop it. */
+    fun openOtherProjectionApp() {}
+    /** An Advanced view is open (true) or closed: the engines' values are read only while one is. */
+    fun engineRowsVisible(visible: Boolean) {}
 }
 
-/** Rail and grid order. */
+/** Rail order. Navigation's rows sit on Car's page; the category stays for deep links. */
 internal val categoryOrder = listOf(
-    SettingsCategory.CONNECTION, SettingsCategory.DISPLAY, SettingsCategory.SOUND,
-    SettingsCategory.NAVIGATION, SettingsCategory.CAR, SettingsCategory.GENERAL,
+    SettingsCategory.CONNECTION, SettingsCategory.DISPLAY, SettingsCategory.SOUND, SettingsCategory.CAR, SettingsCategory.GENERAL,
 )
 
 @get:StringRes
@@ -167,6 +174,10 @@ internal enum class EssentialSheet {
     CONNECTION_METHOD, CAR_HOTSPOT, SAME_WIFI, PICTURE, INTERFACE_SIZE, DAY_NIGHT, NIGHT_START, NIGHT_END,
     DRIVING_SIDE, SOUND, AUDIO_DELAY, APPEARANCE, LAYOUT, CARLINK_SIZE, RENDERING, CAR_BRAND, WHEEL_KEYS,
     MEDIA_LEVEL, NAVIGATION_LEVEL, CALL_LEVEL, CALL_STREAM, MIC_GAIN,
+    /** Media, directions and call levels together. */
+    LEVELS,
+    /** Back up and restore. */
+    BACKUP,
 }
 
 internal object SheetKey {

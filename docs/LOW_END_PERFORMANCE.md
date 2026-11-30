@@ -112,7 +112,7 @@ are the emulator's (SwiftShader, x86_64), not a head unit's.
 
 ## Lite rendering
 
-`ui/theme/RenderingMode.kt`. Settings › General › **Visual effects**: Automatic (default), Full,
+`ui/theme/RenderingMode.kt`. Settings › General › **Visual effects** (segmented): Automatic (default), Full,
 Lite. The row shows what Automatic picked ("Automatic · Lite").
 
 **How Automatic decides** (`RenderingPolicy`, from `DeviceSignals` in
