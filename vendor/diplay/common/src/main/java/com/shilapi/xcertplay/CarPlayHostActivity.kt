@@ -6093,8 +6093,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             appendLog(message)
             Log.i(TAG, message)
             videoView?.let { updateVideoLayout(it.width, it.height) }
-        } else if (display != null && !layoutChanged &&
-            size.width <= display.windowWidth && size.height <= display.windowHeight) {
+        } else if (display != null && !layoutChanged && size.width <= display.windowWidth &&
+            (size.height <= display.windowHeight || CarPlayHostIntegration.keepSessionOnStereoBars && // CarLink: FYT bars
+                fullWindowGrewByStereoBars(display, size.height, sharedWindowPlace() != null))) {
             // Keep camera shrink/restore cycles within the original window connected. If the
             // session started in a camera window, growth beyond it needs a full-size canvas.
             val message = "Display changed ${previous.width}x${previous.height} -> ${size.width}x${size.height}; " +
@@ -7502,6 +7503,15 @@ internal fun statusBarHiddenByAnotherWindow(display: CarPlaySessionDisplay, widt
     statusBarShown: Boolean?): Boolean =
     !display.hideTopBar && display.statusBarShown == true && statusBarShown == false &&
         width == display.windowWidth && height > display.windowHeight
+
+/**
+ * CarLink (from the j0hann3sk/CarLink-ZLINK_fix fork): FYT stereos show or hide their own bars when the driver
+ * comes back from the stereo's home screen, so a full window grows by up to ~15 % in height and a running session
+ * was torn down. Where the host sets [CarPlayHostIntegration.keepSessionOnStereoBars], such a window keeps the
+ * session and scales. A window shared with another app, or one more than a fifth taller, still reconnects.
+ */
+internal fun fullWindowGrewByStereoBars(display: CarPlaySessionDisplay, height: Int, sharedWindow: Boolean): Boolean =
+    !sharedWindow && height > display.windowHeight && height * 5L <= display.windowHeight * 6L
 
 /** Process-local hand-off for keeping the CarPlay session alive while no Activity is visible. */
 internal object CarPlayBackgroundSession {

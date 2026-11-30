@@ -215,6 +215,19 @@ class CarPlayHostDisplaySizeTest {
         assertNull(getField("sessionDisplay"))
     }
 
+    // CarLink: on FYT stereos (keepSessionOnStereoBars) the same growth is their bars, and scales instead.
+    @Test fun withStereoBarsATallerFullWindowKeepsTheSession() {
+        CarPlayHostIntegration.keepSessionOnStereoBars = true
+        try {
+            val display = startSession(windowHeight = 942)
+            applySize(1920, 990)
+            assertSame(display, getField("sessionDisplay"))
+            assertEquals(0, getField("restartGeneration"))
+        } finally {
+            CarPlayHostIntegration.keepSessionOnStereoBars = false
+        }
+    }
+
     @Test fun aScaledDownCanvasKeepsTheSessionWhenTheOriginalWindowReturns() {
         val display = startSession(canvasWidth = 1536, canvasHeight = 792)
         applySize(700, 990)

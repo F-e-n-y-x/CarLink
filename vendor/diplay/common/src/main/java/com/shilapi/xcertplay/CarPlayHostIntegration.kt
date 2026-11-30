@@ -270,6 +270,14 @@ object CarPlayHostIntegration {
     /** CarLink: opens Siri on the running session's iPhone (the stereo's voice key); false without one. */
     fun requestSiri(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.requestSiri() == true
 
+    /**
+     * CarLink: a full window that grows taller by at most a fifth keeps the session and scales
+     * ([fullWindowGrewByStereoBars]; FYT stereos' bars). Default false: such a window reconnects for a
+     * full-size canvas, as after a camera window.
+     */
+    @Volatile
+    var keepSessionOnStereoBars: Boolean = false
+
     /** CarLink: answers / ends the running session's call (the stereo's wheel call keys); false without one. */
     fun answerCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.answerCall() == true
     fun endCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.endCall() == true // CarLink
