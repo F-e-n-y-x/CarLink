@@ -46,16 +46,18 @@ jobs:
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install Android build packages
+      - name: Install stable Android build packages
         run: |
           sdkmanager --install \
             "platforms;android-36" \
-            "platforms;android-37" \
             "build-tools;35.0.0" \
             "build-tools;36.0.0" \
             "ndk;29.0.14206865" \
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
+
+      - name: Install Android 37 preview
+        run: sdkmanager --channel=3 --install "platforms;android-37"
 
       - name: Check resource collisions
         run: python3 scripts/resource_collisions.py --check
