@@ -18,6 +18,9 @@ published exactly as `scripts/release.sh` produces it.
 - The Git tag and GitHub release are `vX.Y.Z`; the assets are `CarLink-X.Y.Z.apk` and
   `CarLink-X.Y.Z.apk.sha256`. The app ignores releases with other tags or asset names and drafts,
   and offers pre-releases only to copies with "Get test versions" on (see "Test versions").
+- Native libraries are stored compressed (`useLegacyPackaging`), so Android extracts them at
+  install: smaller download, slower install, and the installed app takes the extracted libraries'
+  space in addition to the APK.
 - `CHANGELOG.md` gets a `## [X.Y.Z] - YYYY-MM-DD` section, written for drivers. Its text becomes
   the release notes that the update popup shows (unless you pass `--notes-file`).
 

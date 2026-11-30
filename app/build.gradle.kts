@@ -141,6 +141,10 @@ android {
     }
 
     packaging {
+        // Native libraries deflated in the APK (extractNativeLibs=true): about 6 MB less to
+        // download; Android extracts one ABI's libraries at install. Nothing maps a .so straight
+        // from the APK (only System.loadLibrary; the app_process tools load no native code).
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += listOf(
                 "META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt",
