@@ -3,6 +3,7 @@ package com.carlink.core.settings
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.os.SystemClock
@@ -11,6 +12,7 @@ import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.andrerinas.openheadunit.HostIntegration
 import com.andrerinas.openheadunit.connection.carkey.CarKeyBroadcastReceiver
+import com.carlink.core.connection.FytZLinkBridge
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import java.io.Closeable
 
@@ -24,9 +26,14 @@ import java.io.Closeable
 object WheelKeyBroadcasts {
     private const val TAG = "CarLink-WheelBroadcast"
 
-    /** The receiver's actions without the system media button, which reaches media sessions (Learn's, CarPlay's) on its own. */
+    /**
+     * The receiver's actions without the system media button, which reaches media sessions (Learn's, CarPlay's)
+     * on its own, plus this unit's own key actions (CoagentUnit) and FYT MainServer's zLink key commands
+     * ([FytZLinkBridge.keyCode], sent while CarPlay is announced).
+     */
     val ACTIONS: List<String>
-        get() = CarKeyBroadcastReceiver.ACTIONS.filter { it != android.content.Intent.ACTION_MEDIA_BUTTON } + HostIntegration.extraKeyActions // the last are this unit's own (CoagentUnit)
+        get() = CarKeyBroadcastReceiver.ACTIONS.filter { it != Intent.ACTION_MEDIA_BUTTON } + HostIntegration.extraKeyActions +
+            FytZLinkBridge.ACTION
 
     /** DiAuto's receiver with its keys handed to [onKey] (press true, release false) instead of the phone. */
     internal fun receiver(onKey: (keyCode: Int, down: Boolean) -> Unit) = object : CarKeyBroadcastReceiver() {
@@ -34,6 +41,10 @@ object WheelKeyBroadcasts {
         override val abortsOrderedBroadcast = false
         override fun handleKey(context: Context, keyCode: Int, isDown: Boolean) = onKey(keyCode, isDown)
         override fun handleClick(context: Context, keyCode: Int) { onKey(keyCode, true); onKey(keyCode, false) }
+        override fun onReceive(context: Context, intent: Intent?) {
+            if (intent?.action != FytZLinkBridge.ACTION) return super.onReceive(context, intent)
+            FytZLinkBridge.keyCode(intent)?.let { handleClick(context, it) }
+        }
     }
 
     /** Main thread: [onKey] gets each translated key until the result is closed. */
@@ -49,6 +60,9 @@ object WheelKeyBroadcasts {
     private val gate = DuplicateKeyGate()
     /** True while a broadcast key is being handed to the CarPlay screen, so [duplicateOnCarPlay] lets it through. */
     private var injecting = false
+    /** The CarPlay screen is resumed, so learned broadcast keys go to it ([installForCarPlay]). */
+    @Volatile var carPlayInFront = false
+        private set
 
     /**
      * Main process: while the CarPlay screen ([isCarPlay]: DiPlay's CarPlayHostActivity) is resumed, its
@@ -63,6 +77,7 @@ object WheelKeyBroadcasts {
             override fun onActivityResumed(activity: Activity) {
                 if (!isCarPlay(activity)) return
                 listening?.close()
+                carPlayInFront = true
                 listening = listen(activity) { code, down ->
                     if (routesToCarPlay(UnifiedSettingsStore(app).load().wheelKeys, code, activity.hasWindowFocus())) toCarPlay(activity, code, down)
                 }
@@ -72,6 +87,7 @@ object WheelKeyBroadcasts {
                 if (!isCarPlay(activity)) return
                 listening?.close()
                 listening = null
+                carPlayInFront = false
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -108,6 +124,17 @@ object WheelKeyBroadcasts {
      */
     fun duplicateOnCarPlay(event: KeyEvent): Boolean = !injecting &&
         !gate.accept(DuplicateKeyGate.Source.ENGINE, carPlayCode(event.keyCode), event.action == KeyEvent.ACTION_DOWN, SystemClock.uptimeMillis())
+
+    /**
+     * A stereo key command CarLink acts on itself (FYT MainServer's Siri and call keys, [FytZLinkBridge]):
+     * true unless the same press already reached the CarPlay screen or its media session as a key.
+     */
+    fun firstOnCarPlay(code: Int): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val first = gate.accept(DuplicateKeyGate.Source.BROADCAST, carPlayCode(code), true, now)
+        gate.accept(DuplicateKeyGate.Source.BROADCAST, carPlayCode(code), false, now)
+        return first
+    }
 
     /** Compared after the learned remap: a stereo may broadcast its own code and send the media key it stands for. */
     private fun carPlayCode(code: Int) = CarPlayHostIntegration.keyRemap[code] ?: code
