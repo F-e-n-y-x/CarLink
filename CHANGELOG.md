@@ -32,6 +32,13 @@ is what the in-app update popup shows.
   DiPlay's own call media output; a wired start that was blocked after an unplug can be retried; the
   CarPlay picture keeps its size across split screen and the video player; and the stereo's own
   Bluetooth is paused without adb on more head units.
+- Updated the CarPlay engine again (DiPlay, 2026-11-30): on Android 7 head units a wireless CarPlay link
+  that has died is now noticed within about 20 seconds and ends the session, instead of freezing on the
+  last picture for minutes; music that the car refused to start (its own Bluetooth music or a call still held the sound)
+  starts again when the sound comes back (#1229), and wired music holds its level after a stall as it
+  starts; the threads that carry wired CarPlay's traffic run at a higher priority, which may help wired
+  CarPlay that lags on slow stereos. The diagnostic report now says why the picture stream ended and
+  how long wired traffic waited.
 - Android Auto over USB, "SSL Encrypt failed: SSL_write" after the phone says "Connected to your
   vehicle" (#96): the cause is not known yet. A failed write now ends the attempt at once, so the retry
   starts sooner, and a TLS failure is logged with its reason. Also fixed from open-headunit: extra

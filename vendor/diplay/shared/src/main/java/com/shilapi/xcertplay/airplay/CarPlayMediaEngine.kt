@@ -195,10 +195,11 @@ class CarPlayMediaEngine(
                         session.logDebug("Video: ignored obsolete screen close type=$type")
                         return
                     }
-                    Log.w(
-                        TAG,
-                        "screen stream ended type=$type reason=${cause?.message ?: "peer EOF"}",
-                    )
+                    // logDebug writes logcat too, so `adb logcat -s xcertplay-usb` still shows the line.
+                    val reason = screen.endReason
+                        ?: cause?.let(StreamEndDiagnostics::describe)
+                        ?: StreamEndDiagnostics.screenPeerEof()
+                    session.logDebug(StreamEndDiagnostics.screenStreamEnded(type, reason))
                     sink.onScreenStreamActive(type, false)
                     session.close()
                 }
