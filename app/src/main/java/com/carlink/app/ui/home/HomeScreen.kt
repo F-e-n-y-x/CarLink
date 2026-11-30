@@ -390,10 +390,11 @@ private fun CableHelpDialog(onDismiss: () -> Unit) {
 
 /**
  * Home, Concept E "Flow Pro" ([FlowHome]). Its dialogs and sheets are hoisted here, so a layout
- * change (rotation, split screen) keeps an open dialog.
+ * change (rotation, split screen) keeps an open dialog. Without [ownSheets] (CarPlay's waiting
+ * view) the Phones and Network statuses call [HomeActions.openPhones] and open Home instead.
  */
 @Composable
-internal fun HomeContent(ui: HomeUi, actions: HomeActions) {
+internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = true) {
     var phonesOpen by rememberSaveable { mutableStateOf(false) }
     var networkOpen by rememberSaveable { mutableStateOf(false) }
     var cableHelp by rememberSaveable { mutableStateOf(false) }
@@ -401,10 +402,13 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions) {
     var wifiPassword by rememberSaveable { mutableStateOf(false) }
     var repair by rememberSaveable { mutableStateOf(false) }
     var switchTo by remember { mutableStateOf<PairedPhone?>(null) }
-    val withSheets = remember(actions) { object : HomeActions by actions { override fun openPhones() { phonesOpen = true } } }
-    val local = remember {
+    val withSheets = remember(actions, ownSheets) {
+        if (!ownSheets) actions else object : HomeActions by actions { override fun openPhones() { phonesOpen = true } }
+    }
+    val local = remember(ownSheets) {
         HomeLocal(cableHelp = { cableHelp = true }, reportQr = { reportOpen = true }, wifiPassword = { wifiPassword = true },
-            repair = { repair = true }, switchTo = { switchTo = it }, network = { networkOpen = true })
+            repair = { repair = true }, switchTo = { switchTo = it },
+            network = if (ownSheets) ({ networkOpen = true }) else ({ actions.navigate(Route.HOME) }))
     }
     FlowHome(ui, withSheets, local)
     if (phonesOpen) PhonesSheet(ui, withSheets, onDismiss = { phonesOpen = false })
