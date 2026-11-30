@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -60,51 +63,12 @@ private val overlayType: Int
     get() = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
     else WindowManager.LayoutParams.TYPE_PHONE
 
-/**
- * The bubble's window: [size] × [size] px, never focusable, so the projection keeps key focus and
- * every touch outside the bubble goes straight to it. The container handles taps and drags itself
- * with raw screen coordinates (the window moves under the finger, so view-relative coordinates
- * would jitter); the Compose content only draws.
- */
+/** A Compose overlay window: its owners, adding, removing, and moving it back on top. */
 @SuppressLint("ViewConstructor")
-internal class BubbleWindow(
-    context: Context,
-    private val windowManager: WindowManager,
-    size: Int,
-    placement: BubblePlacement,
-    private val callbacks: Callbacks,
-    content: @Composable () -> Unit,
-) : FrameLayout(context) {
-    interface Callbacks {
-        fun onTap()
-        fun onTouchStart()
-        fun onDrag(x: Int, y: Int): Pair<Int, Int>
-        fun onRelease(x: Int, y: Int)
-    }
-
+internal abstract class OverlayWindow(context: Context, protected val windowManager: WindowManager, content: @Composable () -> Unit) :
+    FrameLayout(context) {
     private val owner = OverlayOwner()
-    val params = WindowManager.LayoutParams(
-        size, size, overlayType,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.START
-        x = placement.x
-        y = placement.y
-        title = "CarLink switcher"
-        if (Build.VERSION.SDK_INT >= 28) {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
-    }
-
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-    private var downRawX = 0f
-    private var downRawY = 0f
-    private var startX = 0
-    private var startY = 0
-    private var dragging = false
+    abstract val params: WindowManager.LayoutParams
 
     init {
         val compose = ComposeView(context).apply {
@@ -113,16 +77,86 @@ internal class BubbleWindow(
         }
         owner.attach(this)
         addView(compose, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        isClickable = true
-        isFocusable = false
     }
 
-    fun show() = windowManager.addView(this, params)
+    open fun show() = windowManager.addView(this, params)
 
     fun remove() {
         runCatching { windowManager.removeViewImmediate(this) }
         owner.destroy()
     }
+
+    /** Back on top of overlays added since (the screen dimmer); its content is composed again. */
+    fun restack() {
+        if (!isAttachedToWindow) return
+        runCatching {
+            windowManager.removeViewImmediate(this)
+            windowManager.addView(this, params)
+        }
+        if (isFocusableInTouchMode) requestFocus()
+    }
+
+    protected fun overlayParams(width: Int, height: Int, flags: Int, title: String) = WindowManager.LayoutParams(
+        width, height, overlayType,
+        flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        this.title = title
+        if (Build.VERSION.SDK_INT >= 28) {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+    }
+}
+
+/**
+ * The floating button's window: [size] × [size] px, never focusable, so the projection keeps key
+ * focus and every touch outside the button goes straight to it. A tap opens the panel; a press
+ * held [LONG_PRESS_MS] lifts the button, and it then follows the finger anywhere. The container
+ * handles touches with raw screen coordinates (the window moves under the finger, so view-relative
+ * coordinates would jitter); the Compose content only draws.
+ */
+@SuppressLint("ViewConstructor")
+internal class ButtonWindow(
+    context: Context,
+    windowManager: WindowManager,
+    size: Int,
+    spot: Spot,
+    private val callbacks: Callbacks,
+    content: @Composable () -> Unit,
+) : OverlayWindow(context, windowManager, content) {
+    interface Callbacks {
+        fun onTap()
+        fun onTouchStart()
+        fun onDrag(x: Int, y: Int): Spot
+        fun onRelease(x: Int, y: Int)
+    }
+
+    override val params = overlayParams(size, size, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, "CarLink switcher").apply {
+        x = spot.x
+        y = spot.y
+    }
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val handler = Handler(Looper.getMainLooper())
+    private var downRawX = 0f
+    private var downRawY = 0f
+    private var startX = 0
+    private var startY = 0
+    private var dragging = false
+    /** The finger moved before the long press: neither a tap nor a drag (a brush while reaching for the dock). */
+    private var brushed = false
+    private val lift = Runnable {
+        dragging = true
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    init {
+        isClickable = true
+        isFocusable = false
+    }
+
+    val spot: Spot get() = Spot(params.x, params.y)
 
     fun moveTo(x: Int, y: Int) {
         if (params.x == x && params.y == y) return
@@ -140,19 +174,33 @@ internal class BubbleWindow(
                 downRawX = event.rawX; downRawY = event.rawY
                 startX = params.x; startY = params.y
                 dragging = false
+                brushed = false
+                handler.postDelayed(lift, LONG_PRESS_MS)
                 callbacks.onTouchStart()
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - downRawX
                 val dy = event.rawY - downRawY
-                if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) dragging = true
+                if (!dragging && !brushed && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                    brushed = true
+                    handler.removeCallbacks(lift)
+                }
                 if (dragging) {
-                    val (x, y) = callbacks.onDrag(startX + dx.toInt(), startY + dy.toInt())
-                    moveTo(x, y)
+                    val spot = callbacks.onDrag(startX + dx.toInt(), startY + dy.toInt())
+                    moveTo(spot.x, spot.y)
                 }
             }
-            MotionEvent.ACTION_UP -> if (dragging) callbacks.onRelease(params.x, params.y) else performClick()
-            MotionEvent.ACTION_CANCEL -> callbacks.onRelease(params.x, params.y)
+            MotionEvent.ACTION_UP -> {
+                handler.removeCallbacks(lift)
+                when {
+                    dragging -> callbacks.onRelease(params.x, params.y)
+                    !brushed -> performClick()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                handler.removeCallbacks(lift)
+                if (dragging) callbacks.onRelease(params.x, params.y)
+            }
         }
         return true
     }
@@ -162,58 +210,85 @@ internal class BubbleWindow(
         callbacks.onTap()
         return true
     }
+
+    override fun onDetachedFromWindow() {
+        handler.removeCallbacks(lift)
+        super.onDetachedFromWindow()
+    }
+
+    companion object {
+        /** How long a press is held before the button follows the finger. */
+        const val LONG_PRESS_MS = 400L
+    }
 }
 
 /**
- * The panel's window: full screen, focusable, so Back reaches it, with a scrim that closes it
- * when touched. It holds no text field, so it never needs the keyboard (no IME flags).
+ * The panel's and the switch prompt's window, focusable so Back and the wheel reach it (no text
+ * field, so never the keyboard).
+ *
+ * - [place] null: full screen and transparent. Its content puts the card beside the button, and a
+ *   touch anywhere else only closes it, so that tap never also presses the phone's picture.
+ * - [place] given: the card's own size ([FLAG_NOT_TOUCH_MODAL]: touches outside it go to the
+ *   picture), at the spot [place] picks for its measured size. Used by the switch prompt, which
+ *   an outside tap must not answer.
+ *
+ * Every touch and key counts as activity ([onActivity]). Keys go through [keyFor] first: the
+ * learned wheel buttons, translated as CarLink's own screens translate them.
  */
 @SuppressLint("ViewConstructor")
 internal class PanelWindow(
     context: Context,
-    private val windowManager: WindowManager,
+    windowManager: WindowManager,
+    private val place: ((width: Int, height: Int) -> Spot)?,
     private val onBack: () -> Unit,
+    private val onClose: () -> Unit = {},
+    private val onActivity: () -> Unit = {},
+    private val keyFor: (Int) -> PanelKey = { PanelKey.Pass },
     content: @Composable () -> Unit,
-) : FrameLayout(context) {
-    private val owner = OverlayOwner()
-    private val params = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, overlayType,
-        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.START
-        title = "CarLink switcher panel"
-        if (Build.VERSION.SDK_INT >= 28) {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
-    }
+) : OverlayWindow(context, windowManager, content) {
+    override val params = overlayParams(
+        if (place == null) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
+        if (place == null) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or (if (place != null) WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL else 0),
+        if (place == null) "CarLink switcher panel" else "CarLink switch prompt",
+    )
 
     init {
-        val compose = ComposeView(context).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-            setContent(content)
-        }
-        owner.attach(this)
-        addView(compose, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         isFocusableInTouchMode = true
+        if (place != null) {
+            // Hidden until measured and placed, so it never flashes in the corner.
+            alpha = 0f
+            addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oldR, ob ->
+                if (r - l == oldR - ol && b - t == ob - ot && alpha == 1f) return@addOnLayoutChangeListener
+                val spot = place.invoke(r - l, b - t)
+                params.x = spot.x
+                params.y = spot.y
+                runCatching { windowManager.updateViewLayout(this, params) }
+                alpha = 1f
+            }
+        }
     }
 
-    fun show() {
-        windowManager.addView(this, params)
+    override fun show() {
+        super.show()
         requestFocus()
     }
 
-    fun remove() {
-        runCatching { windowManager.removeViewImmediate(this) }
-        owner.destroy()
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        onActivity()
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBack()
-            return true
+        onActivity()
+        val released = event.action == KeyEvent.ACTION_UP && !event.isCanceled
+        return when (val key = keyFor(event.keyCode)) {
+            PanelKey.Close -> { if (released) onClose(); true }
+            PanelKey.Back -> { if (released) onBack(); true }
+            is PanelKey.Step -> super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_TAB,
+                event.repeatCount, if (key.by < 0) KeyEvent.META_SHIFT_ON else 0))
+            is PanelKey.As -> super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, key.keyCode, event.repeatCount))
+            PanelKey.Pass -> super.dispatchKeyEvent(event)
         }
-        return super.dispatchKeyEvent(event)
     }
 }

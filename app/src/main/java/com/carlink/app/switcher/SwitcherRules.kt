@@ -2,16 +2,25 @@ package com.carlink.app.switcher
 
 import com.carlink.core.connection.SessionRequest
 import com.carlink.core.connection.SessionState
+import android.view.KeyEvent
+import com.carlink.app.ui.knobStep
 import com.carlink.core.core.Engine
+import com.carlink.core.settings.WheelAction
+import com.carlink.core.settings.WheelKeys
 import kotlin.math.roundToInt
 
 /**
  * When the floating switcher may be on screen. Pure, so every combination is unit-tested.
  *
- * The bubble belongs to a running projection: it shows only while a session is CONNECTED and that
- * session's own projection (CarPlayHostActivity for CarPlay, AapProjectionActivity for Android
- * Auto) is in front, never over CarLink's own screens (Home already offers every action), and only
- * when the driver left the setting on and Android lets CarLink draw over other apps.
+ * The button belongs to a running projection: it rests on screen only while a session is CONNECTED
+ * and that session's own projection (CarPlayHostActivity for CarPlay, AapProjectionActivity for
+ * Android Auto) is in front, never over CarLink's own screens (Home already offers every action),
+ * and only when the driver left the setting on and Android lets CarLink draw over other apps.
+ *
+ * An open panel follows its session through a reconnect or a failure while that projection stays
+ * in front (it then shows the live steps or the problem), and the button stays beside it. No
+ * signal says the phone's picture is still on screen while a session is not connected (CarPlay's
+ * waiting view and Android Auto's loading view cover it), so the resting button keeps the old rule.
  */
 object SwitcherRules {
     fun shouldShow(
@@ -22,13 +31,31 @@ object SwitcherRules {
         carLinkScreenInFront: Boolean,
         canDrawOverlays: Boolean,
         enabled: Boolean,
-        /** The "Switch to …?" prompt is up; it is modal, so the bubble steps aside. */
-        promptShowing: Boolean = false,
+        /** The panel is open (by a tap or the wheel): the button stays as its anchor. */
+        panelOpen: Boolean = false,
     ): Boolean {
-        if (!enabled || !canDrawOverlays || carLinkScreenInFront || promptShowing) return false
+        if (!enabled) return false
+        if (panelOpen) return panelMayShow(session, projectionsInFront, carLinkScreenInFront, canDrawOverlays)
+        if (!canDrawOverlays || carLinkScreenInFront) return false
         val active = session as? SessionState.Active ?: return false
         if (active.phase != SessionState.Phase.Connected) return false
         return active.request.engine in projectionsInFront
+    }
+
+    /**
+     * The panel (and the wheel's "CarLink controls" key) works over a session's own projection in
+     * any phase, failed included, whatever the button's setting: where the button is off by default
+     * (constrained units) the wheel is the driver's only way to it.
+     */
+    fun panelMayShow(session: SessionState, projectionsInFront: Set<Engine>, carLinkScreenInFront: Boolean,
+                     canDrawOverlays: Boolean): Boolean {
+        if (!canDrawOverlays || carLinkScreenInFront) return false
+        val engine = when (session) {
+            is SessionState.Active -> session.request.engine
+            is SessionState.Failed -> session.request.engine
+            else -> return false
+        }
+        return engine in projectionsInFront
     }
 
     /**
@@ -42,64 +69,113 @@ object SwitcherRules {
 
     /** The prompt declines by itself after this long, so an unattended car keeps its session. */
     const val SWITCH_PROMPT_TIMEOUT_MS = 30_000L
-}
 
-/** Which screen edge the bubble rests on. */
-enum class Edge { LEFT, RIGHT }
+    /** The panel closes by itself after this long without a touch or a key. */
+    const val PANEL_IDLE_MS = 8_000L
+
+    /** The button's resting spot is kept per engine and orientation: CarPlay's and Android Auto's chrome differ. */
+    fun positionKey(engine: Engine, landscape: Boolean): String =
+        "${if (engine == Engine.CARPLAY) "carplay" else "aa"}_${if (landscape) "land" else "port"}"
+}
 
 /** The parts of the screen covered by system bars and cut-outs, in pixels. */
 data class SafeInsets(val left: Int = 0, val top: Int = 0, val right: Int = 0, val bottom: Int = 0)
 
-/** Where the bubble's window sits: its top-left corner in screen pixels, and the edge it rests on. */
-data class BubblePlacement(val edge: Edge, val x: Int, val y: Int)
+/** A window's top-left corner in screen pixels. */
+data class Spot(val x: Int, val y: Int)
 
 /**
- * The bubble's geometry. All values are pixels; the window is [bubble] × [bubble] with its
- * top-left corner at (x, y) on a [screenWidth] × [screenHeight] screen.
+ * The floating button's geometry. All values are pixels; the button's touch window is [button] ×
+ * [button] with its top-left corner at (x, y) on a [screenWidth] × [screenHeight] screen.
  *
- * - On release it snaps to the nearer left or right edge, [margin] inside the system bars, so it
- *   never rests over the middle of the projection (where maps and media controls are).
- * - Its height is stored as a fraction of the free range, so the same spot is kept when the
- *   screen size or the bars change (per orientation; see [SwitcherController]).
+ * It rests where the driver lets go, except inside the keep-out bands, which it slides just clear
+ * of: the system bars, [edge] from every side, and the phone's own controls, [dockBand] wide on the
+ * driver's side in landscape (CarPlay's dock and Android Auto's rail sit there; the right-hand-drive
+ * setting moves both) or along the bottom in portrait (where both put their bar).
+ * The spot is stored as fractions of the free area, so it survives a change of screen size or bars.
  */
-data class BubbleGeometry(
+data class ButtonGeometry(
     val screenWidth: Int,
     val screenHeight: Int,
-    val bubble: Int,
-    val margin: Int,
+    val button: Int,
+    val edge: Int,
+    val dockBand: Int,
+    val rightHandDrive: Boolean,
     val insets: SafeInsets = SafeInsets(),
 ) {
-    private val minX get() = insets.left + margin
-    private val maxX get() = (screenWidth - insets.right - margin - bubble).coerceAtLeast(minX)
-    private val minY get() = insets.top + margin
-    private val maxY get() = (screenHeight - insets.bottom - margin - bubble).coerceAtLeast(minY)
+    val landscape: Boolean get() = screenWidth >= screenHeight
+    private val leftBand get() = if (landscape && !rightHandDrive) dockBand else 0
+    private val rightBand get() = if (landscape && rightHandDrive) dockBand else 0
+    private val bottomBand get() = if (landscape) 0 else dockBand
+    private val minX get() = maxOf(insets.left, leftBand) + edge
+    private val maxX get() = (screenWidth - maxOf(insets.right, rightBand) - edge - button).coerceAtLeast(minX)
+    private val minY get() = insets.top + edge
+    private val maxY get() = (screenHeight - maxOf(insets.bottom, bottomBand) - edge - button).coerceAtLeast(minY)
 
-    /** Snaps a bubble dropped with its top-left corner at ([x], [y]). */
-    fun snap(x: Int, y: Int): BubblePlacement {
-        val centre = x + bubble / 2f
-        val edge = if (centre < screenWidth / 2f) Edge.LEFT else Edge.RIGHT
-        return place(edge, y)
-    }
+    /** Where a button dropped with its top-left corner at ([x], [y]) rests: right there, or just clear of a keep-out band. */
+    fun snapClear(x: Int, y: Int): Spot = Spot(x.coerceIn(minX, maxX), y.coerceIn(minY, maxY))
 
-    /** The resting position on [edge] at height [y] (clamped clear of the bars). */
-    fun place(edge: Edge, y: Int): BubblePlacement =
-        BubblePlacement(edge, if (edge == Edge.LEFT) minX else maxX, y.coerceIn(minY, maxY))
+    /** Keeps a button being dragged on screen (it may cross a band while the finger moves it). */
+    fun clampDrag(x: Int, y: Int): Spot =
+        Spot(x.coerceIn(0, (screenWidth - button).coerceAtLeast(0)), y.coerceIn(0, (screenHeight - button).coerceAtLeast(0)))
 
-    /** Keeps a bubble being dragged on screen (it may cross the middle while the finger moves it). */
-    fun clampDrag(x: Int, y: Int): Pair<Int, Int> =
-        x.coerceIn(0, (screenWidth - bubble).coerceAtLeast(0)) to y.coerceIn(0, (screenHeight - bubble).coerceAtLeast(0))
+    /** (0, 0) at the free area's top-left spot, (1, 1) at its bottom-right one. */
+    fun fractionOf(spot: Spot): Pair<Float, Float> = fraction(spot.x, minX, maxX) to fraction(spot.y, minY, maxY)
 
-    /** 0 at the highest resting spot, 1 at the lowest. */
-    fun fractionOf(placement: BubblePlacement): Float =
-        if (maxY == minY) 0f else ((placement.y - minY).toFloat() / (maxY - minY)).coerceIn(0f, 1f)
+    fun fromFraction(fx: Float, fy: Float): Spot =
+        Spot(minX + ((maxX - minX) * fx.coerceIn(0f, 1f)).roundToInt(), minY + ((maxY - minY) * fy.coerceIn(0f, 1f)).roundToInt())
 
-    fun fromFraction(edge: Edge, fraction: Float): BubblePlacement =
-        place(edge, minY + ((maxY - minY) * fraction.coerceIn(0f, 1f)).roundToInt())
+    /** The first spot: the passenger's side, a third of the way down. */
+    fun default(): Spot = fromFraction(if (rightHandDrive) 0f else 1f, DEFAULT_Y)
 
-    /** Where a bubble goes the first time: the right edge, a third of the way down. */
-    fun default(): BubblePlacement = fromFraction(Edge.RIGHT, DEFAULT_FRACTION)
+    private fun fraction(v: Int, min: Int, max: Int) = if (max == min) 0f else ((v - min).toFloat() / (max - min)).coerceIn(0f, 1f)
 
     companion object {
-        const val DEFAULT_FRACTION = 0.33f
+        /** CarPlay's dock and Android Auto's rail, in CarLink dp: an estimate, not yet measured on a device. */
+        const val DOCK_BAND_DP = 120
+        /** The closest the button rests to a screen edge, in CarLink dp. */
+        const val EDGE_DP = 8
+        /** The button: a 72 dp disc in a 76 dp touch window. */
+        const val DISC_DP = 72
+        const val TOUCH_DP = 76
+        const val DEFAULT_Y = 0.33f
     }
+}
+
+/**
+ * Where the panel (or the switch prompt) opens: beside the button on the side with more room, its
+ * middle level with the button's, [gap] inside the screen and its bars. Pixels in, the panel's
+ * top-left corner out. Shared by the overlay windows and the screenshot gallery.
+ */
+fun panelSpot(button: Spot, buttonSize: Int, panelWidth: Int, panelHeight: Int,
+              screenWidth: Int, screenHeight: Int, insets: SafeInsets, gap: Int): Spot {
+    val roomRight = screenWidth - insets.right - (button.x + buttonSize)
+    val roomLeft = button.x - insets.left
+    val x = if (roomRight >= roomLeft) button.x + buttonSize + gap else button.x - gap - panelWidth
+    val y = button.y + buttonSize / 2 - panelHeight / 2
+    val minX = insets.left + gap
+    val minY = insets.top + gap
+    return Spot(x.coerceIn(minX, (screenWidth - insets.right - gap - panelWidth).coerceAtLeast(minX)),
+        y.coerceIn(minY, (screenHeight - insets.bottom - gap - panelHeight).coerceAtLeast(minY)))
+}
+
+/** What a key does in the open panel. */
+sealed interface PanelKey {
+    /** The learned "CarLink controls" button: closes the panel it opened. */
+    data object Close : PanelKey
+    data object Back : PanelKey
+    /** A turn-only knob: the previous (-1) or next (+1) stop, as in CarLink's own screens (#106). */
+    data class Step(val by: Int) : PanelKey
+    /** A learned button acts as this standard key (a learned Up as D-pad up, Select as D-pad centre). */
+    data class As(val keyCode: Int) : PanelKey
+    data object Pass : PanelKey
+}
+
+/** [keyCode] in the open panel, with the driver's learned wheel buttons [keys]. Pure, so it is unit-tested. */
+fun panelKey(keys: Map<WheelAction, Int>, keyCode: Int): PanelKey {
+    if (keyCode == keys[WheelAction.CARLINK]) return PanelKey.Close
+    if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE || keyCode == keys[WheelAction.BACK]) return PanelKey.Back
+    val step = knobStep(keys, keyCode)
+    if (step != 0) return PanelKey.Step(step)
+    return WheelKeys.remap(keys)[keyCode]?.let { PanelKey.As(it) } ?: PanelKey.Pass
 }
