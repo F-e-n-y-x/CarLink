@@ -137,6 +137,8 @@ object AaSessionSettings {
             }
             put(MIC_GAIN_KEY, settings.micGainDb)
             put(RESUME_MUSIC_KEY, settings.resumeMusic)
+            // CarLink: the optional HFP safety setting is copied to DiAuto every Android Auto session.
+            put(HFP_RESTORE_PROTECTION_KEY, settings.handsFreeRestoreProtectionEnabled)
             // The engine's Bluetooth route for mode 3 (design/EXTERNAL_BLUETOOTH.md). A wireless
             // session runs only where CarLink's pre-flight allowed it, so without a module route it
             // is NORMAL: DiAuto's own markers must not refuse a stereo CarLink judged usable
@@ -318,6 +320,9 @@ object AaSessionSettings {
         val steps = listOf(InterfaceSize.SMALL, InterfaceSize.MEDIUM, InterfaceSize.LARGE, InterfaceSize.EXTRA_LARGE)
         return steps.filterIndexed { i, _ -> i == 0 || sizePercent(steps[i - 1]) < maxPercent }
     }
+
+    /** CarLink: DiAuto setting for optional HFP restore protection. */
+    const val HFP_RESTORE_PROTECTION_KEY = "hands-free-restore-protection-enabled"
 
     /** DiAuto preference with [sizePercent], read by the Automatic density hook in ":aa". */
     const val SIZE_PERCENT_KEY = "carlink-interface-percent"

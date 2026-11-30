@@ -25,6 +25,12 @@ class AaSessionSettingsTest {
                        wifi: WifiEnvironment? = null, bydHeadUnit: Boolean = profile == VehicleProfile.BYD_DILINK) =
         AaSessionSettings.values(settings, transport, path, profile, "My Car", 320, wifi, bydHeadUnit = bydHeadUnit)
 
+    @Test fun hfpRestoreProtectionIsOffByDefaultAndPassedToDiAuto() {
+        assertEquals(false, values().values[AaSessionSettings.HFP_RESTORE_PROTECTION_KEY])
+        assertEquals(true, values(settings = base.copy(handsFreeRestoreProtectionEnabled = true))
+            .values[AaSessionSettings.HFP_RESTORE_PROTECTION_KEY])
+    }
+
     @Test fun everySessionWritesTheHostOwnedKeys() {
         for (path in listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)) {
             val v = values(path = path).values

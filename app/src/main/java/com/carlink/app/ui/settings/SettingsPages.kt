@@ -143,6 +143,14 @@ private fun ConnectionEssentials(ui: SettingsUi, actions: SettingsActions, openS
                 actions::setAndroidAutoOnScreen, enabled = c.androidAutoCanRunCar,
                 description = stringResource(if (c.androidAutoCanRunCar) R.string.carlink_settings_aa_on_screen_detail
                     else R.string.carlink_settings_aa_on_screen_unsupported), icon = R.drawable.carlink_ic_android)
+            GroupDivider()
+            SwitchRow(
+                stringResource(R.string.carlink_settings_hfp_restore_protection),
+                ui.unified.handsFreeRestoreProtectionEnabled,
+                { on -> actions.update { it.copy(handsFreeRestoreProtectionEnabled = on) } },
+                description = stringResource(R.string.carlink_settings_hfp_restore_protection_detail),
+                icon = R.drawable.carlink_ic_bluetooth,
+            )
         }
     }
     GlassGroup(header = { GroupHeader(stringResource(R.string.carlink_settings_group_phones)) }) {
