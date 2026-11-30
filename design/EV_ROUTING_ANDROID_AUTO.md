@@ -10,7 +10,10 @@ When the driver turns on **Share battery with the phone** on a BYD, Android Auto
 the car is an electric vehicle and streams a vehicle energy model. Google Maps then shows the
 battery % on arrival, suggests charging stops with charge time, and updates the plan while driving,
 as on Ford's Mach-E and F-150 Lightning. The same switch gives CarPlay the battery (DiPlay's
-existing `battery_to_iphone`, which CarLink never exposed, so neither engine got it before).
+existing `battery_to_iphone`, which CarLink never exposed, so neither engine got it before). On
+CarPlay that is less: iAP2 vehicle status (charge, range, range warning). The only result recorded
+on a BYD (DiPlay `docs/BYD_NAVIGATION.md`) is Apple Maps offering a charger at a low charge; no
+battery % on the iPhone or arrival prediction has been seen.
 Off by default. Non-BYD screens and cars without a usable battery see no change.
 
 ## Wire protocol
@@ -64,10 +67,12 @@ the formulas, not copied tables:
 | 7 | aux drain by outside temperature | ~400 W mild, heater below 10 °C, A/C above 24 °C |
 | 8.1 | time to full per charger power | integrated from the DC curve and on-board charger, rows descending |
 
-**Car models** (setting, BYD only): Dolphin 44.9 / 60.4, Atto 2 45.1 / 64.8, Atto 3 49.9 / 60.5,
-Seal 61.4 / 82.5, Seal U 71.8 / 87.0, Sealion 7 82.5 / 91.3, Han 85.4, Tang 108.8 kWh, and
-**Automatic**. Each entry has its own mass, drag area, DC peak and on-board charger. These come from
-published figures and are estimates. Automatic picks a size class from the measured pack.
+**Car models** (setting, BYD only): 27 battery-electric export variants (Atto 1 / Dolphin Surf,
+Dolphin, Atto 2, Atto 3 and Atto 3 Evo, Seal, Seal U, Sealion 7, eMAX 7 / M6, Han EV, Tang EV 86.4 and
+108.8 kWh) and **Automatic**. Each entry has its usable pack, EU mass, drag area (Cd·A), DC peak and
+on-board charger, from byd-trip-stats' `CarConfig.kt` (facts, BSL-licensed code not copied),
+EV-database.org and BYD's spec sheets; the lower DC peak where they disagree. PHEVs and China-only
+trims are out. Automatic picks a size class from the measured pack.
 
 ## Capacity, and which cars qualify
 

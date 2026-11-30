@@ -52,8 +52,8 @@ data class UnifiedSettings(
     /** The head unit's Back key goes back inside Android Auto (GitHub #72); off, it opens the session menu. */
     val androidAutoBack: Boolean = true,
     /**
-     * BYD: tell the phone the car's battery (DiPlay's reader over local ADB), so CarPlay shows it and
-     * Android Auto plans charging stops in Google Maps (issue #115). Off by default.
+     * BYD: tell the phone the car's battery (DiPlay's reader over local ADB), so Apple Maps warns at
+     * a low charge and Android Auto plans charging stops in Google Maps (issue #115). Off by default.
      */
     val shareBattery: Boolean = false,
     /** The car's model for Android Auto's energy model and pack size ([com.carlink.core.ev.EvCarModel]). */

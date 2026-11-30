@@ -187,7 +187,7 @@
     <!-- Share battery (issue #115) -->
     <string name="carlink_settings_group_battery">Battery</string>
     <string name="carlink_settings_share_battery">Share battery with the phone</string>
-    <string name="carlink_settings_share_battery_detail">CarPlay shows the charge, and Google Maps in Android Auto plans charging stops. The phone receives the battery level and car data. Needs ADB over network</string>
+    <string name="carlink_settings_share_battery_detail">Apple Maps in CarPlay warns when the charge is low and suggests chargers. Google Maps in Android Auto plans charging stops. The phone receives the battery level</string>
     <string name="carlink_settings_battery_check">Battery reading</string>
     <string name="carlink_settings_battery_check_detail">Tap to check. The car may ask to allow CarLink: choose Allow on the car\'s screen</string>
     <string name="carlink_settings_battery_check_tap">Check</string>

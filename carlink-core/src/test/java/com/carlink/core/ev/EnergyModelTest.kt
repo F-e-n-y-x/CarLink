@@ -53,7 +53,7 @@ class EnergyModelTest {
         val info = Proto.parse(model.single(1))
         assertEquals(38_720L, Proto.parse(info.single(3)).varint(1))
         assertEquals(60_500L, Proto.parse(info.single(4)).varint(1))
-        assertEquals(1750L, Proto.parse(info.single(2)).varint(1))
+        assertEquals(1825L, Proto.parse(info.single(2)).varint(1))
         assertEquals(88_000L, info.varint(10))
         assertTrue("no peak motor power (1.9), as Open-HMG", info.all(9).isEmpty())
         val roadLoad = Proto.parse(model.single(2))
@@ -85,7 +85,7 @@ class EnergyModelTest {
         // At the battery, 100 km/h, mild weather. Ranges are owner and test figures (kWh/100 km).
         val expected = mapOf(
             EvCarModel.DOLPHIN_60 to 14.5..18.0, EvCarModel.ATTO3_60 to 16.0..20.0, EvCarModel.SEAL_82 to 14.5..18.0,
-            EvCarModel.SEALION7_82 to 17.5..22.0, EvCarModel.TANG_109 to 19.5..24.0, EvCarModel.HAN_85 to 15.0..19.0,
+            EvCarModel.SEALION7_82 to 17.5..22.0, EvCarModel.TANG_86 to 19.0..23.5, EvCarModel.TANG_109 to 19.5..24.0, EvCarModel.HAN_85 to 15.0..19.0,
         )
         for ((car, range) in expected) {
             val p = car.profile!!
@@ -132,7 +132,7 @@ class EvCapacityTest {
     }
 
     @Test fun aChosenModelWins() {
-        assertEquals(60_500L, EvCapacity.forModel(EvCarModel.ATTO3_60, 50_000))
+        assertEquals(60_480L, EvCapacity.forModel(EvCarModel.ATTO3_60, 50_000))
         assertEquals(50_000L, EvCapacity.forModel(EvCarModel.AUTOMATIC, 50_000))
         assertEquals(null, EvCapacity.forModel(EvCarModel.AUTOMATIC, null))
         assertEquals("60.5", EvCapacity.kwh(60_480))

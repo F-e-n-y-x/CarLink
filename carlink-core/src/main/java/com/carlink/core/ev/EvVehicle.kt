@@ -41,12 +41,12 @@ data class EvProfile(
         /** Speed-proportional losses (tyres, bearings), N per m/s. */
         private const val LINEAR = 1.5f
 
-        /** A profile from published figures: A from mass and rolling resistance, C = ½·ρ·Cd·frontal area. */
-        fun of(massKg: Int, dragCoefficient: Float, frontalAreaM2: Float, dcPeakKw: Int, acMaxKw: Int) = EvProfile(
+        /** A profile from published figures: A from mass and rolling resistance, C = ½·ρ·Cd·A. */
+        fun of(massKg: Int, dragAreaM2: Float, dcPeakKw: Int, acMaxKw: Int) = EvProfile(
             massKg = massKg,
             roadLoadA = massKg * GRAVITY * ROLLING,
             roadLoadB = LINEAR,
-            roadLoadC = 0.5f * EnergyModel.AIR_DENSITY * dragCoefficient * frontalAreaM2,
+            roadLoadC = 0.5f * EnergyModel.AIR_DENSITY * dragAreaM2,
             dcPeakW = dcPeakKw * 1000,
             acMaxW = acMaxKw * 1000,
         )
@@ -55,26 +55,45 @@ data class EvProfile(
 
 /**
  * The car model the driver picked, for the energy model and the battery size (BYD sells most models
- * with two packs, and the body, not the pack, sets the drag). Figures are published ones and
- * estimates: usable pack, curb weight, drag coefficient, frontal area, DC peak, on-board charger.
+ * with two packs, and the body, not the pack, sets the drag). Per entry: usable pack (kWh), EU unladen
+ * mass with driver (kg), drag area Cd·A (m²), DC peak (kW), on-board charger (kW).
+ *
+ * Sources (facts only, cross-checked 2026-11-30): byd-trip-stats `CarConfig.kt` (pack, mass, Cd·A,
+ * angoikon/byd-trip-stats), EV-database.org and BYD's regional spec sheets (pack, DC, AC). Battery-electric
+ * export models only; PHEVs (DM-i) and China-only trims are left out. Cd·A is published Cd × an
+ * estimated frontal area, so it is an estimate everywhere. Where sources disagree on the DC peak, the
+ * lower value is used (Maps then plans a longer stop, not a missed one).
  * [AUTOMATIC] learns the pack from the car ([EvCapacity]) and uses a conservative SUV body.
  */
 enum class EvCarModel(val label: String, val capacityKwh: Double?, val profile: EvProfile?) {
     AUTOMATIC("Automatic", null, null),
-    DOLPHIN_45("BYD Dolphin 44.9 kWh", 44.9, EvProfile.of(1405, 0.29f, 2.30f, 60, 7)),
-    DOLPHIN_60("BYD Dolphin 60.4 kWh", 60.4, EvProfile.of(1658, 0.29f, 2.30f, 88, 11)),
-    ATTO2_45("BYD Atto 2 45.1 kWh", 45.1, EvProfile.of(1505, 0.29f, 2.40f, 65, 11)),
-    ATTO2_65("BYD Atto 2 64.8 kWh", 64.8, EvProfile.of(1650, 0.29f, 2.40f, 85, 11)),
-    ATTO3_50("BYD Atto 3 49.9 kWh", 49.9, EvProfile.of(1680, 0.29f, 2.55f, 70, 7)),
-    ATTO3_60("BYD Atto 3 60.5 kWh", 60.5, EvProfile.of(1750, 0.29f, 2.55f, 88, 11)),
-    SEAL_61("BYD Seal 61.4 kWh", 61.4, EvProfile.of(1885, 0.22f, 2.35f, 110, 11)),
-    SEAL_82("BYD Seal 82.5 kWh", 82.5, EvProfile.of(2150, 0.22f, 2.35f, 150, 11)),
-    SEAL_U_72("BYD Seal U 71.8 kWh", 71.8, EvProfile.of(2010, 0.32f, 2.70f, 115, 11)),
-    SEAL_U_87("BYD Seal U 87.0 kWh", 87.0, EvProfile.of(2100, 0.32f, 2.70f, 140, 11)),
-    SEALION7_82("BYD Sealion 7 82.5 kWh", 82.5, EvProfile.of(2225, 0.28f, 2.75f, 150, 11)),
-    SEALION7_91("BYD Sealion 7 91.3 kWh", 91.3, EvProfile.of(2340, 0.28f, 2.75f, 230, 11)),
-    HAN_85("BYD Han 85.4 kWh", 85.4, EvProfile.of(2100, 0.23f, 2.40f, 120, 11)),
-    TANG_109("BYD Tang 108.8 kWh", 108.8, EvProfile.of(2560, 0.30f, 2.90f, 170, 11)),
+    ATTO1_30("Atto 1 / Dolphin Surf 30.1 kWh", 30.08, EvProfile.of(1294, 0.653f, 65, 11)),
+    ATTO1_39("Atto 1 38.9 kWh", 38.88, EvProfile.of(1280, 0.653f, 40, 7)),
+    DOLPHIN_SURF_43("Dolphin Surf 43.2 kWh", 43.2, EvProfile.of(1390, 0.653f, 65, 11)),
+    DOLPHIN_45("Dolphin 44.9 kWh", 44.9, EvProfile.of(1650, 0.682f, 60, 7)),
+    DOLPHIN_60("Dolphin 60.4 kWh", 60.4, EvProfile.of(1733, 0.682f, 88, 11)),
+    ATTO2_45("Atto 2 45.1 kWh", 45.1, EvProfile.of(1570, 0.700f, 65, 11)),
+    ATTO2_51("Atto 2 51.1 kWh", 51.1, EvProfile.of(1610, 0.700f, 65, 11)),
+    ATTO2_65("Atto 2 64.8 kWh", 64.8, EvProfile.of(1720, 0.700f, 82, 11)),
+    ATTO3_50("Atto 3 49.9 kWh", 49.92, EvProfile.of(1760, 0.694f, 70, 7)),
+    ATTO3_60("Atto 3 60.5 kWh", 60.48, EvProfile.of(1825, 0.694f, 88, 11)),
+    ATTO3_EVO_RWD("Atto 3 Evo 74.9 kWh RWD", 74.88, EvProfile.of(1880, 0.694f, 220, 11)),
+    ATTO3_EVO_AWD("Atto 3 Evo 74.9 kWh AWD", 74.88, EvProfile.of(1990, 0.694f, 220, 11)),
+    SEAL_61("Seal 61.4 kWh RWD", 61.4, EvProfile.of(2045, 0.568f, 110, 11)),
+    SEAL_82("Seal 82.5 kWh RWD", 82.5, EvProfile.of(2130, 0.568f, 150, 11)),
+    SEAL_82_AWD("Seal 82.5 kWh AWD", 82.5, EvProfile.of(2260, 0.568f, 150, 11)),
+    SEAL_U_72("Seal U 71.8 kWh", 71.8, EvProfile.of(2095, 0.762f, 115, 11)),
+    SEAL_U_87("Seal U 87.0 kWh", 87.0, EvProfile.of(2222, 0.762f, 140, 11)),
+    SEALION7_72("Sealion 7 71.8 kWh RWD", 71.8, EvProfile.of(2160, 0.78f, 150, 11)),
+    SEALION7_82("Sealion 7 82.5 kWh RWD", 82.5, EvProfile.of(2311, 0.78f, 150, 11)),
+    SEALION7_82_AWD("Sealion 7 82.5 kWh AWD", 82.5, EvProfile.of(2380, 0.78f, 150, 11)),
+    SEALION7_91("Sealion 7 91.3 kWh AWD", 91.3, EvProfile.of(2435, 0.78f, 230, 11)),
+    EMAX7_55("eMAX 7 / M6 55.4 kWh", 55.4, EvProfile.of(1870, 0.868f, 89, 7)),
+    EMAX7_72("eMAX 7 / M6 71.8 kWh", 71.8, EvProfile.of(1925, 0.868f, 115, 7)),
+    HAN_85("Han EV 85.4 kWh RWD", 85.44, EvProfile.of(2165, 0.601f, 120, 11)),
+    HAN_85_AWD("Han EV 85.4 kWh AWD", 85.44, EvProfile.of(2335, 0.601f, 120, 11)),
+    TANG_86("Tang EV 86.4 kWh", 86.4, EvProfile.of(2530, 0.827f, 110, 7)),
+    TANG_109("Tang EV 108.8 kWh", 108.8, EvProfile.of(2635, 0.827f, 170, 11)),
     ;
 
     val capacityWh: Long? get() = capacityKwh?.let { (it * 1000).roundToLong() }

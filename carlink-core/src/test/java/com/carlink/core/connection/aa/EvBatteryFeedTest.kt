@@ -48,7 +48,7 @@ class EvBatteryFeedTest {
     @Test fun aChosenModelAnnouncesWithoutAReading() {
         reading = null
         val intent = extras()
-        assertEquals(60_500L, intent.getLongExtra(AaProtocol.EXTRA_EV_CAPACITY_WH, 0))
+        assertEquals(60_480L, intent.getLongExtra(AaProtocol.EXTRA_EV_CAPACITY_WH, 0))
         assertEquals(EvCarModel.ATTO3_60.name, intent.getStringExtra(AaProtocol.EXTRA_EV_MODEL))
         assertEquals(15, intent.getIntExtra(AaProtocol.EXTRA_EV_LOW_PERCENT, 0))
         assertFalse(intent.hasExtra(AaProtocol.EXTRA_BATTERY_PERCENT))

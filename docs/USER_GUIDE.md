@@ -131,13 +131,13 @@ Generic"); until you choose, **Other / Generic** applies.
 ## Share battery (BYD)
 
 On a BYD, **Settings › Navigation › Share battery with the phone** tells the phone the car's charge.
-CarPlay shows it, and Google Maps in Android Auto treats the car as electric: it shows the charge on
+In CarPlay, Apple Maps warns when the charge is low and offers chargers on the way (it does not show
+the battery %). Google Maps in Android Auto treats the car as electric: it shows the charge on
 arrival, suggests charging stops with charging time, and updates the plan while you drive. Google
 Maps receives the battery level and the car model's data (weight, battery size, charging speed).
 It is off by default.
 
-- CarLink reads the battery over **ADB over network** on the car. Tap **Battery reading** once: the
-  car may ask to allow CarLink; choose Allow.
+- Tap **Battery reading** once: the car may ask to allow CarLink; choose Allow.
 - **Car model** sets the battery size and how much energy the car uses. With **Automatic**, CarLink
   learns the battery size from the car, and Android Auto shows the car as electric from the
   connection after it has read a charge of 50 % or more. Cars that report only a percentage need a
