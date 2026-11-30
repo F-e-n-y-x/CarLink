@@ -45,6 +45,7 @@ is what the in-app update popup shows.
 - Fixed: on a stereo with its own Bluetooth module, Home could stay on "Plug in your phone" after the first Bluetooth check ran before the module was up; Home now follows the re-taken check. (A wireless start blocked in that window already starts again by itself once the check changes.)
 - Home now says "Turning on the car hotspot…" while CarLink switches the car hotspot on for a start, instead of showing the "car hotspot is off" error with a settings button; the error only appears if switching it on fails.
 - With a steering-wheel knob or D-pad, Home's Phones list returns to the phone you were on when you cancel a Switch or Forget question, as Settings' lists already do.
+- A learned steering-wheel knob (Left and Right learned, Up and Down not) now walks CarLink's own screens item by item, so a knob that only turns can reach every button (#106). A four-way pad keeps its directions.
 - The APK is about 0.2 MB smaller: files only the engines' own screens use (a test tone, backup pages, a map picker), which CarLink never shows, are left out.
 - The update popup no longer shows "What's new" twice when the release notes start with that heading.
 

@@ -18,6 +18,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import com.carlink.core.settings.WheelAction
 import com.carlink.app.ui.about.AboutScreen
 import com.carlink.app.ui.diagnostics.DiagnosticsScreen
 import com.carlink.app.ui.home.HomeScreen
@@ -46,6 +52,20 @@ internal fun offersUpdateOn(route: Route) = route == Route.HOME || route == Rout
 /** Back on Settings that the car tile opened goes back to the phone's picture while it is live. */
 internal fun backReturnsToProjection(route: Route, fromCar: Boolean, live: Boolean) =
     route == Route.SETTINGS && fromCar && live
+
+/**
+ * A wheel knob in CarLink's own screens (#106): when the driver learned Left and Right but not Up and
+ * Down, the two keys are a knob's turns, so they step focus to the previous (-1) or next (+1) element
+ * in reading order; a real four-way pad (Up and Down learned too) keeps plain directional moves (0).
+ */
+internal fun knobStep(keys: Map<WheelAction, Int>, keyCode: Int): Int {
+    if (WheelAction.UP in keys || WheelAction.DOWN in keys) return 0
+    return when (keyCode) {
+        keys[WheelAction.LEFT] -> -1
+        keys[WheelAction.RIGHT] -> 1
+        else -> 0
+    }
+}
 
 @Composable
 fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
@@ -90,7 +110,16 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         // Every screen draws its atmosphere behind the system bars and pads its own content.
-        Box(Modifier.fillMaxSize()) {
+        val wheelKeys = vm.unified.collectAsStateWithLifecycle().value.wheelKeys
+        val focusManager = LocalFocusManager.current
+        Box(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            val step = knobStep(wheelKeys, event.nativeKeyEvent.keyCode)
+            if (step == 0) return@onPreviewKeyEvent false
+            if (event.type == KeyEventType.KeyDown) {
+                focusManager.moveFocus(if (step < 0) FocusDirection.Previous else FocusDirection.Next)
+            }
+            true
+        }) {
             AnimatedContent(
                 targetState = route,
                 transitionSpec = {
