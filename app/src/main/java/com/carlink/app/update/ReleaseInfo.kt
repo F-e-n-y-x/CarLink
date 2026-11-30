@@ -107,15 +107,20 @@ object ReleaseParser {
 /**
  * Release notes as plain text for the update dialog: Markdown marks removed, lists as bullets.
  * Only the part before a line that is exactly [MORE_MARKER] is shown, so the release page can
- * carry install steps, screenshots and checksums below it.
+ * carry install steps, screenshots and checksums below it. A leading "What's new" heading is
+ * dropped: the dialog already labels the notes with it.
  */
 object ReleaseNotes {
     const val MORE_MARKER = "<!-- more -->"
+    private val LEADING_HEADING = Regex("""^\s{0,3}#{1,6}\s+What['’]s new\s*$""", RegexOption.IGNORE_CASE)
 
     fun plain(markdown: String, maxChars: Int = 4_000): String {
         val all = markdown.replace("\r\n", "\n").lines()
         val cut = all.indexOfFirst { it.trim() == MORE_MARKER }
-        val lines = (if (cut < 0) all else all.take(cut)).map { raw ->
+        val kept = (if (cut < 0) all else all.take(cut)).toMutableList()
+        val first = kept.indexOfFirst { it.isNotBlank() }
+        if (first >= 0 && LEADING_HEADING.matches(kept[first])) kept.removeAt(first)
+        val lines = kept.map { raw ->
             var line = raw.trimEnd()
             line = line.replace(Regex("""^\s{0,3}#{1,6}\s+"""), "")
             line = line.replace(Regex("""^(\s*)[-*+]\s+"""), "$1• ")

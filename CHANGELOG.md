@@ -46,6 +46,7 @@ is what the in-app update popup shows.
 - Home now says "Turning on the car hotspot…" while CarLink switches the car hotspot on for a start, instead of showing the "car hotspot is off" error with a settings button; the error only appears if switching it on fails.
 - With a steering-wheel knob or D-pad, Home's Phones list returns to the phone you were on when you cancel a Switch or Forget question, as Settings' lists already do.
 - The APK is about 0.2 MB smaller: files only the engines' own screens use (a test tone, backup pages, a map picker), which CarLink never shows, are left out.
+- The update popup no longer shows "What's new" twice when the release notes start with that heading.
 
 ## [1.0.18] - 2026-11-23
 

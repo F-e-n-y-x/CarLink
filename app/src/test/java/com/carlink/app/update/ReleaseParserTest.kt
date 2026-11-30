@@ -61,13 +61,17 @@ class ReleaseParserTest {
 
     @Test fun releaseNotesBecomePlainText() {
         val notes = ReleaseNotes.plain((ReleaseParser.parse(fixture("release_ok.json")) as ParsedRelease.Usable).release.notes)
-        assertEquals("What's new\n\n• Faster wireless CarPlay\n• Fixed Android Auto audio\n\nSee the changelog.", notes)
+        // The dialog has its own "What's new" label, so a leading heading saying the same is dropped.
+        assertEquals("• Faster wireless CarPlay\n• Fixed Android Auto audio\n\nSee the changelog.", notes)
+        assertEquals("• Faster", ReleaseNotes.plain("\n### What’s New\n- Faster"))
+        assertEquals("What's new: faster", ReleaseNotes.plain("What's new: faster"))
+        assertEquals("Fixes\n\n• What's new", ReleaseNotes.plain("## Fixes\n\n- What's new"))
         assertTrue(ReleaseNotes.plain("x".repeat(5000)).endsWith("…"))
     }
 
     @Test fun popupStopsAtTheMoreMarker() {
         val body = "## What's new\r\n\r\n- Faster CarPlay\r\n\r\n<!-- more -->\r\n\r\n## Install\r\n![shot](x.webp)"
-        assertEquals("What's new\n\n• Faster CarPlay", ReleaseNotes.plain(body))
+        assertEquals("• Faster CarPlay", ReleaseNotes.plain(body))
         // An indented marker counts; text that merely mentions it does not cut.
         assertEquals("a", ReleaseNotes.plain("a\n  <!-- more -->  \nb"))
         assertEquals("a <!-- more --> b", ReleaseNotes.plain("a <!-- more --> b"))
