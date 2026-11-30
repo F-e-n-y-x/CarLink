@@ -156,6 +156,13 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     var reads by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { reads++; onPauseOrDispose { } }
     val permissions = remember(reads) { readPermissions(context) }
+    // A vendor projection app (ZLink, FYT's Car Link) that takes the phone first: named on the access step.
+    var otherApps by remember { mutableStateOf<com.carlink.app.diagnostics.CheckResult?>(null) }
+    LaunchedEffect(reads) {
+        otherApps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.carlink.app.diagnostics.Checks.competingApps(context.applicationContext) }.getOrNull()
+        }
+    }
     // "Allow all" walks every missing item, one system screen after another: the items already
     // asked in this run (so a refusal is not asked again) and whether a system screen is still open.
     var chain by remember { mutableStateOf<Set<SetupItem>?>(null) }
@@ -274,6 +281,9 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             connectedFor = null
         }
         override fun fix(problem: LinkProblem) = fixProblem(problem)
+        override fun openOtherApp() {
+            (otherApps?.fix as? com.carlink.app.diagnostics.CheckFix.OpenAppDetails)?.let { vm.openAppDetails(it.packageName) }
+        }
     }
     BackHandler { actions.back() }
 
@@ -310,6 +320,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         cable = cable,
         wirelessUnavailable = wirelessUnavailable,
         interfaceSize = unified.interfaceSize,
+        otherApps = otherApps?.apps.orEmpty(),
     )
     SetupContent(ui, actions)
 }
@@ -375,7 +386,7 @@ private fun sessionOf(ui: SetupUi): LinkState? {
  * scrolls on its own when it does not fit, so nothing is ever cut.
  */
 @Composable
-internal fun SetupContent(ui: SetupUi, actions: SetupActions) {
+internal fun SetupContent(ui: SetupUi, actions: SetupActions) = com.carlink.app.ui.flow.FlowMaterial {
     val dimens = CarLinkTokens.dimens
     val compact = CarLinkTokens.layout.width == WidthClass.COMPACT
     val margin = if (compact) dimens.compactMargin else dimens.screenMargin
@@ -387,10 +398,10 @@ internal fun SetupContent(ui: SetupUi, actions: SetupActions) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val landscape = maxWidth > maxHeight && maxWidth >= 720.dp
                 val viewport = maxHeight
-                val reduceMotion = LocalReduceMotion.current
+                val still = LocalReduceMotion.current || com.carlink.app.ui.theme.LocalLiteRendering.current
                 AnimatedContent(ui.step, transitionSpec = {
-                    val duration = if (reduceMotion) 0 else CarMotion.MEDIUM
-                    fadeIn(tween(duration)) togetherWith fadeOut(tween(duration / 2))
+                    if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else fadeIn(tween(CarMotion.SHORT)) togetherWith fadeOut(tween(CarMotion.SHORT / 2))
                 }, label = "setup-step") { step ->
                     val shown = ui.copy(step = step)
                     if (landscape) {
@@ -496,8 +507,8 @@ private fun SetupBottomBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
             } else {
                 IonButton(stringResource(R.string.carlink_setup_continue), actions::next, icon = R.drawable.carlink_ic_arrow_forward)
             }
-            // The size step is optional: Continue keeps what is set (Medium unless changed).
-            SetupStep.CAR, SetupStep.SIZE -> IonButton(stringResource(R.string.carlink_setup_continue), actions::next,
+            // Brand and size are optional: Continue keeps what is set (Medium unless changed).
+            SetupStep.CAR -> IonButton(stringResource(R.string.carlink_setup_continue), actions::next,
                 icon = R.drawable.carlink_ic_arrow_forward)
             SetupStep.PAIR -> if (ui.pairOnly) {
                 // Close in the top bar also leaves; this is the one lit way back to Home.
@@ -565,8 +576,6 @@ private fun copyOf(ui: SetupUi): Copy {
             plain(stringResource(R.string.carlink_setup_permissions_title)), stringResource(R.string.carlink_setup_permissions_body))
         SetupStep.CAR -> Copy(stringResource(R.string.carlink_setup_car_eyebrow), scheme.primary,
             plain(stringResource(R.string.carlink_setup_car_title)), stringResource(R.string.carlink_setup_car_body))
-        SetupStep.SIZE -> Copy(stringResource(R.string.carlink_setup_size_eyebrow), scheme.primary,
-            plain(stringResource(R.string.carlink_setup_size_title)), stringResource(R.string.carlink_setup_size_body))
         SetupStep.PAIR -> pairCopy(ui)
         SetupStep.DONE -> Copy(stringResource(R.string.carlink_setup_done_eyebrow), colors.success,
             plain(stringResource(R.string.carlink_setup_done_title)),
@@ -700,8 +709,14 @@ private fun StepPanel(ui: SetupUi, actions: SetupActions) {
     when (ui.step) {
         SetupStep.WELCOME -> PlanCard()
         SetupStep.PERMISSIONS -> PermissionList(ui, actions)
-        SetupStep.CAR -> Column { CarBrandPicker(ui.carBrand, ui.detectedBrand, actions::setCarBrand, note = false) }
-        SetupStep.SIZE -> SizePicker(ui.interfaceSize, actions::setInterfaceSize)
+        SetupStep.CAR -> Column {
+            CarBrandPicker(ui.carBrand, ui.detectedBrand, actions::setCarBrand, note = false)
+            Spacer(Modifier.height(CarLinkTokens.dimens.gutter * 1.5f))
+            // The size step folded in here: how big CarPlay and Android Auto draw.
+            com.carlink.app.ui.premium.Eyebrow(stringResource(R.string.carlink_setup_size_title))
+            Spacer(Modifier.height(CarLinkTokens.dimens.targetGap))
+            SizePicker(ui.interfaceSize, actions::setInterfaceSize)
+        }
         SetupStep.PAIR -> PairPanel(ui, actions)
         SetupStep.DONE -> DoneSummary(ui)
     }
@@ -753,6 +768,18 @@ private fun StepNumber(n: Int) {
 private fun PermissionList(ui: SetupUi, actions: SetupActions) {
     val colors = CarLinkTokens.colors
     val scheme = MaterialTheme.colorScheme
+    // Another projection app takes the phone before CarLink: the way to turn it off, before pairing.
+    if (ui.otherApps.isNotEmpty()) {
+        GlassGroup {
+            SettingsRow(stringResource(R.string.carlink_setup_other_app_title, ui.otherApps.joinToString(", ")),
+                description = stringResource(R.string.carlink_setup_other_app_body), icon = R.drawable.carlink_ic_warning,
+                onClick = actions::openOtherApp, role = androidx.compose.ui.semantics.Role.Button) {
+                Text(stringResource(R.string.carlink_setup_other_app_action), style = MaterialTheme.typography.labelLarge,
+                    color = scheme.primary, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(CarLinkTokens.dimens.gutter))
+    }
     GlassGroup {
         ui.permissions.forEachIndexed { index, p ->
             if (index > 0) GroupDivider()

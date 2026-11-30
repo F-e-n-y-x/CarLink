@@ -11,12 +11,12 @@
     <!-- Welcome -->
     <string name="carlink_setup_welcome_eyebrow">Welcome</string>
     <string name="carlink_setup_welcome_title">Let’s connect your phone</string>
-    <string name="carlink_setup_welcome_body">CarLink runs Apple CarPlay for iPhone and Android Auto for Android phones, by cable or wirelessly. Setup takes about two minutes.</string>
+    <string name="carlink_setup_welcome_body">CarLink turns this screen into Apple CarPlay for an iPhone and Android Auto for an Android phone, by cable or wirelessly, in place of apps like ZLink. Setup takes a few minutes.</string>
     <string name="carlink_setup_welcome_start">Start</string>
     <string name="carlink_setup_plan_access">Allow access</string>
     <string name="carlink_setup_plan_access_detail">Bluetooth, Wi-Fi and a few switches, all at once</string>
     <string name="carlink_setup_plan_car">Choose your car</string>
-    <string name="carlink_setup_plan_car_detail">Its brand; a BYD gets its DiLink extras</string>
+    <string name="carlink_setup_plan_car_detail">Its brand, and how big CarPlay and Android Auto look</string>
     <string name="carlink_setup_plan_pair">Pair your phone</string>
     <string name="carlink_setup_plan_pair_detail">Once, from the phone’s Bluetooth settings</string>
 
@@ -53,7 +53,7 @@
     <!-- Car -->
     <string name="carlink_setup_car_eyebrow">Your car</string>
     <string name="carlink_setup_car_title">Which car is this screen in?</string>
-    <string name="carlink_setup_car_body">Pick its brand. You can change it later in Settings › Car.</string>
+    <string name="carlink_setup_car_body">Pick its brand and how big things should look; both are optional. Change them later in Settings › Car and Settings › Display.</string>
     <string name="carlink_setup_size_eyebrow">Screen size</string>
     <string name="carlink_setup_size_title">How big should things look?</string>
     <string name="carlink_setup_size_body">The size of icons and text in CarPlay and Android Auto. Medium suits most screens, so you can skip this. Change it any time in Settings › Display.</string>
@@ -114,4 +114,8 @@
     <string name="carlink_setup_done_access_all">Everything allowed</string>
     <string name="carlink_setup_done_access_missing">%1$d not allowed yet</string>
     <string name="carlink_setup_done_phone_value">%1$s ·\u00A0%2$s</string>
+    <!-- The access step: a vendor projection app found (diagnostics/Checks.competingApps). -->
+    <string name="carlink_setup_other_app_title">%1$s is installed</string>
+    <string name="carlink_setup_other_app_body">It takes the phone before CarLink can. Turn it off: in its app info, choose Disable, or Force stop.</string>
+    <string name="carlink_setup_other_app_action">Turn off</string>
 </resources>

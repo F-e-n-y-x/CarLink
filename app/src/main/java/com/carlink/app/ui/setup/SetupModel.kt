@@ -14,12 +14,9 @@ import com.carlink.core.detect.PairedPhone
 import com.carlink.core.settings.CarBrand
 import com.carlink.core.settings.WirelessPath
 
-/** The setup's steps, in order. */
+/** The setup's steps, in order. The car step also asks how big CarPlay and Android Auto draw (Continue keeps Medium). */
 enum class SetupStep {
-    WELCOME, PERMISSIONS, CAR,
-    /** Optional: how big CarPlay and Android Auto draw (UnifiedSettings.interfaceSize); Continue keeps Medium. */
-    SIZE,
-    PAIR, DONE,
+    WELCOME, PERMISSIONS, CAR, PAIR, DONE,
 }
 
 /** How a [SetupItem] is granted: one runtime dialog for all, or its own system screen. */
@@ -124,8 +121,10 @@ data class SetupUi(
     val wirelessUnavailable: Boolean = false,
     /** Opened from Home's "Pair a phone" after setup: only the pairing step, without the wizard's frame. */
     val pairOnly: Boolean = false,
-    /** CarPlay's and Android Auto's interface size, chosen on [SetupStep.SIZE]. */
+    /** CarPlay's and Android Auto's interface size, chosen on [SetupStep.CAR]. */
     val interfaceSize: com.carlink.core.settings.InterfaceSize = com.carlink.core.settings.InterfaceSize.MEDIUM,
+    /** Enabled vendor projection apps that take the phone first (ZLink, FYT's Car Link), by name. */
+    val otherApps: List<String> = emptyList(),
 ) {
     /** Required and recommended items not allowed yet; while any is, "Allow all" is the lit action. */
     val missingNeeded: Int get() = permissions.count { !it.granted && it.item.need != Need.OPTIONAL }
@@ -152,4 +151,6 @@ interface SetupActions {
     fun otherPhone() {}
     /** The one-tap fix for the first connection's problem, as Home offers it (home/rememberProblemFix). */
     fun fix(problem: com.carlink.core.core.LinkProblem) {}
+    /** Android's app info of the first of [SetupUi.otherApps], to disable or stop it. */
+    fun openOtherApp() {}
 }
