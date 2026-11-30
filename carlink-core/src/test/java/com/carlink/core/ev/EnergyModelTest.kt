@@ -135,6 +135,10 @@ class EvCapacityTest {
         assertEquals(60_480L, EvCapacity.forModel(EvCarModel.ATTO3_60, 50_000))
         assertEquals(50_000L, EvCapacity.forModel(EvCarModel.AUTOMATIC, 50_000))
         assertEquals(null, EvCapacity.forModel(EvCarModel.AUTOMATIC, null))
+        // The car's state of health wears a chosen model's pack, not a learned one (already worn).
+        assertEquals(54_432L, EvCapacity.forModel(EvCarModel.ATTO3_60, null, 90))
+        assertEquals(60_480L, EvCapacity.forModel(EvCarModel.ATTO3_60, null, 30))
+        assertEquals(50_000L, EvCapacity.forModel(EvCarModel.AUTOMATIC, 50_000, 90))
         assertEquals("60.5", EvCapacity.kwh(60_480))
     }
 

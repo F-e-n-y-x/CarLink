@@ -18,7 +18,7 @@ import kotlin.math.roundToLong
  */
 object EnergyModel {
     const val AIR_DENSITY = 1.225f
-    /** No outside temperature is read from the car yet: a mild default keeps the aux drain low. */
+    /** When the car reports no outside temperature: a mild default keeps the aux drain low. */
     const val DEFAULT_OUTSIDE_C = 15f
 
     // Drivetrain loss: spin (inverter, bearings) growing with speed, plus a share of the wheel power.

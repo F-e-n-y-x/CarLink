@@ -22,6 +22,9 @@ internal data class BydBatteryReading(
     val remainingKwh: Double?,
     val charging: Boolean,
     val protocol: BydBatteryProtocol? = null,
+    val outsideC: Int? = null, // CarLink: outside °C (#115)
+    val sohPercent: Int? = null, // CarLink: battery state of health, % (#115)
+    val ratedAh: Int? = null, // CarLink: getBatteryCapacity, logged only (#115)
 )
 
 /**
@@ -62,6 +65,25 @@ internal object BydBattery {
         val bms = BydParcel.value(shell("service call autoservice 5 i32 1009 i32 ${protocol.chargingStateId}"))
         return BydBatteryReading(percent, range, remaining, bms == BMS_CHARGING, protocol)
     }
+
+    // CarLink: outside °C (#115), as BydAutoInstrumentDevice.getOutCarTemperature (whole °C). DiLink 5
+    // leaves that at 0, so a 0 is checked against the A/C sensor (BYDAutoAcDevice.getTemprature(4)).
+    fun outsideC(shell: (String) -> String?): Int? {
+        val instrument = BydParcel.value(shell("service call autoservice 5 i32 1007 i32 1246769216"))?.takeIf { it in -40..60 }
+        if (instrument != null && instrument != 0) return instrument
+        return BydParcel.value(shell("service call autoservice 5 i32 1000 i32 1077936184"))?.takeIf { it in -40..60 } ?: instrument
+    }
+
+    // CarLink: state of health (#115), STATISTIC_BATTERY_HEALTHY_INDEX in whole %; the id differs on the
+    // Song Plus (DiLink 3). Under 50 is not a real pack (Kom-BYDMate's sanity floor), PHEVs read nonsense.
+    fun sohPercent(shell: (String) -> String?): Int? =
+        sequenceOf(1145045032, 1145047080).firstNotNullOfOrNull { id ->
+            BydParcel.value(shell("service call autoservice 5 i32 1014 i32 $id"))?.takeIf { it in 50..100 }
+        }
+
+    // CarLink: BYDAutoBodyworkDevice.getBatteryCapacity (#115): Ah on newer cars, 0.1 kWh on old ones.
+    fun ratedAh(shell: (String) -> String?): Int? =
+        BydParcel.value(shell("service call autoservice 5 i32 1001 i32 1146093584"))?.takeIf { it in 1..60000 && it !in setOf(254, 255) }
 
     fun read(context: Context, shell: (String) -> String?): BydBatteryReading? {
         if (!BydOutputSettings.legacyVehicleProbe(context)) return read(shell)
@@ -111,6 +133,8 @@ internal object BydBattery {
             maxChargeWh = full?.let { (it * 1000).roundToLong() },
             maxRangeKm = if (fraction > 0) (reading.rangeKm / fraction).roundToInt() else reading.rangeKm,
             charging = reading.charging,
+            outsideC = reading.outsideC, // CarLink
+            sohPercent = reading.sohPercent, // CarLink
         )
     }
 
@@ -140,7 +164,21 @@ internal object BydBatteryStatus : VehicleStatusProvider {
     private val publicationLock = Any()
     private var probePublicationGeneration = 0L
     @Volatile internal var readBattery: (Context) -> BydBatteryReading? = { app ->
-        BydBattery.read(app) { shell.run(app, it) }
+        BydBattery.read(app) { shell.run(app, it) }?.let(carLinkExtras(app)) // CarLink: outside °C, SOH, rated Ah (#115)
+    }
+    // CarLink (#115): outside °C on every read; SOH and the rated capacity once (a few tries), they hardly change.
+    @Volatile private var carLinkSoh: Int? = null
+    @Volatile private var carLinkAh: Int? = null
+    @Volatile private var carLinkTries = 0
+    private fun carLinkExtras(app: Context): (BydBatteryReading) -> BydBatteryReading = { reading ->
+        val run: (String) -> String? = { shell.run(app, it) }
+        if (carLinkSoh == null && carLinkTries < 3) {
+            carLinkTries++
+            carLinkSoh = BydBattery.sohPercent(run)
+            if (carLinkAh == null) carLinkAh = BydBattery.ratedAh(run)
+            Log.i(TAG, "state of health ${carLinkSoh ?: "unread"} %, rated capacity ${carLinkAh ?: "unread"}")
+        }
+        reading.copy(outsideC = BydBattery.outsideC(run), sohPercent = carLinkSoh, ratedAh = carLinkAh)
     }
     private val executor = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "diplay-battery").apply { isDaemon = true }

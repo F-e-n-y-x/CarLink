@@ -106,6 +106,8 @@ internal object AaProtocol {
     const val EXTRA_BATTERY_CHARGING = "battery_charging"
     /** `SystemClock.elapsedRealtime()` of the reading: the same clock in both processes. */
     const val EXTRA_BATTERY_TAKEN_AT = "battery_taken_at"
+    /** With a battery reading, when the car reports it: outside °C (int). */
+    const val EXTRA_OUTSIDE_C = "outside_c"
 
     /** CommManager.ConnectionState names, in session order. */
     const val CONNECTION_DISCONNECTED = "Disconnected"

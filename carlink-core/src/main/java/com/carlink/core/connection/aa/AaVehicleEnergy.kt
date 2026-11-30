@@ -110,7 +110,8 @@ object AaVehicleEnergy : HostIntegration.VehicleEnergy {
     /** The encoded `SensorBatch` for [type] (internal for tests). */
     internal fun batch(type: Int, ev: Capability, now: EvReading): ByteArray = ProtoWriter().apply {
         if (type == SENSOR_ENERGY_MODEL) {
-            bytes(SENSOR_ENERGY_MODEL, EnergyModel.encode(now.percent, ev.capacityWh, ev.model.profileFor(ev.capacityWh)))
+            bytes(SENSOR_ENERGY_MODEL, EnergyModel.encode(now.percent, ev.capacityWh, ev.model.profileFor(ev.capacityWh),
+                now.outsideC?.toFloat() ?: EnergyModel.DEFAULT_OUTSIDE_C))
         } else message(SENSOR_FUEL) { // FuelData
             int32(1, now.percent.roundToInt().coerceIn(0, 100))
             int32(2, now.rangeKm.coerceAtLeast(0) * 1000) // metres
@@ -127,6 +128,7 @@ object AaVehicleEnergy : HostIntegration.VehicleEnergy {
             rangeKm = intent.getIntExtra(AaProtocol.EXTRA_BATTERY_RANGE_KM, 0),
             charging = intent.getBooleanExtra(AaProtocol.EXTRA_BATTERY_CHARGING, false),
             takenAtMillis = intent.getLongExtra(AaProtocol.EXTRA_BATTERY_TAKEN_AT, SystemClock.elapsedRealtime()),
+            outsideC = if (intent.hasExtra(AaProtocol.EXTRA_OUTSIDE_C)) intent.getIntExtra(AaProtocol.EXTRA_OUTSIDE_C, 0) else null,
         )
     }
 }

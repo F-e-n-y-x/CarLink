@@ -37,7 +37,7 @@ internal class EvBatteryFeed(
         val s = settings()
         val forced = debugReading != null
         if (!forced && (!s.shareBattery || vehicleProfile() != VehicleProfile.BYD_DILINK)) return null
-        val capacity = EvCapacity.forModel(s.evModel, learnedCapacityWh()) ?: run {
+        val capacity = EvCapacity.forModel(s.evModel, learnedCapacityWh(), savedSoh()) ?: run {
             Log.i(TAG, "battery shared, but the pack size is not known yet: learning it this session (or choose the car model)")
             return null
         }
@@ -86,16 +86,21 @@ internal class EvBatteryFeed(
         val now = debugReading?.copy(takenAtMillis = SystemClock.elapsedRealtime()) ?: runCatching(read).getOrNull() ?: return null
         val learned = learnedCapacityWh()
         EvCapacity.learn(learned, now)?.takeIf { it != learned }?.let { prefs.edit().putLong(KEY_LEARNED_WH, it).apply() }
+        // Kept for the next start: the capacity is decided before this session's first reading.
+        now.sohPercent?.takeIf { it != savedSoh() }?.let { prefs.edit().putInt(KEY_SOH, it).apply() }
         return now
     }
 
     private fun learnedCapacityWh(): Long? = prefs.getLong(KEY_LEARNED_WH, 0L).takeIf { it > 0 }
+
+    private fun savedSoh(): Int? = prefs.getInt(KEY_SOH, 0).takeIf { it >= EvCapacity.MIN_SOH }
 
     private fun Intent.putReading(r: EvReading) {
         putExtra(AaProtocol.EXTRA_BATTERY_PERCENT, r.percent)
         putExtra(AaProtocol.EXTRA_BATTERY_RANGE_KM, r.rangeKm)
         putExtra(AaProtocol.EXTRA_BATTERY_CHARGING, r.charging)
         putExtra(AaProtocol.EXTRA_BATTERY_TAKEN_AT, r.takenAtMillis)
+        r.outsideC?.let { putExtra(AaProtocol.EXTRA_OUTSIDE_C, it) }
     }
 
     companion object {
@@ -103,6 +108,7 @@ internal class EvBatteryFeed(
         const val POLL_MILLIS = 10_000L
         private const val PREFS = "carlink_ev"
         private const val KEY_LEARNED_WH = "learned_capacity_wh"
+        private const val KEY_SOH = "soh_percent"
 
         private val debugReading: EvReading? get() = com.carlink.core.ev.EvDebugReading.reading
 
@@ -121,7 +127,7 @@ internal class EvBatteryFeed(
                     startedAt = now
                 }
                 provider?.snapshot()?.let {
-                    EvReading(it.batteryPercent, it.currentChargeWh, it.rangeKm, it.charging, now)
+                    EvReading(it.batteryPercent, it.currentChargeWh, it.rangeKm, it.charging, now, it.outsideC, it.sohPercent)
                 }
             }
         }

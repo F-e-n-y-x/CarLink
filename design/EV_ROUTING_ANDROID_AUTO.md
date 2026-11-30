@@ -43,7 +43,7 @@ open-android-auto's enums, and Google's VEM v1.2 schema (field names only).
 6. Every type CarLink announces must parse as a `SensorRequest` (a required proto2 enum). An
    unknown number throws, and that ends the session. A unit test covers this.
 7. Later, not in this change: sensor 26 (SoC curve, arrival targets), preconditioning (field 10),
-   the VehicleEnergyForecast return path (0x8008), and a live outside temperature.
+   and the VehicleEnergyForecast return path (0x8008).
 
 ## The energy model
 
@@ -58,7 +58,7 @@ the formulas, not copied tables:
 | 1.2.1 | mass, kg | car model |
 | 1.3.1 | current energy, Wh | **% × 1.4**, so Maps' % equals the dash; at least 1 Wh |
 | 1.4.1 | capacity, Wh | car model's usable pack, else the measured one (see Capacity) |
-| 1.6 / 1.7 | air density / outside °C | 1.225 / 15 (known limit: optimistic in winter) |
+| 1.6 / 1.7 | air density / outside °C | 1.225 / the car's outside °C with each reading (instrument, else the A/C sensor on DiLink 5), 15 when it reports none |
 | 1.10 | max charging rate, W | car model's DC peak |
 | 2.1-2.3 | road load A, B, C (N, N/(m/s), N/(m/s)²) | A = mass·g·0.009, B = 1.5, C = ½·ρ·Cd·frontal area |
 | 3.7 | drivetrain loss by speed × wheel power | 300 W + 40 W per m/s + 6 % (no regen rows, as Ford) |
@@ -77,6 +77,13 @@ trims are out. Automatic picks a size class from the measured pack.
 ## Capacity, and which cars qualify
 
 - A **chosen model** gives the capacity. This works on CAN cars too, which report % only.
+  The car's state of health (`STATISTIC_BATTERY_HEALTHY_INDEX`, 1014 / 1145045032, 1145047080 on the
+  Song Plus; whole %, 50..100 accepted) wears it: 90 % SOH on a 60.48 kWh pack announces 54.4 kWh. It
+  is read once per reader start and saved, because the capacity is decided before the first reading.
+  A learned capacity is not worn again (remaining ÷ % is already the worn pack).
+- `getBatteryCapacity` (1001 / 1146093584) is read and logged only. It is Ah on newer cars, but Ah
+  does not identify the pack (135 Ah is 60.48 or 38.88 kWh; Tang 86.4's Ah is unknown; the Han's is
+  disputed), so it picks nothing until real values from cars are collected.
 - **Automatic** learns the capacity from CANFD readings (remaining ÷ %) at 50 % or above, smoothed,
   and stores it in CarLink's prefs. Low-% readings are never trusted (the review found DiPlay's
   "from 20 %" rule is not enforced on this path).
@@ -176,6 +183,8 @@ logging and docs.
 
 ## Sources
 
+- BYD car models and the car's own readings (ids, units, which car checked what):
+  `design/RESEARCH_2026-11_BYD_CAR_DATA.md`
 - aa-proxy-rs (GPL-2.0-only; facts only, no code or blob): https://github.com/aa-proxy/aa-proxy-rs
 - Open-HMG projection-ev-routing (AGPL-3.0): `docs/ENERGY-MODEL.md`, `docs/AA-INTEGRATION.md`,
   `tools/build_ioniq5_model.py`

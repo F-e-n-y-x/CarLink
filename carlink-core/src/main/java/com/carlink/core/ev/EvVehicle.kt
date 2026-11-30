@@ -14,6 +14,10 @@ data class EvReading(
     val rangeKm: Int,
     val charging: Boolean,
     val takenAtMillis: Long,
+    /** Outside °C from the car, or null when it does not report one. */
+    val outsideC: Int? = null,
+    /** The pack's state of health, %, or null when the car does not report one. */
+    val sohPercent: Int? = null,
 ) {
     /** The energy Maps is told: the dash's percentage of [capacityWh], so Maps' % (energy ÷ capacity) matches it. */
     fun energyWh(capacityWh: Long): Long =
@@ -147,9 +151,17 @@ object EvCapacity {
         return if (saved == null) estimate.roundToLong() else (saved + (estimate - saved) * WEIGHT).roundToLong()
     }
 
-    /** The capacity to announce: the chosen model's pack, else the learned one, else none. */
-    fun forModel(model: EvCarModel, learned: Long?): Long? =
-        model.capacityWh ?: learned?.takeIf { it in MIN_WH..MAX_WH }
+    /**
+     * The capacity to announce: the chosen model's pack, worn by the car's state of health [sohPercent]
+     * when it reports one, else the learned one (already the worn pack: it comes from the remaining
+     * energy), else none.
+     */
+    fun forModel(model: EvCarModel, learned: Long?, sohPercent: Int? = null): Long? =
+        model.capacityWh?.let { new -> sohPercent?.takeIf { it in MIN_SOH..100 }?.let { new * it / 100 } ?: new }
+            ?: learned?.takeIf { it in MIN_WH..MAX_WH }
+
+    /** A state of health under this is not a real pack's (Kom-BYDMate's sanity floor). */
+    const val MIN_SOH = 50
 
     /** Rounded for logs and the settings line. */
     fun kwh(wh: Long): String = String.format(java.util.Locale.ROOT, "%.1f", (wh / 100.0).roundToInt() / 10.0)

@@ -143,4 +143,20 @@ class BydBatteryTest {
             assertNull(BydBattery.read(shell(replies + ("1033543720" to "Result: Parcel(00000000 $invalid   '........')"), "CAN")))
         }
     }
+
+    // CarLink (#115): the extra reads for Android Auto's energy model.
+    private fun reply(value: Int) = "Result: Parcel(00000000 %08x   '........')".format(value)
+
+    @Test fun outsideTemperatureFallsBackToTheAcSensorWhenTheInstrumentReadsZero() {
+        assertEquals(-5, BydBattery.outsideC { if ("1246769216" in it) reply(-5) else reply(9) })
+        assertEquals(9, BydBattery.outsideC { if ("1246769216" in it) reply(0) else reply(9) })
+        assertEquals(0, BydBattery.outsideC { if ("1246769216" in it) reply(0) else reply(200) })
+        assertEquals(null, BydBattery.outsideC { null })
+    }
+
+    @Test fun stateOfHealthTriesTheSongPlusIdAndDropsNonsense() {
+        assertEquals(97, BydBattery.sohPercent { if ("1145045032" in it) reply(97) else reply(80) })
+        assertEquals(88, BydBattery.sohPercent { if ("1145045032" in it) reply(65535) else reply(88) })
+        assertEquals(null, BydBattery.sohPercent { reply(20) })
+    }
 }

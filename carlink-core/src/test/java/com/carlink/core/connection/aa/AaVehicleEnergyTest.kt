@@ -46,6 +46,20 @@ class AaVehicleEnergyTest {
 
     private fun reading(percent: Double, rangeKm: Int = 300) = Intent().putReading(percent, rangeKm)
 
+    @Test fun theCarsOutsideTemperatureReachesTheModel() {
+        // The reading's outside °C replaces the 15 °C default in the model (1.7), with no other change.
+        AaVehicleEnergy.configure(start())
+        val profile = EvCarModel.ATTO3_60.profileFor(60_500)
+        AaVehicleEnergy.onReading(reading(64.0).putExtra(AaProtocol.EXTRA_OUTSIDE_C, -8))
+        AaVehicleEnergy.onSensorStarted(23, sender)
+        val batch = sent.single { it.first == 23 }.second
+        assertTrue(batch.contains(com.carlink.core.ev.EnergyModel.encode(64.0, 60_500, profile, -8f)))
+        assertTrue(!batch.contains(com.carlink.core.ev.EnergyModel.encode(64.0, 60_500, profile)))
+    }
+
+    private fun ByteArray.contains(part: ByteArray) =
+        (0..size - part.size).any { i -> part.indices.all { this[i + it] == part[it] } }
+
     @Test fun noPackMeansNoEv() {
         AaVehicleEnergy.configure(start(capacityWh = null, percent = 50.0))
         assertNull(AaVehicleEnergy.discovery())
