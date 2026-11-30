@@ -13,6 +13,7 @@ import com.carlink.core.diagnostics.EventLog
 import com.carlink.core.settings.CarLinkPreferences
 import com.carlink.core.settings.UnifiedSettingsStore
 import com.carlink.core.settings.WheelAction
+import com.carlink.core.settings.WheelKeyBroadcasts
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,7 @@ object FytZLinkBridge {
         installed = true
         ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                onStereoCommand(intent, UnifiedSettingsStore(context).load().wheelKeys.keys)
+                onStereoCommand(intent, UnifiedSettingsStore(context).load().wheelKeys)
             }
         }, IntentFilter(ACTION), ContextCompat.RECEIVER_EXPORTED) // MainServer is another app
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
@@ -92,23 +93,39 @@ object FytZLinkBridge {
     }
 
     /**
-     * The CarPlay action for a MainServer key command, or null: only while announced. A call key a learned
-     * wheel button already sends (#106) is left to it: 5 and 6 are KEYCODE_CALL/ENDCALL, so the same button may
-     * also arrive as a key, and a second hook-switch press would hang up. The voice key never arrives as a key
-     * on FYT (MainServer sends an intent, or 1500 while announced), so it is always passed on.
+     * A MainServer wheel-key command as a key code (1500, or 5/6, which are KEYCODE_CALL/ENDCALL), or null.
+     * Learn and the CarPlay screen get it as a press of that code ([WheelKeyBroadcasts]).
      */
-    fun action(intent: Intent, learned: Set<WheelAction>): WheelAction? {
-        if (announced == null || intent.getStringExtra("command") != "REQ_SPEC_FUNC_CMD") return null
-        return when (intent.getIntExtra("specFuncCode", 0)) {
-            SIRI -> WheelAction.VOICE
-            ANSWER -> WheelAction.ANSWER.takeIf { it !in learned }
-            HANG_UP -> WheelAction.HANG_UP.takeIf { it !in learned }
-            else -> null
+    fun keyCode(intent: Intent): Int? = intent.takeIf { it.getStringExtra("command") == "REQ_SPEC_FUNC_CMD" }
+        ?.getIntExtra("specFuncCode", 0)?.takeIf { it == SIRI || it == ANSWER || it == HANG_UP }
+
+    /**
+     * The CarPlay action for a MainServer key command, or null: only while announced.
+     * - A code the driver learned ([learned]) is that button's: with the CarPlay screen in front
+     *   ([carPlayInFront]) [WheelKeyBroadcasts] hands it to the screen's key dispatch (hostKey for CarLink
+     *   controls, the learned remap, knob and media); behind it only a learned Siri or call action acts here.
+     *   CarLink controls never reaches the phone.
+     * - Otherwise 1500 opens Siri, 5 and 6 answer and end the call, unless a learned call button (#106) already
+     *   sends that action: it may also arrive as a key, and a second hook-switch press would hang up.
+     */
+    fun action(intent: Intent, learned: Map<WheelAction, Int>, carPlayInFront: Boolean): WheelAction? {
+        if (announced == null) return null
+        val code = keyCode(intent) ?: return null
+        val mine = learned.entries.firstOrNull { it.value == code }?.key
+        return when {
+            mine != null -> mine.takeIf { !carPlayInFront && it in DIRECT }
+            code == SIRI -> WheelAction.VOICE
+            code == ANSWER -> WheelAction.ANSWER.takeIf { it !in learned }
+            else -> WheelAction.HANG_UP.takeIf { it !in learned }
         }
     }
 
-    private fun onStereoCommand(intent: Intent, learned: Set<WheelAction>) {
-        val action = action(intent, learned) ?: return
+    private val DIRECT = setOf(WheelAction.VOICE, WheelAction.ANSWER, WheelAction.HANG_UP)
+
+    private fun onStereoCommand(intent: Intent, learned: Map<WheelAction, Int>) {
+        val action = action(intent, learned, WheelKeyBroadcasts.carPlayInFront) ?: return
+        // The same press as a key event or media button on the CarPlay screen acts once.
+        if (!WheelKeyBroadcasts.firstOnCarPlay(intent.getIntExtra("specFuncCode", 0))) return
         val sent = when (action) {
             WheelAction.VOICE -> CarPlayHostIntegration.requestSiri()
             WheelAction.ANSWER -> CarPlayHostIntegration.answerCall()
