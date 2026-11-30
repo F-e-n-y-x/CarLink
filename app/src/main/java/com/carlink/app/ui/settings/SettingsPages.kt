@@ -60,7 +60,7 @@ internal fun CategoryPage(
             SettingsCategory.CONNECTION -> ConnectionEssentials(ui, actions, openSheet)
             SettingsCategory.DISPLAY -> DisplayEssentials(ui, openSheet)
             SettingsCategory.SOUND -> SoundEssentials(ui, actions, openSheet)
-            SettingsCategory.NAVIGATION -> NavigationEssentials(ui, actions)
+            SettingsCategory.NAVIGATION -> NavigationEssentials(ui, actions, openSheet)
             SettingsCategory.CAR -> CarEssentials(ui, actions, openSheet)
             SettingsCategory.GENERAL -> GeneralEssentials(ui, actions, openSheet, versionTaps, onVersionTap)
         }
@@ -274,7 +274,7 @@ internal fun levelLabel(db: Int): String =
     else stringResource(R.string.carlink_settings_level_db, if (db > 0) "+$db" else "−${-db}")
 
 @Composable
-private fun NavigationEssentials(ui: SettingsUi, actions: SettingsActions) {
+private fun NavigationEssentials(ui: SettingsUi, actions: SettingsActions, openSheet: (String) -> Unit) {
     val u = ui.unified
     GlassGroup(header = { GroupHeader(stringResource(R.string.carlink_settings_group_location)) }) {
         SwitchRow(stringResource(R.string.carlink_settings_location), u.sendCarLocation,
@@ -285,6 +285,70 @@ private fun NavigationEssentials(ui: SettingsUi, actions: SettingsActions) {
             SwitchRow(stringResource(R.string.carlink_settings_byd), u.bydDirections,
                 { on -> actions.update { it.copy(bydDirections = on) } },
                 description = stringResource(R.string.carlink_settings_byd_detail), icon = R.drawable.carlink_ic_navigation)
+        }
+    }
+    if (ui.isByd) BatteryEssentials(ui, actions, openSheet)
+}
+
+/** Share battery (issue #115): CarPlay's battery and Android Auto's EV routing in Google Maps, BYD only. */
+@Composable
+private fun BatteryEssentials(ui: SettingsUi, actions: SettingsActions, openSheet: (String) -> Unit) {
+    val u = ui.unified
+    val context = androidx.compose.ui.platform.LocalContext.current
+    GlassGroup(header = { GroupHeader(stringResource(R.string.carlink_settings_group_battery)) }) {
+        SwitchRow(stringResource(R.string.carlink_settings_share_battery), u.shareBattery,
+            { on -> actions.update { it.copy(shareBattery = on) } },
+            description = stringResource(R.string.carlink_settings_share_battery_detail), icon = R.drawable.carlink_ic_battery_charging_full)
+        if (u.shareBattery) {
+            GroupDivider()
+            var check by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            val checking = stringResource(R.string.carlink_settings_battery_checking)
+            val texts = batteryCheckTexts()
+            ChoiceRow(stringResource(R.string.carlink_settings_battery_check), check ?: stringResource(R.string.carlink_settings_battery_check_tap),
+                {
+                    if (check != checking) {
+                        check = checking
+                        actions.checkCarBattery { status -> check = texts(status) }
+                    }
+                },
+                description = stringResource(R.string.carlink_settings_battery_check_detail), icon = R.drawable.carlink_ic_refresh)
+            GroupDivider()
+            val pack = com.carlink.core.connection.aa.evCapacityText(context, u.evModel)
+            ChoiceRow(stringResource(R.string.carlink_settings_ev_model),
+                if (u.evModel == com.carlink.core.ev.EvCarModel.AUTOMATIC) {
+                    pack?.let { stringResource(R.string.carlink_settings_ev_model_learned, it) }
+                        ?: stringResource(R.string.carlink_settings_ev_model_automatic)
+                } else u.evModel.label,
+                { openSheet(SheetKey.of(EssentialSheet.EV_MODEL)) },
+                description = stringResource(if (u.evModel == com.carlink.core.ev.EvCarModel.AUTOMATIC && pack == null) {
+                    R.string.carlink_settings_ev_model_unknown_detail
+                } else R.string.carlink_settings_ev_model_detail),
+                icon = R.drawable.carlink_ic_directions_car)
+            GroupDivider()
+            ChoiceRow(stringResource(R.string.carlink_settings_charging_plugs), chargingPlugsLabel(u.chargingPlugs),
+                { openSheet(SheetKey.of(EssentialSheet.CHARGING_PLUGS)) },
+                description = stringResource(R.string.carlink_settings_charging_plugs_detail), icon = R.drawable.carlink_ic_power_settings_new)
+        }
+    }
+}
+
+/** The battery check's result as the row's value. */
+@Composable
+private fun batteryCheckTexts(): (com.shilapi.xcertplay.hud.BydAdbAccess.Status?) -> String {
+    val ready = stringResource(R.string.carlink_settings_battery_ready)
+    val noReading = stringResource(R.string.carlink_settings_battery_no_reading)
+    val approve = stringResource(R.string.carlink_settings_battery_approve)
+    val adbOff = stringResource(R.string.carlink_settings_battery_adb_off)
+    val pairing = stringResource(R.string.carlink_settings_battery_pairing)
+    val failed = stringResource(R.string.carlink_settings_battery_failed)
+    return { status ->
+        when (status?.state) {
+            null -> failed
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.READY ->
+                status.batteryPercent?.let { ready.format(java.util.Locale.ROOT, kotlin.math.round(it).toInt()) } ?: noReading
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.NOT_APPROVED -> approve
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.ADB_OFF -> adbOff
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.PAIRING_ONLY -> pairing
         }
     }
 }

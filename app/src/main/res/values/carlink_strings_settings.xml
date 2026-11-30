@@ -184,6 +184,33 @@
     <string name="carlink_settings_location_detail">Share the car’s GPS with the phone for steadier directions</string>
     <string name="carlink_settings_byd">Directions on HUD and dashboard</string>
     <string name="carlink_settings_byd_detail">Show the next turn on the BYD instrument cluster and head-up display</string>
+    <!-- Share battery (issue #115) -->
+    <string name="carlink_settings_group_battery">Battery</string>
+    <string name="carlink_settings_share_battery">Share battery with the phone</string>
+    <string name="carlink_settings_share_battery_detail">CarPlay shows the charge, and Google Maps in Android Auto plans charging stops. The phone receives the battery level and car data. Needs ADB over network</string>
+    <string name="carlink_settings_battery_check">Battery reading</string>
+    <string name="carlink_settings_battery_check_detail">Tap to check. The car may ask to allow CarLink: choose Allow on the car\'s screen</string>
+    <string name="carlink_settings_battery_check_tap">Check</string>
+    <string name="carlink_settings_battery_checking">Checking…</string>
+    <string name="carlink_settings_battery_ready">Ready: %1$d %%</string>
+    <string name="carlink_settings_battery_no_reading">Connected, no reading yet</string>
+    <string name="carlink_settings_battery_approve">Allow CarLink on the car\'s screen</string>
+    <string name="carlink_settings_battery_adb_off">Turn on ADB over network</string>
+    <string name="carlink_settings_battery_pairing">This car needs ADB pairing</string>
+    <string name="carlink_settings_battery_failed">Could not check</string>
+    <string name="carlink_settings_ev_model">Car model</string>
+    <string name="carlink_settings_ev_model_detail">Sets the battery size and how much energy the car uses, for Google Maps\' charging stops</string>
+    <string name="carlink_settings_ev_model_unknown_detail">Choose your car, or Android Auto shows it as electric once CarLink has read a charge of 50 % or more</string>
+    <string name="carlink_settings_ev_model_sheet_body">Google Maps uses the battery size and the car\'s weight and shape to predict the charge on arrival. Pick the battery your car has.</string>
+    <string name="carlink_settings_ev_model_automatic">Automatic</string>
+    <string name="carlink_settings_ev_model_automatic_detail">Learns the battery size from the car</string>
+    <string name="carlink_settings_ev_model_learned">Automatic (%1$s kWh)</string>
+    <string name="carlink_settings_charging_plugs">Charging plugs</string>
+    <string name="carlink_settings_charging_plugs_detail">The chargers the phone suggests</string>
+    <string name="carlink_settings_charging_plugs_sheet_body">The plugs your car takes. Google Maps and Apple Maps suggest only chargers that fit.</string>
+    <string name="carlink_settings_plugs_ccs2">CCS2 and Type 2</string>
+    <string name="carlink_settings_plugs_gbt">GB/T</string>
+    <string name="carlink_settings_plugs_ccs1">CCS1 and J1772</string>
 
     <!-- Car -->
     <string name="carlink_settings_group_car">Your car</string>

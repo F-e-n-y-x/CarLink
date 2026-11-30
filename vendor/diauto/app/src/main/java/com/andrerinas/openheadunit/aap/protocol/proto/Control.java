@@ -1157,6 +1157,52 @@ public final class Control {
        */
       com.andrerinas.openheadunit.aap.protocol.proto.Control.Service.SensorSourceService.SensorOrBuilder getSensorsOrBuilder(
           int index);
+
+      /**
+       * <pre>
+       * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+       * </pre>
+       *
+       * <code>repeated int32 supported_fuel_types = 3;</code>
+       * @return A list containing the supportedFuelTypes.
+       */
+      java.util.List<java.lang.Integer> getSupportedFuelTypesList();
+      /**
+       * <pre>
+       * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+       * </pre>
+       *
+       * <code>repeated int32 supported_fuel_types = 3;</code>
+       * @return The count of supportedFuelTypes.
+       */
+      int getSupportedFuelTypesCount();
+      /**
+       * <pre>
+       * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+       * </pre>
+       *
+       * <code>repeated int32 supported_fuel_types = 3;</code>
+       * @param index The index of the element to return.
+       * @return The supportedFuelTypes at the given index.
+       */
+      int getSupportedFuelTypes(int index);
+
+      /**
+       * <code>repeated int32 supported_ev_connector_types = 4;</code>
+       * @return A list containing the supportedEvConnectorTypes.
+       */
+      java.util.List<java.lang.Integer> getSupportedEvConnectorTypesList();
+      /**
+       * <code>repeated int32 supported_ev_connector_types = 4;</code>
+       * @return The count of supportedEvConnectorTypes.
+       */
+      int getSupportedEvConnectorTypesCount();
+      /**
+       * <code>repeated int32 supported_ev_connector_types = 4;</code>
+       * @param index The index of the element to return.
+       * @return The supportedEvConnectorTypes at the given index.
+       */
+      int getSupportedEvConnectorTypes(int index);
     }
     /**
      * Protobuf type {@code com.andrerinas.openheadunit.aap.protocol.proto.Service.SensorSourceService}
@@ -1172,6 +1218,8 @@ public final class Control {
       }
       private SensorSourceService() {
         sensors_ = java.util.Collections.emptyList();
+        supportedFuelTypes_ = emptyIntList();
+        supportedEvConnectorTypes_ = emptyIntList();
       }
 
       @java.lang.Override
@@ -1756,6 +1804,76 @@ public final class Control {
         return sensors_.get(index);
       }
 
+      public static final int SUPPORTED_FUEL_TYPES_FIELD_NUMBER = 3;
+      @SuppressWarnings("serial")
+      private com.google.protobuf.Internal.IntList supportedFuelTypes_ =
+          emptyIntList();
+      /**
+       * <pre>
+       * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+       * </pre>
+       *
+       * <code>repeated int32 supported_fuel_types = 3;</code>
+       * @return A list containing the supportedFuelTypes.
+       */
+      @java.lang.Override
+      public java.util.List<java.lang.Integer>
+          getSupportedFuelTypesList() {
+        return supportedFuelTypes_;
+      }
+      /**
+       * <pre>
+       * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+       * </pre>
+       *
+       * <code>repeated int32 supported_fuel_types = 3;</code>
+       * @return The count of supportedFuelTypes.
+       */
+      public int getSupportedFuelTypesCount() {
+        return supportedFuelTypes_.size();
+      }
+      /**
+       * <pre>
+       * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+       * </pre>
+       *
+       * <code>repeated int32 supported_fuel_types = 3;</code>
+       * @param index The index of the element to return.
+       * @return The supportedFuelTypes at the given index.
+       */
+      public int getSupportedFuelTypes(int index) {
+        return supportedFuelTypes_.getInt(index);
+      }
+
+      public static final int SUPPORTED_EV_CONNECTOR_TYPES_FIELD_NUMBER = 4;
+      @SuppressWarnings("serial")
+      private com.google.protobuf.Internal.IntList supportedEvConnectorTypes_ =
+          emptyIntList();
+      /**
+       * <code>repeated int32 supported_ev_connector_types = 4;</code>
+       * @return A list containing the supportedEvConnectorTypes.
+       */
+      @java.lang.Override
+      public java.util.List<java.lang.Integer>
+          getSupportedEvConnectorTypesList() {
+        return supportedEvConnectorTypes_;
+      }
+      /**
+       * <code>repeated int32 supported_ev_connector_types = 4;</code>
+       * @return The count of supportedEvConnectorTypes.
+       */
+      public int getSupportedEvConnectorTypesCount() {
+        return supportedEvConnectorTypes_.size();
+      }
+      /**
+       * <code>repeated int32 supported_ev_connector_types = 4;</code>
+       * @param index The index of the element to return.
+       * @return The supportedEvConnectorTypes at the given index.
+       */
+      public int getSupportedEvConnectorTypes(int index) {
+        return supportedEvConnectorTypes_.getInt(index);
+      }
+
       private byte memoizedIsInitialized = -1;
       @java.lang.Override
       public final boolean isInitialized() {
@@ -1779,6 +1897,12 @@ public final class Control {
         for (int i = 0; i < sensors_.size(); i++) {
           output.writeMessage(1, sensors_.get(i));
         }
+        for (int i = 0; i < supportedFuelTypes_.size(); i++) {
+          output.writeInt32(3, supportedFuelTypes_.getInt(i));
+        }
+        for (int i = 0; i < supportedEvConnectorTypes_.size(); i++) {
+          output.writeInt32(4, supportedEvConnectorTypes_.getInt(i));
+        }
         getUnknownFields().writeTo(output);
       }
 
@@ -1791,6 +1915,24 @@ public final class Control {
         for (int i = 0; i < sensors_.size(); i++) {
           size += com.google.protobuf.CodedOutputStream
             .computeMessageSize(1, sensors_.get(i));
+        }
+        {
+          int dataSize = 0;
+          for (int i = 0; i < supportedFuelTypes_.size(); i++) {
+            dataSize += com.google.protobuf.CodedOutputStream
+              .computeInt32SizeNoTag(supportedFuelTypes_.getInt(i));
+          }
+          size += dataSize;
+          size += 1 * getSupportedFuelTypesList().size();
+        }
+        {
+          int dataSize = 0;
+          for (int i = 0; i < supportedEvConnectorTypes_.size(); i++) {
+            dataSize += com.google.protobuf.CodedOutputStream
+              .computeInt32SizeNoTag(supportedEvConnectorTypes_.getInt(i));
+          }
+          size += dataSize;
+          size += 1 * getSupportedEvConnectorTypesList().size();
         }
         size += getUnknownFields().getSerializedSize();
         memoizedSize = size;
@@ -1809,6 +1951,10 @@ public final class Control {
 
         if (!getSensorsList()
             .equals(other.getSensorsList())) return false;
+        if (!getSupportedFuelTypesList()
+            .equals(other.getSupportedFuelTypesList())) return false;
+        if (!getSupportedEvConnectorTypesList()
+            .equals(other.getSupportedEvConnectorTypesList())) return false;
         if (!getUnknownFields().equals(other.getUnknownFields())) return false;
         return true;
       }
@@ -1823,6 +1969,14 @@ public final class Control {
         if (getSensorsCount() > 0) {
           hash = (37 * hash) + SENSORS_FIELD_NUMBER;
           hash = (53 * hash) + getSensorsList().hashCode();
+        }
+        if (getSupportedFuelTypesCount() > 0) {
+          hash = (37 * hash) + SUPPORTED_FUEL_TYPES_FIELD_NUMBER;
+          hash = (53 * hash) + getSupportedFuelTypesList().hashCode();
+        }
+        if (getSupportedEvConnectorTypesCount() > 0) {
+          hash = (37 * hash) + SUPPORTED_EV_CONNECTOR_TYPES_FIELD_NUMBER;
+          hash = (53 * hash) + getSupportedEvConnectorTypesList().hashCode();
         }
         hash = (29 * hash) + getUnknownFields().hashCode();
         memoizedHashCode = hash;
@@ -1962,6 +2116,8 @@ public final class Control {
             sensorsBuilder_.clear();
           }
           bitField0_ = (bitField0_ & ~0x00000001);
+          supportedFuelTypes_ = emptyIntList();
+          supportedEvConnectorTypes_ = emptyIntList();
           return this;
         }
 
@@ -2008,6 +2164,14 @@ public final class Control {
 
         private void buildPartial0(com.andrerinas.openheadunit.aap.protocol.proto.Control.Service.SensorSourceService result) {
           int from_bitField0_ = bitField0_;
+          if (((from_bitField0_ & 0x00000002) != 0)) {
+            supportedFuelTypes_.makeImmutable();
+            result.supportedFuelTypes_ = supportedFuelTypes_;
+          }
+          if (((from_bitField0_ & 0x00000004) != 0)) {
+            supportedEvConnectorTypes_.makeImmutable();
+            result.supportedEvConnectorTypes_ = supportedEvConnectorTypes_;
+          }
         }
 
         @java.lang.Override
@@ -2080,6 +2244,28 @@ public final class Control {
               }
             }
           }
+          if (!other.supportedFuelTypes_.isEmpty()) {
+            if (supportedFuelTypes_.isEmpty()) {
+              supportedFuelTypes_ = other.supportedFuelTypes_;
+              supportedFuelTypes_.makeImmutable();
+              bitField0_ |= 0x00000002;
+            } else {
+              ensureSupportedFuelTypesIsMutable();
+              supportedFuelTypes_.addAll(other.supportedFuelTypes_);
+            }
+            onChanged();
+          }
+          if (!other.supportedEvConnectorTypes_.isEmpty()) {
+            if (supportedEvConnectorTypes_.isEmpty()) {
+              supportedEvConnectorTypes_ = other.supportedEvConnectorTypes_;
+              supportedEvConnectorTypes_.makeImmutable();
+              bitField0_ |= 0x00000004;
+            } else {
+              ensureSupportedEvConnectorTypesIsMutable();
+              supportedEvConnectorTypes_.addAll(other.supportedEvConnectorTypes_);
+            }
+            onChanged();
+          }
           this.mergeUnknownFields(other.getUnknownFields());
           onChanged();
           return this;
@@ -2124,6 +2310,38 @@ public final class Control {
                   }
                   break;
                 } // case 10
+                case 24: {
+                  int v = input.readInt32();
+                  ensureSupportedFuelTypesIsMutable();
+                  supportedFuelTypes_.addInt(v);
+                  break;
+                } // case 24
+                case 26: {
+                  int length = input.readRawVarint32();
+                  int limit = input.pushLimit(length);
+                  ensureSupportedFuelTypesIsMutable();
+                  while (input.getBytesUntilLimit() > 0) {
+                    supportedFuelTypes_.addInt(input.readInt32());
+                  }
+                  input.popLimit(limit);
+                  break;
+                } // case 26
+                case 32: {
+                  int v = input.readInt32();
+                  ensureSupportedEvConnectorTypesIsMutable();
+                  supportedEvConnectorTypes_.addInt(v);
+                  break;
+                } // case 32
+                case 34: {
+                  int length = input.readRawVarint32();
+                  int limit = input.pushLimit(length);
+                  ensureSupportedEvConnectorTypesIsMutable();
+                  while (input.getBytesUntilLimit() > 0) {
+                    supportedEvConnectorTypes_.addInt(input.readInt32());
+                  }
+                  input.popLimit(limit);
+                  break;
+                } // case 34
                 default: {
                   if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                     done = true; // was an endgroup tag
@@ -2379,6 +2597,202 @@ public final class Control {
             sensors_ = null;
           }
           return sensorsBuilder_;
+        }
+
+        private com.google.protobuf.Internal.IntList supportedFuelTypes_ = emptyIntList();
+        private void ensureSupportedFuelTypesIsMutable() {
+          if (!supportedFuelTypes_.isModifiable()) {
+            supportedFuelTypes_ = makeMutableCopy(supportedFuelTypes_);
+          }
+          bitField0_ |= 0x00000002;
+        }
+        /**
+         * <pre>
+         * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+         * </pre>
+         *
+         * <code>repeated int32 supported_fuel_types = 3;</code>
+         * @return A list containing the supportedFuelTypes.
+         */
+        public java.util.List<java.lang.Integer>
+            getSupportedFuelTypesList() {
+          supportedFuelTypes_.makeImmutable();
+          return supportedFuelTypes_;
+        }
+        /**
+         * <pre>
+         * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+         * </pre>
+         *
+         * <code>repeated int32 supported_fuel_types = 3;</code>
+         * @return The count of supportedFuelTypes.
+         */
+        public int getSupportedFuelTypesCount() {
+          return supportedFuelTypes_.size();
+        }
+        /**
+         * <pre>
+         * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+         * </pre>
+         *
+         * <code>repeated int32 supported_fuel_types = 3;</code>
+         * @param index The index of the element to return.
+         * @return The supportedFuelTypes at the given index.
+         */
+        public int getSupportedFuelTypes(int index) {
+          return supportedFuelTypes_.getInt(index);
+        }
+        /**
+         * <pre>
+         * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+         * </pre>
+         *
+         * <code>repeated int32 supported_fuel_types = 3;</code>
+         * @param index The index to set the value at.
+         * @param value The supportedFuelTypes to set.
+         * @return This builder for chaining.
+         */
+        public Builder setSupportedFuelTypes(
+            int index, int value) {
+
+          ensureSupportedFuelTypesIsMutable();
+          supportedFuelTypes_.setInt(index, value);
+          bitField0_ |= 0x00000002;
+          onChanged();
+          return this;
+        }
+        /**
+         * <pre>
+         * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+         * </pre>
+         *
+         * <code>repeated int32 supported_fuel_types = 3;</code>
+         * @param value The supportedFuelTypes to add.
+         * @return This builder for chaining.
+         */
+        public Builder addSupportedFuelTypes(int value) {
+
+          ensureSupportedFuelTypesIsMutable();
+          supportedFuelTypes_.addInt(value);
+          bitField0_ |= 0x00000002;
+          onChanged();
+          return this;
+        }
+        /**
+         * <pre>
+         * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+         * </pre>
+         *
+         * <code>repeated int32 supported_fuel_types = 3;</code>
+         * @param values The supportedFuelTypes to add.
+         * @return This builder for chaining.
+         */
+        public Builder addAllSupportedFuelTypes(
+            java.lang.Iterable<? extends java.lang.Integer> values) {
+          ensureSupportedFuelTypesIsMutable();
+          com.google.protobuf.AbstractMessageLite.Builder.addAll(
+              values, supportedFuelTypes_);
+          bitField0_ |= 0x00000002;
+          onChanged();
+          return this;
+        }
+        /**
+         * <pre>
+         * CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+         * </pre>
+         *
+         * <code>repeated int32 supported_fuel_types = 3;</code>
+         * @return This builder for chaining.
+         */
+        public Builder clearSupportedFuelTypes() {
+          supportedFuelTypes_ = emptyIntList();
+          bitField0_ = (bitField0_ & ~0x00000002);
+          onChanged();
+          return this;
+        }
+
+        private com.google.protobuf.Internal.IntList supportedEvConnectorTypes_ = emptyIntList();
+        private void ensureSupportedEvConnectorTypesIsMutable() {
+          if (!supportedEvConnectorTypes_.isModifiable()) {
+            supportedEvConnectorTypes_ = makeMutableCopy(supportedEvConnectorTypes_);
+          }
+          bitField0_ |= 0x00000004;
+        }
+        /**
+         * <code>repeated int32 supported_ev_connector_types = 4;</code>
+         * @return A list containing the supportedEvConnectorTypes.
+         */
+        public java.util.List<java.lang.Integer>
+            getSupportedEvConnectorTypesList() {
+          supportedEvConnectorTypes_.makeImmutable();
+          return supportedEvConnectorTypes_;
+        }
+        /**
+         * <code>repeated int32 supported_ev_connector_types = 4;</code>
+         * @return The count of supportedEvConnectorTypes.
+         */
+        public int getSupportedEvConnectorTypesCount() {
+          return supportedEvConnectorTypes_.size();
+        }
+        /**
+         * <code>repeated int32 supported_ev_connector_types = 4;</code>
+         * @param index The index of the element to return.
+         * @return The supportedEvConnectorTypes at the given index.
+         */
+        public int getSupportedEvConnectorTypes(int index) {
+          return supportedEvConnectorTypes_.getInt(index);
+        }
+        /**
+         * <code>repeated int32 supported_ev_connector_types = 4;</code>
+         * @param index The index to set the value at.
+         * @param value The supportedEvConnectorTypes to set.
+         * @return This builder for chaining.
+         */
+        public Builder setSupportedEvConnectorTypes(
+            int index, int value) {
+
+          ensureSupportedEvConnectorTypesIsMutable();
+          supportedEvConnectorTypes_.setInt(index, value);
+          bitField0_ |= 0x00000004;
+          onChanged();
+          return this;
+        }
+        /**
+         * <code>repeated int32 supported_ev_connector_types = 4;</code>
+         * @param value The supportedEvConnectorTypes to add.
+         * @return This builder for chaining.
+         */
+        public Builder addSupportedEvConnectorTypes(int value) {
+
+          ensureSupportedEvConnectorTypesIsMutable();
+          supportedEvConnectorTypes_.addInt(value);
+          bitField0_ |= 0x00000004;
+          onChanged();
+          return this;
+        }
+        /**
+         * <code>repeated int32 supported_ev_connector_types = 4;</code>
+         * @param values The supportedEvConnectorTypes to add.
+         * @return This builder for chaining.
+         */
+        public Builder addAllSupportedEvConnectorTypes(
+            java.lang.Iterable<? extends java.lang.Integer> values) {
+          ensureSupportedEvConnectorTypesIsMutable();
+          com.google.protobuf.AbstractMessageLite.Builder.addAll(
+              values, supportedEvConnectorTypes_);
+          bitField0_ |= 0x00000004;
+          onChanged();
+          return this;
+        }
+        /**
+         * <code>repeated int32 supported_ev_connector_types = 4;</code>
+         * @return This builder for chaining.
+         */
+        public Builder clearSupportedEvConnectorTypes() {
+          supportedEvConnectorTypes_ = emptyIntList();
+          bitField0_ = (bitField0_ & ~0x00000004);
+          onChanged();
+          return this;
         }
         @java.lang.Override
         public final Builder setUnknownFields(
@@ -33179,7 +33593,7 @@ public final class Control {
     java.lang.String[] descriptorData = {
       "\n\rcontrol.proto\022.com.andrerinas.openhead" +
       "unit.aap.protocol.proto\032\014common.proto\032\013m" +
-      "edia.proto\032\rsensors.proto\"\326%\n\007Service\022h\n" +
+      "edia.proto\032\rsensors.proto\"\232&\n\007Service\022h\n" +
       "\024phone_status_service\030\n \001(\0132J.com.andrer" +
       "inas.openheadunit.aap.protocol.proto.Ser" +
       "vice.PhoneStatusService\022\n\n\002id\030\001 \002(\r\022j\n\025s" +
@@ -33210,198 +33624,200 @@ public final class Control {
       "GenericNotificationService\022n\n\027wifi_proje" +
       "ction_service\030\016 \001(\0132M.com.andrerinas.ope" +
       "nheadunit.aap.protocol.proto.Service.Wif" +
-      "iProjectionService\032\316\001\n\023SensorSourceServi" +
+      "iProjectionService\032\222\002\n\023SensorSourceServi" +
       "ce\022c\n\007sensors\030\001 \003(\0132R.com.andrerinas.ope" +
       "nheadunit.aap.protocol.proto.Service.Sen" +
-      "sorSourceService.Sensor\032R\n\006Sensor\022H\n\004typ" +
-      "e\030\001 \002(\0162:.com.andrerinas.openheadunit.aa" +
-      "p.protocol.proto.SensorType\032\200\014\n\020MediaSin" +
-      "kService\022V\n\016available_type\030\001 \002(\0162>.com.a" +
+      "sorSourceService.Sensor\022\034\n\024supported_fue" +
+      "l_types\030\003 \003(\005\022$\n\034supported_ev_connector_" +
+      "types\030\004 \003(\005\032R\n\006Sensor\022H\n\004type\030\001 \002(\0162:.co" +
+      "m.andrerinas.openheadunit.aap.protocol.p" +
+      "roto.SensorType\032\200\014\n\020MediaSinkService\022V\n\016" +
+      "available_type\030\001 \002(\0162>.com.andrerinas.op" +
+      "enheadunit.aap.protocol.proto.MediaCodec" +
+      "Type\022S\n\naudio_type\030\002 \001(\0162?.com.andrerina" +
+      "s.openheadunit.aap.protocol.proto.AudioS" +
+      "treamType\022Y\n\raudio_configs\030\003 \003(\0132B.com.a" +
       "ndrerinas.openheadunit.aap.protocol.prot" +
-      "o.MediaCodecType\022S\n\naudio_type\030\002 \001(\0162?.c" +
-      "om.andrerinas.openheadunit.aap.protocol." +
-      "proto.AudioStreamType\022Y\n\raudio_configs\030\003" +
-      " \003(\0132B.com.andrerinas.openheadunit.aap.p" +
-      "rotocol.proto.AudioConfiguration\022r\n\rvide" +
-      "o_configs\030\004 \003(\0132[.com.andrerinas.openhea" +
-      "dunit.aap.protocol.proto.Service.MediaSi" +
-      "nkService.VideoConfiguration\022\037\n\027availabl" +
-      "e_while_in_call\030\005 \001(\010\022\022\n\ndisplay_id\030\006 \001(" +
-      "\r\022j\n\014display_type\030\007 \001(\0162T.com.andrerinas" +
-      ".openheadunit.aap.protocol.proto.Service" +
-      ".MediaSinkService.DisplayType\022\037\n\027initial" +
-      "_content_keycode\030\010 \001(\r\032\321\006\n\022VideoConfigur" +
-      "ation\022\216\001\n\020codec_resolution\030\001 \002(\0162t.com.a" +
-      "ndrerinas.openheadunit.aap.protocol.prot" +
-      "o.Service.MediaSinkService.VideoConfigur" +
-      "ation.VideoCodecResolutionType\022\202\001\n\nframe" +
-      "_rate\030\002 \002(\0162n.com.andrerinas.openheaduni" +
+      "o.AudioConfiguration\022r\n\rvideo_configs\030\004 " +
+      "\003(\0132[.com.andrerinas.openheadunit.aap.pr" +
+      "otocol.proto.Service.MediaSinkService.Vi" +
+      "deoConfiguration\022\037\n\027available_while_in_c" +
+      "all\030\005 \001(\010\022\022\n\ndisplay_id\030\006 \001(\r\022j\n\014display" +
+      "_type\030\007 \001(\0162T.com.andrerinas.openheaduni" +
       "t.aap.protocol.proto.Service.MediaSinkSe" +
-      "rvice.VideoConfiguration.VideoFrameRateT" +
-      "ype\022\024\n\014margin_width\030\003 \002(\r\022\025\n\rmargin_heig" +
-      "ht\030\004 \002(\r\022\017\n\007density\030\005 \002(\r\022 \n\030decoder_add" +
-      "itional_depth\030\006 \001(\r\022\030\n\020viewing_distance\030" +
-      "\007 \001(\r\022\035\n\025pixel_aspect_ratio_e4\030\010 \001(\r\022\024\n\014" +
-      "real_density\030\t \001(\r\022X\n\020video_codec_type\030\n" +
-      " \001(\0162>.com.andrerinas.openheadunit.aap.p" +
-      "rotocol.proto.MediaCodecType\022K\n\tui_confi" +
-      "g\030\013 \001(\01328.com.andrerinas.openheadunit.aa" +
-      "p.protocol.proto.UiConfig\"\246\001\n\030VideoCodec" +
-      "ResolutionType\022\014\n\010_800x480\020\001\022\r\n\t_1280x72" +
-      "0\020\002\022\016\n\n_1920x1080\020\003\022\016\n\n_2560x1440\020\004\022\016\n\n_" +
-      "3840x2160\020\005\022\r\n\t_720x1280\020\006\022\016\n\n_1080x1920" +
-      "\020\007\022\016\n\n_1440x2560\020\010\022\016\n\n_2160x3840\020\t\"&\n\022Vi" +
-      "deoFrameRateType\022\007\n\003_60\020\001\022\007\n\003_30\020\002\"Z\n\013Di" +
-      "splayType\022\025\n\021DISPLAY_TYPE_MAIN\020\000\022\030\n\024DISP" +
-      "LAY_TYPE_CLUSTER\020\001\022\032\n\026DISPLAY_TYPE_AUXIL" +
-      "IARY\020\002\032\311\002\n\022InputSourceService\022\032\n\022keycode" +
-      "s_supported\030\001 \003(\r\022k\n\013touchscreen\030\002 \001(\0132V" +
-      ".com.andrerinas.openheadunit.aap.protoco" +
-      "l.proto.Service.InputSourceService.Touch" +
-      "Config\022h\n\010touchpad\030\003 \001(\0132V.com.andrerina" +
-      "s.openheadunit.aap.protocol.proto.Servic" +
-      "e.InputSourceService.TouchConfig\022\022\n\ndisp" +
-      "lay_id\030\005 \001(\r\032,\n\013TouchConfig\022\r\n\005width\030\001 \002" +
-      "(\r\022\016\n\006height\030\002 \002(\r\032\335\001\n\022MediaSourceServic" +
-      "e\022L\n\004type\030\001 \002(\0162>.com.andrerinas.openhea" +
-      "dunit.aap.protocol.proto.MediaCodecType\022" +
-      "X\n\014audio_config\030\002 \002(\0132B.com.andrerinas.o" +
-      "penheadunit.aap.protocol.proto.AudioConf" +
-      "iguration\022\037\n\027available_while_in_call\030\003 \001" +
-      "(\010\032\222\001\n\020BluetoothService\022\023\n\013car_address\030\001" +
-      " \002(\t\022i\n\031supported_pairing_methods\030\002 \003(\0162" +
-      "F.com.andrerinas.openheadunit.aap.protoc" +
-      "ol.proto.BluetoothPairingMethod\032\234\003\n\027Navi" +
-      "gationStatusService\022\033\n\023minimum_interval_" +
-      "ms\030\001 \002(\r\022i\n\004type\030\002 \002(\0162[.com.andrerinas." +
-      "openheadunit.aap.protocol.proto.Service." +
-      "NavigationStatusService.ClusterType\022s\n\ri" +
-      "mage_options\030\003 \001(\0132\\.com.andrerinas.open" +
-      "headunit.aap.protocol.proto.Service.Navi" +
-      "gationStatusService.ImageOptions\032G\n\014Imag" +
-      "eOptions\022\r\n\005width\030\001 \002(\005\022\016\n\006height\030\002 \002(\005\022" +
-      "\030\n\020colour_deth_bits\030\003 \002(\005\";\n\013ClusterType" +
-      "\022\030\n\024CustomImageSupported\020\001\022\022\n\016ImageCodes" +
-      "Only\020\002\032\034\n\032MediaPlaybackStatusService\032\344\001\n" +
-      "\020PhoneStatus_Call\022X\n\005state\030\001 \001(\0162I.com.a" +
+      "rvice.DisplayType\022\037\n\027initial_content_key" +
+      "code\030\010 \001(\r\032\321\006\n\022VideoConfiguration\022\216\001\n\020co" +
+      "dec_resolution\030\001 \002(\0162t.com.andrerinas.op" +
+      "enheadunit.aap.protocol.proto.Service.Me" +
+      "diaSinkService.VideoConfiguration.VideoC" +
+      "odecResolutionType\022\202\001\n\nframe_rate\030\002 \002(\0162" +
+      "n.com.andrerinas.openheadunit.aap.protoc" +
+      "ol.proto.Service.MediaSinkService.VideoC" +
+      "onfiguration.VideoFrameRateType\022\024\n\014margi" +
+      "n_width\030\003 \002(\r\022\025\n\rmargin_height\030\004 \002(\r\022\017\n\007" +
+      "density\030\005 \002(\r\022 \n\030decoder_additional_dept" +
+      "h\030\006 \001(\r\022\030\n\020viewing_distance\030\007 \001(\r\022\035\n\025pix" +
+      "el_aspect_ratio_e4\030\010 \001(\r\022\024\n\014real_density" +
+      "\030\t \001(\r\022X\n\020video_codec_type\030\n \001(\0162>.com.a" +
       "ndrerinas.openheadunit.aap.protocol.prot" +
-      "o.Service.PhoneStatus_State\022\035\n\025call_dura" +
-      "tion_seconds\030\002 \001(\r\022\025\n\rcaller_number\030\003 \001(" +
-      "\t\022\021\n\tcaller_id\030\004 \001(\t\022\032\n\022caller_number_ty" +
-      "pe\030\005 \001(\t\022\021\n\tthumbnail\030\006 \001(\014\032=\n\021PhoneStat" +
-      "us_Input\022\025\n\rcaller_number\030\001 \001(\t\022\021\n\tcalle" +
-      "r_id\030\002 \001(\t\032\206\001\n\022PhoneStatusService\022W\n\005cal" +
-      "ls\030\001 \003(\0132H.com.andrerinas.openheadunit.a" +
-      "ap.protocol.proto.Service.PhoneStatus_Ca" +
-      "ll\022\027\n\017signal_strength\030\002 \001(\r\032P\n\026VendorExt" +
-      "ensionService\022\014\n\004name\030\001 \001(\t\022\032\n\022package_w" +
-      "hite_list\030\002 \003(\t\022\014\n\004data\030\003 \001(\014\032\034\n\032Generic" +
-      "NotificationService\032/\n\025WifiProjectionSer" +
-      "vice\022\026\n\016car_wifi_bssid\030\001 \001(\t\"d\n\021PhoneSta" +
-      "tus_State\022\n\n\006InCall\020\001\022\n\n\006OnHold\020\002\022\r\n\tHan" +
-      "gingUp\020\003\022\014\n\010Incoming\020\004\022\t\n\005Muted\020\005\022\017\n\013Con" +
-      "ferenced\020\006\"B\n\027ServiceDiscoveryRequest\022\022\n" +
-      "\nphone_name\030\004 \002(\t\022\023\n\013phone_brand\030\005 \002(\t\"\340" +
-      "\004\n\030ServiceDiscoveryResponse\022I\n\010services\030" +
-      "\001 \003(\01327.com.andrerinas.openheadunit.aap." +
-      "protocol.proto.Service\022\014\n\004make\030\002 \002(\t\022\r\n\005" +
-      "model\030\003 \002(\t\022\014\n\004year\030\004 \002(\t\022\022\n\nvehicle_id\030" +
-      "\005 \002(\t\022W\n\017driver_position\030\006 \002(\0162>.com.and" +
-      "rerinas.openheadunit.aap.protocol.proto." +
-      "DriverPosition\022\026\n\016head_unit_make\030\007 \002(\t\022\027" +
-      "\n\017head_unit_model\030\010 \002(\t\022 \n\030head_unit_sof" +
-      "tware_build\030\t \002(\t\022\"\n\032head_unit_software_" +
-      "version\030\n \002(\t\022\'\n\037can_play_native_media_d" +
-      "uring_vr\030\013 \002(\010\022\034\n\024hide_projected_clock\030\014" +
-      " \001(\010\022\035\n\025session_configuration\030\r \001(\005\022\024\n\014d" +
-      "isplay_name\030\016 \001(\t\022\031\n\021probe_for_support\030\017" +
-      " \001(\010\022S\n\rheadunit_info\030\021 \001(\0132<.com.andrer" +
-      "inas.openheadunit.aap.protocol.proto.Hea" +
-      "dUnitInfo\":\n\022ChannelOpenRequest\022\020\n\010prior" +
-      "ity\030\001 \002(\005\022\022\n\nservice_id\030\002 \002(\005\"d\n\023Channel" +
-      "OpenResponse\022M\n\006status\030\001 \002(\0162=.com.andre" +
-      "rinas.openheadunit.aap.protocol.proto.Me" +
-      "ssageStatus\"4\n\013PingRequest\022\021\n\ttimestamp\030" +
-      "\001 \002(\003\022\022\n\nbug_report\030\002 \001(\005\"!\n\014PingRespons" +
-      "e\022\021\n\ttimestamp\030\001 \002(\003\"]\n\rByeByeRequest\022L\n" +
-      "\006reason\030\001 \002(\0162<.com.andrerinas.openheadu" +
-      "nit.aap.protocol.proto.ByeByeReason\"\020\n\016B" +
-      "yeByeResponse\"\314\001\n\030VoiceSessionNotificati" +
-      "on\022k\n\006status\030\001 \002(\0162[.com.andrerinas.open" +
-      "headunit.aap.protocol.proto.VoiceSession" +
-      "Notification.VoiceSessionStatus\"C\n\022Voice" +
-      "SessionStatus\022\026\n\022VOICE_STATUS_START\020\001\022\025\n" +
-      "\021VOICE_STATUS_STOP\020\002\"\200\002\n\035AudioFocusReque" +
-      "stNotification\022t\n\007request\030\001 \001(\0162c.com.an" +
+      "o.MediaCodecType\022K\n\tui_config\030\013 \001(\01328.co" +
+      "m.andrerinas.openheadunit.aap.protocol.p" +
+      "roto.UiConfig\"\246\001\n\030VideoCodecResolutionTy" +
+      "pe\022\014\n\010_800x480\020\001\022\r\n\t_1280x720\020\002\022\016\n\n_1920" +
+      "x1080\020\003\022\016\n\n_2560x1440\020\004\022\016\n\n_3840x2160\020\005\022" +
+      "\r\n\t_720x1280\020\006\022\016\n\n_1080x1920\020\007\022\016\n\n_1440x" +
+      "2560\020\010\022\016\n\n_2160x3840\020\t\"&\n\022VideoFrameRate" +
+      "Type\022\007\n\003_60\020\001\022\007\n\003_30\020\002\"Z\n\013DisplayType\022\025\n" +
+      "\021DISPLAY_TYPE_MAIN\020\000\022\030\n\024DISPLAY_TYPE_CLU" +
+      "STER\020\001\022\032\n\026DISPLAY_TYPE_AUXILIARY\020\002\032\311\002\n\022I" +
+      "nputSourceService\022\032\n\022keycodes_supported\030" +
+      "\001 \003(\r\022k\n\013touchscreen\030\002 \001(\0132V.com.andreri" +
+      "nas.openheadunit.aap.protocol.proto.Serv" +
+      "ice.InputSourceService.TouchConfig\022h\n\010to" +
+      "uchpad\030\003 \001(\0132V.com.andrerinas.openheadun" +
+      "it.aap.protocol.proto.Service.InputSourc" +
+      "eService.TouchConfig\022\022\n\ndisplay_id\030\005 \001(\r" +
+      "\032,\n\013TouchConfig\022\r\n\005width\030\001 \002(\r\022\016\n\006height" +
+      "\030\002 \002(\r\032\335\001\n\022MediaSourceService\022L\n\004type\030\001 " +
+      "\002(\0162>.com.andrerinas.openheadunit.aap.pr" +
+      "otocol.proto.MediaCodecType\022X\n\014audio_con" +
+      "fig\030\002 \002(\0132B.com.andrerinas.openheadunit." +
+      "aap.protocol.proto.AudioConfiguration\022\037\n" +
+      "\027available_while_in_call\030\003 \001(\010\032\222\001\n\020Bluet" +
+      "oothService\022\023\n\013car_address\030\001 \002(\t\022i\n\031supp" +
+      "orted_pairing_methods\030\002 \003(\0162F.com.andrer" +
+      "inas.openheadunit.aap.protocol.proto.Blu" +
+      "etoothPairingMethod\032\234\003\n\027NavigationStatus" +
+      "Service\022\033\n\023minimum_interval_ms\030\001 \002(\r\022i\n\004" +
+      "type\030\002 \002(\0162[.com.andrerinas.openheadunit" +
+      ".aap.protocol.proto.Service.NavigationSt" +
+      "atusService.ClusterType\022s\n\rimage_options" +
+      "\030\003 \001(\0132\\.com.andrerinas.openheadunit.aap" +
+      ".protocol.proto.Service.NavigationStatus" +
+      "Service.ImageOptions\032G\n\014ImageOptions\022\r\n\005" +
+      "width\030\001 \002(\005\022\016\n\006height\030\002 \002(\005\022\030\n\020colour_de" +
+      "th_bits\030\003 \002(\005\";\n\013ClusterType\022\030\n\024CustomIm" +
+      "ageSupported\020\001\022\022\n\016ImageCodesOnly\020\002\032\034\n\032Me" +
+      "diaPlaybackStatusService\032\344\001\n\020PhoneStatus" +
+      "_Call\022X\n\005state\030\001 \001(\0162I.com.andrerinas.op" +
+      "enheadunit.aap.protocol.proto.Service.Ph" +
+      "oneStatus_State\022\035\n\025call_duration_seconds" +
+      "\030\002 \001(\r\022\025\n\rcaller_number\030\003 \001(\t\022\021\n\tcaller_" +
+      "id\030\004 \001(\t\022\032\n\022caller_number_type\030\005 \001(\t\022\021\n\t" +
+      "thumbnail\030\006 \001(\014\032=\n\021PhoneStatus_Input\022\025\n\r" +
+      "caller_number\030\001 \001(\t\022\021\n\tcaller_id\030\002 \001(\t\032\206" +
+      "\001\n\022PhoneStatusService\022W\n\005calls\030\001 \003(\0132H.c" +
+      "om.andrerinas.openheadunit.aap.protocol." +
+      "proto.Service.PhoneStatus_Call\022\027\n\017signal" +
+      "_strength\030\002 \001(\r\032P\n\026VendorExtensionServic" +
+      "e\022\014\n\004name\030\001 \001(\t\022\032\n\022package_white_list\030\002 " +
+      "\003(\t\022\014\n\004data\030\003 \001(\014\032\034\n\032GenericNotification" +
+      "Service\032/\n\025WifiProjectionService\022\026\n\016car_" +
+      "wifi_bssid\030\001 \001(\t\"d\n\021PhoneStatus_State\022\n\n" +
+      "\006InCall\020\001\022\n\n\006OnHold\020\002\022\r\n\tHangingUp\020\003\022\014\n\010" +
+      "Incoming\020\004\022\t\n\005Muted\020\005\022\017\n\013Conferenced\020\006\"B" +
+      "\n\027ServiceDiscoveryRequest\022\022\n\nphone_name\030" +
+      "\004 \002(\t\022\023\n\013phone_brand\030\005 \002(\t\"\340\004\n\030ServiceDi" +
+      "scoveryResponse\022I\n\010services\030\001 \003(\01327.com." +
+      "andrerinas.openheadunit.aap.protocol.pro" +
+      "to.Service\022\014\n\004make\030\002 \002(\t\022\r\n\005model\030\003 \002(\t\022" +
+      "\014\n\004year\030\004 \002(\t\022\022\n\nvehicle_id\030\005 \002(\t\022W\n\017dri" +
+      "ver_position\030\006 \002(\0162>.com.andrerinas.open" +
+      "headunit.aap.protocol.proto.DriverPositi" +
+      "on\022\026\n\016head_unit_make\030\007 \002(\t\022\027\n\017head_unit_" +
+      "model\030\010 \002(\t\022 \n\030head_unit_software_build\030" +
+      "\t \002(\t\022\"\n\032head_unit_software_version\030\n \002(" +
+      "\t\022\'\n\037can_play_native_media_during_vr\030\013 \002" +
+      "(\010\022\034\n\024hide_projected_clock\030\014 \001(\010\022\035\n\025sess" +
+      "ion_configuration\030\r \001(\005\022\024\n\014display_name\030" +
+      "\016 \001(\t\022\031\n\021probe_for_support\030\017 \001(\010\022S\n\rhead" +
+      "unit_info\030\021 \001(\0132<.com.andrerinas.openhea" +
+      "dunit.aap.protocol.proto.HeadUnitInfo\":\n" +
+      "\022ChannelOpenRequest\022\020\n\010priority\030\001 \002(\005\022\022\n" +
+      "\nservice_id\030\002 \002(\005\"d\n\023ChannelOpenResponse" +
+      "\022M\n\006status\030\001 \002(\0162=.com.andrerinas.openhe" +
+      "adunit.aap.protocol.proto.MessageStatus\"" +
+      "4\n\013PingRequest\022\021\n\ttimestamp\030\001 \002(\003\022\022\n\nbug" +
+      "_report\030\002 \001(\005\"!\n\014PingResponse\022\021\n\ttimesta" +
+      "mp\030\001 \002(\003\"]\n\rByeByeRequest\022L\n\006reason\030\001 \002(" +
+      "\0162<.com.andrerinas.openheadunit.aap.prot" +
+      "ocol.proto.ByeByeReason\"\020\n\016ByeByeRespons" +
+      "e\"\314\001\n\030VoiceSessionNotification\022k\n\006status" +
+      "\030\001 \002(\0162[.com.andrerinas.openheadunit.aap" +
+      ".protocol.proto.VoiceSessionNotification" +
+      ".VoiceSessionStatus\"C\n\022VoiceSessionStatu" +
+      "s\022\026\n\022VOICE_STATUS_START\020\001\022\025\n\021VOICE_STATU" +
+      "S_STOP\020\002\"\200\002\n\035AudioFocusRequestNotificati" +
+      "on\022t\n\007request\030\001 \001(\0162c.com.andrerinas.ope" +
+      "nheadunit.aap.protocol.proto.AudioFocusR" +
+      "equestNotification.AudioFocusRequestType" +
+      "\"i\n\025AudioFocusRequestType\022\010\n\004NONE\020\000\022\010\n\004G" +
+      "AIN\020\001\022\022\n\016GAIN_TRANSIENT\020\002\022\033\n\027GAIN_TRANSI" +
+      "ENT_MAY_DUCK\020\003\022\013\n\007RELEASE\020\004\"\360\002\n\026AudioFoc" +
+      "usNotification\022o\n\013focus_state\030\001 \002(\0162Z.co" +
+      "m.andrerinas.openheadunit.aap.protocol.p" +
+      "roto.AudioFocusNotification.AudioFocusSt" +
+      "ateType\022\023\n\013unsolicited\030\002 \001(\010\"\317\001\n\023AudioFo" +
+      "cusStateType\022\016\n\nSTATE_GAIN\020\001\022\030\n\024STATE_GA" +
+      "IN_TRANSIENT\020\002\022\016\n\nSTATE_LOSS\020\003\022!\n\035STATE_" +
+      "LOSS_TRANSIENT_CAN_DUCK\020\004\022\030\n\024STATE_LOSS_" +
+      "TRANSIENT\020\005\022\031\n\025STATE_GAIN_MEDIA_ONLY\020\006\022&" +
+      "\n\"STATE_GAIN_TRANSIENT_GUIDANCE_ONLY\020\007\"o" +
+      "\n\033NavFocusRequestNotification\022P\n\nfocus_t" +
+      "ype\030\001 \001(\0162<.com.andrerinas.openheadunit." +
+      "aap.protocol.proto.NavFocusType\"h\n\024NavFo" +
+      "cusNotification\022P\n\nfocus_type\030\001 \002(\0162<.co" +
+      "m.andrerinas.openheadunit.aap.protocol.p" +
+      "roto.NavFocusType\"f\n\031BatteryStatusNotifi" +
+      "cation\022\025\n\rbattery_level\030\001 \002(\r\022\030\n\020time_re" +
+      "maining_s\030\002 \001(\r\022\030\n\020critical_battery\030\003 \001(" +
+      "\010\"9\n\017ConnectedDevice\022\023\n\013device_name\030\001 \001(" +
+      "\t\022\021\n\tdevice_id\030\002 \001(\005\"\240\001\n\023CarConnectedDev" +
+      "ices\022Z\n\021connected_devices\030\001 \003(\0132?.com.an" +
       "drerinas.openheadunit.aap.protocol.proto" +
-      ".AudioFocusRequestNotification.AudioFocu" +
-      "sRequestType\"i\n\025AudioFocusRequestType\022\010\n" +
-      "\004NONE\020\000\022\010\n\004GAIN\020\001\022\022\n\016GAIN_TRANSIENT\020\002\022\033\n" +
-      "\027GAIN_TRANSIENT_MAY_DUCK\020\003\022\013\n\007RELEASE\020\004\"" +
-      "\360\002\n\026AudioFocusNotification\022o\n\013focus_stat" +
-      "e\030\001 \002(\0162Z.com.andrerinas.openheadunit.aa" +
-      "p.protocol.proto.AudioFocusNotification." +
-      "AudioFocusStateType\022\023\n\013unsolicited\030\002 \001(\010" +
-      "\"\317\001\n\023AudioFocusStateType\022\016\n\nSTATE_GAIN\020\001" +
-      "\022\030\n\024STATE_GAIN_TRANSIENT\020\002\022\016\n\nSTATE_LOSS" +
-      "\020\003\022!\n\035STATE_LOSS_TRANSIENT_CAN_DUCK\020\004\022\030\n" +
-      "\024STATE_LOSS_TRANSIENT\020\005\022\031\n\025STATE_GAIN_ME" +
-      "DIA_ONLY\020\006\022&\n\"STATE_GAIN_TRANSIENT_GUIDA" +
-      "NCE_ONLY\020\007\"o\n\033NavFocusRequestNotificatio" +
-      "n\022P\n\nfocus_type\030\001 \001(\0162<.com.andrerinas.o" +
-      "penheadunit.aap.protocol.proto.NavFocusT" +
-      "ype\"h\n\024NavFocusNotification\022P\n\nfocus_typ" +
-      "e\030\001 \002(\0162<.com.andrerinas.openheadunit.aa" +
-      "p.protocol.proto.NavFocusType\"f\n\031Battery" +
-      "StatusNotification\022\025\n\rbattery_level\030\001 \002(" +
-      "\r\022\030\n\020time_remaining_s\030\002 \001(\r\022\030\n\020critical_" +
-      "battery\030\003 \001(\010\"9\n\017ConnectedDevice\022\023\n\013devi" +
-      "ce_name\030\001 \001(\t\022\021\n\tdevice_id\030\002 \001(\005\"\240\001\n\023Car" +
-      "ConnectedDevices\022Z\n\021connected_devices\030\001 " +
-      "\003(\0132?.com.andrerinas.openheadunit.aap.pr" +
-      "otocol.proto.ConnectedDevice\022\023\n\013unsolici" +
-      "ted\030\002 \001(\010\022\030\n\nfinal_list\030\003 \001(\010:\004true\"\366\001\n\022" +
-      "UserSwitchResponse\022c\n\006status\030\001 \001(\0162S.com" +
-      ".andrerinas.openheadunit.aap.protocol.pr" +
-      "oto.UserSwitchResponse.UserSwitchStatus\022" +
-      "X\n\017selected_device\030\002 \001(\0132?.com.andrerina" +
-      "s.openheadunit.aap.protocol.proto.Connec" +
-      "tedDevice\"!\n\020UserSwitchStatus\022\r\n\tSTATUS_" +
-      "OK\020\000\"0\n\026CallAvailabilityStatus\022\026\n\016call_a" +
-      "vailable\030\001 \001(\010*\255\007\n\016ControlMsgType\022\033\n\027MES" +
-      "SAGE_VERSION_REQUEST\020\001\022\034\n\030MESSAGE_VERSIO" +
-      "N_RESPONSE\020\002\022\034\n\030MESSAGE_ENCAPSULATED_SSL" +
-      "\020\003\022\031\n\025MESSAGE_AUTH_COMPLETE\020\004\022%\n!MESSAGE" +
-      "_SERVICE_DISCOVERY_REQUEST\020\005\022&\n\"MESSAGE_" +
-      "SERVICE_DISCOVERY_RESPONSE\020\006\022 \n\034MESSAGE_" +
-      "CHANNEL_OPEN_REQUEST\020\007\022!\n\035MESSAGE_CHANNE" +
-      "L_OPEN_RESPONSE\020\010\022&\n\"MESSAGE_CHANNEL_CLO" +
-      "SE_NOTIFICATION\020\t\022\030\n\024MESSAGE_PING_REQUES" +
-      "T\020\013\022\031\n\025MESSAGE_PING_RESPONSE\020\014\022\035\n\031MESSAG" +
-      "E_NAV_FOCUS_REQUEST\020\r\022\"\n\036MESSAGE_NAV_FOC" +
-      "US_NOTIFICATION\020\016\022\032\n\026MESSAGE_BYEBYE_REQU" +
-      "EST\020\017\022\033\n\027MESSAGE_BYEBYE_RESPONSE\020\020\022&\n\"ME" +
-      "SSAGE_VOICE_SESSION_NOTIFICATION\020\021\022\037\n\033ME" +
-      "SSAGE_AUDIO_FOCUS_REQUEST\020\022\022$\n MESSAGE_A" +
-      "UDIO_FOCUS_NOTIFICATION\020\023\022)\n%MESSAGE_CAR" +
-      "_CONNECTED_DEVICES_REQUEST\020\024\022*\n&MESSAGE_" +
-      "CAR_CONNECTED_DEVICES_RESPONSE\020\025\022\037\n\033MESS" +
-      "AGE_USER_SWITCH_REQUEST\020\026\022\'\n#MESSAGE_BAT" +
-      "TERY_STATUS_NOTIFICATION\020\027\022$\n MESSAGE_CA" +
-      "LL_AVAILABILITY_STATUS\020\030\022 \n\034MESSAGE_USER" +
-      "_SWITCH_RESPONSE\020\031\022$\n MESSAGE_SERVICE_DI" +
-      "SCOVERY_UPDATE\020\032\022\037\n\032MESSAGE_UNEXPECTED_M" +
-      "ESSAGE\020\377\001\022\033\n\025MESSAGE_FRAMING_ERROR\020\377\377\003*G" +
-      "\n\026BluetoothPairingMethod\022\014\n\010METHOD_1\020\001\022\010" +
-      "\n\004A2DP\020\002\022\014\n\010METHOD_3\020\003\022\007\n\003HFP\020\004*z\n\014ByeBy" +
-      "eReason\022\022\n\016USER_SELECTION\020\001\022\021\n\rDEVICE_SW" +
-      "ITCH\020\002\022\021\n\rNOT_SUPPORTED\020\003\022\033\n\027NOT_CURRENT" +
-      "LY_SUPPORTED\020\004\022\023\n\017PROBE_SUPPORTED\020\005*~\n\016D" +
-      "riverPosition\022\030\n\024DRIVER_POSITION_LEFT\020\000\022" +
-      "\031\n\025DRIVER_POSITION_RIGHT\020\001\022\032\n\026DRIVER_POS" +
-      "ITION_CENTER\020\002\022\033\n\027DRIVER_POSITION_UNKNOW" +
-      "N\020\003*0\n\014NavFocusType\022\017\n\013NAV_FOCUS_1\020\001\022\017\n\013" +
-      "NAV_FOCUS_2\020\002B\tB\007Control"
+      ".ConnectedDevice\022\023\n\013unsolicited\030\002 \001(\010\022\030\n" +
+      "\nfinal_list\030\003 \001(\010:\004true\"\366\001\n\022UserSwitchRe" +
+      "sponse\022c\n\006status\030\001 \001(\0162S.com.andrerinas." +
+      "openheadunit.aap.protocol.proto.UserSwit" +
+      "chResponse.UserSwitchStatus\022X\n\017selected_" +
+      "device\030\002 \001(\0132?.com.andrerinas.openheadun" +
+      "it.aap.protocol.proto.ConnectedDevice\"!\n" +
+      "\020UserSwitchStatus\022\r\n\tSTATUS_OK\020\000\"0\n\026Call" +
+      "AvailabilityStatus\022\026\n\016call_available\030\001 \001" +
+      "(\010*\255\007\n\016ControlMsgType\022\033\n\027MESSAGE_VERSION" +
+      "_REQUEST\020\001\022\034\n\030MESSAGE_VERSION_RESPONSE\020\002" +
+      "\022\034\n\030MESSAGE_ENCAPSULATED_SSL\020\003\022\031\n\025MESSAG" +
+      "E_AUTH_COMPLETE\020\004\022%\n!MESSAGE_SERVICE_DIS" +
+      "COVERY_REQUEST\020\005\022&\n\"MESSAGE_SERVICE_DISC" +
+      "OVERY_RESPONSE\020\006\022 \n\034MESSAGE_CHANNEL_OPEN" +
+      "_REQUEST\020\007\022!\n\035MESSAGE_CHANNEL_OPEN_RESPO" +
+      "NSE\020\010\022&\n\"MESSAGE_CHANNEL_CLOSE_NOTIFICAT" +
+      "ION\020\t\022\030\n\024MESSAGE_PING_REQUEST\020\013\022\031\n\025MESSA" +
+      "GE_PING_RESPONSE\020\014\022\035\n\031MESSAGE_NAV_FOCUS_" +
+      "REQUEST\020\r\022\"\n\036MESSAGE_NAV_FOCUS_NOTIFICAT" +
+      "ION\020\016\022\032\n\026MESSAGE_BYEBYE_REQUEST\020\017\022\033\n\027MES" +
+      "SAGE_BYEBYE_RESPONSE\020\020\022&\n\"MESSAGE_VOICE_" +
+      "SESSION_NOTIFICATION\020\021\022\037\n\033MESSAGE_AUDIO_" +
+      "FOCUS_REQUEST\020\022\022$\n MESSAGE_AUDIO_FOCUS_N" +
+      "OTIFICATION\020\023\022)\n%MESSAGE_CAR_CONNECTED_D" +
+      "EVICES_REQUEST\020\024\022*\n&MESSAGE_CAR_CONNECTE" +
+      "D_DEVICES_RESPONSE\020\025\022\037\n\033MESSAGE_USER_SWI" +
+      "TCH_REQUEST\020\026\022\'\n#MESSAGE_BATTERY_STATUS_" +
+      "NOTIFICATION\020\027\022$\n MESSAGE_CALL_AVAILABIL" +
+      "ITY_STATUS\020\030\022 \n\034MESSAGE_USER_SWITCH_RESP" +
+      "ONSE\020\031\022$\n MESSAGE_SERVICE_DISCOVERY_UPDA" +
+      "TE\020\032\022\037\n\032MESSAGE_UNEXPECTED_MESSAGE\020\377\001\022\033\n" +
+      "\025MESSAGE_FRAMING_ERROR\020\377\377\003*G\n\026BluetoothP" +
+      "airingMethod\022\014\n\010METHOD_1\020\001\022\010\n\004A2DP\020\002\022\014\n\010" +
+      "METHOD_3\020\003\022\007\n\003HFP\020\004*z\n\014ByeByeReason\022\022\n\016U" +
+      "SER_SELECTION\020\001\022\021\n\rDEVICE_SWITCH\020\002\022\021\n\rNO" +
+      "T_SUPPORTED\020\003\022\033\n\027NOT_CURRENTLY_SUPPORTED" +
+      "\020\004\022\023\n\017PROBE_SUPPORTED\020\005*~\n\016DriverPositio" +
+      "n\022\030\n\024DRIVER_POSITION_LEFT\020\000\022\031\n\025DRIVER_PO" +
+      "SITION_RIGHT\020\001\022\032\n\026DRIVER_POSITION_CENTER" +
+      "\020\002\022\033\n\027DRIVER_POSITION_UNKNOWN\020\003*0\n\014NavFo" +
+      "cusType\022\017\n\013NAV_FOCUS_1\020\001\022\017\n\013NAV_FOCUS_2\020" +
+      "\002B\tB\007Control"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -33421,7 +33837,7 @@ public final class Control {
     internal_static_com_andrerinas_openheadunit_aap_protocol_proto_Service_SensorSourceService_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
         internal_static_com_andrerinas_openheadunit_aap_protocol_proto_Service_SensorSourceService_descriptor,
-        new java.lang.String[] { "Sensors", });
+        new java.lang.String[] { "Sensors", "SupportedFuelTypes", "SupportedEvConnectorTypes", });
     internal_static_com_andrerinas_openheadunit_aap_protocol_proto_Service_SensorSourceService_Sensor_descriptor =
       internal_static_com_andrerinas_openheadunit_aap_protocol_proto_Service_SensorSourceService_descriptor.getNestedTypes().get(0);
     internal_static_com_andrerinas_openheadunit_aap_protocol_proto_Service_SensorSourceService_Sensor_fieldAccessorTable = new

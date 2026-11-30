@@ -86,6 +86,27 @@ internal object AaProtocol {
     /** On [COMMAND_STOP]: leave Android Auto's own Wi-Fi Direct group up for the restart that follows. */
     const val EXTRA_KEEP_GROUP = "keep_group"
 
+    // ---- EV routing (issue #115, design/EV_ROUTING_ANDROID_AUTO.md) ----
+    /**
+     * A battery reading for the running session ([EXTRA_BATTERY_PERCENT] …). Handled at once in
+     * `onReceive`, not on the command queue, which a USB start blocks for seconds.
+     */
+    const val COMMAND_BATTERY = "battery"
+    /** On every start: the pack to announce (Wh). Absent: the car is not announced as an EV. */
+    const val EXTRA_EV_CAPACITY_WH = "ev_capacity_wh"
+    /** On every start: [com.carlink.core.ev.EvCarModel] name, for the energy model's body. */
+    const val EXTRA_EV_MODEL = "ev_model"
+    /** On every start: the charging inlets, Android Auto wire numbers. */
+    const val EXTRA_EV_PLUGS = "ev_plugs"
+    /** On every start: the % at and below which the phone is told the battery is low. */
+    const val EXTRA_EV_LOW_PERCENT = "ev_low_percent"
+    /** A reading (on [COMMAND_BATTERY], and on a start when one is at hand). */
+    const val EXTRA_BATTERY_PERCENT = "battery_percent"
+    const val EXTRA_BATTERY_RANGE_KM = "battery_range_km"
+    const val EXTRA_BATTERY_CHARGING = "battery_charging"
+    /** `SystemClock.elapsedRealtime()` of the reading: the same clock in both processes. */
+    const val EXTRA_BATTERY_TAKEN_AT = "battery_taken_at"
+
     /** CommManager.ConnectionState names, in session order. */
     const val CONNECTION_DISCONNECTED = "Disconnected"
     const val CONNECTION_CONNECTING = "Connecting"

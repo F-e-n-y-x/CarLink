@@ -51,6 +51,15 @@ data class UnifiedSettings(
     val customSizePercent: Int = 100,
     /** The head unit's Back key goes back inside Android Auto (GitHub #72); off, it opens the session menu. */
     val androidAutoBack: Boolean = true,
+    /**
+     * BYD: tell the phone the car's battery (DiPlay's reader over local ADB), so CarPlay shows it and
+     * Android Auto plans charging stops in Google Maps (issue #115). Off by default.
+     */
+    val shareBattery: Boolean = false,
+    /** The car's model for Android Auto's energy model and pack size ([com.carlink.core.ev.EvCarModel]). */
+    val evModel: com.carlink.core.ev.EvCarModel = com.carlink.core.ev.EvCarModel.AUTOMATIC,
+    /** The charging inlets both phones are told about. */
+    val chargingPlugs: com.carlink.core.ev.EvPlugs = com.carlink.core.ev.EvPlugs.CCS2_TYPE2,
 )
 
 data class WifiDetails(val ssid: String = "", val password: String = "")
@@ -104,6 +113,9 @@ class UnifiedSettingsStore(context: Context) {
         micGainDb = prefs.getInt("mic_gain_db", 0),
         customSizePercent = prefs.getInt("custom_size_percent", 100),
         androidAutoBack = prefs.getBoolean("android_auto_back", true),
+        shareBattery = prefs.getBoolean("share_battery", false),
+        evModel = com.carlink.core.ev.EvCarModel.fromName(prefs.getString("ev_model", null)),
+        chargingPlugs = com.carlink.core.ev.EvPlugs.fromName(prefs.getString("charging_plugs", null)),
     )
 
     fun save(settings: UnifiedSettings) {
@@ -140,6 +152,9 @@ class UnifiedSettingsStore(context: Context) {
             .putInt("mic_gain_db", settings.micGainDb)
             .putInt("custom_size_percent", settings.customSizePercent)
             .putBoolean("android_auto_back", settings.androidAutoBack)
+            .putBoolean("share_battery", settings.shareBattery)
+            .putString("ev_model", settings.evModel.name)
+            .putString("charging_plugs", settings.chargingPlugs.name)
             .apply()
     }
 
