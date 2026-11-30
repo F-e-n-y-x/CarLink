@@ -1296,8 +1296,7 @@ class NativeAaHandshakeManager(
         android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT)
     }.getOrNull()
 
-    /** CarLink: don't defer merely because Android Auto is connected; the restore is needed during that session. */
-    /** CarLink: wait for in-flight radio operations; an active Android Auto session is safe. */
+    /** CarLink: wait for in-flight radio operations, but not merely because Android Auto is connected. */
     private fun restoreBusy(): Boolean = isHandshakeInFlight() || isHandoffSettling() || pokeAttemptInFlight
 
     /**
