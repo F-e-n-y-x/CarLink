@@ -134,6 +134,8 @@ object CarLinkCore {
     private fun deferStartupWork(app: Application) {
         Handler(Looper.getMainLooper()).postDelayed({
             Connection.prewarm(app)
+            // FYT units: announce CarPlay sessions to MainServer as zLink (the wheel's voice and call keys).
+            FytZLinkBridge.install(app)
             // The decoder probe for Automatic picture, so the first session does not pay for it.
             Thread({ runCatching { DeviceCapabilities.read(app) } }, "carlink-capabilities").apply {
                 priority = Thread.MIN_PRIORITY

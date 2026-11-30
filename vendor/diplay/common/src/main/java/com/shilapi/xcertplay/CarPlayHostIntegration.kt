@@ -270,6 +270,10 @@ object CarPlayHostIntegration {
     /** CarLink: opens Siri on the running session's iPhone (the stereo's voice key); false without one. */
     fun requestSiri(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.requestSiri() == true
 
+    /** CarLink: answers / ends the running session's call (the stereo's wheel call keys); false without one. */
+    fun answerCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.answerCall() == true
+    fun endCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.endCall() == true // CarLink
+
     /** CarLink: an explicit play press (not the toggle) on the running session; false without one. */
     fun pressPlay(): Boolean = CarPlayBackgroundSession.snapshot()?.controller
         ?.sendMediaButton(com.shilapi.xcertplay.airplay.CarPlayMediaButton.PLAY) == true

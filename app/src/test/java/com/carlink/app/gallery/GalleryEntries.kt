@@ -326,11 +326,12 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
         SettingsContent(settingsPreviewUi(paused = true), SettingsPreviewActions, onBack = {},
             startCategory = SettingsCategory.CONNECTION)
     },
-    // The stereo's zLink (its pause switch) and another vendor app (its app info) found: both sit on Connection.
+    // An FYT unit with the stereo's zLink (its pause switch), the zLink stand-in and another vendor app (its app info).
     GalleryEntry("settings", "connection-other-app") {
         val ui = settingsPreviewUi()
         SettingsContent(ui.copy(otherProjectionApps = listOf("Car Link"),
-            connection = ui.connection.copy(zLinkInstalled = true, pauseZLink = true)), SettingsPreviewActions, onBack = {},
+            connection = ui.connection.copy(zLinkInstalled = true, pauseZLink = true, zLinkBridgeOffered = true)),
+            SettingsPreviewActions, onBack = {},
             startCategory = SettingsCategory.CONNECTION)
     },
     GalleryEntry("settings", "connection-advanced") {
