@@ -1,6 +1,7 @@
 package com.carlink.app.update
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.carlink.app.BuildConfig
 import com.carlink.app.ui.UiPreferences
@@ -38,7 +39,7 @@ object Updates {
         return UpdateController(
             scope = MainScope(),
             io = Dispatchers.IO,
-            source = GitHubReleaseSource(http, current) { prefs.testVersions },
+            source = GitHubReleaseSource(http, current, Build.SUPPORTED_ABIS.toList()) { prefs.testVersions },
             http = http,
             verifier = UpdateVerifier(JavaSha256, AndroidApkInspector(app), app.packageName, BuildConfig.VERSION_CODE.toLong()),
             installer = PackageInstallerUpdater(app),

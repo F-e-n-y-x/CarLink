@@ -50,6 +50,60 @@ class ReleaseParserTest {
         assertEquals(ParsedRelease.Reason.MALFORMED_TAG, (ReleaseParser.parse("{}") as ParsedRelease.Unusable).reason)
     }
 
+    /** release_ok.json (universal pair) plus per-ABI assets: [apks] with a checksum, [apkOnly] without one. */
+    private fun withAbiAssets(apks: List<String>, apkOnly: List<String> = emptyList(), base: String = fixture("release_ok.json")): String {
+        fun asset(name: String, size: Long) =
+            """{"name": "$name", "size": $size, "browser_download_url": "https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/$name"}"""
+        val extra = (apks + apkOnly).map { asset("CarLink-1.1.0-$it.apk", 1_000L + it.length) } +
+            apks.map { asset("CarLink-1.1.0-$it.apk.sha256", 83) }
+        return base.replace("\"assets\": [", "\"assets\": [" + extra.joinToString(",") + ",")
+    }
+
+    private fun picked(json: String, vararg abis: String) =
+        (ReleaseParser.parse(json, abis.toList()) as ParsedRelease.Usable).release
+
+    @Test fun takesTheApkForTheFirstSupportedAbiThatHasOne() {
+        val all = withAbiAssets(listOf("arm64-v8a", "armeabi-v7a", "x86"))
+        val arm64 = picked(all, "arm64-v8a", "armeabi-v7a", "armeabi")
+        assertEquals("https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/CarLink-1.1.0-arm64-v8a.apk", arm64.apkUrl)
+        assertEquals("https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/CarLink-1.1.0-arm64-v8a.apk.sha256", arm64.checksumUrl)
+        assertEquals(1_009L, arm64.apkSize) // the chosen asset's size, not the universal one's
+        assertTrue(picked(all, "armeabi-v7a", "armeabi").apkUrl.endsWith("/CarLink-1.1.0-armeabi-v7a.apk"))
+        // An x86_64 unit has no x86_64 APK: the next ABI in its list, x86.
+        assertTrue(picked(all, "x86_64", "x86", "arm64-v8a").apkUrl.endsWith("/CarLink-1.1.0-x86.apk"))
+    }
+
+    @Test fun fallsBackToTheUniversalApk() {
+        val all = withAbiAssets(listOf("arm64-v8a", "armeabi-v7a", "x86"))
+        // No matching ABI, no ABI list (the default), or a release from before per-ABI APKs.
+        for (release in listOf(picked(all, "armeabi", "mips"), picked(all), picked(fixture("release_ok.json"), "arm64-v8a"))) {
+            assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0.apk"))
+            assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
+            assertEquals(48_234_567L, release.apkSize)
+        }
+    }
+
+    @Test fun anAbiApkWithoutItsOwnChecksumIsSkipped() {
+        // Never the arm64 APK with the universal checksum: that could only fail verification.
+        val json = withAbiAssets(apks = listOf("armeabi-v7a"), apkOnly = listOf("arm64-v8a"))
+        val release = picked(json, "arm64-v8a", "armeabi-v7a")
+        assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0-armeabi-v7a.apk"))
+        assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0-armeabi-v7a.apk.sha256"))
+        val universal = picked(withAbiAssets(apks = emptyList(), apkOnly = listOf("arm64-v8a")), "arm64-v8a")
+        assertTrue(universal.apkUrl.endsWith("/CarLink-1.1.0.apk"))
+        assertTrue(universal.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
+    }
+
+    @Test fun testVersionsPickTheAbiApkToo() {
+        val list = "[" + withAbiAssets(listOf("arm64-v8a")).replace("1.1.0", "1.2.0").replace("\"prerelease\": false", "\"prerelease\": true") +
+            "," + fixture("release_ok.json") + "]"
+        val release = (ReleaseParser.newest(list, listOf("arm64-v8a")) as ParsedRelease.Usable).release
+        assertEquals(AppVersion(1, 2, 0), release.version)
+        assertTrue(release.apkUrl.endsWith("/CarLink-1.2.0-arm64-v8a.apk"))
+        val source = GitHubReleaseSource(FakeHttp(HttpText(200, withAbiAssets(listOf("x86")))), AppVersion(1, 0, 0), listOf("x86"))
+        assertTrue((source.latest() as CheckOutcome.Newer).release.apkUrl.endsWith("/CarLink-1.1.0-x86.apk"))
+    }
+
     @Test fun parsesChecksumFiles() {
         val hex = "a".repeat(64)
         assertEquals(hex, ReleaseParser.parseChecksum(hex))

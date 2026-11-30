@@ -12,8 +12,8 @@ on your phone. The steps, and how to check the download, are in the
 SDK's build-tools:
 
 ```sh
-sha256sum -c CarLink-X.Y.Z.apk.sha256          # prints "CarLink-X.Y.Z.apk: OK"
-apksigner verify --print-certs CarLink-X.Y.Z.apk
+sha256sum -c CarLink-X.Y.Z-arm64-v8a.apk.sha256    # prints "CarLink-X.Y.Z-arm64-v8a.apk: OK"
+apksigner verify --print-certs CarLink-X.Y.Z-arm64-v8a.apk
 ```
 
 `apksigner` must show exactly one signer, with

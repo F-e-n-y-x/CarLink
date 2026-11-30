@@ -99,7 +99,7 @@ date,commit,apk,apk_sha256,avd,mem_mb,guest_mb,runs,cold_median_ms,cold_min_ms,c
 
 ```sh
 ./gradlew :app:assembleRelease -Pcarlink.emulatorAbi=true   # signed with the debug key, see Build
-scripts/lowend-bench.sh app/build/outputs/apk/release/app-release.apk
+scripts/lowend-bench.sh app/build/outputs/apk/release/app-universal-release.apk
 MEM_MB=768 RUNS=5 scripts/lowend-bench.sh some.apk          # a tighter unit, fewer runs
 scripts/lowend-bench.sh --self-test                           # the output parsers only
 ```

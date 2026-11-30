@@ -79,8 +79,8 @@ screens with sample data, not captured from a phone. Every screen and state, on 
 
 ## Requirements
 
-- **The display:** Android 7.1 or newer on ARM (`arm64-v8a` or `armeabi-v7a`): a car stereo, a
-  tablet or a phone used as the car's display. Install CarLink there, not on your phone.
+- **The display:** Android 7.1 or newer on ARM (`arm64-v8a` or `armeabi-v7a`) or Intel (`x86`):
+  a car stereo, a tablet or a phone used as the car's display. Install CarLink there, not on your phone.
 - **iPhone (CarPlay)** or **Android phone (Android Auto)**, with a USB cable, or with Bluetooth and
   Wi-Fi on for wireless. Wireless needs pairing once, started from the phone.
 
@@ -88,8 +88,16 @@ screens with sample data, not captured from a phone. Every screen and state, on 
 
 1. Open [Releases](https://github.com/F-e-n-y-x/CarLink/releases/latest) on the display (or on a
    computer, then copy the file over by USB stick or cable).
-2. Download `CarLink-X.Y.Z.apk`. To check the file, compare its SHA-256 with the
-   `CarLink-X.Y.Z.apk.sha256` file of the same release (`sha256sum -c CarLink-X.Y.Z.apk.sha256`).
+2. Download the APK for your display. **Which APK do I pick?**
+   - `CarLink-X.Y.Z-arm64-v8a.apk`: most car stereos and tablets (64-bit ARM).
+   - `CarLink-X.Y.Z-armeabi-v7a.apk`: older 32-bit stereos (take it if the arm64-v8a one says
+     "App not installed").
+   - `CarLink-X.Y.Z-x86.apk`: Intel stereos.
+   - `CarLink-X.Y.Z.apk`: all of the above in one larger file; always works.
+
+   To check the file, compare its SHA-256 with the `.sha256` file of the same name
+   (`sha256sum -c CarLink-X.Y.Z-arm64-v8a.apk.sha256`). Later updates from inside CarLink pick
+   the matching APK by themselves.
 3. Open the APK. Android asks you to allow installing apps from the browser or file manager you
    used ("Install unknown apps" › **Allow from this source**). Allow it, go back and tap
    **Install**.
@@ -99,6 +107,7 @@ screens with sample data, not captured from a phone. Every screen and state, on 
 releases and install each new one: in Obtainium tap **Add app** and paste
 `https://github.com/F-e-n-y-x/CarLink`, or open `obtainium://add/https://github.com/F-e-n-y-x/CarLink`
 on a device that has Obtainium ([deep links](https://wiki.obtainium.imranr.dev/deep_links/)).
+If it asks which APK to install, pick as in step 2.
 
 Each [release page](https://github.com/F-e-n-y-x/CarLink/releases) repeats these steps with the
 APK's own SHA-256 and the signing certificate.

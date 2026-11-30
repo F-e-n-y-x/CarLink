@@ -8,24 +8,31 @@ More in the [screenshot gallery](https://github.com/F-e-n-y-x/CarLink/tree/{{TAG
 
 ## Download and install
 
-1. On the car stereo or tablet, download **{{APK}}** ({{SIZE}}) from the assets below.
+**Which APK?** Most car stereos and tablets: the **arm64-v8a** one. Older 32-bit stereos:
+**armeabi-v7a** (take it if the arm64-v8a one says "App not installed"). Intel stereos: **x86**.
+Not sure: **{{APK}}** works on all of them; it is only larger.
+
+{{DOWNLOADS}}
+
+1. On the car stereo or tablet, download the APK from the assets below.
 2. Open it and allow installing apps from your browser or file manager when Android asks.
 3. Open CarLink and follow the first-time setup. Then plug in your phone, or pair it once over
    Bluetooth for wireless.
 
-After that, CarLink finds new releases itself and asks before installing them (Settings ›
-About › Check for updates).
+After that, CarLink finds new releases itself, downloads the APK that matches the stereo and asks
+before installing it (Settings › About › Check for updates).
 
-**Needs:** Android 7.1 or newer (ARM) on the stereo or tablet. An iPhone gets CarPlay, an Android
-phone gets Android Auto. Wireless needs Bluetooth and Wi-Fi on both sides; USB needs only the cable.
+**Needs:** Android 7.1 or newer (ARM or x86) on the stereo or tablet. An iPhone gets CarPlay, an
+Android phone gets Android Auto. Wireless needs Bluetooth and Wi-Fi on both sides; USB needs only
+the cable.
 
 ## Verify the download
 
-- SHA-256 of {{APK}}: `{{SHA256}}` (also in `{{APK}}.sha256`)
+- SHA-256 of each APK: in the table above, and in the `.sha256` file next to it
 - Signing certificate SHA-256: `{{CERT}}`
 
 Every CarLink release is signed with this certificate, and the in-app updater installs only APKs
-signed with it. Check with `sha256sum {{APK}}` and `apksigner verify --print-certs {{APK}}`.
+signed with it. Check with `sha256sum -c <file>.sha256` and `apksigner verify --print-certs <file>`.
 
 ## CarPlay notice
 

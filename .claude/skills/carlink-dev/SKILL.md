@@ -143,7 +143,7 @@ $S shot home    # /tmp/carlink-shots/home.png — then LOOK at it with the Read 
 $S size 1080x2400 420   # phone; "1920x1080 240" head unit; "reset" to restore
 $S logs
 ./gradlew --no-daemon :app:recordScreenshots   # docs/screenshots gallery (half-size WebP), no device needed
-$S build-release                        # the shrunk (R8) release APK, com.carlink.app
+$S build-release                        # the shrunk (R8) release APKs (universal + per ABI), com.carlink.app
 CARLINK_TARGET=tablet $S install-release   # install it on the tablet and launch it
 ```
 
@@ -171,7 +171,10 @@ research note, not only by a green build.
 in `~/.carlink-private/release/`. The updater (`app/.../update/`, UI-free, and
 `ui/update/UpdateDialog.kt`) reads GitHub's `releases/latest`, only in the release package signed
 with the pinned key, never during a session, and installs only after the SHA-256, package/version
-and signer checks pass. Do not publish or tag unless the user asks.
+and signer checks pass. A release carries the universal `CarLink-X.Y.Z.apk` (the only asset
+1.0.x copies know; never drop it) plus `CarLink-X.Y.Z-<abi>.apk` for arm64-v8a, armeabi-v7a and
+x86, all with one versionCode; the updater takes the first `Build.SUPPORTED_ABIS` match that has
+its own `.sha256`, else the universal one. Do not publish or tag unless the user asks.
 
 `SmoothVideoHostLifecycleTest` (DiPlay) is a known flaky timing test: rerun when it is the only
 failure. Environment facts: the Gradle daemon needs JDK 25 (registered in

@@ -99,6 +99,18 @@ android {
     // it, release builds only with -Pcarlink.emulatorAbi=true (docs/LOW_END_PERFORMANCE.md).
     val deviceAbis = listOf("arm64-v8a", "armeabi-v7a", "x86")
     val releaseEmulatorAbi = providers.gradleProperty("carlink.emulatorAbi").orNull == "true"
+    val releaseAbis = if (releaseEmulatorAbi) deviceAbis + "x86_64" else deviceAbis
+    // `-Pcarlink.abiSplits=true` (dev.sh build-release, scripts/release.sh): one APK per ABI next to
+    // the universal one, all with the same versionCode, so any of them updates any older CarLink.
+    // The updater picks one by Build.SUPPORTED_ABIS (update/ReleaseInfo.kt); docs/RELEASING.md.
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("carlink.abiSplits").orNull == "true"
+            reset()
+            include(*releaseAbis.toTypedArray())
+            isUniversalApk = true
+        }
+    }
     buildTypes {
         debug {
             applicationIdSuffix = providers.gradleProperty("carlink.debugApplicationIdSuffix").get()
@@ -106,7 +118,7 @@ android {
             ndk { abiFilters += deviceAbis + "x86_64" }
         }
         release {
-            ndk { abiFilters += if (releaseEmulatorAbi) deviceAbis + "x86_64" else deviceAbis }
+            ndk { abiFilters += releaseAbis }
             // R8 shrinks and optimizes code and resources, without renaming (-dontobfuscate):
             // app rules in src/main/keepRules/carlink.keep, engine rules in the engines'
             // consumer files (design/RESEARCH_2026-10_R8_PLATFORM.md, phase 1).
