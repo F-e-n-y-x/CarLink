@@ -131,6 +131,13 @@ android {
     // translations). Remove this filter and extend xml/locales_config.xml to bring them back.
     androidResources {
         localeFilters += listOf("en")
+        // Engine assets only the engines' own screens load, which CarLink never opens:
+        // DiPlayActivity's test tone and backup pages, DiAuto's map picker (MapPickerFragment).
+        // Matched by name; the files stay in vendor/.
+        ignoreAssetsPatterns += listOf(
+            "navigation_test.pcm", "settings-backup.html", "settings-code.html",
+            "map_picker.html", "<dir>leaflet",
+        )
     }
 
     packaging {
