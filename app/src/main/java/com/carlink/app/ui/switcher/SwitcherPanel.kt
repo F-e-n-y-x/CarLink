@@ -587,8 +587,9 @@ fun SwitcherButton(engine: Engine?, status: SwitcherStatus, active: Boolean, mod
         val c = flowColors
         val disc = if (c.dark) Color(0xDB0D0D0E) else Color(0xEBFFFFFF)
         val lite = LocalLiteRendering.current
-        Box(modifier.size(com.carlink.app.switcher.ButtonGeometry.TOUCH_DP.dp), contentAlignment = Alignment.Center) {
-            val size = com.carlink.app.switcher.ButtonGeometry.DISC_DP.dp
+        // Sized by its window (76 dp in CarLink's own scale), the disc a share of it, so the two always agree.
+        BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val size = maxWidth * (com.carlink.app.switcher.ButtonGeometry.DISC_DP.toFloat() / com.carlink.app.switcher.ButtonGeometry.TOUCH_DP)
             Box(
                 Modifier.size(size)
                     .then(if (lite) Modifier else Modifier.shadow(3.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black))
@@ -601,9 +602,10 @@ fun SwitcherButton(engine: Engine?, status: SwitcherStatus, active: Boolean, mod
                 else com.carlink.app.ui.components.CarLinkMark(Modifier.size(size * icon.fraction), primaryTint = c.fg, accentTint = c.acc)
             }
             // The dot sits on the disc's upper right with a ring of the disc's colour, so it reads on any picture.
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(20.dp).background(disc, CircleShape),
+            val unit = size / com.carlink.app.switcher.ButtonGeometry.DISC_DP
+            Box(Modifier.align(Alignment.TopEnd).padding(top = unit * 6, end = unit * 6).size(unit * 20).background(disc, CircleShape),
                 contentAlignment = Alignment.Center) {
-                Box(Modifier.size(14.dp).background(statusColor(status), CircleShape))
+                Box(Modifier.size(unit * 14).background(statusColor(status), CircleShape))
             }
         }
     }

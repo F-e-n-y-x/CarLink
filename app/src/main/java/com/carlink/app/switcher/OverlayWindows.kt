@@ -255,6 +255,9 @@ internal class PanelWindow(
 
     init {
         isFocusableInTouchMode = true
+        // The Compose content takes the key focus, so the wheel's keys reach its focus system
+        // (a focused FrameLayout would keep them); dispatchKeyEvent below still sees every key first.
+        descendantFocusability = FOCUS_AFTER_DESCENDANTS
         if (place != null) {
             // Hidden until measured and placed, so it never flashes in the corner.
             alpha = 0f

@@ -474,7 +474,8 @@ object SwitcherController {
             val wasOff = ScreenDimmer.level == 0
             ScreenDimmer.set(app, level)
             // The dimmer's window is added on top of everything: the button and the panel go back above it.
-            if (wasOff && ScreenDimmer.level > 0) {
+            // Posted: this runs inside a click on the panel's own window, which restacking detaches.
+            if (wasOff && ScreenDimmer.level > 0) main.post {
                 button?.restack()
                 panel?.restack()
             }
