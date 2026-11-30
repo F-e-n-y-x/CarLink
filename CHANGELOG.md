@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- The smallest text on a car screen (status labels, the state pill, the dial's captions) is now 24 sp, the size CarLink sets as the minimum for a car; phones keep their usual sizes.
 - Back on the first step of the setup now just leaves it: the setup shows again at the next start. Before, a stray Back ended it for good (only Settings › Set up again brought it back). The close button still skips it.
 - The Automatic connection method's description now says what it does: Wi-Fi Direct, or the car hotspot when its details are saved, never Same Wi-Fi. It used to say "same Wi-Fi first", which Automatic never picks.
 - On a stereo with its own Bluetooth module, Home's Ready screen without a known phone now has an Add a new phone button: it opens the phones list, which offers to connect a new iPhone or Android phone through the module. Before, it showed only text.
