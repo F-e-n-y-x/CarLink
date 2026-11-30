@@ -283,6 +283,8 @@ class CarPlayAdapter internal constructor(
                 marks.edit().putBoolean("forget_ipv6_guess", true).apply()
             }
             CarPlayHostIntegration.vehicleIntegrations = profile == VehicleProfile.BYD_DILINK
+            // FYT's bars make the full window up to ~15 % taller on return from its home screen: scale, keep the session.
+            CarPlayHostIntegration.keepSessionOnStereoBars = com.carlink.core.detect.HeadUnitDetector.isFyt
             CarPlayHostIntegration.onHostState = HostStates::dispatch
             // The default-grant wait counts from the iPhone's attach (UsbAttachTimes).
             com.shilapi.xcertplay.orchestration.CarPlayController.usbAttachAgeMillis =
