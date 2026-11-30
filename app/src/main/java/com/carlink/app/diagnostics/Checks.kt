@@ -9,6 +9,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import com.carlink.core.connection.ZLinkPause
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.BluetoothAvailability
 import com.carlink.core.detect.ExternalBluetoothProbe
@@ -73,6 +74,9 @@ sealed interface CheckFix {
 
     /** Android's info screen of [packageName] (disable or force-stop a competing app). */
     data class OpenAppDetails(val packageName: String) : CheckFix
+
+    /** Pause the stereo's zLink with its own command (connection/ZLinkPause): its app info usually cannot disable it. */
+    data object PauseZLink : CheckFix
 
     /** Ask for runtime permissions; when Android no longer shows the prompt, open app settings. */
     data class RequestPermissions(val permissions: List<String>) : CheckFix
@@ -200,16 +204,25 @@ object Checks {
 
     /**
      * Vendor projection apps grab the phone before CarLink: ZLink takes the iPhone's CarPlay
-     * Bluetooth link (DiPlay #630), Autokit or Car Link claim the USB phone. Enabled ones only.
+     * Bluetooth link (DiPlay #630), Autokit or Car Link claim the USB phone. Enabled ones only; a
+     * zLink the driver paused no longer counts, and an unpaused one is offered the pause first.
      */
     fun competingApps(app: Context): CheckResult {
         val pm = app.packageManager
+        val zLinkPaused = ZLinkPause.paused(app)
         val found = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
             .filter { it.enabled && it.packageName != app.packageName && isCompeting(it.packageName) }
+            .filterNot { zLinkPaused && it.packageName == ZLinkPause.PACKAGE }
+            // zLink first: its pause is the fix offered, so the setup's warning names it.
+            .sortedByDescending { it.packageName == ZLinkPause.PACKAGE }
         if (found.isEmpty()) return CheckResult(CheckId.COMPETING_APPS, CheckStatus.PASS)
-        return CheckResult(CheckId.COMPETING_APPS, CheckStatus.WARN, CheckFix.OpenAppDetails(found.first().packageName),
+        return CheckResult(CheckId.COMPETING_APPS, CheckStatus.WARN, competingFix(found.map { it.packageName }),
             apps = found.map { runCatching { pm.getApplicationLabel(it).toString() }.getOrDefault(it.packageName) })
     }
+
+    /** zLink, when found, gets its own pause; any other app its app info. */
+    fun competingFix(packages: List<String>): CheckFix =
+        if (ZLinkPause.PACKAGE in packages) CheckFix.PauseZLink else CheckFix.OpenAppDetails(packages.first())
 
     /** Earlier than this CarLink release can be: the clock was never set (1970 after a boot without network time). */
     const val EARLIEST_SANE_MILLIS = 1_767_225_600_000L // 2026-01-01T00:00:00Z

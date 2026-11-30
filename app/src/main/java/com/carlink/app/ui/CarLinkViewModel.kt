@@ -84,6 +84,10 @@ data class ConnectionPrefs(
      * does not support as phones, e.g. a Samsung tablet, it is off and Self Mode can only fail.
      */
     val androidAutoCanRunCar: Boolean = false,
+    /** The stereo's zLink is installed and enabled: Settings › Connection offers to pause it. */
+    val zLinkInstalled: Boolean = false,
+    /** "Pause the stereo's zLink" (CarLinkPreferences.pauseZLink). */
+    val pauseZLink: Boolean = false,
 )
 
 /** Home's "Run Android Auto on this screen": the switch is on, Android Auto is here, and Home is idle. */
@@ -740,6 +744,12 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** "Pause the stereo's zLink": sends zLink its own pause (on) or resume (off) command at once. */
+    fun setPauseZLink(on: Boolean) {
+        com.carlink.core.connection.ZLinkPause.setPaused(app, on)
+        _connection.value = readConnection()
+    }
+
     /** Root mode: turning it on asks the root manager once and grants everything setup asks for. */
     fun setRootMode(on: Boolean) {
         preferences.rootMode = on
@@ -838,7 +848,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         androidAutoCanRunCar = runCatching {
             app.packageManager.queryIntentActivities(
                 Intent("com.google.android.gms.carsetup.START_DUPLEX").setPackage(ANDROID_AUTO_PACKAGE), 0).isNotEmpty()
-        }.getOrDefault(false))
+        }.getOrDefault(false),
+        zLinkInstalled = com.carlink.core.connection.ZLinkPause.installed(app), pauseZLink = preferences.pauseZLink)
 
     fun setAndroidAutoOnScreen(on: Boolean) {
         preferences.androidAutoOnScreen = on

@@ -112,6 +112,8 @@ object CarLinkCore {
             // The car's name, the vehicle profile's BYD gate, the waiting view (DIPLAY.md §12, F2).
             CarPlayAdapter.install(app, Connection.vehicleProfile(app))
             CarPlayWaitingView.register(config.waitingView)
+            // Before a phone is plugged in: the stereo's zLink, when the driver paused it, stays paused.
+            ZLinkPause.reassert(app)
             UsbWatcher.get(app).start()
             HeadUnitSignals.install(app)
             app.registerComponentCallbacks(MemoryTrimmer)

@@ -218,6 +218,7 @@ fun DiagnosticsScreen(vm: CarLinkViewModel, onBack: () -> Unit, openSettings: (S
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.fromParts("package", fix.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }.let { }
+                CheckFix.PauseZLink -> { vm.setPauseZLink(true); resumes += 1 }
                 is CheckFix.RequestPermissions ->
                     if (fix.permissions.isEmpty() || fix.permissions.any { it in asked }) vm.openAppSettings()
                     else {
