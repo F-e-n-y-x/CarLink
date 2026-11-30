@@ -16,7 +16,7 @@ import com.andrerinas.openheadunit.utils.AppLog
  * A comprehensive receiver for steering wheel and hardware buttons,
  * covering both standard Android events and proprietary Chinese headunit broadcasts.
  */
-class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
+open class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver { // CarLink: open, so the main process reuses this mapping (settings/WheelKeyBroadcasts)
 
     companion object {
         val ACTIONS = arrayOf(
@@ -45,6 +45,8 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
             "cn.kuwo.kwmusicauto.action.MEDIA_BUTTON"
         )
     }
+
+    protected open val abortsOrderedBroadcast = true // CarLink: false in the main process's copy, which must not stop the stereo's own receivers
 
     private var context: Context? = null
 
@@ -84,7 +86,7 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
         })
 
         // Try to abort broadcast to prevent other apps (like built-in radio) from reacting
-        if (isOrderedBroadcast) {
+        if (isOrderedBroadcast && abortsOrderedBroadcast) { // CarLink: abortsOrderedBroadcast
             abortBroadcast()
         }
 

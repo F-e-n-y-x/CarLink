@@ -56,7 +56,7 @@ internal const val WHEEL_LEARN_SECONDS = 15
 
 /**
  * Settings › Car › Steering-wheel buttons: one row per [WheelAction] with its learned key and a
- * Learn button, and Reset. Learn accepts keys delivered to the window or to a media session.
+ * Learn button, and Reset. Learn accepts keys delivered to the window, to a media session or as the stereo's key broadcasts.
  */
 @Composable
 internal fun WheelKeysSheet(

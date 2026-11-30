@@ -56,7 +56,9 @@ import com.carlink.core.detect.PhonesRepository
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.UnifiedSettingsStore
 import com.carlink.core.settings.WheelAction
+import com.carlink.core.settings.WheelKeyBroadcasts
 import com.shilapi.xcertplay.AirPlayPersistence
+import com.shilapi.xcertplay.CarPlayHostActivity
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -149,7 +151,9 @@ object SwitcherController {
             }
         }
         // The learned "CarLink controls" wheel button: CarPlay's screen hands it over here, Android Auto's from ":aa".
-        CarPlayHostIntegration.hostKey = ::hostKey
+        // A press the stereo also broadcast (handed to CarPlay by WheelKeyBroadcasts) acts once.
+        CarPlayHostIntegration.hostKey = { event -> WheelKeyBroadcasts.duplicateOnCarPlay(event) || hostKey(event) }
+        WheelKeyBroadcasts.installForCarPlay(application) { it is CarPlayHostActivity }
         ContextCompat.registerReceiver(application, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = onWheelKey()
         }, IntentFilter(ProjectionVisibility.ACTION_CONTROLS_KEY), ContextCompat.RECEIVER_NOT_EXPORTED)
