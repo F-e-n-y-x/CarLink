@@ -264,7 +264,20 @@ screen lists the other components and shows the full license texts.
 
 ### Sponsors
 
-Thank you to [@thehijacker](https://github.com/thehijacker) for sponsoring CarLink.
+Thank you to everyone who sponsors CarLink:
+
+<table>
+  <tr>
+    <td align="center" width="120">
+      <a href="https://github.com/thehijacker">
+        <img src="https://github.com/thehijacker.png?size=120" width="80" height="80" alt="thehijacker"><br>
+        <sub><b>@thehijacker</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
+[**Become a sponsor**](https://github.com/sponsors/F-e-n-y-x) to support CarLink's development.
 
 ## License
 
