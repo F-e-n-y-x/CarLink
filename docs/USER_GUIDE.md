@@ -114,7 +114,9 @@ public API (with CarLink's version in the user agent).
 - **A navigation bar** (Settings › General, off by default) for head units that have none: swipe
   inward from the left or right screen edge to show Back, Home, CarLink and Android settings, and
   again to hide it. It needs CarLink's accessibility service, which you turn on in Android's
-  Accessibility settings; the service reads no screen content.
+  Accessibility settings; the service reads no screen content. During CarPlay and Android Auto,
+  the bar and edge touch strips are hidden by default; enable **Show during CarPlay and Android Auto
+  (experimental)** to show them during projection.
 - **Diagnostics.** Device checks with one-tap fixes, the live session, and a connection log
   that merges CarPlay, Android Auto and CarLink's own decisions (addresses hidden), shareable.
 - **One identity.** Engine notifications, media sessions, the name the phone shows for the car
