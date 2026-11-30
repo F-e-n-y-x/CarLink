@@ -880,75 +880,76 @@ private fun wifiDirectHere(): Boolean {
     return androidx.compose.runtime.remember { com.carlink.core.connection.WifiDirectSupport.supported(context) }
 }
 
+/** A failure's buttons. */
+internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, REPAIR, RETRY, DIAGNOSTICS }
+
+/**
+ * A failure's buttons in order, the first one filled: its fix (if any), then Try again and
+ * Diagnostics, which every failure offers (the report QR sits next to them).
+ */
+internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean): List<FailureAction> {
+    val fixes = if (oneTapFix(problem) != null) listOfNotNull(FailureAction.ONE_TAP_FIX,
+        // Or leave Same Wi-Fi or the hotspot for Wi-Fi Direct.
+        FailureAction.USE_DIRECT.takeIf { (problem == LinkProblem.SAME_WIFI_NOT_JOINED || problem == LinkProblem.CAR_HOTSPOT_OFF) && wifiDirectHere })
+    else when (problem) {
+        LinkProblem.CARPLAY_AUTH_MISSING -> listOf(FailureAction.DIAGNOSTICS)
+        LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED -> listOf(FailureAction.PAIR)
+        LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING -> listOf(FailureAction.ENTER_WIFI, FailureAction.USE_DIRECT)
+        LinkProblem.PAIRING_LOST -> listOf(FailureAction.BLUETOOTH_SETTINGS)
+        LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> listOf(FailureAction.AA_SETTINGS)
+        LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE -> listOf(FailureAction.CABLE_HELP)
+        // Already on Wi-Fi Direct (tablet 2026-10-20): "Use Wi-Fi Direct" would change nothing.
+        LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR ->
+            if (path == WirelessPath.WIFI_DIRECT) emptyList() else listOf(FailureAction.USE_DIRECT)
+        else -> emptyList()
+    }
+    // "Forget and re-pair" for a stuck Bluetooth or handshake step, where the problem has no other fix for it.
+    val repair = FailureAction.REPAIR.takeIf { canRepair && (problem == LinkProblem.PAIRING_LOST || (fixes.isEmpty() && oneTapFix(problem) == null)) }
+    return (fixes + FailureAction.RETRY + listOfNotNull(repair) + FailureAction.DIAGNOSTICS).distinct()
+}
+
 @Composable
 private fun FailureActions(link: LinkState, network: NetworkPreview?, actions: HomeActions, repairPhone: PairedPhone?) {
     val problem = link.problem
-    // The fix for a stuck Bluetooth or handshake step, next to whatever the problem itself offers.
-    val repair = @Composable { repairPhone?.let { RepairButton(it, actions::forgetAndRepair) } }
-    val fix = oneTapFix(problem)
-    if (problem != null && fix != null) {
-        IonButton(stringResource(fix.first), { actions.fix(problem) }, icon = fix.second)
-        // Or leave Same Wi-Fi for the default.
-        if ((problem == LinkProblem.SAME_WIFI_NOT_JOINED || problem == LinkProblem.CAR_HOTSPOT_OFF) && wifiDirectHere()) {
-            GlassButton(stringResource(R.string.carlink_home_fix_use_direct), { actions.setConnectionMethod(ConnectionMethod.WIFI_DIRECT) },
-                icon = R.drawable.carlink_ic_p2p)
-        }
-        return
-    }
-    when (problem) {
-        LinkProblem.CARPLAY_AUTH_MISSING -> IonButton(stringResource(R.string.carlink_home_diagnostics),
-            { actions.navigate(Route.DIAGNOSTICS) }, icon = R.drawable.carlink_ic_monitor_heart)
-        LinkProblem.NO_IPHONE_SELECTED -> IonButton(stringResource(R.string.carlink_home_pair_action), actions::pairPhone,
-            icon = R.drawable.carlink_ic_bluetooth)
-        // Never given: ask for it right here; saving connects again (no dead end, no trip to Settings).
-        LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING -> {
-            val hotspot = problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
-            var asking by rememberSaveable { mutableStateOf(false) }
-            IonButton(stringResource(R.string.carlink_home_same_wifi_enter), { asking = true }, icon = R.drawable.carlink_ic_lock)
-            GlassButton(stringResource(R.string.carlink_home_fix_use_direct), { actions.setConnectionMethod(ConnectionMethod.WIFI_DIRECT) },
-                icon = R.drawable.carlink_ic_p2p)
-            if (asking) {
-                val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
-                WifiPasswordDialog(hotspot, known, onSave = { ssid, password ->
-                    if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password)
-                    asking = false
-                }, onDismiss = { asking = false })
+    val list = failureActions(problem, network?.path, wifiDirectHere(), repairPhone != null)
+    list.forEachIndexed { index, action ->
+        @Composable fun button(label: Int, icon: Int, onClick: () -> Unit) =
+            if (index == 0) IonButton(stringResource(label), onClick, icon = icon) else GlassButton(stringResource(label), onClick, icon = icon)
+        when (action) {
+            FailureAction.ONE_TAP_FIX -> oneTapFix(problem)?.let { (label, icon) -> button(label, icon) { problem?.let(actions::fix) } }
+            FailureAction.USE_DIRECT -> button(R.string.carlink_home_fix_use_direct, R.drawable.carlink_ic_p2p) {
+                // Refused / never reached: the fix also connects again.
+                if (problem == LinkProblem.PHONE_REFUSED_WIFI || problem == LinkProblem.PHONE_NEVER_REACHED_CAR) actions.fix(problem)
+                else actions.setConnectionMethod(ConnectionMethod.WIFI_DIRECT)
             }
-        }
-        LinkProblem.PHONE_NOT_PAIRED -> IonButton(stringResource(R.string.carlink_home_pair_action), actions::pairPhone,
-            icon = R.drawable.carlink_ic_bluetooth)
-        LinkProblem.PAIRING_LOST -> {
-            IonButton(stringResource(R.string.carlink_home_open_bluetooth_settings), actions::openBluetoothSettings,
-                icon = R.drawable.carlink_ic_bluetooth)
-            repair()
-        }
-        // Coming back from Android Auto's settings tries again by itself (rememberProblemFix).
-        LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> {
-            IonButton(stringResource(R.string.carlink_home_open_aa_settings), { actions.fix(problem) }, icon = R.drawable.carlink_ic_settings)
-            GlassButton(stringResource(R.string.carlink_home_try_again), actions::retry, icon = R.drawable.carlink_ic_refresh)
-        }
-        // No Try again: nothing on this stereo changes between attempts. The cable is the way.
-        LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE -> {
-            var cableHelp by rememberSaveable { mutableStateOf(false) }
-            IonButton(stringResource(R.string.carlink_home_how_to_connect), { cableHelp = true }, icon = R.drawable.carlink_ic_usb)
-            GlassButton(stringResource(R.string.carlink_home_diagnostics), { actions.navigate(Route.DIAGNOSTICS) },
-                icon = R.drawable.carlink_ic_monitor_heart)
-            if (cableHelp) CableHelpDialog { cableHelp = false }
-        }
-        // Already on Wi-Fi Direct (tablet 2026-10-20): "Use Wi-Fi Direct" would change nothing.
-        LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR -> if (network?.path == WirelessPath.WIFI_DIRECT) {
-            IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, icon = R.drawable.carlink_ic_refresh)
-            GlassButton(stringResource(R.string.carlink_home_diagnostics), { actions.navigate(Route.DIAGNOSTICS) },
-                icon = R.drawable.carlink_ic_monitor_heart)
-        } else {
-            IonButton(stringResource(R.string.carlink_home_fix_use_direct), { actions.fix(problem) }, icon = R.drawable.carlink_ic_p2p)
-            GlassButton(stringResource(R.string.carlink_home_try_again), actions::retry, icon = R.drawable.carlink_ic_refresh)
-        }
-        else -> {
-            IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, icon = R.drawable.carlink_ic_refresh)
-            if (repairPhone != null) repair()
-            else GlassButton(stringResource(R.string.carlink_home_diagnostics), { actions.navigate(Route.DIAGNOSTICS) },
-                icon = R.drawable.carlink_ic_monitor_heart)
+            // Never given: ask for it right here; saving connects again (no dead end, no trip to Settings).
+            FailureAction.ENTER_WIFI -> {
+                val hotspot = problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
+                var asking by rememberSaveable { mutableStateOf(false) }
+                button(R.string.carlink_home_same_wifi_enter, R.drawable.carlink_ic_lock) { asking = true }
+                if (asking) {
+                    val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
+                    WifiPasswordDialog(hotspot, known, onSave = { ssid, password ->
+                        if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password)
+                        asking = false
+                    }, onDismiss = { asking = false })
+                }
+            }
+            FailureAction.PAIR -> button(R.string.carlink_home_pair_action, R.drawable.carlink_ic_bluetooth, actions::pairPhone)
+            FailureAction.BLUETOOTH_SETTINGS -> button(R.string.carlink_home_open_bluetooth_settings, R.drawable.carlink_ic_bluetooth,
+                actions::openBluetoothSettings)
+            // Coming back from Android Auto's settings tries again by itself (rememberProblemFix).
+            FailureAction.AA_SETTINGS -> button(R.string.carlink_home_open_aa_settings, R.drawable.carlink_ic_settings) { problem?.let(actions::fix) }
+            FailureAction.CABLE_HELP -> {
+                var cableHelp by rememberSaveable { mutableStateOf(false) }
+                button(R.string.carlink_home_how_to_connect, R.drawable.carlink_ic_usb) { cableHelp = true }
+                if (cableHelp) CableHelpDialog { cableHelp = false }
+            }
+            FailureAction.REPAIR -> repairPhone?.let { RepairButton(it, actions::forgetAndRepair) }
+            FailureAction.RETRY -> button(R.string.carlink_home_try_again, R.drawable.carlink_ic_refresh, actions::retry)
+            FailureAction.DIAGNOSTICS -> button(R.string.carlink_home_diagnostics, R.drawable.carlink_ic_monitor_heart) {
+                actions.navigate(Route.DIAGNOSTICS)
+            }
         }
     }
 }
