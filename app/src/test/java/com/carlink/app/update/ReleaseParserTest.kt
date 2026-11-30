@@ -62,15 +62,16 @@ class ReleaseParserTest {
     private fun picked(json: String, vararg abis: String) =
         (ReleaseParser.parse(json, abis.toList()) as ParsedRelease.Usable).release
 
-    @Test fun takesTheApkForTheFirstSupportedAbiThatHasOne() {
+    @Test fun takesTheApkForThePrimaryAbi() {
         val all = withAbiAssets(listOf("arm64-v8a", "armeabi-v7a", "x86"))
         val arm64 = picked(all, "arm64-v8a", "armeabi-v7a", "armeabi")
         assertEquals("https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/CarLink-1.1.0-arm64-v8a.apk", arm64.apkUrl)
         assertEquals("https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/CarLink-1.1.0-arm64-v8a.apk.sha256", arm64.checksumUrl)
         assertEquals(1_009L, arm64.apkSize) // the chosen asset's size, not the universal one's
         assertTrue(picked(all, "armeabi-v7a", "armeabi").apkUrl.endsWith("/CarLink-1.1.0-armeabi-v7a.apk"))
-        // An x86_64 unit has no x86_64 APK: the next ABI in its list, x86.
-        assertTrue(picked(all, "x86_64", "x86", "arm64-v8a").apkUrl.endsWith("/CarLink-1.1.0-x86.apk"))
+        assertTrue(picked(all, "x86", "armeabi-v7a").apkUrl.endsWith("/CarLink-1.1.0-x86.apk"))
+        // An x86_64 unit has no x86_64 APK: the universal one (it may run arm64 translated), not x86.
+        assertTrue(picked(all, "x86_64", "x86", "arm64-v8a").apkUrl.endsWith("/CarLink-1.1.0.apk"))
     }
 
     @Test fun fallsBackToTheUniversalApk() {
@@ -83,15 +84,13 @@ class ReleaseParserTest {
         }
     }
 
-    @Test fun anAbiApkWithoutItsOwnChecksumIsSkipped() {
-        // Never the arm64 APK with the universal checksum: that could only fail verification.
+    @Test fun aPrimaryAbiApkWithoutItsOwnChecksumFallsBackToTheUniversalPair() {
+        // Never the arm64 APK with the universal checksum (it could only fail verification), and
+        // never a step down to 32-bit armeabi-v7a.
         val json = withAbiAssets(apks = listOf("armeabi-v7a"), apkOnly = listOf("arm64-v8a"))
         val release = picked(json, "arm64-v8a", "armeabi-v7a")
-        assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0-armeabi-v7a.apk"))
-        assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0-armeabi-v7a.apk.sha256"))
-        val universal = picked(withAbiAssets(apks = emptyList(), apkOnly = listOf("arm64-v8a")), "arm64-v8a")
-        assertTrue(universal.apkUrl.endsWith("/CarLink-1.1.0.apk"))
-        assertTrue(universal.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
+        assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0.apk"))
+        assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
     }
 
     @Test fun testVersionsPickTheAbiApkToo() {

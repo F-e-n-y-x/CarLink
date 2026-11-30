@@ -46,8 +46,8 @@ sealed interface ParsedRelease {
  * `vX.Y.Z` and it has the assets `CarLink-X.Y.Z.apk` and `CarLink-X.Y.Z.apk.sha256`, both
  * served from this repository's release downloads.
  *
- * [abis] is the device's `Build.SUPPORTED_ABIS`, preferred first: the APK and checksum of the
- * first ABI that has both (`CarLink-X.Y.Z-<abi>.apk[.sha256]`) are taken instead of the
+ * [abis] is the device's `Build.SUPPORTED_ABIS`, preferred first: when the primary ABI has both
+ * an APK and its checksum (`CarLink-X.Y.Z-<abi>.apk[.sha256]`), they are taken instead of the
  * universal pair (smaller download); releases up to 1.0.18 have only the universal pair.
  */
 object ReleaseParser {
@@ -85,8 +85,9 @@ object ReleaseParser {
             if (!url.startsWith(ReleaseRepo.DOWNLOAD_PREFIX)) continue
             found[asset.optString("name")] = url to asset.optLong("size", 0L)
         }
-        // An ABI's APK only together with its own checksum, never with the universal one's.
-        val abi = abis.firstOrNull { ReleaseRepo.apkName(version, it) in found && ReleaseRepo.checksumName(version, it) in found }
+        // Only the primary ABI: a later one could move an x86_64 unit off translated arm64, or an
+        // arm64 unit to 32-bit. Its APK only with its own checksum, never the universal one's.
+        val abi = abis.firstOrNull()?.takeIf { ReleaseRepo.apkName(version, it) in found && ReleaseRepo.checksumName(version, it) in found }
         val apk = found[ReleaseRepo.apkName(version, abi)] ?: return ParsedRelease.Unusable(ParsedRelease.Reason.NO_APK)
         val checksum = found[ReleaseRepo.checksumName(version, abi)]?.first
             ?: return ParsedRelease.Unusable(ParsedRelease.Reason.NO_CHECKSUM)

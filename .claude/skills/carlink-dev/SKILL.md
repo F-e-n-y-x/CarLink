@@ -173,8 +173,8 @@ in `~/.carlink-private/release/`. The updater (`app/.../update/`, UI-free, and
 with the pinned key, never during a session, and installs only after the SHA-256, package/version
 and signer checks pass. A release carries the universal `CarLink-X.Y.Z.apk` (the only asset
 1.0.x copies know; never drop it) plus `CarLink-X.Y.Z-<abi>.apk` for arm64-v8a, armeabi-v7a and
-x86, all with one versionCode; the updater takes the first `Build.SUPPORTED_ABIS` match that has
-its own `.sha256`, else the universal one. Do not publish or tag unless the user asks.
+x86, all with one versionCode; the updater takes the primary ABI's APK (`SUPPORTED_ABIS[0]`) when
+it has its own `.sha256`, else the universal one. Do not publish or tag unless the user asks.
 
 `SmoothVideoHostLifecycleTest` (DiPlay) is a known flaky timing test: rerun when it is the only
 failure. Environment facts: the Gradle daemon needs JDK 25 (registered in

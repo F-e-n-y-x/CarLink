@@ -23,9 +23,10 @@ published exactly as `scripts/release.sh` produces it.
   look for that name only, and newer copies fall back to it.
 - All four APKs have the same versionCode (an ABI split changes only the native libraries), so
   any of them updates any older CarLink, and one can replace another of the same version when
-  installed by hand. The in-app updater downloads the APK for the first ABI in
-  `Build.SUPPORTED_ABIS` that has both an APK and a `.sha256` asset, else the universal one
-  (`ReleaseParser`).
+  installed by hand. The in-app updater downloads the APK for the device's primary ABI
+  (`Build.SUPPORTED_ABIS[0]`) when it has both an APK and a `.sha256` asset, else the universal
+  one (`ReleaseParser`). It never steps down to a later ABI: an x86_64 unit, which may run the
+  universal APK as translated arm64, and an arm64 unit missing its asset keep the universal APK.
 - Native libraries are stored compressed (`useLegacyPackaging`), so Android extracts them at
   install: smaller download, slower install, and the installed app takes the extracted libraries'
   space in addition to the APK.
