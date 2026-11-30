@@ -109,7 +109,7 @@ public API (with CarLink's version in the user agent).
   location, connection method) are one setting written into each engine before each session.
   Each category ends in **Advanced**, every engine-only option with a CarPlay | Android Auto tab;
   **Display › Resolution, frame rate and video** holds the picture settings (resolution, 60 fps,
-  HEVC, interface width). **Lab** (seven taps on the version in General) adds experimental and
+  HEVC, interface width). **Lab** (seven taps on the version in About) adds experimental and
   debug options at the end of each Advanced view.
 - **A floating switcher** over CarPlay and Android Auto: a small bubble that opens a panel to
   switch to another paired phone or open CarLink's Home.

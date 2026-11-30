@@ -81,6 +81,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlink.app.R
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
 import com.carlink.app.diagnostics.SystemScreens
 import com.carlink.app.ui.CarLinkViewModel
 import com.carlink.app.ui.components.CarLinkMark
@@ -498,7 +500,13 @@ private fun SetupBottomBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
         }
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.width(dimens.targetGap))
-        when (ui.step) {
+        // Wheel and D-pad start each step on its next action; touch never shows a ring.
+        val primary = remember { androidx.compose.ui.focus.FocusRequester() }
+        val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
+        LaunchedEffect(ui.step, inputMode) {
+            if (inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { primary.requestFocus() }
+        }
+        Box(androidx.compose.ui.Modifier.focusRequester(primary).focusGroup()) { when (ui.step) {
             SetupStep.WELCOME -> IonButton(stringResource(R.string.carlink_setup_welcome_start), actions::next,
                 icon = R.drawable.carlink_ic_arrow_forward)
             // One lit action per screen: while something needed is missing, "Allow all" is the lit one.
@@ -524,7 +532,7 @@ private fun SetupBottomBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
             }
             SetupStep.DONE -> IonButton(stringResource(R.string.carlink_setup_done_action), actions::exit,
                 icon = R.drawable.carlink_ic_home)
-        }
+        } }
     }
 }
 

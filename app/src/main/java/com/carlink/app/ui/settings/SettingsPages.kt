@@ -33,7 +33,7 @@ import com.carlink.core.settings.DayNight
 import com.carlink.core.settings.SettingsCategory
 import com.carlink.core.settings.Tier
 
-/** How many taps on Version unlock Lab. */
+/** How many taps on the version (About) unlock Lab. */
 internal const val LAB_TAPS = 7
 
 /*
@@ -49,8 +49,6 @@ internal fun LazyListScope.categoryPage(
     actions: SettingsActions,
     openSheet: (String) -> Unit,
     openAdvanced: () -> Unit,
-    versionTaps: Int,
-    onVersionTap: () -> Unit,
 ) {
     when (category) {
         SettingsCategory.CONNECTION -> connectionPage(ui, actions, openSheet)
@@ -58,7 +56,7 @@ internal fun LazyListScope.categoryPage(
         SettingsCategory.SOUND -> soundPage(ui, actions, openSheet)
         // Navigation folds into Car on screen; the category stays for deep links and the library.
         SettingsCategory.NAVIGATION, SettingsCategory.CAR -> carPage(ui, actions, openSheet)
-        SettingsCategory.GENERAL -> generalPage(ui, actions, openSheet, versionTaps, onVersionTap)
+        SettingsCategory.GENERAL -> generalPage(ui, actions, openSheet)
     }
     // Display's entry sits in its picture group, labelled by what is inside.
     if (category != SettingsCategory.DISPLAY && hasAdvanced(category, ui.unified.labUnlocked)) {
@@ -297,8 +295,7 @@ private fun LazyListScope.carPage(ui: SettingsUi, actions: SettingsActions, open
     }
 }
 
-private fun LazyListScope.generalPage(ui: SettingsUi, actions: SettingsActions, openSheet: (String) -> Unit, versionTaps: Int,
-                                      onVersionTap: () -> Unit) {
+private fun LazyListScope.generalPage(ui: SettingsUi, actions: SettingsActions, openSheet: (String) -> Unit) {
     val d = ui.display
     item("carlink") {
         SettingsGroup(stringResource(R.string.carlink_settings_group_carlink)) {
@@ -324,12 +321,7 @@ private fun LazyListScope.generalPage(ui: SettingsUi, actions: SettingsActions, 
             GroupDivider()
             LinkRow(stringResource(R.string.carlink_settings_backup_restore), { openSheet(SheetKey.of(EssentialSheet.BACKUP)) },
                 stringResource(R.string.carlink_settings_backup_restore_detail))
-            GroupDivider()
-            val remaining = LAB_TAPS - versionTaps
-            val versionHint = if (!ui.unified.labUnlocked && versionTaps >= 2)
-                pluralStringResource(R.plurals.carlink_settings_lab_taps, remaining, remaining) else null
-            SettingsRow(stringResource(R.string.carlink_settings_version), description = versionHint, onClick = onVersionTap,
-                value = ui.versionName)
+            // The version and its seven-tap Lab unlock live on About now.
             if (ui.unified.labUnlocked) {
                 GroupDivider()
                 SwitchRow(stringResource(R.string.carlink_settings_lab_toggle), true, { on -> actions.update { it.copy(labUnlocked = on) } },

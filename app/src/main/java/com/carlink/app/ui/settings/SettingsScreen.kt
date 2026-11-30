@@ -116,7 +116,10 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     // a vendor projection app that takes the phone first is named with the way to turn it off.
     var rootAvailable by remember { mutableStateOf(false) }
     var otherApps by remember { mutableStateOf<com.carlink.app.diagnostics.CheckResult?>(null) }
-    LaunchedEffect(Unit) {
+    // Re-read on every resume too: the driver turns the other app off in Android's app info.
+    var resumes by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumes++; onPauseOrDispose { } }
+    LaunchedEffect(resumes) {
         withContext(Dispatchers.IO) {
             rootAvailable = suBinaryPresent()
             otherApps = runCatching { Checks.competingApps(context.applicationContext) }.getOrNull()
@@ -323,25 +326,15 @@ fun SettingsContent(
     // The Advanced view open on the selected page, and the engine its tab shows.
     var advanced by rememberSaveable(selected) { mutableStateOf(initialAdvanced != null && selected == startCategory?.onScreen) }
     var engine by rememberSaveable { mutableStateOf(initialAdvanced ?: liveEngineOf(ui) ?: Engine.CARPLAY) }
-    var versionTaps by remember { mutableIntStateOf(0) }
-    val onVersionTap: () -> Unit = {
-        if (!ui.unified.labUnlocked) {
-            versionTaps++
-            if (versionTaps >= LAB_TAPS) {
-                versionTaps = 0
-                actions.update { it.copy(labUnlocked = true) }
-            }
-        }
-    }
     LaunchedEffect(advanced) { actions.engineRowsVisible(advanced) }
     BackHandler(enabled = advanced) { advanced = false }
 
-    val pane: @Composable (SettingsCategory, Modifier) -> Unit = { category, modifier ->
+    val pane: @Composable (SettingsCategory, Modifier, (() -> Unit)?) -> Unit = { category, modifier, backToList ->
         val engines = advancedEngines(category, ui.unified.labUnlocked)
         val shownEngine = if (engine in engines) engine else engines.firstOrNull()
         SettingsPane(category, advanced, ui, actions, modifier, openSheet = { sheet = it }, openAdvanced = { advanced = true },
             closeAdvanced = { advanced = false }, engines = engines, engine = shownEngine, onEngine = { engine = it },
-            versionTaps = versionTaps, onVersionTap = onVersionTap)
+            backToList = backToList)
     }
     Box(Modifier.fillMaxSize().background(flowColors.bg)) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -367,7 +360,7 @@ private fun liveEngineOf(ui: SettingsUi): Engine? = when (ui.liveEngine) {
 @Composable
 private fun WideSettings(
     selected: SettingsCategory, ui: SettingsUi, actions: SettingsActions, onSelect: (SettingsCategory) -> Unit, onBack: () -> Unit,
-    pane: @Composable (SettingsCategory, Modifier) -> Unit, maxWidth: Dp,
+    pane: @Composable (SettingsCategory, Modifier, (() -> Unit)?) -> Unit, maxWidth: Dp,
 ) {
     val c = flowColors
     val s = flowSizes
@@ -397,7 +390,7 @@ private fun WideSettings(
             RailFooter(actions)
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-        CategorySwap(selected, Modifier.weight(1f).fillMaxHeight()) { category -> pane(category, Modifier.fillMaxSize()) }
+        CategorySwap(selected, Modifier.weight(1f).fillMaxHeight()) { category -> pane(category, Modifier.fillMaxSize(), null) }
     }
 }
 
@@ -412,7 +405,7 @@ private fun RailFooter(actions: SettingsActions) {
 @Composable
 private fun NarrowSettings(
     selected: SettingsCategory?, ui: SettingsUi, actions: SettingsActions, onSelect: (SettingsCategory?) -> Unit, onBack: () -> Unit,
-    pane: @Composable (SettingsCategory, Modifier) -> Unit,
+    pane: @Composable (SettingsCategory, Modifier, (() -> Unit)?) -> Unit,
 ) {
     val s = flowSizes
     CategorySwap(selected, Modifier.fillMaxSize()) { category ->
@@ -433,7 +426,7 @@ private fun NarrowSettings(
                 RailFooter(actions)
             }
         } else {
-            pane(category, Modifier.fillMaxSize())
+            pane(category, Modifier.fillMaxSize()) { onSelect(null) }
         }
     }
 }
@@ -453,7 +446,9 @@ private fun <T> CategorySwap(target: T, modifier: Modifier, content: @Composable
 private fun SettingsPane(
     category: SettingsCategory, advanced: Boolean, ui: SettingsUi, actions: SettingsActions, modifier: Modifier,
     openSheet: (String) -> Unit, openAdvanced: () -> Unit, closeAdvanced: () -> Unit,
-    engines: List<Engine>, engine: Engine?, onEngine: (Engine) -> Unit, versionTaps: Int, onVersionTap: () -> Unit,
+    engines: List<Engine>, engine: Engine?, onEngine: (Engine) -> Unit,
+    /** Narrow windows: the way back to the category list (touch-only screens have no other). */
+    backToList: (() -> Unit)?,
 ) {
     val c = flowColors
     val s = flowSizes
@@ -475,6 +470,11 @@ private fun SettingsPane(
                             FlowSegmented(engines.map { it to com.carlink.app.ui.components.engineName(it) }, engine, onEngine)
                         }
                     }
+                } else if (backToList != null) {
+                    SettingsRow(stringResource(R.string.carlink_settings_title), onClick = backToList, role = Role.Button,
+                        icon = R.drawable.carlink_ic_arrow_back)
+                    Text(stringResource(category.title), style = flowText(s.heading), color = c.fg,
+                        modifier = Modifier.padding(start = rowPadding, top = s.gap * 0.5f).semantics { heading() })
                 } else {
                     Text(stringResource(category.title), style = flowText(s.heading), color = c.fg,
                         modifier = Modifier.padding(start = rowPadding).semantics { heading() })
@@ -482,6 +482,6 @@ private fun SettingsPane(
             }
         }
         if (advanced) advancedPage(category, engine, ui, actions, openSheet, engineTitle = engines.size < 2)
-        else categoryPage(category, ui, actions, openSheet, openAdvanced, versionTaps, onVersionTap)
+        else categoryPage(category, ui, actions, openSheet, openAdvanced)
     }
 }

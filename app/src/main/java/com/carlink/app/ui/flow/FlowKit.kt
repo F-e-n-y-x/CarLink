@@ -5,6 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -175,24 +178,33 @@ internal fun <T> FlowSegmented(options: List<Pair<T, String>>, selected: T?, onS
     val s = flowSizes
     val outer = RoundedCornerShape(s.radius)
     val inner = RoundedCornerShape(s.radius * 0.7f)
-    Row(modifier.fillMaxWidth().background(c.hi, outer).padding(4.dp).focusGroup()) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                Modifier.weight(1f).heightIn(min = s.button * 0.68f)
-                    .flowFocus(inner)
-                    .then(if (on) Modifier.background(if (c.dark) c.fg else c.panel, inner).then(if (c.dark) Modifier else Modifier.border(1.dp, c.line, inner))
-                        else Modifier)
-                    .selectable(on, enabled = enabled, role = Role.RadioButton) { onSelect(value) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = flowText(s.label, if (on) FontWeight.Medium else FontWeight.Normal),
-                    color = when {
-                        !enabled -> c.faint
-                        on -> if (c.dark) c.bg else c.fg
-                        else -> c.dim
-                    }, textAlign = TextAlign.Center, maxLines = 2)
+    // Too narrow for every option side by side (a ⅓ split, a phone): two rows, no word cut.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val perRow = if (options.size > 2 && maxWidth / options.size < s.buttonMin * 0.62f) (options.size + 1) / 2 else options.size
+        Column(Modifier.fillMaxWidth().background(c.hi, outer).padding(4.dp).focusGroup()) {
+            options.chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { (value, label) ->
+                        val on = value == selected
+                        Box(
+                            Modifier.weight(1f).heightIn(min = s.button * 0.68f)
+                                .flowFocus(inner)
+                                .then(if (on) Modifier.background(if (c.dark) c.fg else c.panel, inner)
+                                    .then(if (c.dark) Modifier else Modifier.border(1.dp, c.line, inner)) else Modifier)
+                                .selectable(on, enabled = enabled, role = Role.RadioButton) { onSelect(value) }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, style = flowText(s.label, if (on) FontWeight.Medium else FontWeight.Normal),
+                                color = when {
+                                    !enabled -> c.faint
+                                    on -> if (c.dark) c.bg else c.fg
+                                    else -> c.dim
+                                }, textAlign = TextAlign.Center, maxLines = 2)
+                        }
+                    }
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }

@@ -65,6 +65,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.carlink.app.R
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkState
@@ -281,7 +283,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
                 }
                 Spacer(Modifier.width(dimens.gutter * 1.5f))
-                LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, actions::reportProblem,
+                LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog,
                     Modifier.weight(0.53f).fillMaxHeight().padding(top = 8.dp, bottom = dimens.gutter))
             }
         } else {
@@ -299,7 +301,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                         SessionCard(ui); PhonesHealthCard(ui.health); ChecksCard(ui.checks, actions, initialPassedOpen)
                     }
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
-                    LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, actions::reportProblem, Modifier.fillMaxWidth().height(logHeight))
+                    LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, Modifier.fillMaxWidth().height(logHeight))
                 }
             }
         }
@@ -338,7 +340,13 @@ private fun Summary(checks: List<CheckResult>?, onReport: () -> Unit) {
             Text(stringResource(R.string.carlink_diag_summary_body), style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant)
             Spacer(Modifier.height(if (isCar) 16.dp else 10.dp))
-            GlassButton(stringResource(R.string.carlink_report_action), onReport)
+            // Wheel and D-pad start on Report on GitHub, the screen's main action.
+            val report = remember { androidx.compose.ui.focus.FocusRequester() }
+            val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
+            LaunchedEffect(inputMode) {
+                if (inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { report.requestFocus() }
+            }
+            GlassButton(stringResource(R.string.carlink_report_action), onReport, Modifier.focusRequester(report))
         }
     }
 }
@@ -580,7 +588,7 @@ private fun StatusGlyph(status: CheckStatus, size: Dp) {
 
 @Composable
 private fun LogPanel(log: List<LogLine>?, filter: LogFilter, onFilter: (LogFilter) -> Unit, onShare: () -> Unit, onCopy: () -> Unit,
-                     onReport: () -> Unit, modifier: Modifier) {
+                     modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val shown = remember(log, filter) { log?.let { lines -> filter.source?.let { s -> lines.filter { it.source == s } } ?: lines } }
     GlassCard(modifier, contentPadding = PaddingValues(0.dp)) {
@@ -591,11 +599,10 @@ private fun LogPanel(log: List<LogLine>?, filter: LogFilter, onFilter: (LogFilte
                 Text(stringResource(R.string.carlink_diag_log_body), style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant)
                 Spacer(Modifier.height(if (isCar) 14.dp else 10.dp))
-                // The GitHub report, Share log and Copy full log side by side; they wrap on a narrow pane.
+                // Share log and Copy full log side by side (Report on GitHub is under the summary); they wrap on a narrow pane.
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap),
                     verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
-                    GlassButton(stringResource(R.string.carlink_report_action), onReport, icon = R.drawable.carlink_ic_bug_report)
                     GlassButton(stringResource(R.string.carlink_diag_log_share), onShare, icon = R.drawable.carlink_ic_ios_share)
                     GlassButton(stringResource(R.string.carlink_diag_log_copy), onCopy, icon = R.drawable.carlink_ic_content_copy)
                 }

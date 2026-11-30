@@ -55,7 +55,8 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
     // The Settings category another screen asked to open (Diagnostics), or null for the default.
     var settingsStart by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     val route = stack.last()
-    LaunchedEffect(route) { vm.route.value = route }
+    // Written during composition's apply step, so the first frame of a first-launch setup is already known.
+    androidx.compose.runtime.SideEffect { vm.route.value = route }
     val navigate: (Route) -> Unit = { target ->
         if (target == Route.SETTINGS) settingsStart = null
         stack = when {
@@ -102,7 +103,11 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
                     Route.HOME -> HomeScreen(vm, navigate = navigate)
                     Route.SETTINGS -> SettingsScreen(vm, onBack = back, navigate = navigate, startCategory = settingsStart)
                     Route.DIAGNOSTICS -> DiagnosticsScreen(vm, onBack = back, openSettings = openSettings)
-                    Route.ABOUT -> AboutScreen(onBack = back)
+                    Route.ABOUT -> {
+                        val unified by vm.unified.collectAsStateWithLifecycle()
+                        AboutScreen(onBack = back, labUnlocked = unified.labUnlocked,
+                            onUnlockLab = { vm.updateSettings { it.copy(labUnlocked = true) } })
+                    }
                     Route.SETUP, Route.SETUP_PAIR -> com.carlink.app.ui.setup.SetupScreen(vm,
                         start = if (current == Route.SETUP_PAIR) com.carlink.app.ui.setup.SetupStep.PAIR
                             else com.carlink.app.ui.setup.SetupStep.WELCOME,
