@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Diagnostics › Share log now carries the last day of CarPlay engine logs, every run of it (up to 20,000 lines per source), instead of only the newest 400 lines: a failed wireless try is still in the log after a long session that followed. Copy full log reads the same log but still trims it to fit the clipboard (from pphan93's fork).
 - The smallest text on a car screen (status labels, the state pill, the dial's captions) is now 24 sp, the size CarLink sets as the minimum for a car; phones keep their usual sizes.
 - Back on the first step of the setup now just leaves it: the setup shows again at the next start. Before, a stray Back ended it for good (only Settings › Set up again brought it back). The close button still skips it.
 - The Automatic connection method's description now says what it does: Wi-Fi Direct, or the car hotspot when its details are saved, never Same Wi-Fi. It used to say "same Wi-Fi first", which Automatic never picks.
