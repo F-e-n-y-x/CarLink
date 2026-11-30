@@ -54,6 +54,11 @@ class CarLinkPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_PAUSE_ZLINK, false)
         set(value) = prefs.edit().putBoolean(KEY_PAUSE_ZLINK, value).apply()
 
+    /** Settings › Connection › "Act as zLink for the stereo" (FYT units only, connection/FytZLinkBridge). */
+    var actAsZLink: Boolean
+        get() = prefs.getBoolean(KEY_ACT_AS_ZLINK, true)
+        set(value) = prefs.edit().putBoolean(KEY_ACT_AS_ZLINK, value).apply()
+
     // On by default (2026-11-04): a stereo with an external module connects wirelessly through it
     // out of the box, CarPlay included; the driver can still turn it off (Settings › Connection).
     /**
@@ -103,6 +108,7 @@ class CarLinkPreferences(context: Context) {
         private const val KEY_AUTO_CAR_HOTSPOT = "auto_car_hotspot"
         private const val KEY_AA_ON_SCREEN = "android_auto_on_screen"
         private const val KEY_PAUSE_ZLINK = "pause_zlink"
+        private const val KEY_ACT_AS_ZLINK = "act_as_zlink"
         private const val KEY_PAUSED_AT = "auto_connect_paused_at"
         const val PAUSE_MILLIS = 10 * 60_000L
         private const val KEY_PAUSED = "auto_connect_paused"

@@ -88,6 +88,10 @@ data class ConnectionPrefs(
     val zLinkInstalled: Boolean = false,
     /** "Pause the stereo's zLink" (CarLinkPreferences.pauseZLink). */
     val pauseZLink: Boolean = false,
+    /** An FYT unit with MainServer: Settings › Connection offers "Act as zLink for the stereo". */
+    val zLinkBridgeOffered: Boolean = false,
+    /** "Act as zLink for the stereo" (CarLinkPreferences.actAsZLink, on by default). */
+    val actAsZLink: Boolean = true,
 )
 
 /** Home's "Run Android Auto on this screen": the switch is on, Android Auto is here, and Home is idle. */
@@ -750,6 +754,12 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
     }
 
+    /** "Act as zLink for the stereo" (FYT units): withdraws at once when off, announces a running CarPlay session when on. */
+    fun setActAsZLink(on: Boolean) {
+        com.carlink.core.connection.FytZLinkBridge.setEnabled(app, on)
+        _connection.value = readConnection()
+    }
+
     /** Root mode: turning it on asks the root manager once and grants everything setup asks for. */
     fun setRootMode(on: Boolean) {
         preferences.rootMode = on
@@ -849,7 +859,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             app.packageManager.queryIntentActivities(
                 Intent("com.google.android.gms.carsetup.START_DUPLEX").setPackage(ANDROID_AUTO_PACKAGE), 0).isNotEmpty()
         }.getOrDefault(false),
-        zLinkInstalled = com.carlink.core.connection.ZLinkPause.installed(app), pauseZLink = preferences.pauseZLink)
+        zLinkInstalled = com.carlink.core.connection.ZLinkPause.installed(app), pauseZLink = preferences.pauseZLink,
+        zLinkBridgeOffered = com.carlink.core.detect.HeadUnitDetector.isFyt &&
+            com.carlink.core.connection.FytZLinkBridge.mainServerPresent(app),
+        actAsZLink = preferences.actAsZLink)
 
     fun setAndroidAutoOnScreen(on: Boolean) {
         preferences.androidAutoOnScreen = on

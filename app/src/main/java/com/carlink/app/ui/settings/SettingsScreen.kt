@@ -199,6 +199,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
                 (otherApps?.fix as? CheckFix.OpenAppDetails)?.let { vm.openAppDetails(it.packageName) }
             }
             override fun setPauseZLink(on: Boolean) { vm.setPauseZLink(on); resumes++ }
+            override fun setActAsZLink(on: Boolean) = vm.setActAsZLink(on)
             override fun engineRowsVisible(visible: Boolean) { wantsEngineValues = visible }
             override fun restoreSettings() = runCatching { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                 .getOrElse { toast(R.string.carlink_backup_failed) }

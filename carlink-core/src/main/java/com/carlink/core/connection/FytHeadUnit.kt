@@ -131,7 +131,8 @@ internal class FytHeadUnit(context: Context) {
         private const val BUTTON_APP = "com.fyt.screenbutton"
         private const val BUTTON_HIDE = "android.fyt.action.HIDE"
         private const val BUTTON_SHOW = "android.fyt.action.SHOW"
-        private const val MS_PACKAGE = "com.syu.ms"
+        /** FYT's MainServer; [FytZLinkBridge] announces CarPlay to it as zLink. */
+        internal const val MS_PACKAGE = "com.syu.ms"
         private const val MS_TOOLKIT = "app.ToolkitService"
         private const val TOOLKIT_DESCRIPTOR = "com.syu.ipc.IRemoteToolkit"
         private const val MODULE_DESCRIPTOR = "com.syu.ipc.IRemoteModule"

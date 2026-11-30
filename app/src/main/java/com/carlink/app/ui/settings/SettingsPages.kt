@@ -104,15 +104,21 @@ private fun LazyListScope.connectionPage(ui: SettingsUi, actions: SettingsAction
         }
     }
     // A vendor projection app that takes the phone first (ZLink, FYT's Car Link): the way to turn it off.
-    // The stereo's zLink is paused with its own command; its app info usually cannot disable it.
-    if (ui.otherProjectionApps.isNotEmpty() || c.zLinkInstalled) item("other-apps") {
+    // The stereo's zLink is paused with its own command; its app info usually cannot disable it. On an FYT
+    // unit CarLink can stand in for zLink towards the stereo (wheel voice and call keys).
+    if (ui.otherProjectionApps.isNotEmpty() || c.zLinkInstalled || c.zLinkBridgeOffered) item("other-apps") {
         SettingsGroup(stringResource(R.string.carlink_settings_group_other_apps)) {
             if (c.zLinkInstalled) {
                 SwitchRow(stringResource(R.string.carlink_settings_pause_zlink), c.pauseZLink, actions::setPauseZLink,
                     description = stringResource(R.string.carlink_settings_pause_zlink_detail))
             }
-            if (ui.otherProjectionApps.isNotEmpty()) {
+            if (c.zLinkBridgeOffered) {
                 if (c.zLinkInstalled) GroupDivider()
+                SwitchRow(stringResource(R.string.carlink_settings_act_as_zlink), c.actAsZLink, actions::setActAsZLink,
+                    description = stringResource(R.string.carlink_settings_act_as_zlink_detail))
+            }
+            if (ui.otherProjectionApps.isNotEmpty()) {
+                if (c.zLinkInstalled || c.zLinkBridgeOffered) GroupDivider()
                 LinkRow(stringResource(R.string.carlink_settings_other_apps_title, ui.otherProjectionApps.joinToString(", ")),
                     actions::openOtherProjectionApp, stringResource(R.string.carlink_settings_other_apps_detail), external = true)
             }
