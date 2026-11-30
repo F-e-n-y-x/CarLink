@@ -53,7 +53,7 @@ internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
         },
         entry("pair-iphone") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE) },
         entry("pair-none-yet") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(noPhoneYet = true) },
-        entry("pair-zlink") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(otherApps = listOf("ZLink")) },
+        entry("pair-zlink") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(otherApps = listOf("ZLink"), otherAppPausesZLink = true) },
         entry("pair-bluetooth-off") { ui(SetupStep.PAIR, PairingSession.State.BluetoothOff) },
         entry("pair-external-bluetooth") { ui(SetupStep.PAIR, cable = true).copy(wirelessUnavailable = true) },
         entry("pair-cable") { ui(SetupStep.PAIR, cable = true) },

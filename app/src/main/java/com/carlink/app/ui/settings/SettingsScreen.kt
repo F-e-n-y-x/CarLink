@@ -198,6 +198,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             override fun openOtherProjectionApp() {
                 (otherApps?.fix as? CheckFix.OpenAppDetails)?.let { vm.openAppDetails(it.packageName) }
             }
+            override fun setPauseZLink(on: Boolean) { vm.setPauseZLink(on); resumes++ }
             override fun engineRowsVisible(visible: Boolean) { wantsEngineValues = visible }
             override fun restoreSettings() = runCatching { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                 .getOrElse { toast(R.string.carlink_backup_failed) }
@@ -241,7 +242,8 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             ?.let { com.carlink.app.ui.components.engineName(it) },
         phones = home.phones,
         rootAvailable = rootAvailable,
-        otherProjectionApps = otherApps?.apps.orEmpty(),
+        // zLink has its own switch (ConnectionPrefs.pauseZLink); the app-info row is for the others.
+        otherProjectionApps = otherApps?.takeIf { it.fix is CheckFix.OpenAppDetails }?.apps.orEmpty(),
     )
     SettingsContent(ui, actions, onBack, startCategory)
     if (askPasswords) BackupPasswordsDialog(onChoose = { include ->
