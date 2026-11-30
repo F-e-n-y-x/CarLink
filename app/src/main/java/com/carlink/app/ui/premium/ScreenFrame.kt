@@ -26,15 +26,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.carlink.app.R
-import com.carlink.app.ui.settings.RoundGlassButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import com.carlink.app.ui.flow.FlowMaterial
+import com.carlink.app.ui.flow.flowFocus
+import com.carlink.app.ui.flow.flowSizes
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.UiProfile
 import com.carlink.app.ui.theme.WidthClass
 
 /**
  * A secondary screen on the atmosphere: the canvas runs behind the system bars, the content is
- * inset from them, and a header with a round glass Back button and the title sits on top (the
- * same header as Settings). [content] gets the area under the header and its horizontal margin.
+ * inset from them, and a header with the Back arrow and the title sits on top, in Concept E. [content] gets the area under the header and its horizontal margin.
  */
 @Composable
 fun PremiumScreen(
@@ -42,7 +49,7 @@ fun PremiumScreen(
     onBack: () -> Unit,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable BoxWithConstraintsScope.(margin: Dp) -> Unit,
-) {
+) = FlowMaterial {
     val dimens = CarLinkTokens.dimens
     val margin = if (CarLinkTokens.layout.width == WidthClass.COMPACT) dimens.compactMargin else dimens.screenMargin
     val car = CarLinkTokens.profile == UiProfile.CAR
@@ -52,8 +59,12 @@ fun PremiumScreen(
                 Modifier.fillMaxWidth().heightIn(min = dimens.topBar + if (car) 16.dp else 8.dp).padding(horizontal = margin),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RoundGlassButton(R.drawable.carlink_ic_arrow_back, stringResource(R.string.carlink_back), onBack)
-                Spacer(Modifier.width(if (car) 24.dp else 16.dp))
+                // Concept E's way back: a plain arrow with the focus ring, no glass disc.
+                val shape = RoundedCornerShape(flowSizes.radius)
+                Icon(painterResource(R.drawable.carlink_ic_arrow_back), stringResource(R.string.carlink_back),
+                    Modifier.flowFocus(shape).clickable(role = Role.Button, onClick = onBack).padding(if (car) 18.dp else 12.dp)
+                        .size(flowSizes.icon), tint = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.width(if (car) 12.dp else 8.dp))
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (trailing != null) {

@@ -87,7 +87,8 @@ fun Atmosphere(modifier: Modifier = Modifier, glow: Color = Color.Transparent, g
                content: @Composable BoxScope.() -> Unit) {
     val colors = CarLinkTokens.colors
     val base = MaterialTheme.colorScheme.background
-    if (LocalLiteRendering.current) {
+    // Concept E is a flat ground; lite rendering drops the gradients for the GPU's sake.
+    if (LocalLiteRendering.current || com.carlink.app.ui.flow.LocalFlow.current) {
         Box(modifier.background(base), content = content)
         return
     }
@@ -204,6 +205,10 @@ internal fun loopingState(from: Float, to: Float, spec: InfiniteRepeatableSpec<F
 /** Tracked-caps label for glass chip headers only ("CONNECTION", "NETWORK"); never a sentence. */
 @Composable
 fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = CarLinkTokens.colors.onSurfaceTertiary) {
+    // Concept E labels groups in quiet sentence case ("Start", "Wireless").
+    if (com.carlink.app.ui.flow.LocalFlow.current) {
+        return Text(text, modifier, style = com.carlink.app.ui.flow.flowText(com.carlink.app.ui.flow.flowSizes.label), color = color, maxLines = 1)
+    }
     Text(text.uppercase(Locale.ROOT), modifier, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
 }
 
@@ -215,6 +220,14 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = CarLinkT
 fun TellTale(text: String, color: Color, modifier: Modifier = Modifier, pill: Boolean = true) {
     val car = CarLinkTokens.profile == com.carlink.app.ui.theme.UiProfile.CAR
     val dot = if (car) 10.dp else 8.dp
+    // Concept E's state line: a small dot and the word in sentence case, as Home's hero shows it.
+    if (com.carlink.app.ui.flow.LocalFlow.current) {
+        return Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(dot).background(color, CircleShape))
+            Spacer(Modifier.width(if (car) 12.dp else 8.dp))
+            Text(text, style = com.carlink.app.ui.flow.flowText(com.carlink.app.ui.flow.flowSizes.label), color = color, maxLines = 1)
+        }
+    }
     Row(
         modifier.then(if (pill) Modifier.clip(PillShape).background(color.copy(alpha = 0.12f))
             .border(1.dp, color.copy(alpha = 0.30f), PillShape)
@@ -254,6 +267,9 @@ fun IconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier, tint: Color?
  */
 @Composable
 fun IonButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null) {
+    if (com.carlink.app.ui.flow.LocalFlow.current) {
+        return com.carlink.app.ui.flow.FlowButton(text, com.carlink.app.ui.flow.ButtonStyle.SOLID, onClick, modifier, compact = true)
+    }
     val dimens = CarLinkTokens.dimens
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -297,6 +313,9 @@ fun RoundGlassIconButton(@DrawableRes icon: Int, contentDescription: String, onC
 /** Glass pill: secondary actions (Cancel, Disconnect, Use a cable). */
 @Composable
 fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null) {
+    if (com.carlink.app.ui.flow.LocalFlow.current) {
+        return com.carlink.app.ui.flow.FlowButton(text, com.carlink.app.ui.flow.ButtonStyle.GHOST, onClick, modifier, compact = true)
+    }
     val dimens = CarLinkTokens.dimens
     GlassCard(modifier.defaultMinSize(minHeight = dimens.secondaryButton), shape = CircleShape, onClick = onClick,
         contentPadding = PaddingValues(horizontal = dimens.gutter * 1.25f, vertical = 10.dp)) {

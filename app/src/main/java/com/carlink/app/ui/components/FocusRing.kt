@@ -29,7 +29,7 @@ import com.carlink.app.ui.theme.CarLinkTokens
 fun Modifier.focusRing(shape: Shape, color: Color? = null, gap: Dp = 0.dp): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val width = CarLinkTokens.dimens.focusRing
-    val ring = color ?: MaterialTheme.colorScheme.primary
+    val ring = color ?: if (com.carlink.app.ui.flow.LocalFlow.current) com.carlink.app.ui.flow.flowColors.fg else MaterialTheme.colorScheme.primary
     onFocusChanged { focused = it.hasFocus }
         .then(when {
             !focused -> Modifier

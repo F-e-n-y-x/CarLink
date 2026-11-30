@@ -32,13 +32,13 @@ import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.UiProfile
 
 /**
- * The one sheet of CarLink (Settings choices, Home's Phones and Network): a graphite panel that
- * rises from the bottom edge, with a top-lit hairline rim and a slim handle. It is opaque on
- * purpose: glass over moving content is not faked (RESEARCH_PREMIUM_UX §5.2).
+ * The one sheet of CarLink (Settings choices, Home's Phones and Network): Concept E's panel rising
+ * from the bottom edge with a slim handle, always in E's colours and type. It is opaque on purpose:
+ * glass over moving content is not faked (RESEARCH_PREMIUM_UX §5.2).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GlassSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun GlassSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val dimens = CarLinkTokens.dimens
     val car = CarLinkTokens.profile == UiProfile.CAR
     val scheme = MaterialTheme.colorScheme

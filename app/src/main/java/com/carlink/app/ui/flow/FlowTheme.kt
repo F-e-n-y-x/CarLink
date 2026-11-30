@@ -1,4 +1,4 @@
-package com.carlink.app.ui.home
+package com.carlink.app.ui.flow
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -21,7 +21,7 @@ import com.carlink.app.ui.theme.UiProfile
 
 /*
  * Concept E "Flow Pro" tokens (design board /DATA/carlink-ui-concepts/concepts/E/build.py), used by
- * Home only for now; Settings, Setup and Diagnostics keep the Graphite and Ion theme until they move.
+ * every CarLink screen (FlowKit.kt); the floating switcher keeps the Graphite and Ion theme.
  * On the car canvas (810 dp short side) the board's pixels are dp.
  */
 

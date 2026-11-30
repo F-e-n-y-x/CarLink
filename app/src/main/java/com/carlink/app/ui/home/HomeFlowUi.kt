@@ -66,6 +66,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.carlink.app.R
+import com.carlink.app.ui.flow.ButtonStyle
+import com.carlink.app.ui.flow.FlowButton
+import com.carlink.app.ui.flow.FlowSwitch
+import com.carlink.app.ui.flow.Hairline
+import com.carlink.app.ui.flow.flowColors
+import com.carlink.app.ui.flow.flowFocus
+import com.carlink.app.ui.flow.flowSizes
+import com.carlink.app.ui.flow.flowText
+import com.carlink.app.ui.flow.flowTitle
 import com.carlink.app.ui.Route
 import com.carlink.app.ui.components.QrCode
 import com.carlink.app.ui.components.engineName
@@ -160,11 +169,6 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
     }
 }
 
-/** The ring the board draws on the focused element: 4 dp in the ink colour, with a gap. */
-@Composable
-private fun Modifier.flowFocus(shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(flowSizes.radius)) =
-    focusRing(shape, color = flowColors.fg, gap = flowSizes.focusGap)
-
 // --- Strip -----------------------------------------------------------------------------------
 
 @Composable
@@ -202,32 +206,6 @@ private fun Clock() {
 }
 
 // --- Hero ------------------------------------------------------------------------------------
-
-private enum class ButtonStyle { SOLID, OUTLINE, GHOST }
-
-@Composable
-private fun FlowButton(text: String, style: ButtonStyle, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = flowColors
-    val s = flowSizes
-    val shape = RoundedCornerShape(s.radius)
-    Box(
-        modifier
-            .flowFocus(shape)
-            .heightIn(min = s.button)
-            .widthIn(min = if (style == ButtonStyle.GHOST) s.buttonMin else s.buttonMin * 1.25f)
-            .then(when (style) {
-                ButtonStyle.SOLID -> Modifier.background(c.acc, shape)
-                ButtonStyle.OUTLINE -> Modifier.border(1.5.dp, c.fg, shape)
-                ButtonStyle.GHOST -> Modifier.background(c.hi, shape)
-            })
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = s.buttonPad, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = flowText(s.body, FontWeight.Medium), color = if (style == ButtonStyle.SOLID) c.onAcc else c.fg,
-            textAlign = TextAlign.Center)
-    }
-}
 
 /** One of the hero's buttons: what it says and does. */
 private class HeroAction(val text: String, val onClick: () -> Unit)
@@ -580,11 +558,6 @@ private fun PanelHeader(title: String, meta: String? = null) {
     }
 }
 
-@Composable
-private fun Hairline(start: Dp = 0.dp) {
-    Box(Modifier.fillMaxWidth().padding(start = start).height(1.dp).background(flowColors.line))
-}
-
 /** A panel row: glyph, name and one quiet line, and what is on its right (a chevron unless given). */
 @Composable
 private fun PanelRow(@DrawableRes icon: Int, name: String, sub: String?, onClick: (() -> Unit)?, first: Boolean = false,
@@ -664,18 +637,6 @@ private fun ColumnScope.PhonesPanel(mode: HomeMode, ui: HomeUi, actions: HomeAct
         }
         Spacer(Modifier.width(16.dp))
         FlowSwitch(on)
-    }
-}
-
-@Composable
-private fun FlowSwitch(on: Boolean) {
-    val c = flowColors
-    val track = flowSizes.button * 0.75f
-    val h = track * 0.555f
-    Box(Modifier.size(track, h).background(if (on) c.acc else c.line, CircleShape)) {
-        val knob = h - 10.dp
-        Box(Modifier.offset(x = if (on) track - knob - 5.dp else 5.dp, y = 5.dp).size(knob)
-            .background(if (on) Color.White else c.dim, CircleShape))
     }
 }
 
