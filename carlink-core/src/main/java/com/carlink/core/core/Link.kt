@@ -109,6 +109,12 @@ data class LinkState(
     val problem: LinkProblem? = null,
     /** Why the attempt is taking long and what is being done about it; null while on time. */
     val notice: LinkNotice? = null,
+    /** The wireless path of the running (or failed) session; null for a cable or before a session. */
+    val path: com.carlink.core.settings.WirelessPath? = null,
+    /** How long each finished step (1-4, as [step]) of the attempt took, in ms. */
+    val stepMillis: Map<Int, Long> = emptyMap(),
+    /** When the picture came, on the uptime clock (`SystemClock.uptimeMillis`); null unless [LinkStage.CONNECTED]. */
+    val connectedAt: Long? = null,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 

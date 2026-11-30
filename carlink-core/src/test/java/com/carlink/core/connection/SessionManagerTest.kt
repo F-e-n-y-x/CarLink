@@ -792,6 +792,28 @@ class SessionManagerTest {
     private fun active(m: SessionManager) = m.state.value as SessionState.Active
     private fun link(m: SessionManager) = m.state.value.toLinkState()
 
+    @Test fun finishedStepsAndThePicturesTimeReachHome() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        advance(800)
+        androidAuto.emit(AdapterEvent.Progress(2, 4, ProgressStage.HANDSHAKE)); idle()
+        advance(1_400)
+        androidAuto.emit(AdapterEvent.Progress(3, 4, ProgressStage.JOINING_WIFI)); idle()
+        assertEquals(mapOf(1 to 800L, 2 to 1_400L), link(m).stepMillis)
+        assertEquals(WirelessPath.WIFI_DIRECT, link(m).path)
+        assertEquals(null, link(m).connectedAt)
+        advance(500)
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        assertEquals(500L, link(m).stepMillis[3])
+        assertEquals(android.os.SystemClock.uptimeMillis(), link(m).connectedAt)
+        // The picture is lost: a new wait, its old timings and connected time gone.
+        androidAuto.emit(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK)); idle()
+        assertEquals(emptyMap<Int, Long>(), link(m).stepMillis)
+        assertEquals(null, link(m).connectedAt)
+    }
+
     @Test fun aUsbPhoneThatNeverAnswersIsSaidSoAfterTenSeconds() {
         // K4.4: the hint was wireless-only, so a locked phone or a stale accessory showed a busy bar.
         val m = manager()

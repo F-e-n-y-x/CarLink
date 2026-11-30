@@ -21,8 +21,10 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
         problem = problems.first().toLinkProblem())
     // The step it failed on, so Home can name it (0 = unknown).
     is SessionState.Failed -> LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
-        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = detail, problem = reason.toLinkProblem())
-    is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput))
+        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = detail, problem = reason.toLinkProblem(), path = path)
+    is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
+        stepMillis = stageMillis.mapKeys { stepOf(it.key) },
+        connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
 }
 
 private fun SessionState.Active.activeLinkState(): LinkState = when (val p = phase) {

@@ -318,7 +318,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             link.collect { state ->
                 when (state.stage) {
-                    LinkStage.CONNECTED -> if (_connectedSince.value == null) _connectedSince.value = SystemClock.elapsedRealtime()
+                    // Core's time of the picture (uptime), so a Home opened mid-session shows the real duration.
+                    LinkStage.CONNECTED -> _connectedSince.value = state.connectedAt
+                        ?.let { it + SystemClock.elapsedRealtime() - SystemClock.uptimeMillis() }
+                        ?: _connectedSince.value ?: SystemClock.elapsedRealtime()
                     LinkStage.WAITING, LinkStage.CONNECTING ->
                         if (_attemptStartedAt.value == null) _attemptStartedAt.value = SystemClock.elapsedRealtime()
                     LinkStage.IDLE, LinkStage.FAILED -> {

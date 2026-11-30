@@ -76,6 +76,10 @@ sealed interface SessionState {
         val phase: Phase,
         /** Why the current phase takes long, or what the stall watchdog is doing about it; null while on time. */
         val notice: Notice? = null,
+        /** How long each finished phase of this attempt took (ms), for Home's live steps. Read-only. */
+        val stageMillis: Map<ProgressStage, Long> = emptyMap(),
+        /** When the picture came (the manager's uptime clock), while connected; null before. Read-only. */
+        val connectedAt: Long? = null,
     ) : SessionState
 
     data class Failed(
@@ -814,7 +818,9 @@ class SessionManager(
                 }
                 val detail = event.detail ?: event.reason.retryText(plan.engine)
                 note("${plan.engine} retrying at ${a.stage} (attempt ${event.attempt}, ${event.reason}: $detail)")
-                _state.value = current.copy(phase = SessionState.Phase.Retrying(event.attempt, event.reason, a.stage, detail))
+                val lost = current.phase == SessionState.Phase.Connected
+                _state.value = current.copy(phase = SessionState.Phase.Retrying(event.attempt, event.reason, a.stage, detail),
+                    stageMillis = if (lost) emptyMap() else current.stageMillis, connectedAt = if (lost) null else current.connectedAt)
                 armWatchdog()
             }
             AdapterEvent.Connected -> {
@@ -839,7 +845,9 @@ class SessionManager(
                 environment.modulePhone(plan.engine)?.let { (address, name) ->
                     if (address != request.phoneAddress) environment.rememberPhone(address, kind, name)
                 }
-                _state.value = current.copy(phase = SessionState.Phase.Connected, notice = null)
+                _state.value = current.copy(phase = SessionState.Phase.Connected, notice = null, connectedAt = connectedSince,
+                    stageMillis = if (current.stageMillis.containsKey(a.stage)) current.stageMillis
+                    else current.stageMillis + (a.stage to now - a.stageSince))
             }
             is AdapterEvent.Stalled -> {
                 val now = clock()
@@ -898,8 +906,10 @@ class SessionManager(
         a.step = event.step
         a.stepCount = event.stepCount
         var notice = current.notice
+        var stageMillis = current.stageMillis
         if (stage != a.stage) {
             if (order(stage) > order(a.stage)) {
+                stageMillis = stageMillis + (a.stage to now - a.stageSince)
                 // Real progress: the phase that ended is a sample for this phone's deadlines, and
                 // whatever the driver was told about it no longer applies.
                 if (!a.connectedOnce) profiles.recordStage(a.request, a.plan.path, a.stage, now - a.stageSince)
@@ -910,7 +920,8 @@ class SessionManager(
             armWatchdog()
         }
         val shown = if (a.phoneSilent && stage == ProgressStage.WAITING_FOR_PHONE) ProgressStage.PHONE_NOT_ANSWERING else event.stage
-        _state.value = current.copy(phase = SessionState.Phase.Progress(event.step, event.stepCount, shown), notice = notice)
+        _state.value = current.copy(phase = SessionState.Phase.Progress(event.step, event.stepCount, shown), notice = notice,
+            stageMillis = stageMillis)
     }
 
     private fun enterStage(a: Attempt, stage: ProgressStage, now: Long) {

@@ -45,6 +45,17 @@ class LinkNoticeMappingTest {
 
     private val linking = SessionState.Phase.Progress(3, 4, ProgressStage.JOINING_WIFI)
 
+    @Test fun theRunningSessionsPathStepTimesAndPictureTimeAreShown() {
+        val state = SessionState.Active(request, WirelessPath.CAR_HOTSPOT, 1, linking,
+            stageMillis = mapOf(ProgressStage.WAITING_FOR_PHONE to 800L, ProgressStage.HANDSHAKE to 1_400L), connectedAt = 5L)
+        assertEquals(WirelessPath.CAR_HOTSPOT, state.toLinkState().path)
+        assertEquals(mapOf(1 to 800L, 2 to 1_400L), state.toLinkState().stepMillis)
+        assertNull("only a connected session has a connected time", state.toLinkState().connectedAt)
+        assertEquals(5L, state.copy(phase = SessionState.Phase.Connected).toLinkState().connectedAt)
+        assertEquals(WirelessPath.SAME_WIFI,
+            SessionState.Failed(request, WirelessPath.SAME_WIFI, FailureReason.PHONE_REFUSED_WIFI, null).toLinkState().path)
+    }
+
     @Test fun onTimeHasNoNotice() {
         assertNull(active(linking).toLinkState().notice)
         assertNull(active(SessionState.Phase.Connected).toLinkState().notice)
