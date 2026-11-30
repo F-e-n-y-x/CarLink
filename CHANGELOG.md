@@ -5,6 +5,10 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Home has a new look ("Flow Pro"): a thin status strip with the time, the state and one question with one main button on the left, a line under it that shows where Bluetooth, the network, the phone and the picture stand (a problem turns red at its place), a panel on the right that follows the state (your phones and a Connect automatically switch; the live steps with how long each took; the report code, Diagnostics and the other fixes after a failure; the phone, engine, path, time and Switch phone while connected), and a bar along the bottom for Bluetooth, Network, Phones, Diagnostics and Settings, each showing its value.
+- Home now shows the path the running connection really uses (for example the car hotspot after a fallback), and its connected time is right even when Home was opened in the middle of a session.
+- Home can be driven with a steering-wheel knob or D-pad: the hero, the panel and the bottom bar are three focus areas, the next step is focused first, and the focused item has a clear ring.
+- CarPlay's waiting screen shows the real Bluetooth state and phones instead of a fixed "On" and "1 phone".
 - Diagnostics › Share log now carries the last day of CarPlay engine logs, every run of it (up to 20,000 lines per source), instead of only the newest 400 lines: a failed wireless try is still in the log after a long session that followed. Copy full log reads the same log but still trims it to fit the clipboard (from pphan93's fork).
 - The smallest text on a car screen (status labels, the state pill, the dial's captions) is now 24 sp, the size CarLink sets as the minimum for a car; phones keep their usual sizes.
 - Back on the first step of the setup now just leaves it: the setup shows again at the next start. Before, a stray Back ended it for good (only Settings › Set up again brought it back). The close button still skips it.
