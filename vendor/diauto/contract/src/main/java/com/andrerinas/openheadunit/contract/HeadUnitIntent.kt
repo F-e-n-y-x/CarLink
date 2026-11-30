@@ -74,6 +74,13 @@ class ProjectionActivityRequest: Intent(action) {
     }
 }
 
+/** CarLink's navigation bar Back button: route a Back key to the active Android Auto session. */
+class NavigationBarBackIntent : Intent(action) {
+    companion object {
+        const val action = "${HeadUnit.packageName}.ACTION_NAVIGATION_BAR_BACK"
+    }
+}
+
 /**
  * Broadcast sent when Open Headunit receives navigation updates from Android Auto
  * (from any nav app: Google Maps, Yandex Maps, etc.). Do not setPackage() — implicit broadcast
