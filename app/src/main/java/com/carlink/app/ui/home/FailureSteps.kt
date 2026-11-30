@@ -73,7 +73,7 @@ internal fun offersRepair(link: LinkState): Boolean =
  */
 @Composable
 internal fun ForgetRepairDialog(phones: List<PairedPhone>, initial: PairedPhone?, onConfirm: (PairedPhone) -> Unit,
-                                onDismiss: () -> Unit) {
+                                onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
     val dimens = CarLinkTokens.dimens
     var chosen by rememberSaveable { mutableStateOf((initial ?: phones.firstOrNull())?.address) }

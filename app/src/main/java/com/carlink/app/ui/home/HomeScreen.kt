@@ -264,7 +264,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit) {
 
 /** The failure report's QR code, as large as the screen allows. */
 @Composable
-private fun ReportQrDialog(report: com.carlink.app.diagnostics.GitHubIssueReport.Report, onDismiss: () -> Unit) {
+private fun ReportQrDialog(report: com.carlink.app.diagnostics.GitHubIssueReport.Report, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     // The link opens the issue page; the text code carries the whole report and log to copy, since
     // the GitHub app keeps only a link's title.
     var asText by rememberSaveable { mutableStateOf(false) }
@@ -307,7 +307,7 @@ private fun ReportQrDialog(report: com.carlink.app.diagnostics.GitHubIssueReport
 /** An iPhone and an Android phone could both connect: the driver picks, CarLink does not guess. */
 @Composable
 private fun ChoosePhoneDialog(phones: List<com.carlink.core.connection.PhoneOption>,
-                              onPick: (com.carlink.core.connection.PhoneOption) -> Unit, onDismiss: () -> Unit) {
+                              onPick: (com.carlink.core.connection.PhoneOption) -> Unit, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.carlink_choose_phone_title)) },
@@ -366,7 +366,7 @@ internal fun oneTapFix(problem: LinkProblem?): Pair<Int, Int>? = when (problem) 
 
 @Composable
 private fun SwitchPhoneDialog(phoneName: String, running: Engine?, newEngine: Engine, newTransport: Transport,
-                              onSwitch: () -> Unit, onKeep: () -> Unit) {
+                              onSwitch: () -> Unit, onKeep: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onKeep,
         title = { Text(stringResource(R.string.carlink_switch_title, phoneName)) },
@@ -383,7 +383,7 @@ private fun SwitchPhoneDialog(phoneName: String, running: Engine?, newEngine: En
 
 /** "How to connect" on a stereo where wireless cannot start: the cable, step by step. */
 @Composable
-private fun CableHelpDialog(onDismiss: () -> Unit) {
+private fun CableHelpDialog(onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.carlink_ic_usb), null, tint = MaterialTheme.colorScheme.primary) },
@@ -400,7 +400,7 @@ private fun CableHelpDialog(onDismiss: () -> Unit) {
  * view) the Phones and Network statuses call [HomeActions.openPhones] and open Home instead.
  */
 @Composable
-internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = true) {
+internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = true) = com.carlink.app.ui.flow.FlowMaterial {
     var phonesOpen by rememberSaveable { mutableStateOf(false) }
     var networkOpen by rememberSaveable { mutableStateOf(false) }
     var cableHelp by rememberSaveable { mutableStateOf(false) }
@@ -586,7 +586,7 @@ private fun pathName(path: WirelessPath?, transport: Transport?): String = strin
  */
 @Composable
 internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (ssid: String, password: String) -> Unit,
-                               onDismiss: () -> Unit) {
+                               onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
     var ssid by rememberSaveable { mutableStateOf(knownSsid.orEmpty()) }
     var password by rememberSaveable { mutableStateOf("") }
