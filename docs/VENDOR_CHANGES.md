@@ -232,6 +232,8 @@ Not built: `:mobile` (replaced by CarLink's `:app`), `:automotive`, `samples/*`.
 | `aap/AapTransport.kt` (`peerRequestedClose`, `notePeerClose`, `quit`), `aap/AapControl.kt` (`byebyeRequest`), `aap/AapSslContext.kt` (`onPeerClose`), `aap/AapReadSingleMessage.kt` (Helper close header), each `// CarLink (open-headunit d9dabc8e)` | Port of open-headunit d9dabc8e: the phone's ByeBye and the Helper's close marker are recorded before anything that can fail, and `quit` reports a clean end when one was seen. | Needed with the write-failure quit above: a write failing right after the phone's goodbye must not turn a clean disconnect into an error and a retry. |
 | `aap/HandshakeFrameReader.kt` (`skipPendingFrame`), `aap/AapTransport.kt` (called after the USB drain), `HandshakeFrameReaderTest`, each `// CarLink (open-headunit 7d6ebd35)` | Port of the stale-prefix part of open-headunit 7d6ebd35: the tail of an envelope whose start the idle drain read is finished only to keep alignment, never taken as the VersionResponse. | A phone still in an old Android Auto session (#96: "the phone was still in an earlier session"): its half-read old answer was accepted as the new one and the TLS handshake started out of order. |
 
+| `contract/HeadUnitIntent.kt` (`NavigationBarBackIntent`); `AapBroadcastReceiver.kt` (sends Android Auto Back while transport is active) | Internal package-scoped event from CarLink's navigation bar | Navigation-bar Back sends KEYCODE_BACK into an active Android Auto session without changing the engine's hardware/system Back callback or CarPlay behavior. |
+
 ## Engine wording changed only through CarLink's resources
 
 App resources override library resources of the same name, so these need no engine edit:

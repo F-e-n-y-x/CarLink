@@ -5,6 +5,8 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+
+- New: an optional navigation bar for head units without one (Settings › General › Navigation bar, off by default). Choose the left edge, right edge or both; the 6 dp touch strips are hidden during CarPlay and Android Auto by default, with an experimental opt-in to show them. Back on the bar sends Back into an active Android Auto session. Touches on a closed strip replay their recorded path to the app underneath.
 - Steering-wheel buttons (Settings › Car) can now be learned for Left and Right (a navigation knob's turns), Up, Down, Select, Back and Home, for CarPlay and Android Auto (#106). Learn Back by pressing the car's Back button on the Back row: it no longer cancels there.
 - Updated the CarPlay engine (DiPlay, 2026-11-29): wireless CarPlay no longer drops after about 50 seconds
   while its screen is hidden, as long as the iPhone is still sending sound or picture; music that goes
