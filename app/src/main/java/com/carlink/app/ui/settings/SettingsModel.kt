@@ -120,6 +120,8 @@ interface SettingsActions {
     fun openOtherProjectionApp() {}
     /** "Pause the stereo's zLink" (connection/ZLinkPause): sends zLink its pause or resume command at once. */
     fun setPauseZLink(on: Boolean) {}
+    /** "Act as zLink for the stereo" (FYT units, connection/FytZLinkBridge). */
+    fun setActAsZLink(on: Boolean) {}
     /** An Advanced view is open (true) or closed: the engines' values are read only while one is. */
     fun engineRowsVisible(visible: Boolean) {}
 }
