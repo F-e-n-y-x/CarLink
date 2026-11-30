@@ -32,11 +32,14 @@ internal class EvBatteryFeed(
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private var send: ((Intent.() -> Unit) -> Unit)? = null
 
+    /** The switch is on and the car is a BYD: only then is the car's reader ever started. */
+    private fun enabled(): Boolean =
+        debugReading != null || (settings().shareBattery && vehicleProfile() == VehicleProfile.BYD_DILINK)
+
     /** What this session announces, or null (switch off, not BYD, or no pack known yet). */
     fun capability(): AaVehicleEnergy.Capability? {
         val s = settings()
-        val forced = debugReading != null
-        if (!forced && (!s.shareBattery || vehicleProfile() != VehicleProfile.BYD_DILINK)) return null
+        if (!enabled()) return null
         val capacity = EvCapacity.forModel(s.evModel, learnedCapacityWh(), savedSoh()) ?: run {
             Log.i(TAG, "battery shared, but the pack size is not known yet: learning it this session (or choose the car model)")
             return null
@@ -47,7 +50,7 @@ internal class EvBatteryFeed(
     /** Extras for every start command (USB, wireless, Self Mode). Also starts the car's reader. */
     fun startExtras(): Intent.() -> Unit {
         val ev = capability()
-        val now = if (settings().shareBattery || debugReading != null) readAndLearn() else null
+        val now = if (enabled()) readAndLearn() else null
         return {
             if (ev != null) {
                 putExtra(AaProtocol.EXTRA_EV_CAPACITY_WH, ev.capacityWh)
@@ -62,7 +65,7 @@ internal class EvBatteryFeed(
     /** Polls while the session runs; [send] posts one command to ":aa". Main thread. */
     fun start(send: (Intent.() -> Unit) -> Unit) {
         stop()
-        if (!settings().shareBattery && debugReading == null) return
+        if (!enabled()) return
         this.send = send
         handler.post(poll)
     }
@@ -123,11 +126,14 @@ internal class EvBatteryFeed(
                 // batteryStatus() (re)starts the reader; DiPlay closes ADB after 2 idle minutes.
                 val now = SystemClock.elapsedRealtime()
                 if (provider == null || now - startedAt > 60_000L) {
+                    com.carlink.core.ev.BydCarData.install()
                     provider = com.shilapi.xcertplay.hud.BydNavigationOutputs.batteryStatus(app)
                     startedAt = now
                 }
                 provider?.snapshot()?.let {
-                    EvReading(it.batteryPercent, it.currentChargeWh, it.rangeKm, it.charging, now, it.outsideC, it.sohPercent)
+                    // Stamped with the time DiPlay read the car (the hook runs right after), not this poll.
+                    val car = com.carlink.core.ev.BydCarData.latest
+                    EvReading(it.batteryPercent, it.currentChargeWh, it.rangeKm, it.charging, car?.readAtMillis ?: now, car?.outsideC, car?.sohPercent)
                 }
             }
         }

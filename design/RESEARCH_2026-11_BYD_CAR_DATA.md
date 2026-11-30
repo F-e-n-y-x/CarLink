@@ -202,8 +202,7 @@ CAR_CONFIG, VEHICLE_CONFIG: no hits.
    No sample values from a real car found in any repo.
 2. Older enum `AUTO_MODEL_*` (Overdrive stub lines 10-20: NEW_QIN_HEV=1, NEW_QIN_EV=2, ... SONG_MAX_HEV=10,
    NULL=11): legacy, only old Qin/Tang/Song.
-3. VIN: `getRealAutoVIN()` = real 17-char VIN (Overdrive BydDataCollector.java:6831-6844, sample
-   "LGXCH6CD0R2085367"); `getAutoVIN()` = hashed wrapper on that trim. Overdrive also reads via
+3. VIN: `getRealAutoVIN()` = real 17-char VIN (Overdrive BydDataCollector.java:6831-6844); `getAutoVIN()` = hashed wrapper on that trim. Overdrive also reads via
    AccOffReaders.java:175-183. trip-stats deliberately excludes VIN from diagnostics
    (VehicleCompatibilityProbe.kt:179). Strings: not reachable through numeric `service call 5/7`.
    WMI "LGX" + 4-8 chars of the VIN could identify model family but no decode table was found in code.

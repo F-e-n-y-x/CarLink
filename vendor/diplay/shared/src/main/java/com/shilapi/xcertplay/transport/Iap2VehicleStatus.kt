@@ -15,8 +15,6 @@ data class VehicleStatusSnapshot(
     val maxChargeWh: Long?,
     val maxRangeKm: Int,
     val charging: Boolean = false,
-    val outsideC: Int? = null, // CarLink: outside °C for Android Auto's energy model (#115); iAP2 does not send it
-    val sohPercent: Int? = null, // CarLink: battery state of health for Android Auto's pack size (#115); not sent
 )
 
 /** Supplies the vehicle's status for CarPlay; null while no reading is available. */

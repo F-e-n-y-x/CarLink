@@ -500,7 +500,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         unifiedStore.save(next)
         // One switch for both engines (#115): DiPlay's battery setting follows it before the next CarPlay start.
         if (_vehicle.value.profile == com.carlink.core.settings.VehicleProfile.BYD_DILINK && (before.shareBattery != next.shareBattery || before.chargingPlugs != next.chargingPlugs)) {
-            com.carlink.core.connection.CarPlaySettingsPolicy.applyBattery(app, next.shareBattery, next.chargingPlugs)
+            // Off the main thread: DiPlay's setters commit() to disk.
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                com.carlink.core.connection.CarPlaySettingsPolicy.applyBattery(app, next.shareBattery, next.chargingPlugs)
+            }
         }
         // Read at each navigation prompt, so it applies to a running CarPlay session at once (#83).
         com.shilapi.xcertplay.media.HostAudio.duckMediaForPrompts = next.duckMusicForDirections

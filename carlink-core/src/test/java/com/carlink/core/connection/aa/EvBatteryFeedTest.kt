@@ -29,7 +29,8 @@ class EvBatteryFeedTest {
     private var settings = UnifiedSettings(shareBattery = true, evModel = EvCarModel.ATTO3_60)
     private var profile = VehicleProfile.BYD_DILINK
     private var reading: EvReading? = EvReading(64.0, 38_400, 310, false, 0)
-    private val feed = EvBatteryFeed(app, { settings }, { profile }, read = { reading }, lowPercent = { 15 },
+    private var reads = 0
+    private val feed = EvBatteryFeed(app, { settings }, { profile }, read = { reads++; reading }, lowPercent = { 15 },
         handler = Handler(Looper.getMainLooper()))
 
     @After fun tearDown() { feed.stop(); EvDebugReading.reading = null }
@@ -43,6 +44,16 @@ class EvBatteryFeedTest {
         settings = settings.copy(shareBattery = true)
         profile = VehicleProfile.GENERIC
         assertNull(feed.capability())
+    }
+
+    @Test fun theSwitchLeftOnOnAnotherCarNeverReadsIt() {
+        profile = VehicleProfile.GENERIC // e.g. another car brand chosen later, or a BYD unit's backup restored
+        val sent = mutableListOf<Intent>()
+        assertFalse(extras().hasExtra(AaProtocol.EXTRA_EV_CAPACITY_WH))
+        feed.start { extras -> sent += Intent().apply(extras) }
+        shadowOf(Looper.getMainLooper()).idleFor(EvBatteryFeed.POLL_MILLIS * 3, TimeUnit.MILLISECONDS)
+        assertEquals(0, reads)
+        assertTrue(sent.isEmpty())
     }
 
     @Test fun aChosenModelAnnouncesWithoutAReading() {
