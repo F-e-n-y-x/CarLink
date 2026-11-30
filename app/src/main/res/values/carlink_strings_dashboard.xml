@@ -39,7 +39,6 @@
     <string name="carlink_home_step_of">Step %1$d of %2$d · %3$s</string>
 
     <string name="carlink_home_connected_title">%1$s is running</string>
-    <string name="carlink_home_connected_body">%1$s · %2$s · %3$s</string>
     <string name="carlink_home_return">Return to %1$s</string>
     <string name="carlink_home_disconnect">Disconnect</string>
 
@@ -222,9 +221,6 @@
     <string name="carlink_notice_retry_usb">Trying again: the USB link restarted</string>
     <string name="carlink_notice_retry_plain">Trying again…</string>
     <!-- A known phone's record under Home's headline: "Usually connects in 5 s by Wi-Fi Direct". -->
-    <string name="carlink_home_usual">Usually connects in %1$s %2$s</string>
-    <string name="carlink_home_usual_by_cable">by cable</string>
-    <string name="carlink_home_usual_by_path">by %1$s</string>
     <string name="carlink_seconds_short">%1$s s</string>
     <!-- Android Auto on this screen (experimental Self Mode against Android Auto's head unit server). -->
     <string name="carlink_home_aa_on_screen">Run Android Auto on this screen</string>
@@ -246,4 +242,40 @@
     <string name="carlink_repair_body">CarLink forgets this phone: its Bluetooth pairing, the connection that worked last and its connection history. Bluetooth settings open next: pair the phone again there. On the phone, forget this car in its Bluetooth list too.</string>
     <string name="carlink_repair_confirm">Forget and re-pair</string>
     <string name="carlink_repair_settings_detail">When wireless keeps getting stuck: start over with one phone</string>
+
+    <!-- Home, Concept E "Flow Pro": strip, connection line, right panel and dock. -->
+    <string name="carlink_home_another_phone">Another phone</string>
+    <string name="carlink_home_kind_android_short">Android</string>
+    <string name="carlink_home_last_used">last used</string>
+    <string name="carlink_home_add_phone_hint">Pair it in the phone’s Bluetooth</string>
+    <string name="carlink_home_add_phone_module_hint">Pair it in the stereo’s own Bluetooth</string>
+    <string name="carlink_home_auto_title">Connect automatically</string>
+    <string name="carlink_home_auto_body">Known phones connect as they come near</string>
+    <string name="carlink_home_line_cable">Cable</string>
+    <string name="carlink_home_line_plugged">Plugged in</string>
+    <string name="carlink_home_line_not_started">Not started</string>
+    <string name="carlink_home_line_starting">Starting</string>
+    <string name="carlink_home_line_hotspot_off">Hotspot off</string>
+    <string name="carlink_home_line_wifi_off">Wi-Fi off</string>
+    <string name="carlink_home_line_password">Password needed</string>
+    <string name="carlink_home_line_location_off">Location off</string>
+    <string name="carlink_home_line_not_joined">Not joined</string>
+    <string name="carlink_home_steps_title">Steps</string>
+    <string name="carlink_home_steps_joining_wifi">Joining Wi-Fi</string>
+    <string name="carlink_home_steps_usually">usually %1$s</string>
+    <string name="carlink_home_connection_title">This connection</string>
+    <plurals name="carlink_home_connection_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <string name="carlink_home_kv_phone">Phone</string>
+    <string name="carlink_home_kv_running">Running</string>
+    <string name="carlink_home_kv_path">Path</string>
+    <string name="carlink_home_switch_phone_heading">Switch phone</string>
+    <string name="carlink_home_switch_mini">Switch</string>
+    <string name="carlink_home_report_title">Report this problem</string>
+    <string name="carlink_home_report_preparing">Preparing the report…</string>
+    <string name="carlink_home_diagnostics_sub">Run the connection checks</string>
+    <string name="carlink_home_dock_diagnostics_value">Checks</string>
+    <string name="carlink_home_dock_settings_value">All settings</string>
 </resources>

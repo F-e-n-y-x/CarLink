@@ -2,35 +2,19 @@ package com.carlink.app.ui.home
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,64 +22,33 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlink.app.R
 import com.carlink.app.ui.CarLinkViewModel
 import com.carlink.app.ui.ConnectionPrefs
-import com.carlink.app.ui.offersAndroidAutoOnScreen
 import com.carlink.app.ui.HomeState
 import com.carlink.app.ui.NetworkPreview
 import com.carlink.app.ui.Route
-import com.carlink.app.ui.components.CarLinkMark
-import com.carlink.app.ui.components.TertiaryButton
 import com.carlink.app.ui.components.engineName
-import com.carlink.app.ui.components.formatElapsed
 import com.carlink.app.ui.components.isolate
-import com.carlink.app.ui.components.phoneIcon
-import com.carlink.app.ui.components.rememberElapsedMillis
-import com.carlink.app.ui.premium.Atmosphere
-import com.carlink.app.ui.premium.DialReading
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.IonButton
-import com.carlink.app.ui.premium.LinkDial
-import com.carlink.app.ui.premium.ProgressLine
-import com.carlink.app.ui.premium.RoundGlassIconButton
-import com.carlink.app.ui.premium.TellTale
 import com.carlink.app.ui.theme.CarLinkTokens
-import com.carlink.app.ui.theme.CarMotion
-import com.carlink.app.ui.theme.LocalReduceMotion
-import com.carlink.app.ui.theme.UiProfile
-import com.carlink.app.ui.theme.WidthClass
 import com.carlink.core.connection.DETAIL_PHONE_NOT_ANSWERING
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkProblem
@@ -140,7 +93,7 @@ internal fun homeMode(home: HomeState, permissionsNeeded: Boolean, cableOnly: Bo
 }
 
 /** Wireless Android Auto through the phone's head unit server (#70): no Bluetooth, the phone's developer setting instead. */
-private fun headUnitServer(ui: HomeUi): Boolean = ui.home.link.engine == Engine.ANDROID_AUTO &&
+internal fun headUnitServer(ui: HomeUi): Boolean = ui.home.link.engine == Engine.ANDROID_AUTO &&
     ui.home.link.transport == Transport.WIRELESS && ui.network?.path == com.carlink.core.settings.WirelessPath.HEADUNIT_SERVER
 
 /** The phone has not answered for a while (wireless or USB), and the attempt is still on its first step. */
@@ -163,6 +116,12 @@ internal data class HomeUi(
      * link small, the fullest link that still scans in the large view, and its plain text with a log excerpt).
      */
     val report: com.carlink.app.diagnostics.GitHubIssueReport.Report? = null,
+    /** The wireless path each known phone connected on last (by address), for the phone rows. */
+    val lastPaths: Map<String, WirelessPath> = emptyMap(),
+    /** The address of the phone used last, marked "last used". */
+    val lastUsed: String? = null,
+    /** elapsedRealtime when the current attempt started, for the live steps' timer. */
+    val attemptStartedAt: Long? = null,
 ) {
     /**
      * Wireless cannot start for the default phone's engine here (for either engine when no phone is
@@ -211,6 +170,8 @@ internal interface HomeActions {
     fun turnOnDirectVideo() {}
     /** "Run Android Auto on this screen" (experimental Self Mode). */
     fun startSelf() {}
+    /** Home's "Connect automatically" switch: known phones connect over Bluetooth as they come near. */
+    fun setAutoConnect(on: Boolean) {}
 }
 
 /** Home's idle modes, where "Run Android Auto on this screen" is offered when switched on. */
@@ -268,11 +229,18 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit) {
             override fun reportProblem() = reportProblem()
             override fun turnOnDirectVideo() = vm.turnOnDirectVideo()
             override fun startSelf() = vm.startSelf()
+            override fun setAutoConnect(on: Boolean) = vm.setAutoConnectBluetooth(on)
         }
     }
-    HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual,
-        effectiveStereo,
-        failureReport), actions)
+    val attemptStartedAt by vm.attemptStartedAt.collectAsStateWithLifecycle()
+    // Read-only, from what the session layer remembers: each phone's last working path, and the phone used last.
+    val lastPaths = remember(home.phones) {
+        val memory = com.carlink.core.connection.PathMemory(reportContext)
+        home.phones.mapNotNull { p -> p.kind.engine?.let { memory.lastWorking(it, p.address) }?.let { p.address to it } }.toMap()
+    }
+    val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
+    HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
+        attemptStartedAt), actions)
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
     val pendingSwitch by vm.pendingSwitch.collectAsStateWithLifecycle()
@@ -420,252 +388,68 @@ private fun CableHelpDialog(onDismiss: () -> Unit) {
     )
 }
 
-/** The state's light: Ion while ready or connecting, Live when connected, Fault, Caution, or neutral. */
-@Composable
-private fun modeColor(mode: HomeMode): Color = when (mode) {
-    HomeMode.CONNECTED -> CarLinkTokens.colors.success
-    HomeMode.CONNECTING, HomeMode.READY_PHONE, HomeMode.CABLE_ONLY -> MaterialTheme.colorScheme.primary
-    HomeMode.FAILED -> MaterialTheme.colorScheme.error
-    HomeMode.PERMISSION, HomeMode.BLUETOOTH_OFF, HomeMode.NOT_ANSWERING -> CarLinkTokens.colors.warning
-    HomeMode.READY_EMPTY -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-/** Where the dial sits, as fractions of the window, and its radius in px: the stage light follows it. */
-private data class DialSpot(val center: Offset, val radius: Float)
-
 /**
- * Home, "Instrument" (design/RESEARCH_HOME_V2.md §4): a link dial as the focal object, one
- * tell-tale, one sentence, one action, and the status bar docked to the bottom edge. On large
- * handhelds the theme scales the whole app to read like the car canvas (`largeHandheldScale`).
+ * Home, Concept E "Flow Pro" ([FlowHome]). Its dialogs and sheets are hoisted here, so a layout
+ * change (rotation, split screen) keeps an open dialog.
  */
 @Composable
 internal fun HomeContent(ui: HomeUi, actions: HomeActions) {
     var phonesOpen by rememberSaveable { mutableStateOf(false) }
     var networkOpen by rememberSaveable { mutableStateOf(false) }
+    var cableHelp by rememberSaveable { mutableStateOf(false) }
+    var reportOpen by rememberSaveable { mutableStateOf(false) }
+    var wifiPassword by rememberSaveable { mutableStateOf(false) }
+    var repair by rememberSaveable { mutableStateOf(false) }
+    var switchTo by remember { mutableStateOf<PairedPhone?>(null) }
     val withSheets = remember(actions) { object : HomeActions by actions { override fun openPhones() { phonesOpen = true } } }
-    HomeStageScreen(ui, withSheets, onPhones = { phonesOpen = true }, onNetwork = { networkOpen = true })
+    val local = remember {
+        HomeLocal(cableHelp = { cableHelp = true }, reportQr = { reportOpen = true }, wifiPassword = { wifiPassword = true },
+            repair = { repair = true }, switchTo = { switchTo = it }, network = { networkOpen = true })
+    }
+    FlowHome(ui, withSheets, local)
     if (phonesOpen) PhonesSheet(ui, withSheets, onDismiss = { phonesOpen = false })
     if (networkOpen) NetworkSheet(ui, withSheets, onDismiss = { networkOpen = false })
-}
-
-@Composable
-private fun HomeStageScreen(ui: HomeUi, actions: HomeActions, onPhones: () -> Unit, onNetwork: () -> Unit) {
-    val mode = homeMode(ui.home, ui.permissionsNeeded, ui.cableOnly, ui.bluetoothViaModule)
-    val layout = CarLinkTokens.layout
-    val dimens = CarLinkTokens.dimens
-    val car = CarLinkTokens.profile == UiProfile.CAR
-    val dark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
-    var spot by remember { mutableStateOf<DialSpot?>(null) }
-    val light = modeColor(mode).let { if (mode == HomeMode.READY_EMPTY) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else it }
-    val fallbackCenter = if (layout.isLandscape) Offset(0.72f, 0.45f) else Offset(0.5f, 0.3f)
-
-    Atmosphere(
-        Modifier.fillMaxSize(),
-        glow = light.copy(alpha = light.alpha * (if (dark) 0.85f else 0.6f) * (if (mode == HomeMode.FAILED) 0.55f else 1f)),
-        glowCenter = spot?.center ?: fallbackCenter,
-        glowRadius = spot?.radius?.times(2.1f),
-        lightCenter = (spot?.center ?: fallbackCenter).let { Offset(it.x, it.y - 0.35f) },
-        floor = true,
-    ) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            TopBar(onSettings = { actions.navigate(Route.SETTINGS) })
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val landscape = maxWidth > maxHeight && layout.width >= WidthClass.MEDIUM
-                val compact = layout.width == WidthClass.COMPACT
-                val margin = if (compact) dimens.compactMargin else dimens.screenMargin
-                val taps = StatusTaps(onBluetooth = actions::chooseBluetooth, onNetwork = onNetwork, onPhones = onPhones)
-                HomeStage(
-                    Modifier.fillMaxSize().padding(start = margin, end = margin, bottom = if (car) dimens.gutter else dimens.targetGap * 2),
-                    landscape = landscape,
-                    statusGap = if (car) dimens.gutter * 1.5f else dimens.gutter,
-                    columnGap = dimens.gutter * 2,
-                    dialMin = if (car) 300.dp else 176.dp,
-                    dialMax = if (car) 560.dp else 520.dp,
-                    copy = { dense, steps -> HeroText(mode, ui, actions, dense, steps, centered = !landscape) },
-                    panel = {
-                        val items = statusItems(mode, ui, taps)
-                        if (compact) StatusRows(items) else StatusPanel(items)
-                    },
-                    strip = { StatusStrip(statusItems(mode, ui, taps)) },
-                    dial = {
-                        HomeDial(mode, ui, Modifier.onGloballyPositioned { c ->
-                            val root = c.findRootCoordinates().size
-                            val pos = c.localToRoot(Offset(c.size.width / 2f, c.size.height / 2f))
-                            if (root.width > 0 && root.height > 0) {
-                                val next = DialSpot(Offset(pos.x / root.width, pos.y / root.height), c.size.width / 2f)
-                                if (next != spot) spot = next
-                            }
-                        })
-                    },
-                )
-            }
-        }
+    if (cableHelp) CableHelpDialog { cableHelp = false }
+    val report = ui.report
+    if (reportOpen && report != null) ReportQrDialog(report) { reportOpen = false }
+    if (wifiPassword) {
+        val hotspot = ui.home.link.problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
+        val network = ui.network
+        val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
+        WifiPasswordDialog(hotspot, known, onSave = { ssid, password ->
+            if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password)
+            wifiPassword = false
+        }, onDismiss = { wifiPassword = false })
+    }
+    if (repair) failedPhone(ui)?.let { phone ->
+        ForgetRepairDialog(listOf(phone), phone, { repair = false; actions.forgetAndRepair(it) }, { repair = false })
+    }
+    switchTo?.let { phone ->
+        AlertDialog(
+            onDismissRequest = { switchTo = null },
+            title = { Text(stringResource(R.string.carlink_home_switch_title, isolate(phone.name))) },
+            text = { Text(stringResource(R.string.carlink_home_switch_body, ui.home.link.engine?.let { engineName(it) } ?: "")) },
+            confirmButton = { IonButton(stringResource(R.string.carlink_home_switch_action), { switchTo = null; actions.switchTo(phone) }) },
+            dismissButton = { GlassButton(stringResource(R.string.carlink_home_cancel), { switchTo = null }) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
     }
 }
 
 @Composable
-private fun TopBar(onSettings: () -> Unit) {
-    val dimens = CarLinkTokens.dimens
-    val car = CarLinkTokens.profile == UiProfile.CAR
-    val margin = if (CarLinkTokens.layout.width == WidthClass.COMPACT) dimens.compactMargin else dimens.screenMargin
-    Row(
-        Modifier.fillMaxWidth().height(dimens.topBar + if (car) 8.dp else 0.dp).padding(horizontal = margin),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CarLinkMark(Modifier.size(if (car) 34.dp else 24.dp))
-        Spacer(Modifier.width(if (car) 16.dp else 12.dp))
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.weight(1f))
-        RoundGlassIconButton(R.drawable.carlink_ic_settings, stringResource(R.string.carlink_home_settings), onSettings)
-    }
-}
-
-/** Which of the four attempt steps (Found, Identified, Linked, Picture) is in progress. */
-private fun activeStep(link: LinkState): Int = when {
-    link.step <= 1 -> 0
-    link.step == 2 -> 1
-    link.step == 3 -> 2
-    else -> 3
-}
-
-@Composable
-private fun stepNames() = listOf(
+internal fun stepNames() = listOf(
     stringResource(R.string.carlink_home_step_reaching), stringResource(R.string.carlink_home_step_answered),
     stringResource(R.string.carlink_home_step_linking), stringResource(R.string.carlink_home_step_picture),
 )
 
-/** The link dial with the state's glyph and reading in its core. */
+/** The hero's question and its one sentence, per mode. */
 @Composable
-private fun HomeDial(mode: HomeMode, ui: HomeUi, modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CarLinkTokens.colors
-    val link = ui.home.link
-    val color = modeColor(mode)
-    val reading = when (mode) {
-        HomeMode.CONNECTING -> DialReading(color, segments = 4, active = activeStep(link))
-        // Held at the first step: its slot is marked, but nothing charges while the phone is silent.
-        HomeMode.NOT_ANSWERING -> DialReading(color, segments = 4, active = 0, still = true)
-        HomeMode.CONNECTED -> DialReading(color, progress = 1f)
-        HomeMode.FAILED -> DialReading(color, progress = 1f, dimmed = true)
-        HomeMode.READY_PHONE -> DialReading(color, armed = true)
-        else -> DialReading(color)
-    }
-    val kind = when (link.engine) {
-        Engine.CARPLAY -> PhoneKind.IPHONE
-        Engine.ANDROID_AUTO -> PhoneKind.ANDROID
-        null -> ui.home.defaultPhone?.kind ?: PhoneKind.UNKNOWN
-    }
-    val engine = link.engine?.let { engineName(it) } ?: ui.home.defaultPhone?.kind?.engine?.let { engineName(it) }
-    LinkDial(reading, modifier) {
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val side = maxWidth
-            val glyph = side * 0.34f
-            val small = side < 150.dp
-            val caption = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall
-            AnimatedContent(mode, transitionSpec = { fadeIn(tween(CarMotion.MEDIUM)) togetherWith fadeOut(tween(CarMotion.MEDIUM)) },
-                label = "dial") { state ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(side * 0.05f)) {
-                    when (state) {
-                        HomeMode.READY_EMPTY, HomeMode.PERMISSION -> CarLinkMark(Modifier.size(glyph))
-                        HomeMode.BLUETOOTH_OFF -> Icon(painterResource(R.drawable.carlink_ic_bluetooth_disabled), null,
-                            Modifier.size(glyph), tint = colors.warning)
-                        HomeMode.CABLE_ONLY -> Icon(painterResource(R.drawable.carlink_ic_usb), null, Modifier.size(glyph),
-                            tint = scheme.onSurface)
-                        HomeMode.READY_PHONE, HomeMode.CONNECTING, HomeMode.NOT_ANSWERING -> Icon(painterResource(phoneIcon(kind)),
-                            null, Modifier.size(glyph), tint = when (state) {
-                                HomeMode.CONNECTING -> scheme.primary
-                                HomeMode.NOT_ANSWERING -> colors.warning
-                                else -> scheme.onSurface
-                            })
-                        HomeMode.CONNECTED -> {
-                            val elapsed by rememberElapsedMillis(ui.home.connectedSince)
-                            Icon(painterResource(R.drawable.carlink_ic_check_circle_filled), null, Modifier.size(glyph * 0.55f),
-                                tint = colors.success)
-                            Text(formatElapsed(elapsed), style = (if (small) MaterialTheme.typography.headlineMedium
-                                else MaterialTheme.typography.displaySmall).tabular(), color = scheme.onSurface, maxLines = 1)
-                        }
-                        HomeMode.FAILED -> Icon(painterResource(R.drawable.carlink_ic_error_filled), null, Modifier.size(glyph),
-                            tint = scheme.error)
-                    }
-                    val stepShown = state == HomeMode.CONNECTING || state == HomeMode.NOT_ANSWERING
-                    // A small dial (phone portrait) has no room for both; the headline already names the engine.
-                    val showEngine = engine != null && state != HomeMode.READY_EMPTY && state != HomeMode.PERMISSION &&
-                        state != HomeMode.BLUETOOTH_OFF && !(small && stepShown)
-                    if (showEngine) {
-                        Text(engine!!, style = caption, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
-                    }
-                    if (state == HomeMode.CONNECTED && link.transport != null && !small) {
-                        // The instrument also says how the phone is linked: a plug or a wireless glyph.
-                        val usb = link.transport == Transport.USB
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(painterResource(com.carlink.app.ui.premium.transportIcon(link.transport, ui.network?.path)), null,
-                                Modifier.size(side * 0.08f), tint = colors.success)
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(if (usb) R.string.carlink_transport_cable else R.string.carlink_transport_wireless)
-                                .uppercase(java.util.Locale.ROOT), style = MaterialTheme.typography.labelSmall, color = colors.success,
-                                maxLines = 1)
-                        }
-                    }
-                    if (stepShown) {
-                        val step = if (state == HomeMode.NOT_ANSWERING) 0 else activeStep(link)
-                        Text(stepNames()[step].uppercase(java.util.Locale.ROOT), style = MaterialTheme.typography.labelSmall,
-                            color = if (state == HomeMode.NOT_ANSWERING) colors.warning else scheme.primary,
-                            textAlign = TextAlign.Center, maxLines = 2)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Tabular figures so a running timer does not jitter. */
-private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
-
-/** Tell-tale, headline, body and actions for the current mode. */
-@Composable
-private fun HeroText(mode: HomeMode, ui: HomeUi, actions: HomeActions, dense: Boolean, steps: Boolean, centered: Boolean) {
-    val reduceMotion = LocalReduceMotion.current
-    AnimatedContent(mode, transitionSpec = {
-        val duration = if (reduceMotion) 0 else CarMotion.MEDIUM
-        (fadeIn(tween(duration)) + slideInVertically(tween(duration, easing = CarMotion.EmphasizedDecelerate)) { it / 12 }) togetherWith
-            fadeOut(tween(duration / 2))
-    }, label = "hero", contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopStart) { state ->
-        Column(Modifier.widthIn(max = 900.dp).then(if (centered) Modifier.fillMaxWidth() else Modifier),
-            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-            HeroCopy(state, ui, actions, dense, steps, centered)
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.HeroCopy(mode: HomeMode, ui: HomeUi, actions: HomeActions, dense: Boolean, steps: Boolean,
-                                 centered: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CarLinkTokens.colors
-    val dimens = CarLinkTokens.dimens
-    val car = CarLinkTokens.profile == UiProfile.CAR
-    // Dense: the variant Home falls back to when the window is short (tighter rhythm, no pill, no card body).
-    val sectionGap = if (dense) dimens.gutter else dimens.gutter * 1.5f
-    val align = if (centered) TextAlign.Center else TextAlign.Start
+internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
     val link = ui.home.link
     val engine = link.engine?.let { engineName(it) } ?: ""
     val phone = ui.home.defaultPhone
     val phoneName = isolate(link.phoneName ?: phone?.name ?: stringResource(R.string.carlink_home_kind_iphone))
-
-    val eyebrow = when (mode) {
-        HomeMode.PERMISSION -> R.string.carlink_home_eyebrow_setup
-        HomeMode.CONNECTING -> R.string.carlink_home_eyebrow_connecting
-        HomeMode.NOT_ANSWERING -> R.string.carlink_home_eyebrow_not_answering
-        HomeMode.CONNECTED -> R.string.carlink_home_eyebrow_connected
-        HomeMode.FAILED, HomeMode.BLUETOOTH_OFF -> R.string.carlink_home_eyebrow_problem
-        else -> R.string.carlink_home_eyebrow_ready
-    }
-    TellTale(stringResource(eyebrow), modeColor(mode), pill = !dense)
-    Spacer(Modifier.height(if (dense) 12.dp else if (car) 28.dp else 18.dp))
-
-    val (title, body) = when (mode) {
+    return when (mode) {
         HomeMode.PERMISSION -> stringResource(R.string.carlink_home_permission_title) to stringResource(R.string.carlink_home_permission_body)
         HomeMode.BLUETOOTH_OFF -> stringResource(R.string.carlink_home_bt_off_title) to stringResource(R.string.carlink_home_bt_off_body)
         HomeMode.READY_EMPTY -> stringResource(R.string.carlink_home_ready_title) to
@@ -693,146 +477,10 @@ private fun ColumnScope.HeroCopy(mode: HomeMode, ui: HomeUi, actions: HomeAction
                 else -> R.string.carlink_home_not_answering_body_iphone
             }, phoneName)
         }
-        HomeMode.CONNECTED -> {
-            val elapsed by rememberElapsedMillis(ui.home.connectedSince)
-            stringResource(R.string.carlink_home_connected_title, engine) to
-                stringResource(R.string.carlink_home_connected_body, phoneName, pathName(ui.network?.path, link.transport),
-                    formatElapsed(elapsed))
-        }
+        // "Sara's iPhone · Wi-Fi Direct": what runs and how (the panel has the time).
+        HomeMode.CONNECTED -> stringResource(R.string.carlink_home_connected_title, engine) to
+            listOfNotNull(phoneName, sessionPathLabel(ui)).joinToString(" · ")
         HomeMode.FAILED -> failureCopy(link)
-    }
-    val titleStyle = when {
-        title.length <= 14 -> MaterialTheme.typography.displayLarge
-        title.length <= 26 -> MaterialTheme.typography.displayMedium
-        else -> MaterialTheme.typography.displaySmall
-    }
-    Text(title, style = titleStyle.copy(lineBreak = LineBreak.Heading), color = scheme.onSurface, textAlign = align,
-        modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
-    if ((mode == HomeMode.CONNECTING || mode == HomeMode.NOT_ANSWERING || mode == HomeMode.CONNECTED) && link.transport != null) {
-        // Cable or wireless, in words and a glyph, right under the headline.
-        Spacer(Modifier.height(if (car) 18.dp else 12.dp))
-        val usb = link.transport == Transport.USB
-        val connected = mode == HomeMode.CONNECTED
-        val lead = stringResource(when {
-            usb && connected -> R.string.carlink_transport_connected_cable
-            usb -> R.string.carlink_transport_connecting_cable
-            connected -> R.string.carlink_transport_connected_wireless
-            else -> R.string.carlink_transport_connecting_wireless
-        })
-        val path = ui.network?.path.takeIf { !usb }
-        com.carlink.app.ui.premium.TransportBadge(
-            com.carlink.app.ui.premium.transportIcon(link.transport, path),
-            if (path != null) stringResource(R.string.carlink_transport_with_path, lead,
-                com.carlink.app.ui.premium.wirelessPathName(path)) else lead,
-            tint = if (connected) colors.success else modeColor(mode),
-        )
-    }
-    Spacer(Modifier.height(if (car) 16.dp else 10.dp))
-    // A reading measure of about 60 characters, so lines do not run across the whole stage.
-    Text(body, Modifier.widthIn(max = if (car) 760.dp else 520.dp),
-        style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph),
-        color = scheme.onSurfaceVariant, textAlign = align)
-    // Why it is waiting (slower than usual, recovering, trying another path), in plain words.
-    val notice = if (mode == HomeMode.CONNECTING) noticeText(link) else null
-    if (notice != null) {
-        Spacer(Modifier.height(if (car) 18.dp else 12.dp))
-        NoticeLine(notice, noticeIcon(link))
-    }
-    // A known phone's record: "Usually connects in 5 s by Wi-Fi Direct".
-    // Only when it describes the path the next start takes, so it never contradicts the line above.
-    val usual = ui.usual.takeIf { mode == HomeMode.READY_PHONE && it?.path == ui.network?.path }
-    if (usual != null) {
-        Spacer(Modifier.height(if (car) 14.dp else 8.dp))
-        com.carlink.app.ui.premium.TransportInline(R.drawable.carlink_ic_schedule, usualText(usual), colors.onSurfaceTertiary)
-    }
-
-    // A failure names the step it stopped on: the timeline with that step in red.
-    val failedAt = if (mode == HomeMode.FAILED) failedStep(link) else null
-    if (failedAt != null) {
-        Spacer(Modifier.height(sectionGap))
-        ProgressLine(failureStepNames(link.transport), failedAt, failed = true, modifier = Modifier.widthIn(max = 720.dp))
-    }
-
-    if ((mode == HomeMode.CONNECTING || mode == HomeMode.NOT_ANSWERING) && steps) {
-        Spacer(Modifier.height(sectionGap))
-        val holding = mode == HomeMode.NOT_ANSWERING
-        ProgressLine(stepNames(), if (holding) 0 else activeStep(link), failed = false, still = holding,
-            modifier = Modifier.widthIn(max = 720.dp))
-    }
-
-    Spacer(Modifier.height(sectionGap))
-    // Actions wrap to a second line on narrow windows instead of running off the edge.
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap, if (centered) Alignment.CenterHorizontally else Alignment.Start),
-        verticalArrangement = Arrangement.spacedBy(dimens.targetGap), itemVerticalAlignment = Alignment.CenterVertically) {
-        when (mode) {
-            HomeMode.PERMISSION -> IonButton(stringResource(R.string.carlink_home_permission_action), actions::requestPermissions,
-                icon = R.drawable.carlink_ic_check)
-            // Android's one-tap "turn on Bluetooth" dialog, not its settings page (apps cannot switch it on themselves).
-            HomeMode.BLUETOOTH_OFF -> IonButton(stringResource(R.string.carlink_home_bt_off_action), { actions.fix(LinkProblem.BLUETOOTH_OFF) },
-                icon = R.drawable.carlink_ic_bluetooth)
-            // Phones pair with the module (its own settings), not through Android's pairing: the Phones
-            // sheet offers to connect a new iPhone or Android phone through it.
-            HomeMode.READY_EMPTY -> if (ui.bluetoothViaModule) GlassButton(stringResource(R.string.carlink_home_add_phone),
-                actions::openPhones, icon = R.drawable.carlink_ic_add)
-            else GlassButton(stringResource(R.string.carlink_home_pair_action), actions::pairPhone, icon = R.drawable.carlink_ic_bluetooth)
-            HomeMode.CABLE_ONLY -> {
-                var cableHelp by rememberSaveable { mutableStateOf(false) }
-                IonButton(stringResource(R.string.carlink_home_how_to_connect), { cableHelp = true }, icon = R.drawable.carlink_ic_usb)
-                if (cableHelp) CableHelpDialog { cableHelp = false }
-            }
-            HomeMode.READY_PHONE -> phone?.let {
-                IonButton(stringResource(R.string.carlink_home_connect), { actions.connect(it) }, icon = R.drawable.carlink_ic_link)
-            }
-            HomeMode.CONNECTING -> {
-                if (link.notice?.kind == com.carlink.core.core.LinkNoticeKind.NO_PICTURE) {
-                    IonButton(stringResource(R.string.carlink_home_direct_video_action), actions::turnOnDirectVideo,
-                        icon = R.drawable.carlink_ic_display_settings)
-                }
-                if (androidWaiting(ui) && !sessionPhoneConnected(ui)) {
-                    IonButton(stringResource(R.string.carlink_home_bluetooth_settings), actions::openBluetoothSettings,
-                        icon = R.drawable.carlink_ic_bluetooth)
-                }
-                GlassButton(stringResource(R.string.carlink_home_cancel), actions::disconnect, icon = R.drawable.carlink_ic_close)
-            }
-            HomeMode.NOT_ANSWERING -> {
-                // The session is still running: Try again restarts it, Cancel ends it.
-                IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, icon = R.drawable.carlink_ic_refresh)
-                GlassButton(stringResource(R.string.carlink_home_cancel), actions::disconnect, icon = R.drawable.carlink_ic_close)
-            }
-            HomeMode.CONNECTED -> {
-                IonButton(stringResource(R.string.carlink_home_return, engine), actions::returnToProjection,
-                    icon = R.drawable.carlink_ic_play_arrow_filled)
-                GlassButton(stringResource(R.string.carlink_home_disconnect), actions::disconnect, icon = R.drawable.carlink_ic_link_off)
-            }
-            HomeMode.FAILED -> {
-                FailureActions(link, ui.network, actions, repairPhone = failedPhone(ui).takeIf { offersRepair(link) })
-                // The log and the error go straight into a GitHub issue (no copying from the stereo).
-                TertiaryButton(stringResource(R.string.carlink_report_action), actions::reportProblem, icon = R.drawable.carlink_ic_bug_report)
-                // Nothing to tap on the stereo: the report is already a QR code for the driver's phone.
-                ui.report?.let { report ->
-                    // A tap shows the code full size: easier for a phone camera from the passenger seat.
-                    var expanded by rememberSaveable { mutableStateOf(false) }
-                    if (expanded) ReportQrDialog(report) { expanded = false }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.carlink_home_report_expand)) { expanded = true }) {
-                        com.carlink.app.ui.components.QrCode(report.quickUrl, if (car) 132.dp else 112.dp, stringResource(R.string.carlink_report_qr_a11y))
-                        Text(stringResource(R.string.carlink_home_report_scan), style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceTertiary, modifier = Modifier.widthIn(max = 220.dp))
-                    }
-                }
-            }
-        }
-    }
-    if (ui.connection.offersAndroidAutoOnScreen(mode.isIdle())) {
-        Spacer(Modifier.height(dimens.targetGap))
-        GlassButton(stringResource(R.string.carlink_home_aa_on_screen), actions::startSelf, icon = R.drawable.carlink_ic_android)
-    }
-    if (ui.connection.autoConnectPaused && (mode == HomeMode.READY_PHONE || mode == HomeMode.READY_EMPTY)) {
-        Spacer(Modifier.height(dimens.targetGap))
-        FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.carlink_home_paused), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceTertiary)
-            TertiaryButton(stringResource(R.string.carlink_home_resume), actions::resumeAutoConnect)
-        }
     }
 }
 
@@ -880,7 +528,7 @@ internal fun failureCopy(link: LinkState): Pair<String, String> {
 }
 
 @Composable
-private fun wifiDirectHere(): Boolean {
+internal fun wifiDirectHere(): Boolean {
     val context = androidx.compose.ui.platform.LocalContext.current
     return androidx.compose.runtime.remember { com.carlink.core.connection.WifiDirectSupport.supported(context) }
 }
@@ -914,138 +562,12 @@ internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDire
 }
 
 @Composable
-private fun FailureActions(link: LinkState, network: NetworkPreview?, actions: HomeActions, repairPhone: PairedPhone?) {
-    val problem = link.problem
-    val list = failureActions(problem, network?.path, wifiDirectHere(), repairPhone != null)
-    list.forEachIndexed { index, action ->
-        @Composable fun button(label: Int, icon: Int, onClick: () -> Unit) =
-            if (index == 0) IonButton(stringResource(label), onClick, icon = icon) else GlassButton(stringResource(label), onClick, icon = icon)
-        when (action) {
-            FailureAction.ONE_TAP_FIX -> oneTapFix(problem)?.let { (label, icon) -> button(label, icon) { problem?.let(actions::fix) } }
-            FailureAction.USE_DIRECT -> button(R.string.carlink_home_fix_use_direct, R.drawable.carlink_ic_p2p) {
-                // Refused / never reached: the fix also connects again.
-                if (problem == LinkProblem.PHONE_REFUSED_WIFI || problem == LinkProblem.PHONE_NEVER_REACHED_CAR) actions.fix(problem)
-                else actions.setConnectionMethod(ConnectionMethod.WIFI_DIRECT)
-            }
-            // Never given: ask for it right here; saving connects again (no dead end, no trip to Settings).
-            FailureAction.ENTER_WIFI -> {
-                val hotspot = problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
-                var asking by rememberSaveable { mutableStateOf(false) }
-                button(R.string.carlink_home_same_wifi_enter, R.drawable.carlink_ic_lock) { asking = true }
-                if (asking) {
-                    val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
-                    WifiPasswordDialog(hotspot, known, onSave = { ssid, password ->
-                        if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password)
-                        asking = false
-                    }, onDismiss = { asking = false })
-                }
-            }
-            FailureAction.PAIR -> button(R.string.carlink_home_pair_action, R.drawable.carlink_ic_bluetooth, actions::pairPhone)
-            FailureAction.BLUETOOTH_SETTINGS -> button(R.string.carlink_home_open_bluetooth_settings, R.drawable.carlink_ic_bluetooth,
-                actions::openBluetoothSettings)
-            // Coming back from Android Auto's settings tries again by itself (rememberProblemFix).
-            FailureAction.AA_SETTINGS -> button(R.string.carlink_home_open_aa_settings, R.drawable.carlink_ic_settings) { problem?.let(actions::fix) }
-            FailureAction.CABLE_HELP -> {
-                var cableHelp by rememberSaveable { mutableStateOf(false) }
-                button(R.string.carlink_home_how_to_connect, R.drawable.carlink_ic_usb) { cableHelp = true }
-                if (cableHelp) CableHelpDialog { cableHelp = false }
-            }
-            FailureAction.REPAIR -> repairPhone?.let { RepairButton(it, actions::forgetAndRepair) }
-            FailureAction.RETRY -> button(R.string.carlink_home_try_again, R.drawable.carlink_ic_refresh, actions::retry)
-            FailureAction.DIAGNOSTICS -> button(R.string.carlink_home_diagnostics, R.drawable.carlink_ic_monitor_heart) {
-                actions.navigate(Route.DIAGNOSTICS)
-            }
-        }
-    }
-}
-
-@Composable
 private fun pathName(path: WirelessPath?, transport: Transport?): String = stringResource(when {
     transport == Transport.USB -> R.string.carlink_home_path_usb
     path == WirelessPath.SAME_WIFI -> R.string.carlink_home_path_same_wifi
     path == WirelessPath.CAR_HOTSPOT -> R.string.carlink_home_path_hotspot
     else -> R.string.carlink_home_path_direct
 })
-
-/**
- * Home's stage. The status bar is docked to the bottom edge; the copy and the dial share the room
- * above it, side by side in [landscape] and stacked (dial first) otherwise.
- *
- * Nothing is ever clipped or cut short: the richest arrangement that fits wins. Status: [panel],
- * else the one-line [strip], else none; copy: regular, else dense (`copy(true, _)`: tighter
- * rhythm, no pill, no card body). The dial takes the room left, up to [dialMax], and steps aside
- * under [dialMin]; without it the copy shows the attempt's steps itself (`copy(_, true)`). The
- * stage only scrolls when even the dense copy is taller than the window (very large font scale).
- */
-@Composable
-private fun HomeStage(
-    modifier: Modifier,
-    landscape: Boolean,
-    statusGap: Dp,
-    columnGap: Dp,
-    dialMin: Dp,
-    dialMax: Dp,
-    copy: @Composable (dense: Boolean, steps: Boolean) -> Unit,
-    panel: @Composable () -> Unit,
-    strip: @Composable () -> Unit,
-    dial: @Composable () -> Unit,
-) {
-    BoxWithConstraints(modifier) {
-        val viewport = constraints.maxHeight
-        Layout(
-            contents = listOf({ Box { copy(false, false) } }, { Box { copy(true, false) } },
-                { Box { copy(false, true) } }, { Box { copy(true, true) } },
-                { Box { panel() } }, { Box { strip() } }, { Box { dial() } }),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        ) { slots, constraints ->
-            val width = constraints.maxWidth
-            val gap = statusGap.roundToPx()
-            val colGap = columnGap.roundToPx()
-            // Landscape: the copy keeps a little over half the width, the dial is centred in the rest.
-            val copyWidth = if (landscape) (width * 0.55f).toInt() else width
-            val loose = Constraints(maxWidth = copyWidth)
-            val regular = slots[0].first().measure(loose)
-            val dense = slots[1].first().measure(loose)
-            val panelP = slots[4].first().measure(Constraints(maxWidth = width))
-            val stripP = slots[5].first().measure(Constraints(maxWidth = width))
-            fun room(status: Placeable?) = viewport - (status?.let { it.height + gap } ?: 0)
-            val (firstCopy, status) = listOf(regular to panelP, regular to stripP, dense to panelP, dense to stripP,
-                regular to null, dense to null).firstOrNull { (c, s) -> c.height <= room(s) } ?: (dense to stripP)
-            var copyP: Placeable = firstCopy
-            val stage = room(status)
-
-            val dialGap = (columnGap * 0.75f).roundToPx()
-            val side = if (landscape) minOf(width - copyWidth - colGap, stage, dialMax.roundToPx()) * 92 / 100
-            else minOf(stage - copyP.height - dialGap, (width * 0.72f).toInt(), (viewport * 0.46f).toInt(), dialMax.roundToPx())
-            val dialP = if (side >= dialMin.roundToPx()) slots[6].first().measure(Constraints.fixed(side, side)) else null
-            if (dialP == null) {
-                // No dial to show the attempt's progress: the copy names the steps, when that still fits.
-                val regularSteps = if (copyP === regular) slots[2].first().measure(loose) else null
-                copyP = when {
-                    regularSteps != null && regularSteps.height <= stage -> regularSteps
-                    else -> slots[3].first().measure(loose).takeIf { it.height <= stage } ?: copyP
-                }
-            }
-
-            val stageHeight = maxOf(stage, copyP.height)
-            val total = stageHeight + (status?.let { gap + it.height } ?: 0)
-            val height = maxOf(total, viewport)
-            layout(width, height) {
-                if (landscape) {
-                    copyP.place(0, (stageHeight - copyP.height) / 2)
-                    dialP?.place(copyWidth + colGap + (width - copyWidth - colGap - dialP.width) / 2, (stageHeight - dialP.height) / 2)
-                } else {
-                    val group = copyP.height + (dialP?.let { it.height + dialGap } ?: 0)
-                    var y = maxOf(0, (stageHeight - group) / 2)
-                    dialP?.let { it.place((width - it.width) / 2, y); y += it.height + dialGap }
-                    copyP.place((width - copyP.width) / 2, y)
-                }
-                // Docked: the status bar always sits on the bottom edge.
-                status?.place(0, height - status.height)
-            }
-        }
-    }
-}
 
 /**
  * The password (and the network's name, when CarLink does not know it) a wireless connection
@@ -1105,12 +627,12 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
 }
 
 /** Wireless Android Auto waiting for the phone to start it (it only does when its Bluetooth connects). */
-private fun androidWaiting(ui: HomeUi): Boolean {
+internal fun androidWaiting(ui: HomeUi): Boolean {
     val link = ui.home.link
     // Not on a module stereo: the phone connects through the module, not Android's Bluetooth settings.
     return link.engine == Engine.ANDROID_AUTO && link.transport == Transport.WIRELESS && link.step <= 1 && !ui.bluetoothViaModule
 }
 
 /** Whether the phone of the current attempt has a Bluetooth link to this head unit right now. */
-private fun sessionPhoneConnected(ui: HomeUi): Boolean =
+internal fun sessionPhoneConnected(ui: HomeUi): Boolean =
     ui.home.phones.firstOrNull { it.name == ui.home.link.phoneName }?.connected ?: false

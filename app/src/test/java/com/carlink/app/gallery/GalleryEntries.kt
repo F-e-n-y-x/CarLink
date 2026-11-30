@@ -81,6 +81,16 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(bluetooth = BluetoothAvailability.OFF, phones = emptyList()), actions)
     },
     home("ready-no-phone") { HomeContent(ui(phones = emptyList(), network = null), actions) },
+    // The everyday state: a known phone, Connect, the phones and Connect automatically on the right.
+    home("ready-phone") {
+        HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT, ssid = null)),
+            actions)
+    },
+    // Live steps with core's timings, on step 3 (joining Wi-Fi).
+    home("connecting-steps") {
+        HomeContent(ui(link = connecting(3), phones = listOf(iphoneConnected, pixel),
+            attemptStartedAt = remember { SystemClock.elapsedRealtime() - 6_000 }), actions)
+    },
     home("connecting-carplay-usb") {
         HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.USB, iphone.name, 2, 6,
             "Authenticating"), phones = listOf(iphoneConnected)), actions)
@@ -98,9 +108,9 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     },
     // Why it waits (SessionState.Active.notice): a fresh Wi-Fi Direct link after a slow join.
     home("connecting-notice-wifi") {
-        HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 3, 4,
-            notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.RECOVERING,
-                com.carlink.core.core.LinkRecovery.FRESH_WIFI_DIRECT))), actions)
+        HomeContent(ui(link = connecting(3, notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.RECOVERING,
+            com.carlink.core.core.LinkRecovery.FRESH_WIFI_DIRECT)), attemptStartedAt = remember { SystemClock.elapsedRealtime() - 14_000 }),
+            actions)
     },
     // A path-related failure moved the attempt to the car hotspot.
     home("connecting-notice-next-path") {
@@ -134,8 +144,9 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     },
     home("connected-carplay") {
         val since = remember { SystemClock.elapsedRealtime() - 754_000 }
-        HomeContent(ui(link = LinkState(LinkStage.CONNECTED, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 6, 6),
-            phones = listOf(iphoneConnected, pixel), network = sameWifi, connectedSince = since), actions)
+        HomeContent(ui(link = LinkState(LinkStage.CONNECTED, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 4, 4,
+            path = com.carlink.core.settings.WirelessPath.WIFI_DIRECT), phones = listOf(iphoneConnected, pixel), network = sameWifi,
+            connectedSince = since), actions)
     },
     home("failed-carplay-auth-missing") {
         HomeContent(ui(link = failed(LinkProblem.CARPLAY_AUTH_MISSING, transport = Transport.USB)), actions)

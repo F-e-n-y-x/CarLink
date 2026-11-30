@@ -1,14 +1,10 @@
 package com.carlink.app.ui.premium
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.unit.dp
 import com.carlink.app.ui.theme.CarLinkTheme
 import com.carlink.app.ui.theme.ThemeMode
 import com.carlink.app.ui.theme.UiProfile
@@ -57,7 +53,6 @@ class AnimationRecompositionTest {
         rule.setContent {
             CarLinkTheme(UiProfile.CAR, ThemeMode.DARK, liteRendering = lite) {
                 Column {
-                    LinkDial(DialReading(Color(0xFF4C8DFF), segments = 4, active = 1), Modifier.size(300.dp)) {}
                     ProgressLine(listOf("Found", "Identified", "Linked", "Picture"), active = 1, failed = false)
                 }
             }
@@ -72,7 +67,6 @@ class AnimationRecompositionTest {
 
     @Test fun fullRenderingAnimatesWithoutRecomposing() {
         val runs = runsDuringOneSecond(lite = false)
-        assertEquals("LinkDial runs", 0, runs["LinkDial"] ?: 0)
         assertEquals("ProgressLine runs", 0, runs["ProgressLine"] ?: 0)
         assertTrue("nothing recomposes while the dial charges: $runs", runs.isEmpty())
     }
