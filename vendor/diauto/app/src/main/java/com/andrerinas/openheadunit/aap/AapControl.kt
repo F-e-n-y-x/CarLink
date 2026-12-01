@@ -340,9 +340,7 @@ internal class AapControlService(
     }
 
     private fun pingRequest(request: Control.PingRequest, channel: Int): Int {
-        val response = Control.PingResponse.newBuilder()
-                .setTimestamp(System.nanoTime())
-                .build()
+        val response = PingReply.responseFor(request) // CarLink: echo the phone's timestamp
 
         val msg = AapMessage(channel, Control.ControlMsgType.MESSAGE_PING_RESPONSE_VALUE, response)
         aapTransport.send(msg)
