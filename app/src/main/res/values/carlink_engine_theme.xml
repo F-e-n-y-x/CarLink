@@ -15,6 +15,18 @@
     <color name="da_text">#F2F2F0</color>
     <color name="da_muted">#9C9C97</color>
 
+    <!-- DiPlay: the "unsaved changes" dialog of its in-session menu (CarPlayHostActivity). -->
+    <color name="dialog_background_dark">#161618</color>
+    <color name="dialog_background_light">#FFFFFF</color>
+    <style name="Theme.Xcertplay.Dialog.Dark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#7C9BFF</item>
+        <item name="android:windowBackground">@color/dialog_background_dark</item>
+    </style>
+    <style name="Theme.Xcertplay.Dialog.Light" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#2F5BD3</item>
+        <item name="android:windowBackground">@color/dialog_background_light</item>
+    </style>
+
     <!-- CarLink's entry in Android Auto's exit menu, in place of DiAuto's Quick Settings. -->
     <string name="carlink_engine_open_carlink">Open CarLink</string>
 </resources>

@@ -54,6 +54,11 @@ color da_border
 color da_muted
 color da_surface
 color da_text
+# DiPlay's "unsaved changes" dialog in the Flow Pro colours (same theme names, accent and background only).
+color dialog_background_dark
+color dialog_background_light
+style Theme.Xcertplay.Dialog.Dark
+style Theme.Xcertplay.Dialog.Light
 drawable bg
 # DiAuto's exit-menu row (ids icon/text kept; Inter, 72dp rows). Layout, so re-check after a DiAuto pull.
 layout dialog_exit_item

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- CarLink override of DiAuto's exit-menu row (AapProjectionActivity.showExitDialog): same ids,
-     Inter and car-sized rows. Sizes live here, not in code, because the ListView measures freshly
+     Geist and car-sized rows. Sizes live here, not in code, because the ListView measures freshly
      inflated rows. Re-check the ids after a DiAuto subtree pull. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -25,7 +25,7 @@
         android:id="@+id/text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:fontFamily="@font/carlink_inter_medium"
+        android:fontFamily="@font/carlink_geist_medium"
         android:textSize="22sp"
         android:textColor="?android:attr/textColorPrimary" />
 
