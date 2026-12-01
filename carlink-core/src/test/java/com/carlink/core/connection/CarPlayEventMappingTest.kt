@@ -45,8 +45,9 @@ class CarPlayEventMappingTest {
         CarPlayStatus.OpeningDataPaths to ProgressStage.HANDSHAKE,
         CarPlayStatus.Pairing to ProgressStage.HANDSHAKE,
         CarPlayStatus.ConnectingControl to ProgressStage.HANDSHAKE,
-        CarPlayStatus.AttachingNetwork to ProgressStage.STARTING_PROJECTION,
-        CarPlayStatus.RunningControl to ProgressStage.STARTING_PROJECTION,
+        // Still the iAP2 handshake: the picture step starts when StartSession goes out (onWiredStartSession).
+        CarPlayStatus.AttachingNetwork to ProgressStage.HANDSHAKE,
+        CarPlayStatus.RunningControl to ProgressStage.HANDSHAKE,
     )
 
     @Test fun everyStatusHasAStage() {
@@ -72,7 +73,11 @@ class CarPlayEventMappingTest {
         val usb = CarPlaySessionTracker(Transport.USB)
         assertEquals(AdapterEvent.Progress(1, 3, ProgressStage.WAITING_FOR_PHONE), usb.started())
         assertEquals(listOf(AdapterEvent.Progress(2, 3, ProgressStage.HANDSHAKE)), usb.onStatus(CarPlayStatus.Pairing))
-        assertEquals(listOf(AdapterEvent.Progress(3, 3, ProgressStage.STARTING_PROJECTION)), usb.onStatus(CarPlayStatus.RunningControl))
+        // A silent iPhone (tablet 2026-12-02: no answer to the link SYN) stays in the handshake.
+        assertEquals(emptyList<AdapterEvent>(), usb.onStatus(CarPlayStatus.RunningControl))
+        assertEquals(listOf(AdapterEvent.Progress(3, 3, ProgressStage.STARTING_PROJECTION)), usb.onWiredStartSession())
+        assertEquals(emptyList<AdapterEvent>(), usb.onWiredStartSession())
+        assertEquals(emptyList<AdapterEvent>(), CarPlaySessionTracker(Transport.WIRELESS).onWiredStartSession())
     }
 
     @Test fun nullStatusIsNeverTheEndOfASession() {

@@ -30,6 +30,7 @@ import com.shilapi.xcertplay.CarPlayHostIntegration.HostState
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.orchestration.CarPlayStatus
 import com.shilapi.xcertplay.orchestration.CarPlayStatusBus
+import com.shilapi.xcertplay.orchestration.WiredStartupTimeline
 import com.shilapi.xcertplay.orchestration.WirelessStartupTimeline
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -70,6 +71,7 @@ class CarPlayAdapter internal constructor(
     private val statusListener: (CarPlayStatus?) -> Unit = { status -> main.post { onStatus(status) } }
     private val hostStateListener: (HostState) -> Unit = { state -> main.post { onHostState(state) } }
     private val milestoneListener: (WirelessStartupTimeline.Phase) -> Unit = { phase -> main.post { onMilestone(phase) } }
+    private val wiredStartListener: () -> Unit = { main.post { onWiredStartSession() } }
 
     /** Wireless CarPlay on Wi-Fi Direct only: stuck starts and a departed iPhone ([CarPlayLinkWatch]). */
     private val linkWatch = CarPlayLinkWatch()
@@ -109,6 +111,7 @@ class CarPlayAdapter internal constructor(
         hooks.addHostStateListener(hostStateListener)
         hooks.addStatusListener(statusListener)
         hooks.setMilestoneListener(milestoneListener)
+        hooks.setWiredStartSessionListener(wiredStartListener)
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} attempt=${plan.attempt} " +
             "phone=${plan.phoneAddress != null} usb=${plan.usbAttach != null}")
         // DiPlay reads the transport and the iPhone from its preferences when the host opens (§6).
@@ -189,6 +192,12 @@ class CarPlayAdapter internal constructor(
         deliver(tracker.onMilestone(phase))
     }
 
+    private fun onWiredStartSession() {
+        val tracker = tracker ?: return
+        if (listener == null) return
+        deliver(tracker.onWiredStartSession())
+    }
+
     private fun onHostState(state: HostState) {
         val tracker = tracker ?: return
         if (listener == null) return
@@ -244,6 +253,7 @@ class CarPlayAdapter internal constructor(
         hooks.removeStatusListener(statusListener)
         hooks.removeHostStateListener(hostStateListener)
         hooks.setMilestoneListener(null)
+        hooks.setWiredStartSessionListener(null)
         hooks.setHostWaitListener(null)
     }
 
@@ -329,6 +339,7 @@ interface CarPlayEngineHooks {
 
     /** DiPlay's wireless `WIRELESS_TIMING` milestones (any thread); null stops them. */
     fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) {}
+    fun setWiredStartSessionListener(listener: (() -> Unit)?) {}
 
     /** DiPlay's iAP2 thread asks it whether to send StartSession once more; null: never. */
     fun setStartSessionAgain(hook: (() -> Boolean)?) {}
@@ -387,6 +398,10 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
 
     override fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) {
         WirelessStartupTimeline.milestoneListener = listener
+    }
+
+    override fun setWiredStartSessionListener(listener: (() -> Unit)?) {
+        WiredStartupTimeline.startSessionListener = listener
     }
 
     override fun setStartSessionAgain(hook: (() -> Boolean)?) {

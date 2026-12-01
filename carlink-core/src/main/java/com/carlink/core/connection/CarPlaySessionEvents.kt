@@ -56,7 +56,7 @@ object CarPlayEventMapping {
         is CarPlayStatus.IphoneNotListed, CarPlayStatus.RequestingIphonePermission -> ProgressStage.WAITING_FOR_PHONE
         // Wireless: binding the AirPlay listener before the phone is called. Wired: the NCM link.
         CarPlayStatus.AttachingNetwork ->
-            if (transport == Transport.WIRELESS) ProgressStage.WAITING_FOR_PHONE else ProgressStage.STARTING_PROJECTION
+            if (transport == Transport.WIRELESS) ProgressStage.WAITING_FOR_PHONE else ProgressStage.HANDSHAKE
         // Only the phone's own answer moves the bar (user, 2026-10-09: "is the progress fake?"):
         // dialling the iPhone over Bluetooth is still waiting for it; RunningWireless means its
         // iAP2 channel answered. Wired: the iPhone is on the cable and switching configuration.
@@ -66,9 +66,14 @@ object CarPlayEventMapping {
         CarPlayStatus.RunningWireless -> ProgressStage.HANDSHAKE
         // Not Connected yet: DiPlay notes "session establishment alone also occurs on black-screen
         // failures; only a rendered frame proves projection is usable" (CarPlayController.kt
-        // ~1655), and RunningControl starts the wired control loop before AirPlay (~2024).
-        CarPlayStatus.WirelessActive, CarPlayStatus.WirelessActiveFallback, CarPlayStatus.RunningControl ->
+        // ~1655). Wired RunningControl starts the iAP2 control loop, which first waits for the
+        // iPhone's link answer, identification and MFi: still the handshake until CarPlay
+        // StartSession goes out (onWiredStartSession). Tablet 2026-12-02: a silent iPhone sat
+        // here for 20 s and was reported as "Starting the picture".
+        CarPlayStatus.WirelessActive, CarPlayStatus.WirelessActiveFallback ->
             ProgressStage.STARTING_PROJECTION
+        CarPlayStatus.RunningControl ->
+            if (transport == Transport.WIRELESS) ProgressStage.STARTING_PROJECTION else ProgressStage.HANDSHAKE
         CarPlayStatus.ControlEnded, is CarPlayStatus.Failed -> null
     }
 
@@ -241,6 +246,12 @@ class CarPlaySessionTracker(
     fun onMilestone(milestone: WirelessStartupTimeline.Phase): List<AdapterEvent> {
         if (finished || projecting || transport != Transport.WIRELESS) return emptyList()
         return listOfNotNull(CarPlayEventMapping.stageOf(milestone)?.let(::progress))
+    }
+
+    /** Wired: CarPlay StartSession was sent, so the iPhone answered the link, identification and MFi. */
+    fun onWiredStartSession(): List<AdapterEvent> {
+        if (finished || projecting || transport != Transport.USB) return emptyList()
+        return listOfNotNull(progress(ProgressStage.STARTING_PROJECTION))
     }
 
     fun onStatus(status: CarPlayStatus?): List<AdapterEvent> {
