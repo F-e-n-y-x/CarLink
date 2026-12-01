@@ -231,7 +231,7 @@ whole attempt, failure kinds with counts and the last 12 problems. It is used fo
 Adapters take part through `EngineAdapter.recover(action)`; `Environment.warmUp(request, done)`
 pages a wireless iPhone over Bluetooth as soon as CarPlay is chosen, overlapping the previous
 engine's stop and the projection's launch (`BluetoothWarmup`); only DiPlay's RFCOMM dial waits for
-the page (`WirelessStartupTimeline.beforeBluetoothDial`, at most 6 s from the page's start).
+the page (`WirelessStartupTimeline.beforeBluetoothDial`, at most 7 s from the page's start, and not before a page the iPhone never answered has timed out at about 6.5 s).
 
 ### `PairingSession`
 

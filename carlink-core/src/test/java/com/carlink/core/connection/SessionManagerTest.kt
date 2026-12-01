@@ -838,6 +838,25 @@ class SessionManagerTest {
         assertEquals("iPhone B", m.pendingSwitch.value?.phoneName)
     }
 
+    @Test fun aTryAgainTapDuringTheEnginesOwnRetryDialIsIgnored() {
+        // Tablet 2026-12-01 #s10: "not answering" showed as the engine's retry dial began; a tap 1.5 s later
+        // restarted the session as that dial's Bluetooth link came up.
+        val m = manager()
+        m.connect("EE:FF", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        advance(SessionManager.NOT_ANSWERING_MILLIS - 100)
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.BLUETOOTH)); idle()
+        carPlay.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        advance(200)
+        assertEquals(Notice.Kind.PHONE_NOT_ANSWERING, active(m).notice?.kind)
+        advance(1_500)
+        m.retry(); idle()
+        assertEquals("the dial is left alone", 1, starts.size)
+        advance(SessionManager.RETRY_GRACE_MILLIS)
+        m.retry(); idle()
+        assertEquals("a later tap restarts", 2, starts.size)
+    }
+
     @Test fun aModuleStereoWaitsForTheModulesOwnPageBeforeSayingNotAnswering() {
         // 2026-11-04: "not answering" at 10 s while the module's cold page took 25 s made the driver tap again.
         env.moduleWait = 30_000L

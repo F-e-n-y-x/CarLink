@@ -315,6 +315,8 @@ class SessionManager(
         var totalFired = false
         var phoneSilent = false
         var connectedOnce = false
+        /** The engine's last progress or retry report: its dial may have just started. */
+        var engineMovedAt = now
     }
 
     /**
@@ -638,7 +640,14 @@ class SessionManager(
         val request = when (val s = _state.value) {
             is SessionState.Blocked -> s.request
             is SessionState.Failed -> s.request
-            is SessionState.Active -> s.request
+            is SessionState.Active -> {
+                // "Not answering" appears while the engine's own retry dial is under way; a tap 1.5 s into it
+                // restarted a dial whose Bluetooth link had just come up (tablet 2026-12-01 #s10/#s11).
+                val a = attempt
+                if (a != null && a.phoneSilent && clock() - a.engineMovedAt < RETRY_GRACE_MILLIS)
+                    return note("Try again ignored: the engine started a new dial ${clock() - a.engineMovedAt} ms ago")
+                s.request
+            }
             else -> return
         }
         environment.autoConnectPaused = false
@@ -805,6 +814,7 @@ class SessionManager(
         val current = _state.value as? SessionState.Active ?: return
         val request = a.request
         val plan = a.plan
+        a.engineMovedAt = clock()
         when (event) {
             is AdapterEvent.Progress -> onProgress(a, current, event)
             is AdapterEvent.Retrying -> {
@@ -1192,6 +1202,9 @@ class SessionManager(
 
         /** How long a phone may stay silent before Home says it is not answering (USB too). */
         const val NOT_ANSWERING_MILLIS = AdaptiveDeadlines.HINT_MILLIS
+
+        /** A "Try again" this soon after the engine's own retry started is ignored: that dial is still under way. */
+        const val RETRY_GRACE_MILLIS = 3_000L
 
         /** The handshake's least deadline over a stereo's Bluetooth module: DiAuto's 15 s wait for the phone's request, plus a margin. */
         const val MODULE_HANDSHAKE_MILLIS = 16_000L

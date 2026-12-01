@@ -34,8 +34,14 @@ internal object BluetoothWarmup {
     private const val TAG = "CarLink-BT"
     /** Cleans the receiver up when the stack never answers. */
     private const val GIVE_UP_MILLIS = 10_000L
-    /** The longest a dial waits for a page from its start (one Bluetooth page window plus SDP). */
-    const val DIAL_WAIT_MAX_MILLIS = 6_000L
+    /** The longest a dial waits for a page from its start: the page window and a margin. */
+    const val DIAL_WAIT_MAX_MILLIS = 7_000L
+    /**
+     * A page the iPhone never answers ends 6.4-6.6 s after it starts (PAGE_TIMEOUT, tablet 2026-12-01).
+     * The service-list answer comes at about 6.0 s, before that: a dial released then joined the dying
+     * page and failed with it, then waited out the engine's retry delay (#s10, 3.3 s lost).
+     */
+    const val PAGE_WINDOW_MILLIS = 6_700L
 
     private val pages = PageGate(DIAL_WAIT_MAX_MILLIS)
 
@@ -63,7 +69,9 @@ internal object BluetoothWarmup {
         lateinit var receiver: BroadcastReceiver
         fun finish(how: String, report: Boolean) {
             if (!finished.compareAndSet(false, true)) return
-            pages.end(address)
+            // An answer without a link means the page may still be in flight: keep the dial back until it has ended.
+            val hold = if (how == "answered") pages.untilWindowEnds(address, PAGE_WINDOW_MILLIS) else 0L
+            if (hold > 0) main.postDelayed({ pages.end(address) }, hold) else pages.end(address)
             runCatching { app.unregisterReceiver(receiver) }
             Log.i(TAG, "warm-up $how after ${android.os.SystemClock.uptimeMillis() - started} ms")
             if (report) main.post(done)
@@ -122,6 +130,10 @@ internal class PageGate(private val maxMillis: Long, private val now: () -> Long
     fun end(address: String) {
         pages.remove(address.uppercase())?.done?.countDown()
     }
+
+    /** Milliseconds left of a page window of [windowMillis] from this page's start (0: none in flight or over). */
+    fun untilWindowEnds(address: String, windowMillis: Long): Long =
+        pages[address.uppercase()]?.let { (it.startedAt + windowMillis - now()).coerceAtLeast(0) } ?: 0
 
     /** Returns how long it waited (0: no page in flight). */
     fun await(address: String): Long {
