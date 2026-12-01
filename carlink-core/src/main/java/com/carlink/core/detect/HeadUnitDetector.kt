@@ -26,8 +26,7 @@ object HeadUnitDetector {
         if (trustCarMode && uiModeType == Configuration.UI_MODE_TYPE_CAR) return true
         val pm = context.packageManager
         if (pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return true
-        val vendor = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase(Locale.ROOT)
-        if ("byd" in vendor) return true
+        if (bydHardware) return true
         return !pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) && !hasBattery(context)
     }
 
@@ -41,6 +40,9 @@ object HeadUnitDetector {
         ScreenType.forcedHandheld?.let { return it } // the driver's Screen type
         val pm = context.packageManager
         if (pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return false
+        // A DiLink screen turns and has a 4G modem, but it is a car display: as a turning screen
+        // Android Auto drew a 1120x630 region scaled up to 1920x1080 at 195 dpi (Tang, 2026-12-01).
+        if (bydHardware) return false
         // Head units with a 4G modem or a reported battery passed the old test and lost their safe
         // area to the turning canvas (#65, #33). A screen that turns has a real accelerometer (the
         // feature XML is often copied from a tablet build) and auto-rotate on (car firmware pins it).
@@ -56,6 +58,15 @@ object HeadUnitDetector {
      * UsbProfileGroupSettingsManager.deviceAttached), so CarLink has to look for iPhones itself.
      */
     val isFyt: Boolean by lazy { FYT_PROPERTIES.any { SystemProps.get(it) != null } }
+
+    /**
+     * BYD's own hardware. A DiLink 3 Tang reports manufacturer QUALCOMM and brand qti; only its
+     * model ("BYD AUTO") and some fingerprints ("BYD-AUTO/") name BYD.
+     */
+    val bydHardware: Boolean by lazy {
+        "byd" in "${Build.MANUFACTURER} ${Build.BRAND} ${Build.MODEL}".lowercase(Locale.ROOT) ||
+            Build.FINGERPRINT.orEmpty().startsWith("BYD-AUTO/")
+    }
 
     private val FYT_PROPERTIES = listOf("ro.lsec.platform", "ro.build.fytmanufacturer", "ro.fyt.uiid")
 

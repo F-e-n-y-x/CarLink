@@ -1337,7 +1337,7 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
                         Build.VERSION.SDK_INT, group.isGroupOwner, group.networkName, kept.networkName,
                         group.passphrase, kept.passphrase,
                         ownedByThisEngine = sessionOwnership.owns(group.isGroupOwner, group.networkName),
-                    )
+                    ) && keptGroupOnWantedChannel(group) // CarLink
                 ) {
                     AppLog.i("WifiDirectManager: a group named ${group.networkName} is already up from before this bring-up; reading it instead of tearing it down.")
                     sessionOwnership.expect(group.networkName)
@@ -1354,6 +1354,24 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
         } else {
             recreateNativeGroup(forceStandard = false)
         }
+    }
+
+    /**
+     * CarLink: a kept group is read only while it is on the channel a fresh create would pick
+     * (the car's own network's, NativeGroupFrequencyPolicy); otherwise it is made again under the
+     * same name and passphrase, so the phone still rejoins the network it saved.
+     */
+    private fun keptGroupOnWantedChannel(group: android.net.wifi.p2p.WifiP2pGroup): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        val force24 = App.provide(context).settings.debugForceP2pBand24
+        val preferred = try {
+            val info = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo
+            NativeGroupFrequencyPolicy.preferredFrequency(info?.frequency ?: 0,
+                info?.supplicantState == android.net.wifi.SupplicantState.COMPLETED, force24, 0, 0)
+        } catch (e: Exception) { 0 }
+        val keep = NativeGroupFrequencyPolicy.keepsLiveGroup(group.frequency, preferred, force24)
+        if (!keep) AppLog.i("WifiDirectManager: the kept group is on ${group.frequency} MHz, the car's network wants ${if (preferred > 0) "$preferred MHz" else "5 GHz"}; making it again under the same name.")
+        return keep
     }
 
     /**
