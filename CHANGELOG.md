@@ -5,7 +5,6 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
-- Android Auto experiment (ships off; a test build can turn it on): the phone is told a video frame has arrived only once the car has decoded it, so a slow head unit no longer lets the picture fall behind. On a DiLink 3 Tang over Wi-Fi Direct it showed 57.6 frames a second against 54.0 and skipped none, at about 12 ms more delay.
 - BYD: **Settings › Navigation › Share battery with the phone** (#115). Apple Maps in CarPlay warns at a low charge and offers chargers, and Google Maps in Android Auto treats the car as electric: charge on arrival, charging stops with charging time, and updates while driving. Choose the car model (or let CarLink learn the battery size) and the charging plugs. Off by default.
 - Steering-wheel buttons (Settings › Car) can now be learned for Left and Right (a navigation knob's turns), Up, Down, Select, Back and Home, for CarPlay and Android Auto (#106). Learn Back by pressing the car's Back button on the Back row: it no longer cancels there.
 - Updated the CarPlay engine (DiPlay, 2026-11-29): wireless CarPlay no longer drops after about 50 seconds
