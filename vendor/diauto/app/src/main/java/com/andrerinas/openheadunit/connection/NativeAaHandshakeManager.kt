@@ -1121,6 +1121,7 @@ class NativeAaHandshakeManager(
         var slotTaken = false
         try {
             for (uuid in BluetoothWakePolicy.POKE_TARGETS) {
+                currentCoroutineContext().ensureActive() // CarLink: a cancelled poke (stop, session over) must not dial the next profile; the blocked connect() above cannot be interrupted, so this is the earliest exit
                 val profile = BluetoothWakePolicy.profileName(uuid)
                 var socket: BluetoothSocket? = null
                 try {
