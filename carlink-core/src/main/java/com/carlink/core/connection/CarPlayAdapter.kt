@@ -447,12 +447,8 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
                 override fun onActivityResumed(activity: Activity) {
                     application.unregisterActivityLifecycleCallbacks(this)
                     if (pendingOpen === this) pendingOpen = null
-<<<<<<< HEAD
-                    runCatching { activity.startActivity(host, noTransition()) }
-=======
                     hostWait?.invoke(false)
-                    runCatching { activity.startActivity(host) }
->>>>>>> carplay-deferred-start
+                    runCatching { activity.startActivity(host, noTransition()) }
                         .onFailure { Log.w("CarLink-CarPlay", "deferred CarPlay open failed: ${it.javaClass.simpleName}") }
                 }
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
