@@ -75,8 +75,9 @@ class DevicePreflightTest {
         assertEquals(listOf(Problem.LOCATION_OFF), sameWifi(ready.copy(locationOn = false), WifiEnvironment(1, null, null)))
         assertEquals(listOf(Problem.PERMISSIONS), sameWifi(ready.copy(missingPermissions = listOf("x")), WifiEnvironment(1, null, null)))
         assertEquals(listOf(Problem.WIFI_OFF), sameWifi(ready.copy(wifiOn = false), WifiEnvironment(0, null, null)))
-        // The names are compared exactly; saving aligns a near-miss (WifiDetailsTest).
-        assertEquals(listOf(Problem.SAME_WIFI_NOT_JOINED), sameWifi(wifi = WifiEnvironment(1, "home", null)))
+        // A saved network that differs only in case is picked and aligned to the joined spelling
+        // (SameWifiNetworks.pick → WifiDetails.matchedTo), so the phone is handed the real name.
+        assertEquals(emptyList<Problem>(), sameWifi(wifi = WifiEnvironment(1, "home", null)))
     }
 
     // User report (2026-10-20): "Wi-Fi Direct works only when the Wi-Fi password is entered in both".
