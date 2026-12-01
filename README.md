@@ -136,14 +136,30 @@ another key is not an official build and cannot update it.
 
 ## First-time setup
 
-1. **Allow access.** CarLink asks for what it needs (Bluetooth, nearby Wi-Fi devices, location,
-   microphone, notifications, display over other apps) with one **Allow all**.
-2. **Choose your car.** Pick its brand, or Other. Only BYD changes anything.
-3. **Pair from the phone.** On the phone, open Bluetooth settings and tap this display's name. A
-   tablet cannot start the car-kit side of pairing itself, so pairing is always started on the
-   phone. A cable works without pairing.
-4. **Connect.** Tap **Connect** on Home (or plug in the cable). On the phone, accept "Use CarPlay"
-   or Android Auto's prompt the first time. Keep the phone unlocked during the first connection.
+Setup takes about two minutes, and **Skip to Home** works on every step.
+
+1. **Your device.** Say what the screen is in: Car, Two-wheeler, Tablet or Mobile. The brand is
+   optional (only BYD changes anything).
+2. **Your phone.** iPhone (CarPlay) or Android (Android Auto).
+3. **Connect.** One **Allow** for what CarLink needs to find your phone (Bluetooth, nearby Wi-Fi
+   devices, location). Then pair from the phone: open its Bluetooth settings and tap the name shown
+   on screen. A tablet cannot start the car-kit side of pairing itself, so pairing is always
+   started on the phone. A cable works without pairing.
+4. **Done.** CarLink connects. On the phone, accept "Use CarPlay" or Android Auto's prompt the first
+   time, and keep it unlocked during the first connection.
+
+<table>
+  <tr>
+    <td width="33%"><a href="docs/screenshots/setup/setup_hello_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_hello_car-landscape_dark.webp" alt="Setup: welcome screen"></a><br><sub>Hello: about two minutes</sub></td>
+    <td width="33%"><a href="docs/screenshots/setup/setup_device-car_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_device-car_car-landscape_dark.webp" alt="Setup: what is this screen in, Car selected"></a><br><sub>1 · Your device</sub></td>
+    <td width="33%"><a href="docs/screenshots/setup/setup_phone_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_phone_car-landscape_dark.webp" alt="Setup: which phone"></a><br><sub>2 · Your phone</sub></td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/setup/setup_allow_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_allow_car-landscape_dark.webp" alt="Setup: let CarLink find your phone, with the permissions it needs"></a><br><sub>3 · One Allow, each permission explained</sub></td>
+    <td><a href="docs/screenshots/setup/setup_pair-iphone_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_pair-iphone_car-landscape_dark.webp" alt="Setup: pair from the iPhone's Bluetooth settings"></a><br><sub>3 · Pair from the phone</sub></td>
+    <td><a href="docs/screenshots/setup/setup_done_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_done_car-landscape_dark.webp" alt="Setup: done"></a><br><sub>4 · Done: connected; microphone and the rest whenever you like</sub></td>
+  </tr>
+</table>
 
 Details: [user guide › First-time setup](docs/USER_GUIDE.md#first-time-setup).
 
