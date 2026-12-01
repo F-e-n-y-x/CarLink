@@ -284,6 +284,10 @@ class SessionManager(
     private var quickRetries = 0
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
     private var wirelessRecoveryCount = 0
+    /** The wireless path the last session ran on, its phone and when it ended ([SwitchJoinPolicy]). In memory only: a switch is minutes apart. */
+    private var lastPath: WirelessPath? = null
+    private var lastPathPhone: String? = null
+    private var lastPathEndedAt = 0L
     /** When the current projection's first picture came; a minute of it starts a fresh recovery budget. */
     private var connectedSince: Long? = null
     private var wirelessRecovery: Runnable? = null
@@ -311,6 +315,8 @@ class SessionManager(
         val index: Int,
         val id: Int,
         now: Long,
+        /** The path this phone used just before, when the driver switched type ([SwitchJoinPolicy]). */
+        val switchedFrom: WirelessPath? = null,
     ) {
         /** Adapter start (or the last loss of the picture): the whole-attempt deadline counts from here. */
         var startedAt = now
@@ -707,10 +713,11 @@ class SessionManager(
      * Removes the Wi-Fi Direct group Android Auto kept after a driver Disconnect (Bluetooth or Wi-Fi
      * off, the phone's Bluetooth gone: [phoneAddress]). The grace timer in ":aa" is the backstop.
      */
-    fun releaseKeptGroup(reason: String, phoneAddress: String? = null) {
-        if (running == Engine.ANDROID_AUTO || !adapters.getValue(Engine.ANDROID_AUTO).hasKeptGroup(phoneAddress)) return
+    fun releaseKeptGroup(reason: String, phoneAddress: String? = null): Boolean {
+        if (running == Engine.ANDROID_AUTO || !adapters.getValue(Engine.ANDROID_AUTO).hasKeptGroup(phoneAddress)) return false
         note("releasing kept Wi-Fi Direct group (reason=$reason)")
         stopEngine(Engine.ANDROID_AUTO)
+        return true
     }
 
     private fun stopSession(driver: Boolean) {
@@ -724,6 +731,7 @@ class SessionManager(
         offeredThisSession.clear()
         token++
         val keepsGroup = driver && attempt?.plan?.let { it.engine == Engine.ANDROID_AUTO && it.transport == Transport.WIRELESS && !it.selfMode } == true
+        attempt?.let { lastPath = it.plan.path; lastPathPhone = it.request.phoneAddress; lastPathEndedAt = clock() }
         endAttempt()
         main.removeCallbacks(usbGoneCheck)
         val engine = running
@@ -757,10 +765,6 @@ class SessionManager(
         sessionId++
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
         stop()
-        // CarPlay's Wi-Fi Direct (or a USB phone) would find the radio taken by a kept Android Auto group.
-        if (!(request.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS && !request.selfMode)) {
-            releaseKeptGroup("${request.engine} ${request.transport} start")
-        }
         recoveries.clear()
         everConnected = false
         quickRetries = 0
@@ -781,7 +785,16 @@ class SessionManager(
                 if (it != policy) note("wireless paths $policy re-ordered by this phone's record: $it")
             }
         } else listOf(null)
-        begin(request, paths, index = 0, token, warm = true)
+        // A kept Android Auto group (grace after Disconnect) is released before any start that does not
+        // reuse it, and before the preflight: it hides the joined Wi-Fi (Same Wi-Fi blocked, tablet
+        // 2026-12-01) and CarPlay's Wi-Fi Direct would find the radio taken.
+        val reusesGroup = request.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS && !request.selfMode &&
+            paths[0] == WirelessPath.WIFI_DIRECT
+        val releasing = !reusesGroup && releaseKeptGroup("${request.engine} ${request.transport} ${paths[0] ?: ""} start")
+        val startToken = token
+        // Only a release holds the start back; any other stop still overlaps the warm-up and preflight.
+        if (releasing) whenEnginesStopped { if (startToken == token) begin(request, paths, index = 0, startToken, warm = true) }
+        else begin(request, paths, index = 0, startToken, warm = true)
     }
 
     /**
@@ -844,9 +857,15 @@ class SessionManager(
                 runCatching { applySettings(plan) }.onFailure { Log.w(TAG, "could not apply settings", it) }
                 main.post {
                     if (sessionToken != token) return@post
-                    val a = Attempt(request, plan, paths, index, ++nextAttemptId, clock())
+                    val now = clock()
+                    val previous = lastPath.takeIf { lastPathPhone == request.phoneAddress }
+                    val switch = SwitchJoinPolicy.decide(previous, now - lastPathEndedAt, path, 0)
+                    val a = Attempt(request, plan, paths, index, ++nextAttemptId, now, switch.switchedFrom)
                     attempt = a
-                    note("${plan.engine} starting on ${where(path, plan.selfMode)} (attempt ${plan.attempt})")
+                    note("${plan.engine} starting on ${where(path, plan.selfMode)} (attempt ${plan.attempt}, previous path ${previous ?: "none"})")
+                    if (switch.switchedFrom != null) {
+                        note("switching from ${switch.switchedFrom}: allowing at least ${SwitchJoinPolicy.FLOOR_MILLIS / 1000} s for the phone to move networks")
+                    }
                     adapters.getValue(plan.engine).start(plan) { event -> main.post { onEvent(a, event) } }
                     armWatchdog()
                 }
@@ -1001,7 +1020,11 @@ class SessionManager(
     // --- Stall watchdog ------------------------------------------------------------------------
 
     private fun stageDeadline(a: Attempt): Long {
-        val usual = profiles.deadline(a.request, a.plan.path, a.stage)
+        var usual = profiles.deadline(a.request, a.plan.path, a.stage)
+        // Right after a connection-type switch the phone needs time to leave its old network.
+        if (a.stage == ProgressStage.JOINING_WIFI && a.switchedFrom != null) {
+            usual = maxOf(usual, SwitchJoinPolicy.decide(a.switchedFrom, 0, a.plan.path, usual).deadlineMillis)
+        }
         return moduleWait(a)?.let { maxOf(usual, it) } ?: usual
     }
 
