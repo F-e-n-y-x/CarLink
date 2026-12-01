@@ -19,6 +19,13 @@ class AaCommandReceiver : BroadcastReceiver() {
         if (intent.action != AaProtocol.ACTION_COMMAND) return
         val command = intent.getStringExtra(AaProtocol.EXTRA_COMMAND) ?: return
         val app = context.applicationContext
+        // EV routing (#115): a reading must not wait behind a USB start on the command queue, and
+        // the session's EV capability must be set before its service discovery.
+        when {
+            command == AaProtocol.COMMAND_BATTERY -> return AaVehicleEnergy.onReading(intent)
+            command.startsWith("start") -> AaVehicleEnergy.configure(intent)
+            command == AaProtocol.COMMAND_STOP -> AaVehicleEnergy.clear()
+        }
         Log.i(TAG, "command=$command")
         val pending = goAsync()
         executor.execute {

@@ -100,7 +100,9 @@ private val audioStreams = options(0 to "Automatic", 3 to "Media", 4 to "Alarm",
 
 /**
  * The curated engine settings (from the full inventories of both engines). Unsafe or
- * firmware-specific options (cluster geometry, ADB-only vehicle data, identity) stay out.
+ * firmware-specific options (cluster geometry, ADB-only vehicle data, identity) stay out. The one
+ * exception is the battery: Settings › Navigation › Share battery (BYD, issue #115) is a
+ * first-class CarLink setting that drives DiPlay's `battery_to_iphone` and Android Auto's EV routing.
  */
 object AdvancedSettings {
     val all: List<AdvancedSetting> = listOf(

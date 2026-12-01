@@ -255,6 +255,7 @@ internal class AapControlSensor(
 
         aapTransport.send(msg)
         aapTransport.startSensor(request.type.number)
+        runCatching { com.andrerinas.openheadunit.HostIntegration.vehicleEnergy?.onSensorStarted(request.type.number) { type, bytes -> aapTransport.send(com.andrerinas.openheadunit.aap.protocol.messages.SensorEvent(type, Sensors.SensorBatch.parseFrom(bytes))) } } // CarLink: EV routing (#115)
 
         if (request.type == Sensors.SensorType.NIGHT) {
             AppLog.i("Night sensor requested. Triggering immediate update.")

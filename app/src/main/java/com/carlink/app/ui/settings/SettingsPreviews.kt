@@ -37,6 +37,7 @@ fun settingsPreviewUi(
     /** The chosen car brand; by default BYD when [byd], else none chosen. */
     carBrand: com.carlink.core.settings.CarBrand? = null,
     wheelKeys: Map<com.carlink.core.settings.WheelAction, Int> = emptyMap(),
+    shareBattery: Boolean = false,
 ): SettingsUi = SettingsUi(
     unified = UnifiedSettings(
         connectionMethod = ConnectionMethod.AUTOMATIC,
@@ -47,6 +48,8 @@ fun settingsPreviewUi(
         showAdvanced = showAdvanced,
         labUnlocked = lab,
         wheelKeys = wheelKeys,
+        shareBattery = shareBattery,
+        evModel = if (shareBattery) com.carlink.core.ev.EvCarModel.SEAL_82 else com.carlink.core.ev.EvCarModel.AUTOMATIC,
     ),
     connection = ConnectionPrefs(autoConnectUsb = true, autoConnectBluetooth = true, startOnBoot = false, autoConnectPaused = paused),
     display = DisplayPrefs(ThemeMode.FOLLOW_SYSTEM, UiProfileMode.AUTO, 1f),

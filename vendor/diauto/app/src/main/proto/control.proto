@@ -72,6 +72,9 @@ message Service
             required SensorType type = 1;
         }
         repeated Sensor sensors = 1;
+        // CarLink: EV routing (issue #115). FuelType and EvConnectorType wire numbers, kept as int32
+        repeated int32 supported_fuel_types = 3;
+        repeated int32 supported_ev_connector_types = 4;
     }
 
     message MediaSinkService

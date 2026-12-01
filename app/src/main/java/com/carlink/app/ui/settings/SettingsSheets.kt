@@ -210,6 +210,20 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             },
             u.audioDelay, onSelect = { a -> select { it.copy(audioDelay = a) } }, onDismiss = onDismiss,
         )
+        EssentialSheet.EV_MODEL -> ChoiceSheet(
+            stringResource(R.string.carlink_settings_ev_model), stringResource(R.string.carlink_settings_ev_model_sheet_body), true,
+            com.carlink.core.ev.EvCarModel.entries.map { m ->
+                if (m == com.carlink.core.ev.EvCarModel.AUTOMATIC) {
+                    Preset(m, stringResource(R.string.carlink_settings_ev_model_automatic), stringResource(R.string.carlink_settings_ev_model_automatic_detail))
+                } else Preset(m, m.label)
+            },
+            u.evModel, onSelect = { m -> select { it.copy(evModel = m) } }, onDismiss = onDismiss,
+        )
+        EssentialSheet.CHARGING_PLUGS -> ChoiceSheet(
+            stringResource(R.string.carlink_settings_charging_plugs), stringResource(R.string.carlink_settings_charging_plugs_sheet_body), true,
+            com.carlink.core.ev.EvPlugs.entries.map { Preset(it, chargingPlugsLabel(it)) },
+            u.chargingPlugs, onSelect = { p -> select { it.copy(chargingPlugs = p) } }, onDismiss = onDismiss,
+        )
         EssentialSheet.MEDIA_LEVEL, EssentialSheet.NAVIGATION_LEVEL, EssentialSheet.CALL_LEVEL, EssentialSheet.MIC_GAIN -> {
             val sheet = SheetKey.essential(key)!!
             val (title, body, current) = when (sheet) {
@@ -755,3 +769,10 @@ private fun AppearancePreview(mode: ThemeMode) {
         drawRoundRect(Color(0x33FFFFFF), cornerRadius = r, style = Stroke(1.dp.toPx()))
     }
 }
+
+@Composable
+internal fun chargingPlugsLabel(plugs: com.carlink.core.ev.EvPlugs): String = stringResource(when (plugs) {
+    com.carlink.core.ev.EvPlugs.CCS2_TYPE2 -> R.string.carlink_settings_plugs_ccs2
+    com.carlink.core.ev.EvPlugs.GB_T -> R.string.carlink_settings_plugs_gbt
+    com.carlink.core.ev.EvPlugs.CCS1_J1772 -> R.string.carlink_settings_plugs_ccs1
+})

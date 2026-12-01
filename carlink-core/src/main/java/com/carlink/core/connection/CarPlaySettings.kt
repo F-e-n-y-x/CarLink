@@ -91,6 +91,9 @@ data class CarPlayVehicleSettings(
      * car-hotspot adb auto-start). False leaves the driver's own choices (BYD profile).
      */
     val forceBydExtrasOff: Boolean,
+    /** BYD: CarPlay gets the car's battery (DiPlay's `battery_to_iphone`), from Share battery (#115). */
+    val shareBattery: Boolean = false,
+    val chargingPlugs: com.carlink.core.ev.EvPlugs = com.carlink.core.ev.EvPlugs.CCS2_TYPE2,
     /** The car brand the iPhone shows (DiPlay's `oem_label`, which defaults to "BYD"). */
     val oemLabel: String,
     /** Saved labels that are a default, not a driver's choice, and may be replaced by [oemLabel]. */
@@ -236,6 +239,8 @@ object CarPlaySettingsPolicy {
                 // F5: DiPlay and UnifiedSettings both default the BYD output on; only BYD keeps it.
                 navigationOutput = byd && settings.bydDirections,
                 forceBydExtrasOff = !byd,
+                shareBattery = byd && settings.shareBattery,
+                chargingPlugs = settings.chargingPlugs,
                 oemLabel = if (byd) DIPLAY_DEFAULT_OEM_LABEL else brandName,
                 replaceableOemLabels = setOf(DIPLAY_DEFAULT_OEM_LABEL, brandName, ""),
             ),
@@ -253,6 +258,17 @@ object CarPlaySettingsPolicy {
             sameWifiWired = settings.sameWifiWired,
             legacyStreamTypes = audioStreams,
         )
+    }
+
+    /**
+     * Share battery for CarPlay: one CarLink switch serves both engines, so it overwrites a choice
+     * made in DiPlay before. Also called when the driver changes the switch, so it holds before the
+     * next CarPlay start.
+     */
+    fun applyBattery(context: Context, share: Boolean, plugs: com.carlink.core.ev.EvPlugs) {
+        if (BydOutputSettings.batteryToIphone(context) != share) BydOutputSettings.setBatteryToIphone(context, share)
+        val connectors = com.shilapi.xcertplay.transport.EvChargingConnectors.valueOf(plugs.name)
+        if (BydOutputSettings.chargingConnectors(context) != connectors) BydOutputSettings.setChargingConnectors(context, connectors)
     }
 
     /**
@@ -314,6 +330,7 @@ object CarPlaySettingsPolicy {
         val vehicle = values.vehicle
         CarPlayHostIntegration.vehicleIntegrations = vehicle.integrations
         BydOutputSettings.setEnabled(context, vehicle.navigationOutput)
+        if (!vehicle.forceBydExtrasOff) applyBattery(context, vehicle.shareBattery, vehicle.chargingPlugs)
         if (vehicle.forceBydExtrasOff) {
             // Written only when on: several of DiPlay's setters commit synchronously.
             fun off(isOn: (Context) -> Boolean, set: (Context, Boolean) -> Unit) { if (isOn(context)) set(context, false) }

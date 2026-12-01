@@ -39,6 +39,7 @@ Each note says at the top whether it is current or superseded.
 | [HOME_V2_RATIONALE.md](../design/HOME_V2_RATIONALE.md) | current | The "Instrument" UI: Home, Settings, Diagnostics, About |
 | [RESEARCH_HOME_V2.md](../design/RESEARCH_HOME_V2.md) | current | Research behind the UI |
 | [RESEARCH_2026-10_R8_PLATFORM.md](../design/RESEARCH_2026-10_R8_PLATFORM.md) | current | R8 shrinking, platform changes, other receiver projects |
+| [RESEARCH_2026-11_BYD_CAR_DATA.md](../design/RESEARCH_2026-11_BYD_CAR_DATA.md) | current | BYD car models and what CarLink reads from the car over local ADB (#115) |
 | [RESEARCH_README.md](../design/RESEARCH_README.md) | current | Research behind this documentation and the README |
 | [logo/LOGO_RESEARCH.md](../design/logo/LOGO_RESEARCH.md) | current | Logo research, the four concepts and the chosen "Cast" mark |
 | [RESEARCH_PREMIUM_UX.md](../design/RESEARCH_PREMIUM_UX.md) | superseded (visual direction) | Earlier in-car UX research |

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: test hooks that must never ship in a release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!--
+            EV routing test (issue #115): a fixed battery reading in place of the car's, so a tablet and an
+            Android phone can show whether Google Maps takes the energy model. Exported so adb can reach it:
+            The adb command is in EvDebugReceiver. Takes effect on the next Android Auto start.
+        -->
+        <receiver
+            android:name=".debug.EvDebugReceiver"
+            android:exported="true" />
+    </application>
+</manifest>

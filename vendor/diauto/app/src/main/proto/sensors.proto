@@ -34,6 +34,12 @@ enum SensorType
     ACCEL = 19;
     GYRO = 20;
     GPS = 21;
+    // CarLink: types 22-26 (EV routing, issue #115), so a phone's request for one parses
+    TOLL_CARD = 22;
+    VEHICLE_ENERGY_MODEL = 23;
+    TRAILER = 24;
+    RAW_VEHICLE_ENERGY_MODEL = 25;
+    RAW_EV_TRIP_SETTINGS = 26;
 }
 
 message SensorBatch
@@ -217,6 +223,8 @@ message SensorBatch
     repeated AccelerometerData accel_data = 19; //Sensor not yet supported
     repeated GyroscopeData gyro_data = 20; //Sensor not yet supported
     repeated GpsSatelliteData gps_satellite_data = 21;
+    // CarLink: the vehicle energy model (a message; the host encodes it, com.carlink.core.ev.EnergyModel)
+    repeated bytes vehicle_energy_model = 23;
 }
 
 message SensorRequest
