@@ -4,8 +4,8 @@ package com.carlink.core.connection
  * How long wireless CarPlay keeps re-dialling an iPhone after a drop the driver did not cause
  * (experiment `cp-reconnect-long`; pure, times in ms).
  *
- * Today a dropped link gets no automatic retry at all and the driver taps Try again. BYD's own
- * receiver re-dials Bluetooth every 3 s for up to 600 s. CarLink's attempts are whole sessions (the
+ * Without it a dropped link gets four restarts 10 s apart, like Android Auto, then Try again. BYD's
+ * own receiver re-dials Bluetooth every 3 s for up to 600 s. CarLink's attempts are whole sessions (the
  * engine stops, then starts and pages the iPhone again, 10 to 20 s each), so a 3 s pause would only
  * add churn on a weak SoC. Chosen instead:
  * - pause [PAUSE_MILLIS] (5 s) after a failed attempt for the first [SLOW_AFTER_MILLIS] (2 min), then
@@ -14,7 +14,8 @@ package com.carlink.core.connection
  *   car's music) is paged less often;
  * - a [WINDOW_MILLIS] (5 min) cap counted from the first drop. A drive past it is a parked car or a
  *   phone that went home; the iPhone's own Bluetooth reconnect then starts a fresh session.
- * The window never starts an attempt whose pause would end after it.
+ * The window never starts an attempt whose pause would end after it. Each attempt brings up a fresh
+ * Wi-Fi Direct group next to the Bluetooth dial, so a 5 min window can create 20 to 45 groups.
  */
 object CarPlayRedial {
     const val PAUSE_MILLIS = 5_000L
