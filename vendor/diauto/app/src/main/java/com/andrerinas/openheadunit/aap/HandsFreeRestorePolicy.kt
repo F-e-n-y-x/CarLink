@@ -97,5 +97,4 @@ object HandsFreeRestorePolicy {
         link == ClientLink.CONNECTING -> Action.WAIT
         else -> Action.CONNECT
     }
-
 }
