@@ -72,11 +72,17 @@ enum class LinkProblem {
     // Session failures (connection v2), precise enough to say what to do.
     PHONE_REFUSED_WIFI,
     PHONE_NEVER_REACHED_CAR,
-    /** The iPhone took the Wi-Fi details but never joined: its Wi-Fi is off (Settings). */
-    PHONE_WIFI_OFF,
+    /** The iPhone took the Wi-Fi details but never joined the car's Wi-Fi; the cause is not known. */
+    PHONE_DID_NOT_JOIN,
+    /** This screen could not bring its own Wi-Fi link up (Wi-Fi Direct group, hotspot, stale group). */
+    CAR_WIFI_SETUP_FAILED,
+    /** CarPlay's sign-in (MFi authentication) failed while running; not the pre-flight missing-files check. */
+    CARPLAY_AUTH_FAILED,
     LINK_TOO_WEAK,
     PHONE_DID_NOT_ANSWER,
     BLUETOOTH,
+    /** This unit's own Bluetooth cannot reach phones, and no external module was detected; a cable works. */
+    BLUETOOTH_UNUSABLE,
     USB,
     ENGINE,
     /**
@@ -90,6 +96,10 @@ enum class LinkProblem {
     HEAD_UNIT_SERVER_OFF,
     /** Android Auto's head unit server took the connection and never answered; it needs a restart. */
     HEAD_UNIT_SERVER_STUCK,
+    /** A USB phone is blocked by Android while Microphone access (Quick settings) is off. */
+    MIC_PRIVACY,
+    /** A USB phone is blocked by Android while Camera access is off. */
+    CAMERA_PRIVACY,
 }
 
 /**
@@ -109,6 +119,12 @@ data class LinkState(
     val problem: LinkProblem? = null,
     /** Why the attempt is taking long and what is being done about it; null while on time. */
     val notice: LinkNotice? = null,
+    /** The wireless path of the running (or failed) session; null for a cable or before a session. */
+    val path: com.carlink.core.settings.WirelessPath? = null,
+    /** How long each finished step (1-4, as [step]) of the attempt took, in ms. */
+    val stepMillis: Map<Int, Long> = emptyMap(),
+    /** When the picture came, on the uptime clock (`SystemClock.uptimeMillis`); null unless [LinkStage.CONNECTED]. */
+    val connectedAt: Long? = null,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 

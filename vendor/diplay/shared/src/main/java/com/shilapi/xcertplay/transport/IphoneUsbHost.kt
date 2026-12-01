@@ -103,6 +103,17 @@ class IphoneUsbHost(
 
     /** CarLink: whether access is already granted (e.g. by Android's default-app grant on attach). */
     fun hasPermission(device: UsbDevice): Boolean = runCatching { usbManager.hasPermission(device) }.getOrDefault(false)
+
+    /** CarLink: [hasPermission], or a probe `openDevice` that works (see [UsbPermissionBroadcast.canOpen]). */
+    fun canOpen(device: UsbDevice, force: Boolean = false): Boolean = UsbPermissionBroadcast.canOpen(hasPermission(device)) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!UsbPermissionBroadcast.shouldProbe(now, lastProbeMs, force)) return@canOpen false
+        lastProbeMs = now
+        runCatching { usbManager.openDevice(device)?.also { it.close() } != null }.getOrDefault(false)
+    }
+
+    private var lastProbeMs = -UsbPermissionBroadcast.PROBE_MIN_INTERVAL_MS // CarLink
+
     /**
      * Every USB device Android lists, as `vid:pid node` like [Ch341UsbHost.describe], sorted. When no iPhone is
      * listed, this shows whether Android sees anything on the head unit's port at all.
@@ -117,7 +128,7 @@ class IphoneUsbHost(
     @Throws(IphoneUsbException::class)
     fun requestPermission(device: UsbDevice, allowAdbFallback: Boolean = true): PermissionRequest {
         requireConfiguredDevice(device)
-        if (usbManager.hasPermission(device)) return PermissionRequest.AlreadyGranted(device)
+        if (canOpen(device, force = true)) return PermissionRequest.AlreadyGranted(device) // CarLink: canOpen
 
         val ui = UsbPermissionActivityProbe.inspect(appContext)
         if (ui.state != UsbPermissionActivityProbe.State.UNKNOWN) {
@@ -127,6 +138,11 @@ class IphoneUsbHost(
             if (allowAdbFallback && IphoneUsbAdbGrant.supported()) {
                 return PermissionRequest.AdbRequired(device)
             }
+        }
+        // CarLink: the pre-check said no; log it against a fresh device object to tell a stale UsbDevice from a real miss.
+        runCatching {
+            val fresh = usbManager.deviceList[device.deviceName]
+            onDiagnostic("USB permission pre-check false device=${device.deviceName} freshHasPermission=${fresh?.let(usbManager::hasPermission)}")
         }
         usbManager.requestPermission(device, permissionPendingIntent())
         return PermissionRequest.Requested(
@@ -156,7 +172,18 @@ class IphoneUsbHost(
 
     /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerPermissionReceiver(onResult: (PermissionResult) -> Unit): Closeable =
-        registerReceiver(IntentFilter(permissionAction), guarded = true) { parsePermissionResult(it)?.let(onResult) }
+        registerReceiver(IntentFilter(permissionAction), guarded = true) {
+            // CarLink: log what the result broadcast carried, to tell a dropped extra from a stale hasPermission.
+            runCatching {
+                val device = it.usbDevice()
+                onDiagnostic(
+                    "USB permission result broadcast granted=${it.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)} " +
+                        "hasExtras=${it.extras?.keySet()} device=${device?.deviceName} " +
+                        "hasPermissionNow=${device?.let(::hasPermission)} canOpenNow=${device?.let(::canOpen)}",
+                )
+            }
+            parsePermissionResult(it)?.let(onResult)
+        }
 
     /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerAttachReceiver(onAttached: (UsbDevice) -> Unit): Closeable =
@@ -258,9 +285,7 @@ class IphoneUsbHost(
         operation: (UsbDeviceConnection) -> TransitionResult,
     ): TransitionResult = try {
         requireConfiguredDevice(device)
-        if (!usbManager.hasPermission(device)) {
-            throw IphoneUsbException.PermissionDenied("USB permission has not been granted")
-        }
+        // CarLink: no hasPermission gate; openDevice throws SecurityException or returns null without a grant.
         val connection = usbManager.openDevice(device)
             ?: throw IphoneUsbException.DeviceUnavailable("UsbManager could not open the iPhone")
         try {
@@ -278,11 +303,12 @@ class IphoneUsbHost(
 
     private fun openIap2UsbSession(device: UsbDevice): Iap2UsbSession {
         requireConfiguredDevice(device)
-        if (!usbManager.hasPermission(device)) {
-            throw IphoneUsbException.PermissionDenied("USB permission has not been granted")
-        }
-        var connection = usbManager.openDevice(device)
-            ?: throw IphoneUsbException.DeviceUnavailable("UsbManager could not open the iPhone")
+        // CarLink: no hasPermission gate; openDevice throws SecurityException or returns null without a grant.
+        var connection = try {
+            usbManager.openDevice(device)
+        } catch (error: SecurityException) {
+            throw IphoneUsbException.PermissionDenied("USB permission was denied", error)
+        } ?: throw IphoneUsbException.DeviceUnavailable("UsbManager could not open the iPhone")
         var claimedInterface: UsbInterface? = null
         try {
             val configuration = IphoneCarPlayConfiguration.find(device)
@@ -381,7 +407,7 @@ class IphoneUsbHost(
             appContext,
             0,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            UsbPermissionBroadcast.pendingIntentFlags(Build.VERSION.SDK_INT), // CarLink: mutable, see there
         )
     }
 

@@ -195,6 +195,7 @@ internal object BydBatteryStatus : VehicleStatusProvider {
     /** Caller holds [publicationLock]; neither the field store nor ADB is consulted here. */
     private fun acceptReading(appContext: Context, reading: BydBatteryReading?) {
         context = appContext.applicationContext
+        reading?.let { r -> BydNavigationOutputs.onBatteryPercent?.let { hook -> runCatching { hook(r.percent, r.charging) } } } // CarLink
         if (cache.accept(reading) && reading != null) {
             Log.i(TAG, "battery ${reading.percent} % range ${reading.rangeKm} km ${reading.remainingKwh} kWh charging=${reading.charging} protocol=${reading.protocol}")
         }

@@ -2,15 +2,10 @@ package com.carlink.app.engine
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Canvas
+import android.content.res.Resources
 import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.PixelFormat
-import android.graphics.RadialGradient
-import android.graphics.Rect
-import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -42,7 +37,6 @@ import com.carlink.core.connection.CarPlaySettingsPolicy
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import com.shilapi.xcertplay.CarPlayHostIntegration.MenuItem
 import com.shilapi.xcertplay.DiPlayPalette
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 import com.andrerinas.openheadunit.R as AaR
 import com.shilapi.xcertplay.host.R as CpR
@@ -50,41 +44,44 @@ import com.shilapi.xcertplay.host.R as CpR
 /**
  * The only engine UI the driver sees is drawn around and over the projected picture: CarPlay's
  * waiting screen, in-session menu, side panel, picture and safe-area panels, and Android Auto's
- * loading screen, renderer banner and exit menu. This dresses them in Graphite and Ion
- * (design/RESEARCH_PREMIUM_UX.md §6): graphite canvas with one soft light, Inter, glass surfaces
- * with a top-lit edge, pill buttons, Ion only on what can be tapped, and CarLink's mark.
+ * loading and reconnecting screen, renderer banner and exit menu. This dresses them in Flow Pro
+ * (ui/flow/FlowTheme.kt, the same tokens): flat ink canvas, panel fill with a hairline, Geist,
+ * rounded-rectangle buttons (blue for the one next step, grey fill for the rest), CarLink's mark.
  *
  * The engines build these screens from plain Views, so this works on the built View tree through
  * the engines' host hooks; it never changes what a control does.
  */
 object EngineChrome {
 
-    /** Graphite and Ion for DiPlay's chrome; stable instances, DiPlay compares them by identity. */
+    /**
+     * Flow Pro for DiPlay's chrome; stable instances, DiPlay compares them by identity. DiPlay uses
+     * [DiPlayPalette.accent] for text as well as fills, so it is Flow's accent text colour.
+     */
     private val carPlayDark = DiPlayPalette(
-        background = 0xFF0C1016.toInt(), surface = 0xFF1B1E24.toInt(), button = 0xFF24282D.toInt(),
-        outline = 0xFF2A2F37.toInt(), railSelected = 0xFF12343E.toInt(), railSelectedOutline = 0xFF5BD6F0.toInt(),
-        primaryText = 0xFFEEF2F6.toInt(), secondaryText = 0xFFA9B3C0.toInt(),
-        accent = 0xFF5BD6F0.toInt(), onAccent = 0xFF03222B.toInt(), accentTrack = 0xFF2F6978.toInt(),
-        trackOff = 0xFF2C3036.toInt(), warning = 0xFFFFB547.toInt(), success = 0xFF7EE2A8.toInt(),
-        danger = 0xFFFF7A70.toInt(), ripple = 0x335BD6F0, focusRing = 0xFF5BD6F0.toInt(),
-        systemBar = 0xFF0C1016.toInt(), systemBarIconsAreDark = false,
-        overlayBackground = 0xFF0C1016.toInt(), overlayPrimaryText = 0xFFEEF2F6.toInt(),
-        overlaySecondaryText = 0xFFA9B3C0.toInt(), overlayAccent = 0xFF5BD6F0.toInt(),
-        overlayOnAccent = 0xFF03222B.toInt(), overlayAccentTrack = 0xFF2F6978.toInt(),
-        overlayTrackOff = 0xFF2C3036.toInt(), overlayDanger = 0xFFC2352B.toInt(),
+        background = 0xFF0D0D0E.toInt(), surface = 0xFF161618.toInt(), button = 0xFF202023.toInt(),
+        outline = 0xFF2A2A2D.toInt(), railSelected = 0xFF202023.toInt(), railSelectedOutline = 0xFF3E6AE1.toInt(),
+        primaryText = 0xFFF2F2F0.toInt(), secondaryText = 0xFF9C9C97.toInt(),
+        accent = 0xFF7C9BFF.toInt(), onAccent = 0xFF0D0D0E.toInt(), accentTrack = 0xFF3E6AE1.toInt(),
+        trackOff = 0xFF2A2A2D.toInt(), warning = 0xFFE9B44C.toInt(), success = 0xFF5CC98A.toInt(),
+        danger = 0xFFEF6461.toInt(), ripple = 0x337C9BFF, focusRing = 0xFFF2F2F0.toInt(),
+        systemBar = 0xFF0D0D0E.toInt(), systemBarIconsAreDark = false,
+        overlayBackground = 0xFF0D0D0E.toInt(), overlayPrimaryText = 0xFFF2F2F0.toInt(),
+        overlaySecondaryText = 0xFF9C9C97.toInt(), overlayAccent = 0xFF7C9BFF.toInt(),
+        overlayOnAccent = 0xFF0D0D0E.toInt(), overlayAccentTrack = 0xFF3E6AE1.toInt(),
+        overlayTrackOff = 0xFF2A2A2D.toInt(), overlayDanger = 0xFFC2352B.toInt(),
     )
     private val carPlayLight = DiPlayPalette(
-        background = 0xFFE8EBEF.toInt(), surface = 0xFFF7F8FA.toInt(), button = 0xFFDDE2E8.toInt(),
-        outline = 0xFFC9CFD6.toInt(), railSelected = 0xFFCBEFF6.toInt(), railSelectedOutline = 0xFF006A7E.toInt(),
-        primaryText = 0xFF0D1117.toInt(), secondaryText = 0xFF46505C.toInt(),
-        accent = 0xFF006A7E.toInt(), onAccent = Color.WHITE, accentTrack = 0xFF006A7E.toInt(),
-        trackOff = 0xFFC9CFD6.toInt(), warning = 0xFF965A00.toInt(), success = 0xFF18703F.toInt(),
-        danger = 0xFFC2352B.toInt(), ripple = 0x33006A7E, focusRing = 0xFF006A7E.toInt(),
-        systemBar = 0xFFE8EBEF.toInt(), systemBarIconsAreDark = true,
-        overlayBackground = 0xFFE8EBEF.toInt(), overlayPrimaryText = 0xFF0D1117.toInt(),
-        overlaySecondaryText = 0xFF46505C.toInt(), overlayAccent = 0xFF006A7E.toInt(),
-        overlayOnAccent = Color.WHITE, overlayAccentTrack = 0xFF006A7E.toInt(),
-        overlayTrackOff = 0xFFC9CFD6.toInt(), overlayDanger = 0xFFC2352B.toInt(),
+        background = 0xFFF4F4F2.toInt(), surface = 0xFFFFFFFF.toInt(), button = 0xFFECECE9.toInt(),
+        outline = 0xFFDCDCD8.toInt(), railSelected = 0xFFECECE9.toInt(), railSelectedOutline = 0xFF2F5BD3.toInt(),
+        primaryText = 0xFF121213.toInt(), secondaryText = 0xFF5E5E5A.toInt(),
+        accent = 0xFF2F5BD3.toInt(), onAccent = Color.WHITE, accentTrack = 0xFF2F5BD3.toInt(),
+        trackOff = 0xFFDCDCD8.toInt(), warning = 0xFF8A5A00.toInt(), success = 0xFF1E7A3C.toInt(),
+        danger = 0xFFB42318.toInt(), ripple = 0x332F5BD3, focusRing = 0xFF121213.toInt(),
+        systemBar = 0xFFF4F4F2.toInt(), systemBarIconsAreDark = true,
+        overlayBackground = 0xFFF4F4F2.toInt(), overlayPrimaryText = 0xFF121213.toInt(),
+        overlaySecondaryText = 0xFF5E5E5A.toInt(), overlayAccent = 0xFF2F5BD3.toInt(),
+        overlayOnAccent = Color.WHITE, overlayAccentTrack = 0xFF2F5BD3.toInt(),
+        overlayTrackOff = 0xFFDCDCD8.toInt(), overlayDanger = 0xFFC2352B.toInt(),
     )
 
     /**
@@ -134,19 +131,22 @@ object EngineChrome {
 
     // ---------------------------------------------------------------- tokens
 
+    /** ui/flow/FlowTheme.kt's FlowDark / FlowLight, as View colours. */
     private class Tokens(val night: Boolean) {
-        val base = if (night) 0xFF0C1016.toInt() else 0xFFE8EBEF.toInt()
-        val light = if (night) 0xFF16324A.toInt() else 0xFFF3EEE6.toInt()
-        val fill = if (night) 0xFF111A26.toInt() else 0xFFDDE2E8.toInt()
-        /** Glass composited on [base] (white 6% at night), opaque so it reads over video. */
-        val glass = if (night) 0xFF1B1E24.toInt() else 0xFFF7F8FA.toInt()
-        val strokeTop = if (night) 0x29FFFFFF else 0xCCFFFFFF.toInt()
-        val strokeBottom = if (night) 0x0AFFFFFF else 0x33FFFFFF
-        val text = if (night) 0xFFEEF2F6.toInt() else 0xFF0D1117.toInt()
-        val textSecondary = if (night) 0xFFA9B3C0.toInt() else 0xFF46505C.toInt()
-        val accent = if (night) 0xFF5BD6F0.toInt() else 0xFF006A7E.toInt()
-        val onAccent = if (night) 0xFF03222B.toInt() else Color.WHITE
-        val fault = if (night) 0xFFFF7A70.toInt() else 0xFFC2352B.toInt()
+        val base = if (night) 0xFF0D0D0E.toInt() else 0xFFF4F4F2.toInt()
+        /** Panels (cards, menus, fields). */
+        val panel = if (night) 0xFF161618.toInt() else 0xFFFFFFFF.toInt()
+        /** The raised grey of quiet buttons. */
+        val raised = if (night) 0xFF202023.toInt() else 0xFFECECE9.toInt()
+        val line = if (night) 0xFF2A2A2D.toInt() else 0xFFDCDCD8.toInt()
+        val text = if (night) 0xFFF2F2F0.toInt() else 0xFF121213.toInt()
+        val textSecondary = if (night) 0xFF9C9C97.toInt() else 0xFF5E5E5A.toInt()
+        /** Accent as text, marks and tints (equals the palette's accent: styleTree compares it). */
+        val accent = if (night) 0xFF7C9BFF.toInt() else 0xFF2F5BD3.toInt()
+        /** Accent as a button fill, always with white text. */
+        val fill = if (night) 0xFF3E6AE1.toInt() else 0xFF2F5BD3.toInt()
+        val fault = if (night) 0xFFEF6461.toInt() else 0xFFB42318.toInt()
+        /** The filled Disconnect/stop button (DiPlay's overlay danger). */
         val danger = 0xFFC2352B.toInt()
         val ripple = if (night) 0x1AFFFFFF else 0x1A000000
     }
@@ -156,8 +156,9 @@ object EngineChrome {
     private fun tokens(night: Boolean) = if (night) dark else day
 
     private enum class Weight(val font: Int) {
-        REGULAR(R.font.carlink_inter_regular), MEDIUM(R.font.carlink_inter_medium),
-        SEMIBOLD(R.font.carlink_inter_semibold), DISPLAY(R.font.carlink_inter_display_semibold),
+        // Geist ships Light, Regular and Medium only (FlowTheme.kt): Medium is the heavy face.
+        REGULAR(R.font.carlink_geist_regular), MEDIUM(R.font.carlink_geist_medium),
+        SEMIBOLD(R.font.carlink_geist_medium), DISPLAY(R.font.carlink_geist_light),
     }
 
     private val fonts = HashMap<Weight, Typeface?>()
@@ -208,7 +209,7 @@ object EngineChrome {
             CarPlayHostIntegration.Chrome.SIDE_PANEL, CarPlayHostIntegration.Chrome.SAFE_AREA_EDITOR ->
                 root.setBackgroundColor(t.base)
             CarPlayHostIntegration.Chrome.PICTURE_PANEL -> {
-                root.background = glass(t, root.dp(28f).toFloat())
+                root.background = glass(t, root.dp(22f).toFloat())
                 root.setPadding(root.dp(20f), root.dp(16f), root.dp(20f), root.dp(16f))
                 root.walk().filterIsInstance<TextView>().firstOrNull { it !is Button }?.let {
                     it.typeface = font(it.context, Weight.SEMIBOLD)
@@ -250,6 +251,7 @@ object EngineChrome {
         when (chrome) {
             HostIntegration.Chrome.LOADING -> {
                 val content = root.findViewById<LinearLayout>(AaR.id.loading_default_content) ?: return
+                calmUsbReconnect(root)
                 // Custom loading media (an Android Auto option) keeps its own black stage.
                 if (content.visibility == View.VISIBLE) {
                     root.background = atmosphere(t).apply { alpha = 0xF2 }
@@ -284,7 +286,7 @@ object EngineChrome {
                 }
             }
             HostIntegration.Chrome.RENDERER_BANNER -> {
-                root.background = glass(t, root.dp(28f).toFloat())
+                root.background = glass(t, root.dp(22f).toFloat())
                 root.setPadding(root.dp(24f), root.dp(12f), root.dp(12f), root.dp(12f))
                 (root.layoutParams as? FrameLayout.LayoutParams)?.let {
                     it.setMargins(root.dp(16f), 0, root.dp(16f), root.dp(16f))
@@ -318,6 +320,25 @@ object EngineChrome {
                 }
                 root.post { styleMenu() }
             }
+        }
+    }
+
+    /**
+     * The engine shows "Connection lost" the moment a session drops. On a USB session that is
+     * nearly always the cable being pulled, and CarLink then ends the session and opens Home within
+     * about a second (SessionManager's USB grace), so the screen would flash for a moment and be
+     * replaced. Hold it back: the last picture stays up for [USB_CALM_MILLIS], then the overlay
+     * fades in if the drop was a real stall. The styler runs on every show, so each show resets it.
+     */
+    private fun calmUsbReconnect(root: View) {
+        root.animate().cancel()
+        val reconnecting = root.findViewById<TextView>(AaR.id.overlay_text)?.text?.toString() ==
+            root.context.getString(AaR.string.connection_interrupted)
+        if (reconnecting && HostIntegration.usbOnlySession) {
+            root.alpha = 0f
+            root.animate().alpha(1f).setStartDelay(USB_CALM_MILLIS).setDuration(200).start()
+        } else {
+            root.alpha = 1f
         }
     }
 
@@ -370,7 +391,7 @@ object EngineChrome {
                     view.setTextColor(t.text)
                     view.setHintTextColor(t.textSecondary)
                     view.backgroundTintList = null
-                    view.background = glass(t, view.dp(16f).toFloat())
+                    view.background = glass(t, view.dp(14f).toFloat())
                     view.setPadding(view.dp(16f), view.dp(12f), view.dp(16f), view.dp(12f))
                 }
                 is TextClock -> {
@@ -381,7 +402,7 @@ object EngineChrome {
                     if (!titleSkipped) { titleSkipped = true; continue }
                     val bold = view.typeface?.isBold == true
                     view.typeface = font(view.context, if (bold) Weight.SEMIBOLD else Weight.REGULAR)
-                    // Ion is for what can be tapped: DiPlay's accent headers become eyebrows and
+                    // The accent is for what can be tapped: DiPlay's accent headers become eyebrows and
                     // its accent status lines plain secondary text.
                     if (view.currentTextColor == t.accent) {
                         view.setTextColor(t.textSecondary)
@@ -404,18 +425,19 @@ object EngineChrome {
         ?: (view.background as? GradientDrawable)?.color?.defaultColor
 
     private fun pill(button: Button, t: Tokens, kind: PillKind) {
-        val radius = button.dp(999f).toFloat()
+        val radius = button.dp(BUTTON_RADIUS_DP).toFloat()
+        // FlowButton: blue for the one next step, the raised grey for the rest.
         val shape = when (kind) {
-            PillKind.ION -> GradientDrawable().apply { cornerRadius = radius; setColor(t.accent) }
+            PillKind.ION -> GradientDrawable().apply { cornerRadius = radius; setColor(t.fill) }
             PillKind.DANGER -> GradientDrawable().apply { cornerRadius = radius; setColor(t.danger) }
-            PillKind.GLASS -> glass(t, radius)
+            PillKind.GLASS -> GradientDrawable().apply { cornerRadius = radius; setColor(t.raised) }
         }
         val mask = GradientDrawable().apply { cornerRadius = radius; setColor(Color.WHITE) }
         button.backgroundTintList = null
         button.background = RippleDrawable(ColorStateList.valueOf(t.ripple), shape, mask)
         button.stateListAnimator = null
         button.elevation = 0f
-        button.setTextColor(when (kind) { PillKind.ION -> t.onAccent; PillKind.DANGER -> Color.WHITE; PillKind.GLASS -> t.text })
+        button.setTextColor(when (kind) { PillKind.ION, PillKind.DANGER -> Color.WHITE; PillKind.GLASS -> t.text })
         if (button.paddingStart < button.dp(20f)) {
             button.setPaddingRelative(button.dp(24f), button.paddingTop, button.dp(24f), button.paddingBottom)
         }
@@ -423,7 +445,7 @@ object EngineChrome {
 
     private fun closeButton(button: Button, t: Tokens) {
         val icon = button.context.getDrawable(R.drawable.carlink_ic_close)?.mutate()?.apply { setTint(t.text) }
-        val circle = glass(t, button.dp(999f).toFloat())
+        val circle = glass(t, button.dp(BUTTON_RADIUS_DP).toFloat())
         val inset = button.dp(12f)
         button.text = ""
         button.backgroundTintList = null
@@ -432,64 +454,21 @@ object EngineChrome {
         button.stateListAnimator = null
     }
 
-    /** Glass: [Tokens.glass] fill inside a 1dp edge lit from the top (white 16% → 4%). */
-    private fun glass(t: Tokens, radius: Float): Drawable {
-        val edge = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(compose(t.strokeTop, t.glass), compose(t.strokeBottom, t.glass))).apply { cornerRadius = radius }
-        val fill = GradientDrawable().apply { cornerRadius = (radius - 1).coerceAtLeast(0f); setColor(t.glass) }
-        return LayerDrawable(arrayOf(edge, fill)).apply { setLayerInset(1, 2, 2, 2, 2) }
+    /** A panel: [Tokens.panel] inside a 1dp hairline. */
+    private fun glass(t: Tokens, radius: Float): Drawable = GradientDrawable().apply {
+        cornerRadius = radius
+        setColor(t.panel)
+        setStroke(Resources.getSystem().displayMetrics.density.roundToInt().coerceAtLeast(1), t.line)
     }
 
-    /** The canvas: graphite with one soft light top-start and a faint fill bottom-end (Premium.kt's Atmosphere). */
-    private fun atmosphere(t: Tokens): Drawable = AtmosphereDrawable(t.base, t.light, t.fill)
+    /** The canvas: Flow's flat ink (or paper by day), no light. */
+    private fun atmosphere(t: Tokens): Drawable = ColorDrawable(t.base)
 
-    private class AtmosphereDrawable(private val base: Int, private val light: Int, private val fill: Int) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        private var lightShader: Shader? = null
-        private var fillShader: Shader? = null
-        private var alphaValue = 255
-
-        override fun onBoundsChange(bounds: Rect) {
-            val w = bounds.width().toFloat().coerceAtLeast(1f)
-            val h = bounds.height().toFloat().coerceAtLeast(1f)
-            val diagonal = hypot(w, h)
-            lightShader = RadialGradient(bounds.left + w * 0.08f, bounds.top - h * 0.1f, diagonal * 0.75f,
-                light, light and 0x00FFFFFF, Shader.TileMode.CLAMP)
-            fillShader = RadialGradient(bounds.left + w, bounds.top + h * 1.1f, diagonal * 0.6f,
-                (fill and 0x00FFFFFF) or (0xB3 shl 24), fill and 0x00FFFFFF, Shader.TileMode.CLAMP)
-        }
-
-        override fun draw(canvas: Canvas) {
-            paint.shader = null
-            paint.color = base
-            paint.alpha = alphaValue
-            canvas.drawRect(bounds, paint)
-            for (shader in listOf(lightShader, fillShader)) {
-                paint.shader = shader
-                paint.alpha = alphaValue
-                canvas.drawRect(bounds, paint)
-            }
-        }
-
-        override fun setAlpha(alpha: Int) { alphaValue = alpha; invalidateSelf() }
-        override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity(): Int = if (alphaValue == 255) PixelFormat.OPAQUE else PixelFormat.TRANSLUCENT
-    }
-
-    /** CarLink's mark: the frame in text color and the phone in Ion, as in Compose's CarLinkMark. */
+    /** CarLink's mark: the frame in text color and the phone in the accent, as in Compose's CarLinkMark. */
     private fun mark(context: Context, t: Tokens): Drawable? {
         val frame = context.getDrawable(R.drawable.carlink_logo_mark_primary)?.mutate()?.apply { setTint(t.text) }
         val phone = context.getDrawable(R.drawable.carlink_logo_mark_accent)?.mutate()?.apply { setTint(t.accent) }
         return if (frame == null || phone == null) frame ?: phone else LayerDrawable(arrayOf(frame, phone))
-    }
-
-    /** [over] (with alpha) composited on the opaque [under]. */
-    private fun compose(over: Int, under: Int): Int {
-        val a = Color.alpha(over) / 255f
-        fun channel(o: Int, u: Int) = (o * a + u * (1 - a)).roundToInt()
-        return Color.rgb(channel(Color.red(over), Color.red(under)), channel(Color.green(over), Color.green(under)),
-            channel(Color.blue(over), Color.blue(under)))
     }
 
     private fun View.walk(): Sequence<View> = sequence {
@@ -498,6 +477,10 @@ object EngineChrome {
     }
 
     private const val MARK_TAG = "carlink_mark"
+    /** Longer than SessionManager's USB_GONE_CONNECTED_GRACE_MILLIS (1.2 s) plus the stop and the Home launch. */
+    private const val USB_CALM_MILLIS = 2_500L
+    /** FlowSizes.radius on the car canvas. */
+    private const val BUTTON_RADIUS_DP = 14f
     /** DiPlay's own SWIPE_PANEL_RADIUS_DP, so the glass follows the panel's clip. */
     private const val MENU_PANEL_RADIUS_DP = 28f
     private const val MENU_MIN_TARGET_DP = 48f

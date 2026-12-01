@@ -9,8 +9,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.os.Process
+import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.andrerinas.openheadunit.aap.AapProjectionActivity
+import com.carlink.core.connection.aa.AaSessionSettings
 import com.carlink.core.core.Engine
 import com.shilapi.xcertplay.CarPlayHostActivity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +43,8 @@ object ProjectionVisibility {
     private const val ACTION = "com.carlink.app.action.SWITCHER_PROJECTION"
     private const val EXTRA_VISIBLE = "visible"
     private const val EXTRA_PID = "pid"
+    /** ":aa" → main: the driver pressed the learned "CarLink controls" wheel button over Android Auto. */
+    const val ACTION_CONTROLS_KEY = "com.carlink.app.action.SWITCHER_CONTROLS_KEY"
 
     private val _front = MutableStateFlow(FrontState())
     val front: StateFlow<FrontState> = _front.asStateFlow()
@@ -66,8 +70,21 @@ object ProjectionVisibility {
         }, IntentFilter(ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
-    /** ":aa" process: reports AapProjectionActivity's resume and pause to the main process. */
+    /**
+     * ":aa" process: reports AapProjectionActivity's resume and pause to the main process, and hands
+     * it the learned "CarLink controls" button instead of the phone (DiAuto's hostKey hook). Which key
+     * that is comes from DiAuto's own preferences ([AaSessionSettings.CONTROLS_KEY], written at each
+     * session start): CarLink's preferences are cached per process and would be stale here.
+     */
     fun installInEngineProcess(app: Application) {
+        val prefs = app.getSharedPreferences(com.andrerinas.openheadunit.utils.Settings.PREFS_NAME, Context.MODE_PRIVATE)
+        com.andrerinas.openheadunit.HostIntegration.hostKey = { event ->
+            when (controlsKeyToggles(prefs.getInt(AaSessionSettings.CONTROLS_KEY, 0), event.keyCode, event.action == KeyEvent.ACTION_UP, event.isCanceled)) {
+                null -> false
+                true -> { app.sendBroadcast(Intent(ACTION_CONTROLS_KEY).setPackage(app.packageName)); true }
+                false -> true
+            }
+        }
         app.registerActivityLifecycleCallbacks(object : LifecycleAdapter() {
             override fun onActivityResumed(activity: Activity) = report(activity, true)
             override fun onActivityPaused(activity: Activity) = report(activity, false)

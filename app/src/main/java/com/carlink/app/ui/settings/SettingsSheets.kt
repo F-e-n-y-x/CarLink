@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,6 +69,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.carlink.app.R
+import com.carlink.app.ui.flow.flowColors
+import com.carlink.app.ui.flow.flowFocus
+import com.carlink.app.ui.flow.flowSizes
+import com.carlink.app.ui.flow.flowText
 import com.carlink.core.settings.AudioLevels
 import com.carlink.core.settings.Applies
 import com.carlink.core.settings.AudioDelay
@@ -128,11 +136,7 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             u.carHotspot, suggestion = null, onSave = { w -> actions.saveCarHotspot(w); onDismiss() }, onDismiss = onDismiss,
             readFromCar = actions::readCarHotspot,
         )
-        EssentialSheet.SAME_WIFI -> WifiSheet(
-            stringResource(R.string.carlink_settings_same_wifi), stringResource(R.string.carlink_settings_same_wifi_sheet_body),
-            u.homeWifi, suggestion = ui.joinedWifi, onSave = { w -> select { it.copy(homeWifi = w) } }, onDismiss = onDismiss,
-            savedPassword = actions::readSavedWifiPassword,
-        )
+        EssentialSheet.SAME_WIFI -> SameWifiSheet(u, ui.joinedWifi, actions, onDismiss)
         EssentialSheet.PICTURE -> ChoiceSheet(
             stringResource(R.string.carlink_settings_picture), stringResource(R.string.carlink_settings_picture_detail), true,
             listOf(
@@ -161,55 +165,16 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             ) + customPreset(u.interfaceSize == InterfaceSize.CUSTOM, InterfaceSize.CUSTOM),
             u.interfaceSize, onSelect = { s -> select { it.copy(interfaceSize = s) } }, onDismiss = onDismiss,
         )
-        EssentialSheet.DAY_NIGHT -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_daynight), stringResource(R.string.carlink_settings_daynight_detail), false,
-            DayNight.entries.map { m ->
-                Preset(m, dayNightLabel(m), stringResource(when (m) {
-                    DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto_detail
-                    DayNight.DAY -> R.string.carlink_settings_daynight_day_detail
-                    DayNight.NIGHT -> R.string.carlink_settings_daynight_night_detail
-                    DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule_detail
-                }), dayNightIcon(m))
-            },
-            u.dayNight, onSelect = { m -> select { it.copy(dayNight = m) } }, onDismiss = onDismiss,
-        )
         EssentialSheet.NIGHT_START -> TimeSheet(stringResource(R.string.carlink_settings_night_start), u.nightStartMinute,
             presets = listOf(18, 19, 20, 21).map { it * 60 }, onChange = { m -> actions.update { it.copy(nightStartMinute = m) } },
             onDismiss = onDismiss)
         EssentialSheet.NIGHT_END -> TimeSheet(stringResource(R.string.carlink_settings_night_end), u.nightEndMinute,
             presets = listOf(5, 6, 7, 8).map { it * 60 }, onChange = { m -> actions.update { it.copy(nightEndMinute = m) } },
             onDismiss = onDismiss)
-        EssentialSheet.DRIVING_SIDE -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_driving_side), stringResource(R.string.carlink_settings_driving_side_detail), true,
-            listOf(
-                Preset(false, stringResource(R.string.carlink_settings_drive_left), stringResource(R.string.carlink_settings_drive_left_detail),
-                    preview = { DrivingSidePreview(right = false) }),
-                Preset(true, stringResource(R.string.carlink_settings_drive_right), stringResource(R.string.carlink_settings_drive_right_detail),
-                    preview = { DrivingSidePreview(right = true) }),
-            ),
-            u.rightHandDrive, onSelect = { r -> select { it.copy(rightHandDrive = r) } }, onDismiss = onDismiss,
-        )
-        EssentialSheet.SOUND -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_sound), stringResource(R.string.carlink_settings_sound_detail), true,
-            listOf(
-                Preset(false, stringResource(R.string.carlink_settings_sound_carlink), stringResource(R.string.carlink_settings_sound_carlink_detail),
-                    R.drawable.carlink_ic_volume_up),
-                Preset(true, stringResource(R.string.carlink_settings_sound_bluetooth), stringResource(R.string.carlink_settings_sound_bluetooth_detail),
-                    R.drawable.carlink_ic_bluetooth),
-            ),
-            u.soundThroughCarBluetooth, onSelect = { b -> select { it.copy(soundThroughCarBluetooth = b) } }, onDismiss = onDismiss,
-        )
-        EssentialSheet.AUDIO_DELAY -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_audio_delay), stringResource(R.string.carlink_settings_audio_delay_detail), true,
-            AudioDelay.entries.map { a ->
-                Preset(a, audioDelayLabel(a), stringResource(when (a) {
-                    AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low_detail
-                    AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal_detail
-                    AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high_detail
-                }))
-            },
-            u.audioDelay, onSelect = { a -> select { it.copy(audioDelay = a) } }, onDismiss = onDismiss,
-        )
+        EssentialSheet.MIC_GAIN -> ChoiceSheet(stringResource(R.string.carlink_settings_mic_gain),
+            stringResource(R.string.carlink_settings_mic_gain_sheet_body), true,
+            AudioLevels.MIC_DB.map { Preset(it, levelLabel(it)) }, u.micGainDb,
+            onSelect = { db -> select { it.copy(micGainDb = db) } }, onDismiss = onDismiss)
         EssentialSheet.EV_MODEL -> ChoiceSheet(
             stringResource(R.string.carlink_settings_ev_model), stringResource(R.string.carlink_settings_ev_model_sheet_body), true,
             com.carlink.core.ev.EvCarModel.entries.map { m ->
@@ -219,91 +184,30 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             },
             u.evModel, onSelect = { m -> select { it.copy(evModel = m) } }, onDismiss = onDismiss,
         )
-        EssentialSheet.CHARGING_PLUGS -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_charging_plugs), stringResource(R.string.carlink_settings_charging_plugs_sheet_body), true,
-            com.carlink.core.ev.EvPlugs.entries.map { Preset(it, chargingPlugsLabel(it)) },
-            u.chargingPlugs, onSelect = { p -> select { it.copy(chargingPlugs = p) } }, onDismiss = onDismiss,
-        )
-        EssentialSheet.MEDIA_LEVEL, EssentialSheet.NAVIGATION_LEVEL, EssentialSheet.CALL_LEVEL, EssentialSheet.MIC_GAIN -> {
-            val sheet = SheetKey.essential(key)!!
-            val (title, body, current) = when (sheet) {
-                EssentialSheet.MEDIA_LEVEL -> Triple(R.string.carlink_settings_level_media, R.string.carlink_settings_level_sheet_body, u.mediaLevelDb)
-                EssentialSheet.NAVIGATION_LEVEL ->
-                    Triple(R.string.carlink_settings_level_navigation, R.string.carlink_settings_level_sheet_body, u.navigationLevelDb)
-                EssentialSheet.CALL_LEVEL -> Triple(R.string.carlink_settings_level_calls, R.string.carlink_settings_level_sheet_body, u.callLevelDb)
-                else -> Triple(R.string.carlink_settings_mic_gain, R.string.carlink_settings_mic_gain_sheet_body, u.micGainDb)
+        // Media, directions and calls in one sheet, each a step louder or quieter (calls: CarPlay only).
+        EssentialSheet.LEVELS -> SettingsSheet(onDismiss) {
+            SheetTitle(stringResource(R.string.carlink_settings_levels), stringResource(R.string.carlink_settings_level_sheet_body), true)
+            LevelStepper(stringResource(R.string.carlink_settings_level_media), stringResource(R.string.carlink_settings_level_media_detail),
+                AudioLevels.PLAYBACK_DB, u.mediaLevelDb) { db -> actions.update { it.copy(mediaLevelDb = db) } }
+            GroupDivider()
+            LevelStepper(stringResource(R.string.carlink_settings_level_navigation),
+                stringResource(R.string.carlink_settings_level_navigation_detail), AudioLevels.NAVIGATION_DB, u.navigationLevelDb) { db ->
+                actions.update { it.copy(navigationLevelDb = db) }
             }
-            val choices = when (sheet) {
-                EssentialSheet.MIC_GAIN -> AudioLevels.MIC_DB
-                EssentialSheet.NAVIGATION_LEVEL -> AudioLevels.NAVIGATION_DB
-                else -> AudioLevels.PLAYBACK_DB
-            }
-            ChoiceSheet(stringResource(title), stringResource(body), true,
-                choices.map { Preset(it, levelLabel(it)) }, current,
-                onSelect = { db ->
-                    select {
-                        when (sheet) {
-                            EssentialSheet.MEDIA_LEVEL -> it.copy(mediaLevelDb = db)
-                            EssentialSheet.NAVIGATION_LEVEL -> it.copy(navigationLevelDb = db)
-                            EssentialSheet.CALL_LEVEL -> it.copy(callLevelDb = db)
-                            else -> it.copy(micGainDb = db)
-                        }
-                    }
-                }, onDismiss = onDismiss)
+            GroupDivider()
+            LevelStepper(stringResource(R.string.carlink_settings_level_calls), stringResource(R.string.carlink_settings_level_calls_detail),
+                AudioLevels.PLAYBACK_DB, u.callLevelDb) { db -> actions.update { it.copy(callLevelDb = db) } }
         }
-        EssentialSheet.CALL_STREAM -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_call_stream), stringResource(R.string.carlink_settings_call_stream_detail), true,
-            listOf(
-                Preset(false, stringResource(R.string.carlink_settings_call_stream_phone),
-                    stringResource(R.string.carlink_settings_call_stream_phone_detail), R.drawable.carlink_ic_call),
-                Preset(true, stringResource(R.string.carlink_settings_call_stream_media),
-                    stringResource(R.string.carlink_settings_call_stream_media_detail), R.drawable.carlink_ic_volume_up),
-            ),
-            u.callAudioAsMedia, onSelect = { b -> select { it.copy(callAudioAsMedia = b) } }, onDismiss = onDismiss,
-        )
-        EssentialSheet.APPEARANCE -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_appearance), stringResource(R.string.carlink_settings_appearance_detail), false,
-            ThemeMode.entries.map { m ->
-                Preset(m, themeLabel(m), stringResource(when (m) {
-                    ThemeMode.FOLLOW_SYSTEM -> R.string.carlink_settings_appearance_follow_detail
-                    ThemeMode.DARK -> R.string.carlink_settings_appearance_dark_detail
-                    ThemeMode.LIGHT -> R.string.carlink_settings_appearance_light_detail
-                }), preview = { AppearancePreview(m) })
-            },
-            ui.display.themeMode, onSelect = { actions.setThemeMode(it); onDismiss() }, onDismiss = onDismiss,
-        )
-        EssentialSheet.LAYOUT -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_layout), stringResource(R.string.carlink_settings_layout_detail), false,
-            UiProfileMode.entries.map { m ->
-                Preset(m, layoutLabel(m), stringResource(when (m) {
-                    UiProfileMode.AUTO -> R.string.carlink_settings_layout_auto_detail
-                    UiProfileMode.CAR -> R.string.carlink_settings_layout_car_detail
-                    UiProfileMode.HANDHELD -> R.string.carlink_settings_layout_handheld_detail
-                }), layoutIcon(m))
-            },
-            ui.display.uiProfileMode, onSelect = { actions.setUiProfileMode(it); onDismiss() }, onDismiss = onDismiss,
-        )
-        EssentialSheet.CARLINK_SIZE -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_carlink_size), stringResource(R.string.carlink_settings_carlink_size_detail), false,
-            carLinkScales.map { s -> Preset(s, carLinkScaleLabel(s), percentText(s), preview = { ScalePreview(s, carLink = true) }) },
-            nearestScale(ui.display.interfaceScale), onSelect = { actions.setInterfaceScale(it); onDismiss() }, onDismiss = onDismiss,
-        )
-        EssentialSheet.RENDERING -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_rendering), stringResource(R.string.carlink_settings_rendering_detail), false,
-            com.carlink.app.ui.theme.RenderingMode.entries.map { m ->
-                Preset(m, renderingLabel(m), stringResource(when (m) {
-                    com.carlink.app.ui.theme.RenderingMode.AUTO -> if (ui.display.autoLite) R.string.carlink_settings_rendering_auto_detail_lite
-                        else R.string.carlink_settings_rendering_auto_detail_full
-                    com.carlink.app.ui.theme.RenderingMode.FULL -> R.string.carlink_settings_rendering_full_detail
-                    com.carlink.app.ui.theme.RenderingMode.LITE -> R.string.carlink_settings_rendering_lite_detail
-                }), when (m) {
-                    com.carlink.app.ui.theme.RenderingMode.AUTO -> R.drawable.carlink_ic_devices
-                    com.carlink.app.ui.theme.RenderingMode.FULL -> R.drawable.carlink_ic_dashboard_filled
-                    com.carlink.app.ui.theme.RenderingMode.LITE -> R.drawable.carlink_ic_dashboard
-                })
-            },
-            ui.display.renderingMode, onSelect = { actions.setRenderingMode(it); onDismiss() }, onDismiss = onDismiss,
-        )
+        EssentialSheet.BACKUP -> SettingsSheet(onDismiss) {
+            SheetTitle(stringResource(R.string.carlink_settings_backup_restore), stringResource(R.string.carlink_settings_backup_restore_detail), false)
+            LinkRow(stringResource(R.string.carlink_backup_action), { onDismiss(); actions.backupSettings() }, stringResource(R.string.carlink_backup_detail))
+            GroupDivider()
+            LinkRow(stringResource(R.string.carlink_restore_action), { onDismiss(); actions.restoreSettings() }, stringResource(R.string.carlink_restore_detail))
+        }
+        // Shown as segmented controls now; kept so an old saved sheet key opens nothing.
+        EssentialSheet.DAY_NIGHT, EssentialSheet.DRIVING_SIDE, EssentialSheet.SOUND, EssentialSheet.AUDIO_DELAY, EssentialSheet.APPEARANCE,
+        EssentialSheet.LAYOUT, EssentialSheet.CARLINK_SIZE, EssentialSheet.RENDERING, EssentialSheet.CALL_STREAM,
+        EssentialSheet.MEDIA_LEVEL, EssentialSheet.NAVIGATION_LEVEL, EssentialSheet.CALL_LEVEL -> Unit
         EssentialSheet.CAR_BRAND -> SettingsSheet(onDismiss) {
             SheetTitle(stringResource(R.string.carlink_settings_car_brand), stringResource(R.string.carlink_settings_car_brand_sheet_body),
                 nextConnection = true)
@@ -455,13 +359,17 @@ internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable ColumnSco
 internal fun SheetTitle(title: String, body: String?, nextConnection: Boolean) {
     com.carlink.app.ui.premium.SheetHeader(title, body)
     if (nextConnection) {
-        Spacer(Modifier.height(14.dp))
-        NextConnectionTag()
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.carlink_settings_applies_next), style = flowText(flowSizes.label), color = flowColors.faint)
     }
     Spacer(Modifier.height(CarLinkTokens.dimens.gutter * 1.25f))
 }
 
-/** Large preset tiles, never a radio list of numbers (§8.3). Selecting applies at once. */
+/**
+ * A choice that applies at once. Options with a live miniature keep large tiles (the picture is
+ * the value); the rest are E's flat list (the board's "Connection type" panel): name, one grey
+ * line, a tick on the chosen one.
+ */
 @Composable
 internal fun <T> ChoiceSheet(
     title: String, body: String?, nextConnection: Boolean, options: List<Preset<T>>, selected: T?,
@@ -469,7 +377,73 @@ internal fun <T> ChoiceSheet(
 ) {
     SettingsSheet(onDismiss) {
         SheetTitle(title, body, nextConnection)
-        PresetGrid(options, selected, onSelect)
+        if (options.any { it.preview != null }) PresetGrid(options, selected, onSelect) else ChoiceList(options, selected, onSelect)
+    }
+}
+
+/** E's list of exclusive options: one focus stop per option, the chosen one raised and ticked. */
+@Composable
+internal fun <T> ChoiceList(options: List<Preset<T>>, selected: T?, onSelect: (T) -> Unit) {
+    val c = flowColors
+    val s = flowSizes
+    val shape = RoundedCornerShape(s.radius)
+    Column(Modifier.selectableGroup()) {
+        options.forEachIndexed { index, option ->
+            val on = option.value == selected
+            if (index > 0 && !on && options.getOrNull(index - 1)?.value != selected) GroupDivider()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = s.row * 0.84f).flowFocus(shape)
+                    .then(if (on) Modifier.background(c.hi, shape) else Modifier)
+                    .selectable(on, enabled = option.enabled, role = Role.RadioButton) { onSelect(option.value) }
+                    .padding(horizontal = rowPadding, vertical = if (isCar) 12.dp else 8.dp)
+                    .alpha(if (option.enabled) 1f else 0.6f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                option.icon?.let {
+                    Icon(painterResource(it), null, Modifier.size(s.icon), tint = if (on) c.fg else c.dim)
+                    Spacer(Modifier.width(18.dp * (s.icon / 28.dp)))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(option.title, style = flowText(s.body), color = c.fg)
+                    option.caption?.let { Text(it, style = flowText(s.label), color = c.dim) }
+                }
+                if (on) {
+                    Spacer(Modifier.width(12.dp))
+                    Icon(painterResource(R.drawable.carlink_ic_check), null, Modifier.size(s.icon), tint = c.accText)
+                }
+            }
+        }
+    }
+}
+
+/** One level: its name, a grey line, then quieter, the value, louder. */
+@Composable
+private fun LevelStepper(title: String, detail: String, choices: List<Int>, current: Int, onChange: (Int) -> Unit) {
+    val c = flowColors
+    val s = flowSizes
+    val index = choices.indexOf(current).takeIf { it >= 0 } ?: choices.indexOf(0)
+    Row(Modifier.fillMaxWidth().padding(horizontal = rowPadding, vertical = if (isCar) 14.dp else 9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = flowText(s.body), color = c.fg)
+            Text(detail, style = flowText(s.label), color = c.dim)
+        }
+        Spacer(Modifier.width(s.gap))
+        StepButton("−", stringResource(R.string.carlink_settings_level_quieter), index > 0) { onChange(choices[index - 1]) }
+        Text(levelLabel(choices[index]), style = flowText(s.value), color = c.fg, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.widthIn(min = if (isCar) 150.dp else 90.dp))
+        StepButton("+", stringResource(R.string.carlink_settings_level_louder), index < choices.lastIndex) { onChange(choices[index + 1]) }
+    }
+}
+
+@Composable
+private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = flowColors
+    val shape = RoundedCornerShape(flowSizes.radius)
+    Box(Modifier.size(flowSizes.button * 0.8f).flowFocus(shape).background(c.hi, shape)
+        .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Text(symbol, style = flowText(flowSizes.heading), color = if (enabled) c.fg else c.faint)
     }
 }
 
@@ -521,6 +495,35 @@ private fun <T> PresetTile(preset: Preset<T>, selected: Boolean, onClick: () -> 
 }
 
 // ---- Wi-Fi details ----------------------------------------------------------------------------
+
+/** The saved Same Wi-Fi networks (the one the car is on now ticked); a tap edits one, Add prefills the current network. */
+@Composable
+private fun SameWifiSheet(u: com.carlink.core.settings.UnifiedSettings, joined: String?, actions: SettingsActions, onDismiss: () -> Unit) {
+    val saved = com.carlink.core.settings.SameWifiNetworks.all(u)
+    // null: the list; else the network being edited ("" = a new one, prefilled with the current name).
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val title = stringResource(R.string.carlink_settings_same_wifi)
+    val body = stringResource(R.string.carlink_settings_same_wifi_sheet_body)
+    val old = editing
+    if (old == null) {
+        val now = joined?.let { com.carlink.core.settings.SameWifiNetworks.pick(u, it) }?.takeIf { it.ssid == joined }?.ssid
+        val options = saved.map { w ->
+            Preset<String?>(w.ssid, w.ssid, stringResource(if (w.ssid == now) R.string.carlink_settings_wifi_connected_now else R.string.carlink_settings_wifi_saved),
+                R.drawable.carlink_ic_wifi)
+        } + Preset<String?>(null, stringResource(R.string.carlink_settings_wifi_add), null, R.drawable.carlink_ic_add)
+        ChoiceSheet(title, body, true, options, now, onSelect = { editing = it ?: "" }, onDismiss = onDismiss)
+        return
+    }
+    val initial = saved.firstOrNull { it.ssid == old } ?: WifiDetails(ssid = if (old.isEmpty()) joined.orEmpty() else old)
+    WifiSheet(title, body, initial, suggestion = joined, onSave = { w ->
+        actions.update { s ->
+            // Forget (empty details) only removes; a rename removes the old name; the same name replaces in place.
+            val base = if (old.isNotEmpty() && w.ssid != old) com.carlink.core.settings.SameWifiNetworks.remove(s, old) else s
+            com.carlink.core.settings.SameWifiNetworks.add(base, w)
+        }
+        editing = null
+    }, onDismiss = { editing = null }, savedPassword = actions::readSavedWifiPassword)
+}
 
 /** Name and password of a Wi-Fi network, checked with [WifiDetails.isValid] before saving. */
 @Composable
@@ -589,6 +592,8 @@ private fun WifiField(value: String, onChange: (String) -> Unit, label: String, 
                       password: Boolean = false, reveal: Boolean = false, onReveal: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val colors = CarLinkTokens.colors
+    @Suppress("DEPRECATION") // shortcut: SecureTextField needs a TextFieldState, these fields are String-based; migrate when they move to TextFieldState.
+    val mask = if (password && !reveal) PasswordVisualTransformation() else VisualTransformation.None
     OutlinedTextField(
         value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
         label = { Text(label) },
@@ -600,7 +605,7 @@ private fun WifiField(value: String, onChange: (String) -> Unit, label: String, 
                 modifier = Modifier.padding(end = 12.dp).clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button, onClick = onReveal).padding(12.dp))
         }) else null,
-        visualTransformation = if (password && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = mask,
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text),
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
@@ -710,69 +715,3 @@ private fun PicturePreview(level: Int) {
     }
 }
 
-/** The dashboard seen from the driver's seat: the wheel and the dock on the chosen side. */
-@Composable
-private fun DrivingSidePreview(right: Boolean) {
-    val line = MaterialTheme.colorScheme.onSurface
-    val accent = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-        val w = size.width
-        val h = size.height
-        // Screen in the middle of the dashboard.
-        val screenW = w * 0.5f
-        val screenH = h * 0.42f
-        val sx = (w - screenW) / 2
-        val sy = h * 0.1f
-        drawRoundRect(MiniScreen, Offset(sx, sy), Size(screenW, screenH), CornerRadius(screenH * 0.14f))
-        val dockW = screenW * 0.16f
-        drawRoundRect(accent.copy(alpha = 0.85f), Offset(if (right) sx + screenW - dockW else sx, sy), Size(dockW, screenH),
-            CornerRadius(screenH * 0.14f))
-        // Dashboard line.
-        drawLine(line.copy(alpha = 0.25f), Offset(0f, h * 0.62f), Offset(w, h * 0.62f), strokeWidth = 2.dp.toPx())
-        // Steering wheel.
-        val cx = if (right) w * 0.8f else w * 0.2f
-        // Only the top of the wheel shows above the preview's lower edge, so it never covers the caption.
-        val radius = h * 0.3f
-        clipRect {
-            drawCircle(line.copy(alpha = 0.75f), radius, Offset(cx, h * 0.98f), style = Stroke(h * 0.06f))
-            drawCircle(line.copy(alpha = 0.75f), radius * 0.22f, Offset(cx, h * 0.98f))
-        }
-    }
-}
-
-/** CarLink's colors in miniature. */
-@Composable
-private fun AppearancePreview(mode: ThemeMode) {
-    val dark = Color(0xFF0C1016)
-    val light = Color(0xFFE8EBEF)
-    Canvas(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-        val r = CornerRadius(size.minDimension * 0.1f)
-        fun panel(bg: Color, fg: Color) {
-            drawRoundRect(bg, cornerRadius = r)
-            val pad = size.height * 0.14f
-            val line = size.height * 0.1f
-            drawRoundRect(fg.copy(alpha = 0.85f), Offset(pad, pad), Size(size.width * 0.42f, line), CornerRadius(line / 2))
-            drawRoundRect(fg.copy(alpha = 0.10f), Offset(pad, pad + line * 2), Size(size.width - pad * 2, size.height - pad * 2 - line * 2),
-                CornerRadius(line))
-        }
-        when (mode) {
-            ThemeMode.DARK -> panel(dark, Color.White)
-            ThemeMode.LIGHT -> panel(light, Color(0xFF0D1117))
-            ThemeMode.FOLLOW_SYSTEM -> {
-                panel(light, Color(0xFF0D1117))
-                val clip = Path().apply {
-                    moveTo(size.width * 0.62f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(size.width * 0.38f, size.height); close()
-                }
-                clipPath(clip) { panel(dark, Color.White) }
-            }
-        }
-        drawRoundRect(Color(0x33FFFFFF), cornerRadius = r, style = Stroke(1.dp.toPx()))
-    }
-}
-
-@Composable
-internal fun chargingPlugsLabel(plugs: com.carlink.core.ev.EvPlugs): String = stringResource(when (plugs) {
-    com.carlink.core.ev.EvPlugs.CCS2_TYPE2 -> R.string.carlink_settings_plugs_ccs2
-    com.carlink.core.ev.EvPlugs.GB_T -> R.string.carlink_settings_plugs_gbt
-    com.carlink.core.ev.EvPlugs.CCS1_J1772 -> R.string.carlink_settings_plugs_ccs1
-})

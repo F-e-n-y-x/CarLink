@@ -29,8 +29,8 @@ class SwitcherRulesTest {
         carLinkScreen: Boolean = false,
         permission: Boolean = true,
         enabled: Boolean = true,
-        prompt: Boolean = false,
-    ) = SwitcherRules.shouldShow(session, front, carLinkScreen, permission, enabled, prompt)
+        panelOpen: Boolean = false,
+    ) = SwitcherRules.shouldShow(session, front, carLinkScreen, permission, enabled, panelOpen)
 
     @Test
     fun showsOverEachEnginesOwnProjectionWhenConnected() {
@@ -74,8 +74,29 @@ class SwitcherRulesTest {
     }
 
     @Test
-    fun stepsAsideForTheSwitchPrompt() {
-        assertFalse(show(connected(carPlay), prompt = true))
+    fun anOpenPanelKeepsItsButtonThroughAReconnectOrAFailure() {
+        val retrying = SessionState.Active(carPlay, WirelessPath.WIFI_DIRECT, 1, Phase.Retrying(2, FailureReason.LINK_TOO_WEAK))
+        val failed = SessionState.Failed(carPlay, null, FailureReason.ENGINE, null)
+        assertTrue(show(retrying, panelOpen = true))
+        assertTrue(show(failed, panelOpen = true))
+        // Still never over CarLink's own screen, another engine's picture, or with the button turned off.
+        assertFalse(show(retrying, panelOpen = true, carLinkScreen = true))
+        assertFalse(show(retrying, setOf(Engine.ANDROID_AUTO), panelOpen = true))
+        assertFalse(show(connected(carPlay), panelOpen = true, enabled = false))
+        assertFalse(show(SessionState.Idle, panelOpen = true))
+    }
+
+    @Test
+    fun thePanelWorksInAnyPhaseWhateverTheButtonSetting() {
+        val starting = SessionState.Active(carPlay, null, 1, Phase.Starting)
+        assertTrue(SwitcherRules.panelMayShow(starting, setOf(Engine.CARPLAY), false, true))
+        assertTrue(SwitcherRules.panelMayShow(SessionState.Failed(androidAuto, null, FailureReason.ENGINE, null),
+            setOf(Engine.ANDROID_AUTO), false, true))
+        assertFalse(SwitcherRules.panelMayShow(starting, emptySet(), false, true))
+        assertFalse(SwitcherRules.panelMayShow(starting, setOf(Engine.CARPLAY), true, true))
+        assertFalse(SwitcherRules.panelMayShow(starting, setOf(Engine.CARPLAY), false, false))
+        assertFalse(SwitcherRules.panelMayShow(SessionState.Blocked(carPlay, emptyList()), setOf(Engine.CARPLAY), false, true))
+        assertEquals(8_000L, SwitcherRules.PANEL_IDLE_MS)
     }
 
     @Test
@@ -108,5 +129,28 @@ class SwitcherRulesTest {
         // USB sessions have no address: the name identifies the projecting phone.
         assertEquals(listOf(iphone), switchCandidates(all, null, "Pixel 8"))
         assertEquals(listOf(iphone, pixel), switchCandidates(all, null, null))
+    }
+
+    @Test fun controlsKeyIsClaimedOnEveryDeliveryAndTogglesOnRelease() {
+        // Not learned (null, or ":aa"'s 0), or another key: the engine keeps it.
+        assertEquals(null, controlsKeyToggles(null, 300, released = true))
+        assertEquals(null, controlsKeyToggles(0, 0, released = true))
+        assertEquals(null, controlsKeyToggles(300, 87, released = true))
+        // The learned key is CarLink's on press and release; only an uncancelled release toggles the panel.
+        assertEquals(false, controlsKeyToggles(300, 300, released = false))
+        assertEquals(true, controlsKeyToggles(300, 300, released = true))
+        assertEquals(false, controlsKeyToggles(300, 300, released = true, canceled = true))
+    }
+
+    @Test fun onePressDeliveredTwiceTogglesOnce() {
+        val gate = ToggleGate()
+        assertTrue(gate.accept(10_000))
+        // The same press again through a broadcast or DiAuto's re-broadcast, milliseconds later.
+        assertFalse(gate.accept(10_004))
+        assertFalse(gate.accept(10_299))
+        // The driver's next press.
+        assertTrue(gate.accept(10_300))
+        assertFalse(gate.accept(10_301))
+        assertTrue(gate.accept(11_000))
     }
 }

@@ -26,6 +26,8 @@ data class PairedPhone(
     val kind: PhoneKind,
     /** Its Bluetooth is connected to the car right now (hands-free or media). */
     val connected: Boolean,
+    /** "iPhone 12 mini · iOS 26.5.2", learned from a CarPlay session; null until one ran. */
+    val detail: String? = null,
 )
 
 /** Whether CarLink can list phones at all. */
@@ -133,7 +135,7 @@ class PhonesRepository(
 
     /** The driver corrected the detected type (Phone detail). */
     fun setKind(address: String, kind: PhoneKind) {
-        knownPhones.remember(address, kind)
+        knownPhones.remember(address, kind, FactSource.DRIVER)
         refresh()
     }
 
@@ -149,7 +151,7 @@ class PhonesRepository(
         val androidReady = _availability.value == BluetoothAvailability.READY
         if (module) _availability.value = BluetoothAvailability.READY
         if (!androidReady && !module) {
-            _phones.value = emptyList()
+            _phones.value = sessionPhones(emptySet())
             return
         }
         val bonded = if (androidReady) runCatching { adapter!!.bondedDevices }.getOrNull().orEmpty() else emptySet()
@@ -164,14 +166,19 @@ class PhonesRepository(
                     majorClass = runCatching { device.bluetoothClass?.majorDeviceClass }.getOrNull(),
                 )
                 knownPhones.rememberName(address, info.name)
+                knownPhones.learn(address, PhoneFacts.fromBluetooth(info.name, info.uuids))
+                val btName = knownPhones.label(address, info.name?.takeIf { it.isNotBlank() }) ?: knownPhones.nameOf(address)
                 PairedPhone(
                     address = address,
-                    name = info.name?.takeIf { it.isNotBlank() } ?: knownPhones.nameOf(address) ?: address,
+                    name = btName ?: address,
                     kind = PhoneClassifier.classifyBluetooth(info, knownPhones.kindOf(address)),
                     connected = address in connected,
+                    detail = knownPhones.factsOf(address).detail(),
                 )
             }
-        _phones.value = distinguishSameNames(if (module) listed + modulePhones(listed.map { it.address }.toSet()) else listed)
+        val have = listed.map { it.address }.toSet()
+        val extra = (if (module) modulePhones(have) else emptyList()).let { m -> m + sessionPhones(have + m.map { it.address }) }
+        _phones.value = distinguishSameNames(listed + extra)
             .sortedWith(compareByDescending<PairedPhone> { it.connected }.thenBy { it.name.lowercase() })
     }
 
@@ -189,8 +196,26 @@ class PhonesRepository(
         }
         .map { (address, kind) ->
             PairedPhone(address, knownPhones.nameOf(address) ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
-                kind, connected = false)
+                kind, connected = false, detail = knownPhones.factsOf(address).detail())
         }
+
+    /**
+     * Phones that ran a session here (the phone's own report is a fact) but are not in Android's paired
+     * list: a wired iPhone with Bluetooth off or unbonded. Same address as a bonded phone = that entry, no duplicate.
+     */
+    private fun sessionPhones(listed: Set<String>): List<PairedPhone> {
+        val last = com.carlink.core.connection.DeviceEnvironment.lastPhoneAddress(app)
+        return knownPhones.allFacts()
+            .filter { (address, f) -> address !in listed && !address.startsWith("USB:") && f.kind?.source == FactSource.SESSION }
+            .map { (address, f) ->
+                val kind = f.kind!!.value
+                val wireless = kind.engine?.let { paths.lastWorking(it, address) } != null
+                val detail = listOfNotNull(f.detail(), if (!wireless) "USB" else null,
+                    if (address.equals(last, ignoreCase = true)) "last used" else null).joinToString(" · ").ifEmpty { null }
+                PairedPhone(address, knownPhones.nameOf(address) ?: f.name?.value ?: f.modelLabel() ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
+                    kind, connected = false, detail = detail)
+            }
+    }
 
     companion object {
         /** Phones sharing a name ("iPhone") get the end of their address, so the driver can tell them apart. */

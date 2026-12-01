@@ -6,6 +6,7 @@ import com.shilapi.xcertplay.hud.GearUnreadable
 import com.shilapi.xcertplay.hud.NavigationOutputLines
 import com.shilapi.xcertplay.hud.NavigationOutputLog
 import com.shilapi.xcertplay.media.MediaAudioLines
+import com.shilapi.xcertplay.media.MediaClockTrimLines
 import com.shilapi.xcertplay.media.MusicVolume
 import com.shilapi.xcertplay.network.WifiStationLines
 import com.shilapi.xcertplay.orchestration.CarPlayController
@@ -18,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The lines added for #1222, #1196, #1180, #1233 and #1229 reach a saved report unchanged: the redactor drops a
+ * The lines added for #1222, #1196, #1180, #1233, #1177 and #1229 reach a saved report unchanged: the redactor drops a
  * whole line that contains "ssid", "token", "payload=" or a field ending in "name", so each line is built
  * by the code that writes it and checked here.
  */
@@ -63,6 +64,9 @@ class ReportEvidenceRedactionTest {
                 flags(1, true, true, true, true), flags(2, null, null, null, null))
                 .forEach { add("${CarPlayController.CONNECTION_DIAGNOSTIC_PREFIX} attempt=3 run=1 phase=CONTROL $it") }
         }
+        // #1177
+        add(MediaClockTrimLines.measured(47_822, 48_000, 13_296))
+        add(MediaClockTrimLines.measured(21_600, 48_000, 0))
         // #1229
         with(MediaAudioLines) {
             for (rebuild in listOf(true, false)) {
@@ -72,6 +76,8 @@ class ReportEvidenceRedactionTest {
                 add(rebuilt(rebuild))
             }
             add(consumingAgain(960))
+            add(startNotAccepted(151, 1))
+            add(startNotAccepted(1, 3))
             add(started(MusicVolume(3, 39, muted = false, fixed = true), 2, 14))
             add(started(null, null, 0))
         }

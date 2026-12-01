@@ -112,7 +112,7 @@ are the emulator's (SwiftShader, x86_64), not a head unit's.
 
 ## Lite rendering
 
-`ui/theme/RenderingMode.kt`. Settings › General › **Visual effects**: Automatic (default), Full,
+`ui/theme/RenderingMode.kt`. Settings › General › **Visual effects** (segmented): Automatic (default), Full,
 Lite. The row shows what Automatic picked ("Automatic · Lite").
 
 **How Automatic decides** (`RenderingPolicy`, from `DeviceSignals` in
@@ -136,11 +136,11 @@ leaves on Full). Unknown values (0 RAM, 0 cores, no ABIs) are not signals.
 
 | Element | Full | Lite |
 |---|---|---|
-| Atmosphere (every screen's background) | key light, bottom fill, state glow (radial gradients), floor vignette, 128 px grain bitmap shader | the theme's background colour |
-| Link dial | bloom under lit arcs, radial-lit core disc, gradient rim | no bloom, core disc in its mid tone, solid rim |
+| Atmosphere (Settings, Setup, Diagnostics, About) | key light, bottom fill, state glow (radial gradients), 128 px grain bitmap shader | the theme's background colour |
+| Home (Concept E, flat fills) | a soft halo around the connection line's active stop | no halo |
 | Glass cards, chips, sheets' cards, switcher panel and prompt | top-lit gradient hairline | solid hairline in the middle tone |
 | Ion (primary) button | top sheen and gradient rim | solid Ion; pressed state kept |
-| Connecting charge (dial) and active-step pulse | animated every vsync | the same motion in 8 (charge) / 3 (pulse) steps per cycle: ~5 redraws a second |
+| Active-step pulse (the progress line Setup uses) | animated every vsync | the same motion in 3 steps per cycle |
 | Transitions (screen changes, sheets, day/night) | unchanged | unchanged |
 
 The stepped animations use `derivedStateOf` over the running animation, so nothing is
@@ -232,7 +232,8 @@ and `AaSessionSettings.values`.
   uses Picnic and only Picnic's classes read them), its German certificate-path messages, and
   kotlinx-coroutines' `DebugProbesKt.bin`.
 - **Checked and kept**: the four Inter font files (250 KB) are all used (Compose type scale and the
-  engines' chrome); the screenshot gallery (`docs/screenshots`, ~1 GB) is not packaged (no asset
+  engines' chrome); the three Geist files of Home's Concept E design (Light, Regular, Medium, 131 KB,
+  subset to the same characters as Inter, licence in `assets/licenses/Geist-OFL.txt`); the screenshot gallery (`docs/screenshots`, ~1 GB) is not packaged (no asset
   or resource from `docs/` is in the APK); DiPlay's `navigation_test.pcm` (171 KB compressed) is
   used by DiPlay's own test button and left alone (vendor asset).
 - **R8 (release builds, 2026-10-10, phase 1)**: shrink, optimize and shrink resources, without
@@ -490,7 +491,7 @@ what CarLink can cut.
 | Suspect | Finding | Changed |
 |---|---|---|
 | Video view | DiPlay `carPlayVideoSurfaceMode`: TextureView unless Smooth video, Direct video output, no hardware acceleration or an FFmpeg Codec2 decoder. **Smooth video** paces frames to the iPhone's timestamps plus a delay that starts at 40 + 3000/fps ms (140 ms at 30 fps, `smoothVideoDelayMillis`): steadier but *more* touch latency, so not for lag. **Direct video output** is a SurfaceView with frames "shown as soon as they are decoded"; DiPlay documents it as able to save "about one screen refresh", experimental, off by default, picture adjustments unavailable, "turn it off if the picture shows artifacts or freezes" (DiPlay `docs/INSTALL.md`, 0.2.16 notes). CarLink already offers it for the iOS 27 black screen | Automatic turns it on on slow hardware |
-| CarLink's waiting view | `CarPlayWaitingContent` (Compose) stays attached in the host window; DiPlay sets its panel `GONE` while a screen stream is active (`connectionPanel`). In the Connected state Home's dial and progress line have no endless animation (`DialReading(progress = 1f)`, no `ProgressLine`) and the waiting view passes no `connectedSince`, so no one-second ticker: nothing runs behind the video | No |
+| CarLink's waiting view | `CarPlayWaitingContent` (Compose) stays attached in the host window; DiPlay sets its panel `GONE` while a screen stream is active (`connectionPanel`). Home (Concept E) has no endless animation, and the waiting view passes no `connectedSince`, so no one-second ticker; the strip's clock wakes once a minute: nothing else runs behind the video | No |
 | Home behind the projection | `HomeActivity` is stopped under the full-screen host, so its recomposer is paused | No |
 | Floating switcher | A small `TYPE_APPLICATION_OVERLAY` window (translucent) over the projection, static after its fade to idle alpha; it draws no frames by itself but is one more layer for the compositor | No (Settings › General › Floating switcher can turn it off) |
 | Audio | DiPlay's music clock trim (`MediaClockTrim`) changes the AudioTrack rate by at most 26 cents and only for music; the music buffer (300 ms wired by default) delays music, not touches or the picture. Neither explains a laggy picture | No |

@@ -1,11 +1,11 @@
 package com.carlink.app.ui.setup
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -17,6 +17,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +42,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -62,20 +67,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -87,35 +94,31 @@ import com.carlink.app.ui.components.CarLinkMark
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
 import com.carlink.app.ui.components.phoneIcon
+import com.carlink.app.ui.flow.FlowMaterial
+import com.carlink.app.ui.flow.FlowSegmented
+import com.carlink.app.ui.flow.flowColors
+import com.carlink.app.ui.flow.flowFocus
+import com.carlink.app.ui.flow.flowSizes
+import com.carlink.app.ui.flow.flowText
 import com.carlink.app.ui.home.NoticeLine
 import com.carlink.app.ui.home.failureCopy
-import com.carlink.app.ui.home.oneTapFix
 import com.carlink.app.ui.home.noticeIcon
 import com.carlink.app.ui.home.noticeText
-import com.carlink.app.ui.premium.Atmosphere
+import com.carlink.app.ui.home.oneTapFix
 import com.carlink.app.ui.premium.Eyebrow
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.GlassCard
-import com.carlink.app.ui.premium.IconTile
 import com.carlink.app.ui.premium.IonButton
-import com.carlink.app.ui.premium.ProgressLine
-import com.carlink.app.ui.premium.RoundGlassIconButton
 import com.carlink.app.ui.premium.TellTale
-import com.carlink.app.ui.settings.CarBrandNote
-import com.carlink.app.ui.settings.CarBrandPicker
 import com.carlink.app.ui.settings.GlassGroup
 import com.carlink.app.ui.settings.GroupDivider
 import com.carlink.app.ui.settings.SettingsRow
-import com.carlink.app.ui.settings.Tag
-import com.carlink.app.ui.settings.isCar
 import com.carlink.app.ui.settings.carBrandLabel
-import com.carlink.app.ui.settings.Preset
-import com.carlink.app.ui.settings.PresetGrid
-import com.carlink.app.ui.settings.ScalePreview
 import com.carlink.app.ui.settings.interfaceSizeLabel
-import com.carlink.core.settings.InterfaceSize
+import com.carlink.app.ui.settings.isCar
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.CarMotion
+import com.carlink.app.ui.theme.LocalLiteRendering
 import com.carlink.app.ui.theme.LocalReduceMotion
 import com.carlink.app.ui.theme.WidthClass
 import com.carlink.core.connection.AdbVpnConsent
@@ -126,24 +129,30 @@ import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkState
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
+import com.carlink.core.detect.HostFacts
+import com.carlink.core.detect.KnownPhones
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.settings.CarBrand
+import com.carlink.core.settings.InterfaceSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * First-time setup (design/RESEARCH_PLUG_AND_PLAY.md "Lessons"): welcome, one permission step
- * that asks for everything a session needs, the car brand, pairing a phone the way shipping
- * receivers do (this screen visible under its Bluetooth name, the driver pairs from the phone,
- * the bond is detected live and the first connection starts by itself), and done.
+ * First-time setup (design setup-3d/ux-story/flow.md): Hello, what this screen is in, which phone,
+ * one "find your phone" permission group, pairing, the first connection (overlay and cable-link
+ * consent asked there, only when missing) and the first picture with an optional finish-up. Anything
+ * skipped or refused becomes Home's "Finish setup" card ([SetupStep.DONE] as [start] opens just that list).
  *
- * Runs at launch until finished or skipped once ([CarLinkViewModel.setupNeeded]); Settings ›
- * General › Set up again re-runs it, and Home's "Pair a phone" opens it at [SetupStep.PAIR].
+ * Runs at launch until finished or skipped once ([CarLinkViewModel.setupNeeded]); Settings › General ›
+ * Set up again re-runs it, and Home's "Pair a phone" opens it at [SetupStep.PAIR].
  */
 @Composable
 fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     val context = LocalContext.current
+    val pairOnly = start == SetupStep.PAIR
+    val finishOnly = start == SetupStep.DONE
     var step by rememberSaveable { mutableStateOf(start) }
     var cable by rememberSaveable { mutableStateOf(false) }
     var found by rememberSaveable(stateSaver = phoneSaver) { mutableStateOf<PairedPhone?>(null) }
@@ -151,15 +160,32 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     var visibleUntil by rememberSaveable { mutableLongStateOf(0L) }
     var askedVisible by rememberSaveable { mutableStateOf(false) }
     var lastCarName by rememberSaveable { mutableStateOf<String?>(null) }
+    // What is already known answers the first two questions; the driver can still change either.
+    var deviceType by rememberSaveable {
+        mutableStateOf((vm.deviceType()?.let { runCatching { DeviceType.valueOf(it) }.getOrNull() }
+            ?: SetupFlow.deviceFrom(HostFacts.read(context)) ?: DeviceType.CAR).name)
+    }
+    var phoneKind by rememberSaveable {
+        mutableStateOf(SetupFlow.phoneKindFrom(KnownPhones(context).allFacts().values)?.name)
+    }
+    var askedFind by rememberSaveable { mutableStateOf(false) }
+    var refused by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    var declined by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var otherAppsAck by rememberSaveable { mutableStateOf(false) }
+    var noPhoneYet by remember { mutableStateOf(false) }
 
     // Permissions are re-read on every resume: most are granted on Android's own screens.
     var reads by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { reads++; onPauseOrDispose { } }
-    val permissions = remember(reads) { readPermissions(context) }
-    // "Allow all" walks every missing item, one system screen after another: the items already
-    // asked in this run (so a refusal is not asked again) and whether a system screen is still open.
-    var chain by remember { mutableStateOf<Set<SetupItem>?>(null) }
-    var waiting by remember { mutableStateOf(false) }
+    val permissions = remember(reads) { SetupPermissions.read(context) }
+    // A vendor projection app (ZLink, FYT's Car Link) that takes the phone first: warned about before pairing.
+    var otherApps by remember { mutableStateOf<com.carlink.app.diagnostics.CheckResult?>(null) }
+    LaunchedEffect(reads) {
+        otherApps = withContext(Dispatchers.IO) {
+            runCatching { com.carlink.app.diagnostics.Checks.competingApps(context.applicationContext) }.getOrNull()
+        }
+    }
 
     val vehicle by vm.vehicle.collectAsStateWithLifecycle()
     val unified by vm.unified.collectAsStateWithLifecycle()
@@ -167,19 +193,28 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     val home by vm.home.collectAsStateWithLifecycle()
     val pairing = remember { PairingSession(context) }
     val scope = rememberCoroutineScope()
-    DisposableEffect(step == SetupStep.PAIR) {
-        if (step == SetupStep.PAIR) pairing.start()
+    // Pairing keeps watching through the connection, so the bond that found the phone stays seen.
+    val watching = step == SetupStep.PAIR || step == SetupStep.CONNECT
+    DisposableEffect(watching) {
+        if (watching) pairing.start()
         onDispose { pairing.close() }
     }
     val pairState by pairing.state.collectAsStateWithLifecycle()
     (pairState as? PairingSession.State.Waiting)?.carName?.let { if (it != lastCarName) lastCarName = it }
 
     val runtime = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        waiting = false
         reads++
         vm.refreshPhones()
+        if (askedFind) {
+            val missing = SetupPermissions.read(context).filter { it.item.group == SetupGroup.FIND && !it.granted }
+            refused = missing.map { it.item.name }
+            // Android stops showing its dialog after a second refusal: no rationale, though we just asked.
+            val activity = context.findActivity()
+            blocked = activity != null && missing.any { p -> p.permissions.any { activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED &&
+                !activity.shouldShowRequestPermissionRationale(it) } }
+        }
     }
-    val system = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { waiting = false; reads++ }
+    val system = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { reads++ }
     val discover = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         // The system dialog answers with the visible time in seconds, or "cancelled".
         if (result.resultCode > 0) visibleUntil = SystemClock.elapsedRealtime() + result.resultCode * 1000L
@@ -187,7 +222,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     val now by produceState(SystemClock.elapsedRealtime(), visibleUntil) {
         while (true) {
             value = SystemClock.elapsedRealtime()
-            kotlinx.coroutines.delay(5_000)
+            delay(5_000)
         }
     }
 
@@ -200,12 +235,25 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     LaunchedEffect(step, pairState is PairingSession.State.BluetoothOff) {
         if (step == SetupStep.PAIR && !cable && !askedVisible && found == null && pairState is PairingSession.State.Waiting) makeVisible()
     }
+    // A stereo whose Bluetooth apps cannot use goes straight to the cable.
+    LaunchedEffect(step, wirelessUnavailable) { if (step == SetupStep.PAIR && wirelessUnavailable) cable = true }
+    // No phone for a minute: the pairing words say so and offer another way.
+    LaunchedEffect(step, found == null, cable) {
+        noPhoneYet = false
+        if (step == SetupStep.PAIR && found == null && !cable) { delay(60_000); noPhoneYet = true }
+    }
 
-    // A phone bonded: remember it, and start its first connection once its kind is known.
+    // A phone bonded: remember it, give it the kind the driver chose when it is unknown, and start its first connection once the kind is known.
     LaunchedEffect(pairState) {
         val paired = pairState as? PairingSession.State.Paired ?: return@LaunchedEffect
-        val kind = if (found?.address == paired.address && found?.kind != PhoneKind.UNKNOWN) found!!.kind else paired.kind
+        val chosen = phoneKind?.let { PhoneKind.valueOf(it) }?.takeIf { it != PhoneKind.UNKNOWN }
+        var kind = if (found?.address == paired.address && found?.kind != PhoneKind.UNKNOWN) found!!.kind else paired.kind
         found = PairedPhone(paired.address, paired.phoneName ?: found?.name.orEmpty(), kind, connected = false)
+        if (kind == PhoneKind.UNKNOWN && chosen != null) {
+            kind = chosen
+            found = found!!.copy(kind = kind)
+            vm.setPhoneKind(found!!, kind)
+        }
         if (kind != PhoneKind.UNKNOWN && connectedFor != paired.address) {
             connectedFor = paired.address
             vm.connect(found!!)
@@ -213,22 +261,30 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     }
 
     val fixProblem = com.carlink.app.ui.home.rememberProblemFix(vm)
-    val exit = { vm.finishSetup(); onExit() }
-    val chooseCable: (Boolean) -> Unit = { cable = it }
+    val exit = {
+        vm.finishSetup()
+        if (finishOnly) vm.dismissFinishCard() else if (!pairOnly) vm.endSetupWizard()
+        onExit()
+    }
     val actions = object : SetupActions {
         override fun next() {
-            // Pairing from Home returns to Home; only first-time setup goes on to its summary.
-            if (start == SetupStep.PAIR) return exit()
-            step = SetupStep.entries.getOrElse(step.ordinal + 1) { SetupStep.DONE }
+            // Pairing from Home returns to Home; first-time setup walks on.
+            if (pairOnly) return exit()
+            if (step == SetupStep.DEVICE) vm.setDeviceType(deviceType)
+            step = SetupFlow.next(step)
         }
         override fun back() {
-            if (step == start || step == SetupStep.WELCOME) exit() else step = SetupStep.entries[step.ordinal - 1]
+            // Back out of the first step only leaves: a stray (wheel) Back must not end first-time setup for
+            // good, so it runs again at the next launch. Close and Done still mark it finished.
+            if (step == SetupStep.CONNECT) return otherPhone()
+            step = SetupFlow.back(step, start) ?: return onExit()
         }
         override fun exit() = exit()
-        override fun allowAll() {
-            chain = emptySet()
-            waiting = false
-            reads++ // the effect below asks for the first missing item
+        override fun allowFind() {
+            val names = permissions.filter { it.item.group == SetupGroup.FIND && !it.granted }.flatMap { it.permissions }
+            if (names.isEmpty()) return
+            askedFind = true
+            runCatching { runtime.launch(names.toTypedArray()) }
         }
         override fun allow(item: SetupItem) {
             when (item.grant) {
@@ -245,8 +301,14 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
                 }
             }
         }
+        override fun decline(item: SetupItem) { declined = declined + item.name }
+        override fun chooseDevice(type: DeviceType) { deviceType = type.name }
         override fun setCarBrand(brand: CarBrand) = vm.setCarBrand(brand)
-        override fun setInterfaceSize(size: InterfaceSize) = vm.updateSettings { it.copy(interfaceSize = size) }
+        override fun choosePhone(kind: PhoneKind) {
+            phoneKind = kind.name
+            if (kind == PhoneKind.UNKNOWN) next()
+        }
+        override fun setInterfaceSize(size: InterfaceSize) = vm.setInterfaceSizeLive(size)
         override fun makeVisible() = makeVisible()
         override fun turnOnBluetooth() {
             launchOr(system, Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) { vm.openBluetoothSettings() }
@@ -264,37 +326,32 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             connectedFor = phone.address
             vm.connect(phone)
         }
-        override fun useCable(cable: Boolean) = chooseCable(cable)
+        override fun useCable(cable: Boolean) { cableChosen(cable) }
         override fun retry() = vm.retry()
         override fun otherPhone() {
             vm.disconnect()
             found = null
             connectedFor = null
+            cable = false
         }
         override fun fix(problem: LinkProblem) = fixProblem(problem)
+        override fun openOtherApp() {
+            (otherApps?.fix as? com.carlink.app.diagnostics.CheckFix.OpenAppDetails)?.let { vm.openAppDetails(it.packageName) }
+        }
+        override fun continueAnyway() { otherAppsAck = true }
+        override fun openAppSettings() = vm.openAppSettings()
+        override fun openProjection() = vm.returnToProjection()
+        private fun cableChosen(value: Boolean) {
+            cable = value
+            // From "Find your phone" the cable goes straight to its own screen.
+            if (value && step == SetupStep.ALLOW) step = SetupStep.PAIR
+        }
     }
     BackHandler { actions.back() }
 
-    // Each answer (and each return to this screen) re-reads the grants and asks the next one.
-    LaunchedEffect(reads, step) {
-        val asked = chain ?: return@LaunchedEffect
-        if (waiting) return@LaunchedEffect
-        val next = SetupPermissions.nextToAllow(permissions, asked)
-        if (step != SetupStep.PERMISSIONS || next.isEmpty()) { chain = null; return@LaunchedEffect }
-        chain = asked + next.map { it.item }
-        val item = next.first().item
-        if (item.grant == GrantKind.RUNTIME) {
-            waiting = true
-            runtime.launch(next.flatMap { it.permissions }.toTypedArray())
-        } else {
-            // VPN answers through its own path (adb or the system launcher), the others through [system].
-            waiting = item.grant != GrantKind.VPN
-            actions.allow(item)
-        }
-    }
-
+    val device = DeviceType.valueOf(deviceType)
     val ui = SetupUi(
-        pairOnly = start == SetupStep.PAIR,
+        pairOnly = pairOnly,
         step = step,
         permissions = permissions,
         carBrand = vehicle.brand,
@@ -308,7 +365,27 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         cable = cable,
         wirelessUnavailable = wirelessUnavailable,
         interfaceSize = unified.interfaceSize,
+        otherApps = otherApps?.apps.orEmpty(),
+        deviceType = device,
+        phoneKind = phoneKind?.let { PhoneKind.valueOf(it) },
+        finishOnly = finishOnly,
+        otherAppsAcknowledged = otherAppsAck,
+        refused = refused.mapNotNull { n -> SetupItem.entries.firstOrNull { it.name == n } }.toSet(),
+        blocked = blocked && permissions.any { it.item.group == SetupGroup.FIND && !it.granted },
+        declined = declined.mapNotNull { n -> SetupItem.entries.firstOrNull { it.name == n } }.toSet(),
+        noPhoneYet = noPhoneYet,
     )
+
+    // The screens hand over by themselves: a phone found, the connection up, a phone dropped; and Allow done.
+    val session = sessionOf(ui)
+    LaunchedEffect(step, found != null, session?.stage, cable) {
+        val to = SetupFlow.advance(step, phoneOrCable = found != null || session != null,
+            connected = session?.stage == LinkStage.CONNECTED, pairOnly = pairOnly || finishOnly)
+        if (to != step) step = to
+    }
+    LaunchedEffect(reads, step) {
+        if (step == SetupStep.ALLOW && askedFind && ui.findMissing == 0) step = SetupStep.PAIR
+    }
     SetupContent(ui, actions)
 }
 
@@ -317,41 +394,30 @@ private val phoneSaver = listSaver<PairedPhone?, String>(
     restore = { values -> if (values.size == 3) PairedPhone(values[0], values[1], PhoneKind.valueOf(values[2]), false) else null },
 )
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 private fun launchOr(launcher: androidx.activity.result.ActivityResultLauncher<Intent>, intent: Intent, fallback: () -> Unit) {
     runCatching { launcher.launch(intent) }.onFailure { fallback() }
 }
 
-/** Every setup item and whether it is granted now. */
-private fun readPermissions(context: Context): List<SetupPermission> {
-    val sdk = Build.VERSION.SDK_INT
-    return SetupPermissions.items(sdk).map { (item, names) ->
-        val granted = when (item.grant) {
-            GrantKind.RUNTIME -> names.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-            GrantKind.OVERLAY -> Settings.canDrawOverlays(context)
-            GrantKind.BATTERY -> runCatching {
-                context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
-            }.getOrDefault(false)
-            GrantKind.VPN -> runCatching { android.net.VpnService.prepare(context) == null }.getOrDefault(false)
-        }
-        SetupPermission(item, names, granted)
-    }
-}
-
 // ---- Stateless content ------------------------------------------------------------------------
 
-/** The light of the current step: Ion while setting up, Live once a phone is found or connected, Fault on a failure. */
+/** The light of the current step: accent while setting up, green once a phone is found or connected, red on a failure. */
 @Composable
 private fun stepColor(ui: SetupUi): Color {
-    val colors = CarLinkTokens.colors
-    val scheme = MaterialTheme.colorScheme
+    val c = flowColors
     return when {
-        ui.step == SetupStep.DONE -> colors.success
-        ui.step != SetupStep.PAIR -> scheme.primary
-        sessionOf(ui)?.stage == LinkStage.FAILED -> scheme.error
-        sessionOf(ui)?.stage == LinkStage.CONNECTED -> colors.success
-        ui.pairing is PairingSession.State.BluetoothOff && !ui.cable -> colors.warning
-        ui.phone != null && ui.phone.kind != PhoneKind.UNKNOWN -> colors.success
-        else -> scheme.primary
+        ui.step == SetupStep.DONE -> c.ok
+        ui.step != SetupStep.PAIR && ui.step != SetupStep.CONNECT -> c.accText
+        sessionOf(ui)?.stage == LinkStage.FAILED -> c.err
+        sessionOf(ui)?.stage == LinkStage.CONNECTED -> c.ok
+        ui.pairing is PairingSession.State.BluetoothOff && !ui.cable -> c.warn
+        ui.phone != null && ui.phone.kind != PhoneKind.UNKNOWN -> c.ok
+        else -> c.accText
     }
 }
 
@@ -367,262 +433,232 @@ private fun sessionOf(ui: SetupUi): LinkState? {
 }
 
 /**
- * Stateless setup, used by [SetupScreen], previews and the screenshot gallery. Landscape windows
- * put the step's words on the start side and its instrument (the plan, the permission list, the
- * car tiles, this screen's Bluetooth name) on the end side; narrow windows stack them. Each side
- * scrolls on its own when it does not fit, so nothing is ever cut.
+ * Stateless setup, used by [SetupScreen], previews and the screenshot gallery. Landscape windows put
+ * the step's words and controls on the start side and the hero art on the end side; portrait puts
+ * the hero on top. The art sits straight on the screen (no frame, card or outline: it fades into
+ * the canvas). Each side scrolls on its own when it does not fit, so nothing is ever cut.
  */
 @Composable
-internal fun SetupContent(ui: SetupUi, actions: SetupActions) {
+internal fun SetupContent(ui: SetupUi, actions: SetupActions) = FlowMaterial {
     val dimens = CarLinkTokens.dimens
     val compact = CarLinkTokens.layout.width == WidthClass.COMPACT
     val margin = if (compact) dimens.compactMargin else dimens.screenMargin
-    val light = stepColor(ui)
-    Atmosphere(Modifier.fillMaxSize(), glow = light.copy(alpha = 0.55f), glowCenter = Offset(0.74f, 0.5f),
-        lightCenter = Offset(0.7f, -0.2f)) {
+    Box(Modifier.fillMaxSize().background(flowColors.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            SetupTopBar(ui.step, ui.pairOnly, actions, margin)
+            SetupTopBar(ui, actions, margin)
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val landscape = maxWidth > maxHeight && maxWidth >= 720.dp
                 val viewport = maxHeight
-                val reduceMotion = LocalReduceMotion.current
+                val still = LocalReduceMotion.current || LocalLiteRendering.current
                 AnimatedContent(ui.step, transitionSpec = {
-                    val duration = if (reduceMotion) 0 else CarMotion.MEDIUM
-                    fadeIn(tween(duration)) togetherWith fadeOut(tween(duration / 2))
+                    if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else fadeIn(tween(CarMotion.SHORT)) togetherWith fadeOut(tween(CarMotion.SHORT / 2))
                 }, label = "setup-step") { step ->
                     val shown = ui.copy(step = step)
                     if (landscape) {
                         Row(Modifier.fillMaxSize().padding(horizontal = margin)) {
-                            ScrollPane(Modifier.weight(0.46f), viewport) { StepCopy(shown, actions) }
-                            Spacer(Modifier.width(dimens.gutter * 2))
-                            ScrollPane(Modifier.weight(0.54f), viewport) { StepPanel(shown, actions) }
+                            ScrollPane(Modifier.weight(0.55f), viewport) { StepCopy(shown, actions) }
+                            Spacer(Modifier.width(dimens.gutter))
+                            SetupHero(step, ui.deviceType, ui.kind, Modifier.weight(0.45f).fillMaxHeight())
                         }
                     } else {
-                        ScrollPane(Modifier.fillMaxWidth().padding(horizontal = margin), viewport) {
+                        ScrollPane(Modifier.fillMaxWidth().padding(horizontal = margin), viewport, center = false) {
+                            SetupHero(step, ui.deviceType, ui.kind, Modifier.fillMaxWidth().height((viewport * 0.34f).coerceIn(140.dp, 300.dp)))
                             StepCopy(shown, actions)
-                            Spacer(Modifier.height(dimens.gutter * 1.5f))
-                            StepPanel(shown, actions)
                         }
                     }
                 }
             }
-            SetupBottomBar(ui, actions, margin)
         }
     }
 }
 
 /** A column that centres its content in [viewport] and scrolls when it is taller. */
 @Composable
-private fun ScrollPane(modifier: Modifier, viewport: Dp, content: @Composable ColumnScope.() -> Unit) {
+private fun ScrollPane(modifier: Modifier, viewport: Dp, center: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxHeight().verticalScroll(rememberScrollState()).heightIn(min = viewport)
             .padding(vertical = CarLinkTokens.dimens.gutter),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = if (center) Arrangement.Center else Arrangement.Top,
         content = content,
     )
 }
 
 @Composable
-private fun SetupTopBar(step: SetupStep, pairOnly: Boolean, actions: SetupActions, margin: Dp) {
+private fun SetupTopBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
     val dimens = CarLinkTokens.dimens
+    val c = flowColors
     val wide = CarLinkTokens.layout.width != WidthClass.COMPACT
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = dimens.topBar + if (isCar) 8.dp else 0.dp).padding(horizontal = margin),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CarLinkMark(Modifier.size(if (isCar) 34.dp else 24.dp))
-        Spacer(Modifier.width(if (isCar) 16.dp else 12.dp))
-        // Narrow windows (BYD ⅓ split) keep the mark, the meter and Close; the step names itself below.
-        if (CarLinkTokens.layout.widthDp >= (if (isCar) 560.dp else 360.dp)) {
-            Text(stringResource(if (pairOnly) R.string.carlink_home_pair_action else R.string.carlink_setup_title), Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
-        }
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.width(dimens.targetGap))
-        if (!pairOnly) {
-            StepMeter(step, showLabel = wide)
-            Spacer(Modifier.width(dimens.gutter))
-        }
-        RoundGlassIconButton(R.drawable.carlink_ic_close, stringResource(R.string.carlink_setup_close), actions::exit)
-    }
-}
-
-/** One short segment per step, lit up to the current step, like a cluster's segment bar. */
-@Composable
-private fun StepMeter(step: SetupStep, showLabel: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CarLinkTokens.colors
-    val total = SetupStep.entries.size
-    val label = stringResource(R.string.carlink_setup_step_of, step.ordinal + 1, total)
-    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = label }, verticalAlignment = Alignment.CenterVertically) {
-        if (showLabel) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceTertiary, maxLines = 1)
+    val chapter = ui.step.chapter
+    Column(Modifier.fillMaxWidth().padding(horizontal = margin)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = dimens.topBar + if (isCar) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+            CarLinkMark(Modifier.size(if (isCar) 34.dp else 24.dp))
             Spacer(Modifier.width(if (isCar) 16.dp else 12.dp))
-        }
-        SetupStep.entries.forEachIndexed { index, s ->
-            if (index > 0) Spacer(Modifier.width(if (isCar) 8.dp else 5.dp))
-            val color = when {
-                s.ordinal < step.ordinal -> colors.success
-                s == step -> scheme.primary
-                else -> scheme.outline.copy(alpha = 0.45f)
-            }
-            Box(Modifier.size(width = if (isCar) 36.dp else if (showLabel) 24.dp else 16.dp, height = if (isCar) 6.dp else 5.dp)
-                .clip(CircleShape).background(color))
-        }
-    }
-}
-
-@Composable
-private fun SetupBottomBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
-    val dimens = CarLinkTokens.dimens
-    val session = sessionOf(ui)
-    Row(
-        Modifier.fillMaxWidth().padding(start = margin, end = margin, top = dimens.targetGap, bottom = dimens.gutter),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (ui.step != SetupStep.WELCOME && ui.step != SetupStep.DONE && !ui.pairOnly) {
-            GlassButton(stringResource(R.string.carlink_setup_back), actions::back, icon = R.drawable.carlink_ic_arrow_back)
-        }
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.width(dimens.targetGap))
-        when (ui.step) {
-            SetupStep.WELCOME -> IonButton(stringResource(R.string.carlink_setup_welcome_start), actions::next,
-                icon = R.drawable.carlink_ic_arrow_forward)
-            // One lit action per screen: while something needed is missing, "Allow all" is the lit one.
-            SetupStep.PERMISSIONS -> if (ui.missingNeeded > 0) {
-                GlassButton(stringResource(R.string.carlink_setup_continue), actions::next, icon = R.drawable.carlink_ic_arrow_forward)
-            } else {
-                IonButton(stringResource(R.string.carlink_setup_continue), actions::next, icon = R.drawable.carlink_ic_arrow_forward)
-            }
-            // The size step is optional: Continue keeps what is set (Medium unless changed).
-            SetupStep.CAR, SetupStep.SIZE -> IonButton(stringResource(R.string.carlink_setup_continue), actions::next,
-                icon = R.drawable.carlink_ic_arrow_forward)
-            SetupStep.PAIR -> if (ui.pairOnly) {
-                // Close in the top bar also leaves; this is the one lit way back to Home.
-                if (session?.stage == LinkStage.CONNECTED) {
-                    IonButton(stringResource(R.string.carlink_setup_step_done), actions::exit, icon = R.drawable.carlink_ic_home)
-                } else {
-                    GlassButton(stringResource(R.string.carlink_home_cancel), actions::exit, icon = R.drawable.carlink_ic_close)
+            if (CarLinkTokens.layout.widthDp >= (if (isCar) 560.dp else 360.dp)) {
+                Text(stringResource(if (ui.pairOnly) R.string.carlink_home_pair_action else R.string.carlink_setup_title),
+                    Modifier.semantics { heading() }, style = flowText(flowSizes.label, androidx.compose.ui.text.font.FontWeight.Medium),
+                    color = c.fg, maxLines = 1)
+                if (chapter != null && !ui.pairOnly && wide) {
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.carlink_setup_step_of, chapter.ordinal + 1, Chapter.entries.size),
+                        style = flowText(flowSizes.label), color = c.dim, maxLines = 1)
                 }
-            } else if (session?.stage == LinkStage.CONNECTED) {
-                IonButton(stringResource(R.string.carlink_setup_continue), actions::next, icon = R.drawable.carlink_ic_arrow_forward)
-            } else {
-                GlassButton(stringResource(R.string.carlink_setup_pair_skip), actions::next, icon = R.drawable.carlink_ic_arrow_forward)
             }
-            SetupStep.DONE -> IonButton(stringResource(R.string.carlink_setup_done_action), actions::exit,
-                icon = R.drawable.carlink_ic_home)
+            Spacer(Modifier.weight(1f))
+            // What was chosen so far, as a plain badge ("Hyundai · Car"): never a logo.
+            if (wide && !ui.pairOnly && ui.step.ordinal > SetupStep.DEVICE.ordinal) {
+                val brand = (ui.carBrand ?: ui.detectedBrand)?.takeIf { ui.deviceType.hasBrand }?.let { carBrandLabel(it) }
+                Text(if (brand != null) stringResource(R.string.carlink_setup_badge, brand, stringResource(ui.deviceType.label))
+                    else stringResource(ui.deviceType.label), style = flowText(flowSizes.label), color = c.dim, maxLines = 1)
+                Spacer(Modifier.width(dimens.gutter))
+            }
+            if (wide) {
+                GlassButton(stringResource(R.string.carlink_setup_skip_home), actions::exit, icon = R.drawable.carlink_ic_close)
+            } else {
+                com.carlink.app.ui.premium.RoundGlassIconButton(R.drawable.carlink_ic_close, stringResource(R.string.carlink_setup_close), actions::exit)
+            }
+        }
+        if (chapter != null && !ui.pairOnly && !ui.finishOnly) ChapterBar(chapter)
+    }
+}
+
+/** The four chapters as segments with their names, lit up to the current one. */
+@Composable
+private fun ChapterBar(current: Chapter) {
+    val c = flowColors
+    val label = stringResource(R.string.carlink_setup_step_of, current.ordinal + 1, Chapter.entries.size)
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).semantics(mergeDescendants = true) { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chapter.entries.forEach { ch ->
+            Column(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().height(if (isCar) 3.dp else 2.dp).background(when {
+                    ch.ordinal < current.ordinal -> c.acc
+                    ch == current -> c.fg
+                    else -> c.line
+                }))
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(ch.label), style = flowText(flowSizes.label * 0.9f), maxLines = 1,
+                    color = if (ch == current) c.fg else if (ch.ordinal < current.ordinal) c.accText else c.faint)
+            }
         }
     }
 }
 
-// ---- Words (start side) -------------------------------------------------------------------
+// ---- Words and controls (start side) ----------------------------------------------------------
 
-private class Copy(val eyebrow: String, val color: Color, val title: androidx.compose.ui.text.AnnotatedString, val body: String?)
+private class Copy(val eyebrow: String, val color: Color, val title: AnnotatedString, val body: String?)
 
 @Composable
 private fun StepCopy(ui: SetupUi, actions: SetupActions) {
-    val scheme = MaterialTheme.colorScheme
+    val c = flowColors
     val dimens = CarLinkTokens.dimens
     val copy = copyOf(ui)
     TellTale(copy.eyebrow, copy.color)
     Spacer(Modifier.height(if (isCar) 28.dp else 18.dp))
-    val length = copy.title.length
-    val style = when {
-        length <= 20 -> MaterialTheme.typography.displayMedium
-        else -> MaterialTheme.typography.displaySmall
-    }
-    Text(copy.title, style = style.copy(lineBreak = LineBreak.Heading), color = scheme.onSurface,
+    val style = if (copy.title.length <= 20) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall
+    Text(copy.title, style = style.copy(lineBreak = LineBreak.Heading), color = c.fg,
         modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
     if (copy.body != null) {
         Spacer(Modifier.height(if (isCar) 16.dp else 10.dp))
         Text(copy.body, Modifier.widthIn(max = if (isCar) 760.dp else 520.dp),
-            style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), color = scheme.onSurfaceVariant)
+            style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), color = c.dim)
     }
-    val extra: (@Composable () -> Unit)? = when (ui.step) {
-        SetupStep.PERMISSIONS -> ({ PermissionSummary(ui, actions) })
-        SetupStep.PAIR -> ({ PairActions(ui, actions) })
-        // What the brand does stays in view while the grid on the other side scrolls.
-        SetupStep.CAR -> ({ Column { CarBrandNote(ui.carBrand, ui.detectedBrand, showChoice = true) } })
-        else -> null
-    }
-    if (extra != null) {
-        Spacer(Modifier.height(dimens.gutter * 1.5f))
-        extra()
-    }
+    Spacer(Modifier.height(dimens.gutter * 1.5f))
+    StepControls(ui, actions)
 }
 
 @Composable
 private fun copyOf(ui: SetupUi): Copy {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CarLinkTokens.colors
-    fun plain(text: String) = androidx.compose.ui.text.AnnotatedString(text)
+    val c = flowColors
+    fun plain(text: String) = AnnotatedString(text)
+    val connect = stringResource(R.string.carlink_setup_connect_eyebrow)
+    if (ui.finishOnly) return Copy(stringResource(R.string.carlink_setup_finish_eyebrow), c.accText,
+        plain(stringResource(R.string.carlink_setup_finish_title)), stringResource(R.string.carlink_setup_finish_body))
     return when (ui.step) {
-        SetupStep.WELCOME -> Copy(stringResource(R.string.carlink_setup_welcome_eyebrow), scheme.primary,
+        SetupStep.HELLO -> Copy(stringResource(R.string.carlink_setup_welcome_eyebrow), c.accText,
             plain(stringResource(R.string.carlink_setup_welcome_title)), stringResource(R.string.carlink_setup_welcome_body))
-        SetupStep.PERMISSIONS -> Copy(stringResource(R.string.carlink_setup_permissions_eyebrow), scheme.primary,
-            plain(stringResource(R.string.carlink_setup_permissions_title)), stringResource(R.string.carlink_setup_permissions_body))
-        SetupStep.CAR -> Copy(stringResource(R.string.carlink_setup_car_eyebrow), scheme.primary,
-            plain(stringResource(R.string.carlink_setup_car_title)), stringResource(R.string.carlink_setup_car_body))
-        SetupStep.SIZE -> Copy(stringResource(R.string.carlink_setup_size_eyebrow), scheme.primary,
-            plain(stringResource(R.string.carlink_setup_size_title)), stringResource(R.string.carlink_setup_size_body))
-        SetupStep.PAIR -> pairCopy(ui)
-        SetupStep.DONE -> Copy(stringResource(R.string.carlink_setup_done_eyebrow), colors.success,
-            plain(stringResource(R.string.carlink_setup_done_title)),
-            ui.phone?.let { stringResource(R.string.carlink_setup_done_body_phone, isolate(it.name)) }
-                ?: stringResource(R.string.carlink_setup_done_body_none))
+        SetupStep.DEVICE -> Copy(stringResource(R.string.carlink_setup_device_eyebrow), c.accText,
+            plain(stringResource(R.string.carlink_setup_device_title)), stringResource(R.string.carlink_setup_device_body))
+        SetupStep.PHONE -> Copy(stringResource(R.string.carlink_setup_phone_eyebrow), c.accText,
+            plain(stringResource(if (ui.deviceType == DeviceType.MOBILE) R.string.carlink_setup_phone_title_mobile
+                else R.string.carlink_setup_phone_title)), stringResource(R.string.carlink_setup_phone_body))
+        SetupStep.ALLOW -> if (ui.blocked) {
+            val names = ui.findItems.filter { !it.granted }.map { stringResource(it.item.title) }
+            Copy(connect, c.warn, plain(stringResource(R.string.carlink_setup_blocked_title, names.firstOrNull() ?: "")),
+                stringResource(R.string.carlink_setup_blocked_body))
+        } else Copy(connect, c.accText, plain(stringResource(R.string.carlink_setup_allow_title)), stringResource(R.string.carlink_setup_allow_body))
+        SetupStep.PAIR, SetupStep.CONNECT -> if (ui.step == SetupStep.PAIR && showOtherAppWarning(ui)) {
+            val name = ui.otherApps.first()
+            Copy(stringResource(R.string.carlink_setup_other_eyebrow), c.warn, plain(stringResource(R.string.carlink_setup_other_app_title, name)),
+                stringResource(R.string.carlink_setup_other_app_body, name))
+        } else pairCopy(ui)
+        SetupStep.DONE -> {
+            val session = sessionOf(ui)
+            val name = isolate(ui.phone?.name?.ifBlank { null } ?: session?.phoneName ?: stringResource(R.string.carlink_notice_phone_other))
+            val engine = (session?.engine ?: ui.kind.engine)?.let { engineName(it) } ?: ""
+            Copy(stringResource(R.string.carlink_setup_done_eyebrow), c.ok, plain(stringResource(R.string.carlink_setup_done_title, name)),
+                stringResource(R.string.carlink_setup_done_body, engine))
+        }
     }
 }
 
+/** A vendor projection app is on and the driver has not answered the warning yet. */
+private fun showOtherAppWarning(ui: SetupUi) = ui.otherApps.isNotEmpty() && !ui.otherAppsAcknowledged && !ui.cable && !ui.pairOnly
+
 @Composable
 private fun pairCopy(ui: SetupUi): Copy {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CarLinkTokens.colors
-    fun plain(text: String) = androidx.compose.ui.text.AnnotatedString(text)
+    val c = flowColors
+    fun plain(text: String) = AnnotatedString(text)
     val eyebrow = stringResource(R.string.carlink_setup_pair_eyebrow)
     val session = sessionOf(ui)
     val phone = ui.phone
     val phoneName = isolate(phone?.name?.ifBlank { null } ?: session?.phoneName ?: stringResource(R.string.carlink_notice_phone_other))
     val engine = session?.engine ?: phone?.kind?.engine
     return when {
-        session?.stage == LinkStage.CONNECTED -> Copy(stringResource(R.string.carlink_home_eyebrow_connected), colors.success,
+        session?.stage == LinkStage.CONNECTED -> Copy(stringResource(R.string.carlink_home_eyebrow_connected), c.ok,
             plain(stringResource(R.string.carlink_setup_pair_connected_title, phoneName)),
             stringResource(R.string.carlink_setup_pair_connected_body, engine?.let { engineName(it) } ?: ""))
         // A known problem (blocked before starting, or a precise failure) in Home's words, never "try again".
         session?.stage == LinkStage.FAILED && knownProblem(session) != null -> {
             val (title, body) = failureCopy(session)
             val external = session.problem == LinkProblem.EXTERNAL_BLUETOOTH || session.problem == LinkProblem.EXTERNAL_MODULE
-            Copy(stringResource(R.string.carlink_home_eyebrow_problem), if (external) colors.warning else scheme.error, plain(title), body)
+            Copy(stringResource(R.string.carlink_home_eyebrow_problem), if (external) c.warn else c.err, plain(title), body)
         }
-        session?.stage == LinkStage.FAILED -> Copy(stringResource(R.string.carlink_home_eyebrow_problem), scheme.error,
+        session?.stage == LinkStage.FAILED -> Copy(stringResource(R.string.carlink_home_eyebrow_problem), c.err,
             plain(stringResource(R.string.carlink_setup_pair_failed_title)), stringResource(R.string.carlink_setup_pair_failed_body))
-        ui.cable -> Copy(eyebrow, scheme.primary, plain(stringResource(R.string.carlink_setup_pair_cable_title)),
+        ui.cable && session == null -> Copy(eyebrow, c.accText, plain(stringResource(R.string.carlink_setup_pair_cable_title)),
             stringResource(R.string.carlink_setup_pair_cable_body))
-        ui.pairing is PairingSession.State.BluetoothOff && phone == null -> Copy(eyebrow, colors.warning,
+        ui.pairing is PairingSession.State.BluetoothOff && phone == null && !ui.cable -> Copy(eyebrow, c.warn,
             plain(stringResource(R.string.carlink_setup_pair_bt_off_title)), stringResource(R.string.carlink_setup_pair_bt_off_body))
-        phone != null && phone.kind == PhoneKind.UNKNOWN -> Copy(stringResource(R.string.carlink_setup_pair_found), colors.success,
+        phone != null && phone.kind == PhoneKind.UNKNOWN -> Copy(stringResource(R.string.carlink_setup_pair_found), c.ok,
             plain(stringResource(R.string.carlink_setup_pair_kind_title, phoneName)), stringResource(R.string.carlink_setup_pair_kind_body))
-        phone != null && phone.kind == PhoneKind.IPHONE -> Copy(stringResource(R.string.carlink_setup_pair_found_iphone), colors.success,
+        engine == Engine.CARPLAY -> Copy(stringResource(R.string.carlink_setup_pair_found_iphone), c.ok,
             plain(stringResource(R.string.carlink_setup_pair_accept_iphone)),
             stringResource(R.string.carlink_setup_pair_accept_iphone_body, phoneName))
-        phone != null -> Copy(stringResource(R.string.carlink_setup_pair_found_android), colors.success,
+        engine == Engine.ANDROID_AUTO -> Copy(stringResource(R.string.carlink_setup_pair_found_android), c.ok,
             plain(stringResource(R.string.carlink_setup_pair_accept_android)),
             stringResource(R.string.carlink_setup_pair_accept_android_body, phoneName))
-        ui.pairing is PairingSession.State.Pairing -> Copy(eyebrow, scheme.primary,
+        ui.pairing is PairingSession.State.Pairing -> Copy(eyebrow, c.accText,
             plain((ui.pairing as PairingSession.State.Pairing).phoneName?.let { stringResource(R.string.carlink_setup_pair_pairing_title, isolate(it)) }
                 ?: stringResource(R.string.carlink_setup_pair_pairing_title_unnamed)),
             stringResource(R.string.carlink_setup_pair_pairing_body))
         else -> {
-            val name = ui.carName
-            val title = if (name == null) plain(stringResource(R.string.carlink_setup_pair_waiting_title_unnamed)) else {
+            // A non-breaking hyphen keeps the name whole on one line; the name itself is never changed.
+            val name = ui.carName?.replace('-', '‑')
+            val title = if (name == null) {
+                plain(stringResource(if (ui.deviceType == DeviceType.MOBILE) R.string.carlink_setup_pair_waiting_title_mobile
+                    else R.string.carlink_setup_pair_waiting_title_unnamed))
+            } else {
                 // The name the driver looks for on the phone is lit, so the eye finds it at once.
-                val text = stringResource(R.string.carlink_setup_pair_waiting_title, name)
+                val text = stringResource(if (ui.kind == PhoneKind.IPHONE) R.string.carlink_setup_pair_waiting_title_iphone
+                    else R.string.carlink_setup_pair_waiting_title, name)
                 val at = text.indexOf(name)
                 buildAnnotatedString {
                     append(text)
-                    if (at >= 0) addStyle(SpanStyle(color = scheme.primary), at, at + name.length)
+                    if (at >= 0) addStyle(SpanStyle(color = c.accText), at, at + name.length)
                 }
             }
-            Copy(eyebrow, scheme.primary, title, stringResource(R.string.carlink_setup_pair_waiting_body))
+            Copy(eyebrow, c.accText, title, stringResource(if (ui.noPhoneYet) R.string.carlink_setup_pair_none_body else R.string.carlink_setup_pair_waiting_body))
         }
     }
 }
@@ -630,222 +666,263 @@ private fun pairCopy(ui: SetupUi): Copy {
 /** The session's problem when it says more than "the engine failed" (Home has words and a fix for it), else null. */
 private fun knownProblem(session: LinkState): LinkProblem? = session.problem?.takeIf { it != LinkProblem.ENGINE }
 
-/** Allow all, and how many items are still missing. */
+/** What sits under a step's words: its controls and, where it has them, its list. */
 @Composable
-private fun PermissionSummary(ui: SetupUi, actions: SetupActions) {
-    val colors = CarLinkTokens.colors
-    val all = ui.missingNeeded == 0
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconTile(if (all) R.drawable.carlink_ic_check_circle_filled else R.drawable.carlink_ic_lock,
-            tint = if (all) colors.success else colors.warning, size = if (isCar) 48.dp else 36.dp)
-        Spacer(Modifier.width(if (isCar) 16.dp else 12.dp))
-        Text(if (all) stringResource(R.string.carlink_setup_permissions_done)
-            else stringResource(R.string.carlink_setup_permissions_missing, ui.missing),
-            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-    }
-    if (ui.missing > 0) {
-        Spacer(Modifier.height(CarLinkTokens.dimens.gutter))
-        if (all) GlassButton(stringResource(R.string.carlink_setup_permissions_all), actions::allowAll, icon = R.drawable.carlink_ic_check)
-        else IonButton(stringResource(R.string.carlink_setup_permissions_all), actions::allowAll, icon = R.drawable.carlink_ic_check)
-    }
-}
-
-/** The pairing step's actions under its words: the fix of the moment, and the cable as a way out. */
-@Composable
-private fun PairActions(ui: SetupUi, actions: SetupActions) {
+private fun StepControls(ui: SetupUi, actions: SetupActions) {
     val dimens = CarLinkTokens.dimens
-    val session = sessionOf(ui)
-    val problem = session?.takeIf { it.stage == LinkStage.FAILED }?.let(::knownProblem)
-    val fix = oneTapFix(problem)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap),
-        itemVerticalAlignment = Alignment.CenterVertically) {
-        when {
-            session?.stage == LinkStage.CONNECTED -> Unit
-            // Retrying cannot help on this stereo; the cable button below can.
-            problem == LinkProblem.EXTERNAL_BLUETOOTH || problem == LinkProblem.EXTERNAL_MODULE -> Unit
-            // The fix itself (Location, a radio, a permission); coming back checks again.
-            problem != null && fix != null -> IonButton(stringResource(fix.first), { actions.fix(problem) }, icon = fix.second)
-            session?.stage == LinkStage.FAILED ->
-                IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, icon = R.drawable.carlink_ic_refresh)
-            ui.cable -> Unit
-            ui.pairing is PairingSession.State.BluetoothOff && ui.phone == null ->
-                IonButton(stringResource(R.string.carlink_setup_pair_bt_on), actions::turnOnBluetooth, icon = R.drawable.carlink_ic_bluetooth)
-            ui.phone != null && ui.phone.kind == PhoneKind.UNKNOWN -> {
-                IonButton(stringResource(R.string.carlink_home_kind_iphone), { actions.setKind(PhoneKind.IPHONE) },
-                    icon = R.drawable.carlink_ic_phone_iphone)
-                GlassButton(stringResource(R.string.carlink_home_kind_android), { actions.setKind(PhoneKind.ANDROID) },
-                    icon = R.drawable.carlink_ic_phone_android)
+    // Wheel and D-pad start each step on its next action; touch never shows a ring.
+    val primary = remember { FocusRequester() }
+    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
+    LaunchedEffect(ui.step, inputMode) {
+        if (inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { primary.requestFocus() }
+    }
+    val first = Modifier.focusRequester(primary)
+    Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(dimens.gutter)) {
+        if (ui.finishOnly) {
+            FinishRows(ui, actions, ui.permissions.filter { it.item in SetupPermissions.deferred(ui.permissions) })
+            IonButton(stringResource(R.string.carlink_setup_done_action), actions::exit, first, icon = R.drawable.carlink_ic_home)
+            return@Column
+        }
+        when (ui.step) {
+            SetupStep.HELLO -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dimens.gutter)) {
+                IonButton(stringResource(R.string.carlink_setup_welcome_start), actions::next, first, icon = R.drawable.carlink_ic_arrow_forward)
+                Text(stringResource(R.string.carlink_setup_welcome_time), style = flowText(flowSizes.label), color = flowColors.dim)
+            }
+            SetupStep.DEVICE -> DeviceControls(ui, actions, first)
+            SetupStep.PHONE -> PhoneControls(ui, actions, first)
+            SetupStep.ALLOW -> AllowControls(ui, actions, first)
+            SetupStep.PAIR -> if (showOtherAppWarning(ui)) OtherAppControls(ui, actions, first) else PairControls(ui, actions, first)
+            SetupStep.CONNECT -> ConnectControls(ui, actions, first)
+            SetupStep.DONE -> DoneControls(ui, actions, first)
+        }
+        // Back scrolls with the controls, so it never covers them; Hello, Done and Home's one-screen pairing have none.
+        if (ui.step != SetupStep.HELLO && ui.step != SetupStep.DONE && !ui.pairOnly) {
+            GlassButton(stringResource(R.string.carlink_setup_back), actions::back, icon = R.drawable.carlink_ic_arrow_back)
+        }
+    }
+}
+
+// ---- Device and phone ---------------------------------------------------------------------------
+
+@Composable
+private fun DeviceControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+    val c = flowColors
+    val dimens = CarLinkTokens.dimens
+    FlowSegmented(DeviceType.entries.map { it to stringResource(it.label) }, ui.deviceType, actions::chooseDevice, Modifier.widthIn(max = 640.dp))
+    if (ui.deviceType.hasBrand) {
+        Column {
+            Eyebrow(stringResource(R.string.carlink_setup_brand_label))
+            Spacer(Modifier.height(dimens.targetGap))
+            BrandChips(ui, actions)
+            ui.detectedBrand?.takeIf { ui.deviceType == DeviceType.CAR }?.let {
+                Spacer(Modifier.height(dimens.targetGap))
+                Text(stringResource(R.string.carlink_setup_brand_detected, carBrandLabel(it)), style = flowText(flowSizes.label), color = c.ok)
             }
         }
-        if (session?.stage != LinkStage.CONNECTED) {
-            // A start that hangs or fails must never trap the driver on one phone.
-            if (ui.phone != null) GlassButton(stringResource(R.string.carlink_setup_pair_other), actions::otherPhone,
-                icon = R.drawable.carlink_ic_close)
-            if (ui.cable) {
-                GlassButton(stringResource(R.string.carlink_setup_pair_wireless), { actions.useCable(false) },
-                    icon = R.drawable.carlink_ic_bluetooth)
-            } else {
-                GlassButton(stringResource(R.string.carlink_setup_pair_cable), { actions.useCable(true) }, icon = R.drawable.carlink_ic_usb)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        IonButton(stringResource(R.string.carlink_setup_continue), actions::next, first)
+        if (ui.deviceType.hasBrand) GlassButton(stringResource(R.string.carlink_setup_brand_skip), actions::next)
+    }
+    Text(stringResource(if (ui.deviceType == DeviceType.TWO_WHEELER) R.string.carlink_setup_device_note_two_wheeler
+        else R.string.carlink_setup_device_note), style = flowText(flowSizes.label), color = c.faint)
+}
+
+/** The brand as plain name chips (never a logo); the chosen one, or BYD when detected, is lit. */
+@Composable
+private fun BrandChips(ui: SetupUi, actions: SetupActions) {
+    val c = flowColors
+    val current = ui.carBrand ?: ui.detectedBrand
+    val shape = RoundedCornerShape(50)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
+        SetupFlow.brandsFor(ui.deviceType).forEach { brand ->
+            val on = brand == current && (ui.carBrand != null || ui.detectedBrand != null)
+            Box(Modifier.heightIn(min = if (isCar) 56.dp else 40.dp).flowFocus(shape).clip(shape)
+                .background(if (on) c.acc.copy(alpha = 0.22f) else Color.Transparent)
+                .border(1.dp, if (on) c.acc else c.line, shape)
+                .selectable(on, role = Role.RadioButton) { actions.setCarBrand(brand) }
+                .padding(horizontal = if (isCar) 22.dp else 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                Text(carBrandLabel(brand), style = flowText(flowSizes.body), color = if (on) c.fg else c.dim, maxLines = 1)
             }
         }
     }
 }
 
-// ---- Instruments (end side) ---------------------------------------------------------------
-
 @Composable
-private fun StepPanel(ui: SetupUi, actions: SetupActions) {
-    when (ui.step) {
-        SetupStep.WELCOME -> PlanCard()
-        SetupStep.PERMISSIONS -> PermissionList(ui, actions)
-        SetupStep.CAR -> Column { CarBrandPicker(ui.carBrand, ui.detectedBrand, actions::setCarBrand, note = false) }
-        SetupStep.SIZE -> SizePicker(ui.interfaceSize, actions::setInterfaceSize)
-        SetupStep.PAIR -> PairPanel(ui, actions)
-        SetupStep.DONE -> DoneSummary(ui)
+private fun PhoneControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+    val dimens = CarLinkTokens.dimens
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        PhoneCard(R.drawable.carlink_ic_phone_iphone, R.string.carlink_setup_phone_iphone, R.string.carlink_setup_phone_iphone_detail,
+            ui.phoneKind == PhoneKind.IPHONE) { actions.choosePhone(PhoneKind.IPHONE) }
+        PhoneCard(R.drawable.carlink_ic_phone_android, R.string.carlink_setup_phone_android, R.string.carlink_setup_phone_android_detail,
+            ui.phoneKind == PhoneKind.ANDROID) { actions.choosePhone(PhoneKind.ANDROID) }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        val chosen = ui.phoneKind == PhoneKind.IPHONE || ui.phoneKind == PhoneKind.ANDROID
+        if (chosen) IonButton(stringResource(R.string.carlink_setup_continue), actions::next, first)
+        GlassButton(stringResource(R.string.carlink_setup_phone_not_sure), { actions.choosePhone(PhoneKind.UNKNOWN) },
+            if (chosen) Modifier else first)
     }
 }
 
-/** Small to Extra large as the Settings sheet shows them: a sample CarPlay home screen at each size. */
+/** One phone kind to pick: a glyph, its name and what it opens. The chosen one is lit; a hairline only where a control needs one. */
 @Composable
-private fun SizePicker(selected: InterfaceSize, onSelect: (InterfaceSize) -> Unit) {
-    val sizes = listOf(
-        Triple(InterfaceSize.SMALL, 1f, R.string.carlink_settings_size_small_detail),
-        Triple(InterfaceSize.MEDIUM, 1.25f, R.string.carlink_settings_size_medium_detail),
-        Triple(InterfaceSize.LARGE, 1.55f, R.string.carlink_settings_size_large_detail),
-        Triple(InterfaceSize.EXTRA_LARGE, 1.85f, R.string.carlink_settings_size_extra_large_detail),
-    )
-    PresetGrid(sizes.map { (size, scale, detail) ->
-        Preset(size, interfaceSizeLabel(size), stringResource(detail), preview = { ScalePreview(scale) })
-    }, selected, onSelect)
+private fun PhoneCard(icon: Int, title: Int, detail: Int, selected: Boolean, onClick: () -> Unit) {
+    val c = flowColors
+    val shape = RoundedCornerShape(flowSizes.radius)
+    Column(Modifier.widthIn(min = if (isCar) 260.dp else 150.dp).flowFocus(shape).clip(shape)
+        .background(if (selected) c.acc.copy(alpha = 0.18f) else c.hi)
+        .border(1.dp, if (selected) c.acc else Color.Transparent, shape)
+        .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(if (isCar) 24.dp else 16.dp)) {
+        Icon(painterResource(icon), null, Modifier.size(flowSizes.icon), tint = if (selected) c.accText else c.dim)
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(title), style = flowText(flowSizes.body, androidx.compose.ui.text.font.FontWeight.Medium), color = c.fg)
+        Text(stringResource(detail), style = flowText(flowSizes.label), color = c.dim)
+    }
 }
 
-/** The three things the setup will do, as numbered instrument rows. */
+// ---- Find your phone ----------------------------------------------------------------------------
+
 @Composable
-private fun PlanCard() {
-    val rows = listOf(
-        Triple(R.string.carlink_setup_plan_access, R.string.carlink_setup_plan_access_detail, R.drawable.carlink_ic_lock),
-        Triple(R.string.carlink_setup_plan_car, R.string.carlink_setup_plan_car_detail, R.drawable.carlink_ic_directions_car),
-        Triple(R.string.carlink_setup_plan_pair, R.string.carlink_setup_plan_pair_detail, R.drawable.carlink_ic_bluetooth),
-    )
+private fun AllowControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+    val dimens = CarLinkTokens.dimens
+    val c = flowColors
+    if (ui.blocked) {
+        val names = ui.findItems.filter { !it.granted }.map { stringResource(it.item.title) }.joinToString(", ")
+        NoticeLine(stringResource(R.string.carlink_setup_blocked_card, names), R.drawable.carlink_ic_warning)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            IonButton(stringResource(R.string.carlink_setup_blocked_open), actions::openAppSettings, first)
+            GlassButton(stringResource(R.string.carlink_setup_cable_instead), { actions.useCable(true) })
+            GlassButton(stringResource(R.string.carlink_setup_skip_home), actions::exit)
+        }
+        return
+    }
+    PermissionRows(ui, actions, ui.findItems, showRefused = true)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        if (ui.findMissing == 0) IonButton(stringResource(R.string.carlink_setup_continue), actions::next, first)
+        else IonButton(stringResource(if (ui.refused.isEmpty()) R.string.carlink_setup_allow else R.string.carlink_setup_allow_again),
+            actions::allowFind, first)
+        GlassButton(stringResource(R.string.carlink_setup_cable_instead), { actions.useCable(true) })
+    }
+    Text(stringResource(R.string.carlink_setup_allow_note), style = flowText(flowSizes.label), color = c.faint)
+}
+
+/** A list of permission rows, each with its purpose (or, once refused, the one-line reason) and its state. */
+@Composable
+private fun PermissionRows(ui: SetupUi, actions: SetupActions, rows: List<SetupPermission>, showRefused: Boolean) {
+    val c = flowColors
+    val iphone = SetupFlow.localNetworkIsForIphone(ui.kind.takeIf { it != PhoneKind.UNKNOWN })
     GlassGroup {
-        rows.forEachIndexed { index, (title, detail, icon) ->
+        rows.forEachIndexed { index, p ->
             if (index > 0) GroupDivider()
-            SettingsRow(stringResource(title), description = stringResource(detail), icon = icon) {
-                StepNumber(index + 1)
+            val purpose = when {
+                showRefused && p.item in ui.refused && !p.granted -> stringResource(p.item.denied)
+                p.item == SetupItem.BLUETOOTH && ui.kind != PhoneKind.IPHONE -> stringResource(R.string.carlink_setup_perm_bluetooth_detail_phone)
+                p.item == SetupItem.LOCAL_NETWORK && !(iphone && ui.kind == PhoneKind.IPHONE) ->
+                    stringResource(R.string.carlink_setup_perm_local_network_detail_phone)
+                else -> stringResource(p.item.purpose)
             }
-        }
-    }
-}
-
-/** A step number on a faint Ion disc. */
-@Composable
-private fun StepNumber(n: Int) {
-    val scheme = MaterialTheme.colorScheme
-    Box(Modifier.size(if (isCar) 48.dp else 34.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center) {
-        Text(n.toString(), style = MaterialTheme.typography.titleMedium, color = scheme.primary)
-    }
-}
-
-@Composable
-private fun PermissionList(ui: SetupUi, actions: SetupActions) {
-    val colors = CarLinkTokens.colors
-    val scheme = MaterialTheme.colorScheme
-    GlassGroup {
-        ui.permissions.forEachIndexed { index, p ->
-            if (index > 0) GroupDivider()
-            SettingsRow(
-                stringResource(p.item.title),
-                description = stringResource(p.item.purpose),
-                icon = p.item.icon,
-                onClick = if (p.granted) null else ({ actions.allow(p.item) }),
-                role = androidx.compose.ui.semantics.Role.Button,
-                tags = when {
-                    p.granted -> null
-                    p.item.need == Need.RECOMMENDED -> ({ Tag(stringResource(R.string.carlink_setup_permission_recommended), scheme.primary) })
-                    p.item.need == Need.OPTIONAL -> ({ Tag(stringResource(R.string.carlink_setup_permission_optional), scheme.onSurfaceVariant) })
-                    else -> null
-                },
-            ) {
+            SettingsRow(stringResource(p.item.title), description = purpose, icon = p.item.icon,
+                onClick = if (p.granted || !isSingleAsk(p.item)) null else ({ actions.allow(p.item) }), role = Role.Button) {
                 if (p.granted) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.carlink_ic_check_circle_filled), null,
-                            Modifier.size(CarLinkTokens.dimens.iconTertiary + 6.dp), tint = colors.success)
+                            Modifier.size(CarLinkTokens.dimens.iconTertiary + 6.dp), tint = c.ok)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.carlink_setup_permission_allowed), style = MaterialTheme.typography.labelLarge,
-                            color = colors.success, maxLines = 1)
+                        Text(stringResource(R.string.carlink_setup_permission_allowed), style = MaterialTheme.typography.labelLarge, color = c.ok, maxLines = 1)
                     }
-                } else {
-                    Text(stringResource(R.string.carlink_setup_permission_allow), style = MaterialTheme.typography.labelLarge,
-                        color = scheme.primary, maxLines = 1)
+                } else if (isSingleAsk(p.item)) {
+                    Text(stringResource(R.string.carlink_setup_permission_allow), style = MaterialTheme.typography.labelLarge, color = c.accText, maxLines = 1)
                 }
             }
         }
     }
 }
 
+/** Find-your-phone rows are asked together by one Allow; the finish-up rows each have their own. */
+private fun isSingleAsk(item: SetupItem) = item.group != SetupGroup.FIND
+
+// ---- Pair ---------------------------------------------------------------------------------------
+
 @Composable
-private fun PairPanel(ui: SetupUi, actions: SetupActions) {
+private fun OtherAppControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
     val dimens = CarLinkTokens.dimens
-    val session = sessionOf(ui)
-    Column(verticalArrangement = Arrangement.spacedBy(dimens.gutter)) {
-        // Once the plugged-in phone answers, FoundCard names it; the waiting card would repeat it.
-        if (!ui.cable) NameCard(ui, actions) else if (session == null) CableCard()
-        // The first cable connection's two one-time prompts, said before they appear.
-        if (ui.cable && session?.stage != LinkStage.CONNECTED) {
-            NoticeLine(stringResource(R.string.carlink_setup_pair_cable_prompts), R.drawable.carlink_ic_info)
-        }
-        // On a stereo whose Bluetooth apps cannot use, say so before the driver pairs (the failure copy says it after).
-        val externalFailure = session?.stage == LinkStage.FAILED && session.problem == com.carlink.core.core.LinkProblem.EXTERNAL_BLUETOOTH
-        if (ui.wirelessUnavailable && !ui.cable && !externalFailure && session?.stage != LinkStage.CONNECTED) {
-            NoticeLine(stringResource(R.string.carlink_setup_pair_external_bt), R.drawable.carlink_ic_usb)
-        }
-        if (ui.phone != null || session != null) FoundCard(ui, session)
-        if (!ui.cable && ui.phone == null && ui.knownPhones.isNotEmpty()) KnownPhones(ui.knownPhones, actions)
+    val name = ui.otherApps.first()
+    NoticeLine(stringResource(R.string.carlink_setup_other_app_card, name) + ". " +
+        stringResource(R.string.carlink_setup_other_app_card_detail), R.drawable.carlink_ic_warning)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        IonButton(stringResource(R.string.carlink_setup_other_app_action, name), actions::openOtherApp, first)
+        GlassButton(stringResource(R.string.carlink_setup_other_app_anyway), actions::continueAnyway)
     }
+}
+
+/** The pairing step: this screen's Bluetooth name, the status, and the ways out (cable, skip). */
+@Composable
+private fun PairControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+    val dimens = CarLinkTokens.dimens
+    val c = flowColors
+    if (!ui.cable) NameCard(ui, actions) else if (sessionOf(ui) == null) CableCard()
+    // The first cable connection's two one-time prompts, said before they appear.
+    if (ui.cable) NoticeLine(stringResource(R.string.carlink_setup_pair_cable_prompts), R.drawable.carlink_ic_info)
+    // On a stereo whose Bluetooth apps cannot use, say so before the driver pairs.
+    if (ui.wirelessUnavailable) NoticeLine(stringResource(R.string.carlink_setup_pair_external_bt), R.drawable.carlink_ic_usb)
+    val waiting = ui.phone == null && !ui.cable && ui.pairing is PairingSession.State.Waiting
+    if (waiting) {
+        LitStatus(stringResource(when {
+            ui.noPhoneYet -> R.string.carlink_setup_pair_none_status
+            ui.kind == PhoneKind.IPHONE -> R.string.carlink_setup_pair_waiting_status_iphone
+            else -> R.string.carlink_setup_pair_waiting_status
+        }), if (ui.noPhoneYet) c.warn else c.accText)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap),
+        itemVerticalAlignment = Alignment.CenterVertically) {
+        if (ui.pairing is PairingSession.State.BluetoothOff && ui.phone == null && !ui.cable) {
+            IonButton(stringResource(R.string.carlink_setup_pair_bt_on), actions::turnOnBluetooth, first, icon = R.drawable.carlink_ic_bluetooth)
+        }
+        if (ui.cable) {
+            GlassButton(stringResource(R.string.carlink_setup_pair_wireless), { actions.useCable(false) }, icon = R.drawable.carlink_ic_bluetooth)
+        } else {
+            GlassButton(stringResource(R.string.carlink_setup_pair_cable), { actions.useCable(true) }, icon = R.drawable.carlink_ic_usb)
+        }
+        if (ui.noPhoneYet && ui.phone == null) GlassButton(stringResource(R.string.carlink_setup_pair_other), actions::otherPhone)
+        if (ui.pairOnly) GlassButton(stringResource(R.string.carlink_home_cancel), actions::exit, icon = R.drawable.carlink_ic_close)
+        else GlassButton(stringResource(R.string.carlink_setup_pair_skip), actions::exit)
+    }
+    if (!ui.cable && ui.phone == null && ui.knownPhones.isNotEmpty()) KnownPhones(ui.knownPhones, actions)
 }
 
 /** This screen's Bluetooth name, large, and whether phones can see it right now. */
 @Composable
 private fun NameCard(ui: SetupUi, actions: SetupActions) {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CarLinkTokens.colors
+    val c = flowColors
     val dimens = CarLinkTokens.dimens
     val off = ui.pairing is PairingSession.State.BluetoothOff
-    // Once a phone is found the name has done its job: it steps down so the connection gets the room.
-    val compact = ui.phone != null
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(if (compact) (if (isCar) 24.dp else 16.dp)
-        else if (isCar) 36.dp else 24.dp)) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(if (off) R.drawable.carlink_ic_bluetooth_disabled else R.drawable.carlink_ic_bluetooth_searching),
-                    null, Modifier.size(dimens.iconTertiary + 4.dp), tint = colors.onSurfaceTertiary)
-                Spacer(Modifier.width(10.dp))
-                Eyebrow(stringResource(R.string.carlink_setup_pair_name_label))
-            }
-            Spacer(Modifier.height(if (compact) 6.dp else if (isCar) 18.dp else 12.dp))
-            Text(ui.carName?.let(::isolate) ?: stringResource(R.string.carlink_setup_pair_name_unknown),
-                style = when {
-                    ui.carName == null -> MaterialTheme.typography.headlineSmall
-                    compact -> MaterialTheme.typography.headlineMedium
-                    else -> MaterialTheme.typography.displayMedium.copy(lineBreak = LineBreak.Heading)
-                },
-                color = if (ui.carName != null) scheme.onSurface else scheme.onSurfaceVariant)
-            if (!off && !compact) {
-                Spacer(Modifier.height(if (isCar) 24.dp else 16.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.gutter), verticalArrangement = Arrangement.spacedBy(dimens.targetGap),
-                    itemVerticalAlignment = Alignment.CenterVertically) {
-                    LitStatus(stringResource(if (ui.visible) R.string.carlink_setup_pair_visible else R.string.carlink_setup_pair_not_visible),
-                        if (ui.visible) colors.success else colors.warning)
-                    if (!ui.visible) GlassButton(stringResource(R.string.carlink_setup_pair_make_visible), actions::makeVisible,
-                        icon = R.drawable.carlink_ic_bluetooth_searching)
-                }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(if (off) R.drawable.carlink_ic_bluetooth_disabled else R.drawable.carlink_ic_bluetooth_searching),
+                null, Modifier.size(dimens.iconTertiary + 4.dp), tint = c.faint)
+            Spacer(Modifier.width(10.dp))
+            Eyebrow(stringResource(R.string.carlink_setup_pair_name_label))
+        }
+        Spacer(Modifier.height(if (isCar) 14.dp else 8.dp))
+        Text(ui.carName?.replace('-', '‑')?.let(::isolate) ?: stringResource(R.string.carlink_setup_pair_name_unknown),
+            style = if (ui.carName == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge.copy(lineBreak = LineBreak.Heading),
+            color = if (ui.carName != null) c.fg else c.dim)
+        if (!off) {
+            Spacer(Modifier.height(if (isCar) 16.dp else 10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.gutter), verticalArrangement = Arrangement.spacedBy(dimens.targetGap),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                LitStatus(stringResource(if (ui.visible) R.string.carlink_setup_pair_visible else R.string.carlink_setup_pair_not_visible),
+                    if (ui.visible) c.ok else c.warn)
+                if (!ui.visible) GlassButton(stringResource(R.string.carlink_setup_pair_make_visible), actions::makeVisible,
+                    icon = R.drawable.carlink_ic_bluetooth_searching)
             }
         }
     }
 }
 
-/** A lit dot and a sentence, the tell-tale's quieter sibling. */
+/** A lit dot and a sentence. */
 @Composable
 private fun LitStatus(text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -854,81 +931,25 @@ private fun LitStatus(text: String, color: Color) {
             drawCircle(color)
         })
         Spacer(Modifier.width(if (isCar) 14.dp else 10.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(text, style = MaterialTheme.typography.titleSmall, color = flowColors.fg)
     }
 }
 
 @Composable
 private fun CableCard() {
-    val scheme = MaterialTheme.colorScheme
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(if (isCar) 36.dp else 24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(R.drawable.carlink_ic_usb, tint = scheme.primary, size = if (isCar) 88.dp else 64.dp)
-            Spacer(Modifier.width(if (isCar) 28.dp else 18.dp))
-            Text(stringResource(R.string.carlink_setup_pair_cable_waiting),
-                style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.carlink_ic_usb), null, Modifier.size(if (isCar) 48.dp else 36.dp), tint = flowColors.accText)
+        Spacer(Modifier.width(if (isCar) 20.dp else 14.dp))
+        Text(stringResource(R.string.carlink_setup_pair_cable_waiting), style = MaterialTheme.typography.titleLarge, color = flowColors.fg)
     }
 }
-
-/** The phone that paired (iPhone → CarPlay, Android → Android Auto) and its first connection, step by step. */
-@Composable
-private fun FoundCard(ui: SetupUi, session: LinkState?) {
-    val scheme = MaterialTheme.colorScheme
-    val colors = CarLinkTokens.colors
-    val phone = ui.phone
-    val kind = phone?.kind ?: when (session?.engine) {
-        Engine.CARPLAY -> PhoneKind.IPHONE
-        Engine.ANDROID_AUTO -> PhoneKind.ANDROID
-        null -> PhoneKind.UNKNOWN
-    }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(if (isCar) 32.dp else 20.dp)) {
-        Column {
-            if (phone != null || session?.phoneName != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(phoneIcon(kind), tint = if (kind != PhoneKind.UNKNOWN) colors.success else null,
-                        size = if (isCar) 64.dp else 44.dp)
-                    Spacer(Modifier.width(if (isCar) 20.dp else 14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(isolate(phone?.name?.ifBlank { null } ?: session?.phoneName ?: ""), style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface)
-                        if (kind != PhoneKind.UNKNOWN) {
-                            Text(stringResource(if (kind == PhoneKind.IPHONE) R.string.carlink_setup_pair_found_iphone
-                                else R.string.carlink_setup_pair_found_android), style = MaterialTheme.typography.bodyMedium,
-                                color = colors.success)
-                        }
-                    }
-                }
-            }
-            if (session != null) {
-                Spacer(Modifier.height(if (isCar) 24.dp else 16.dp))
-                val active = when (session.stage) {
-                    LinkStage.CONNECTED -> 4
-                    else -> (session.step - 1).coerceIn(0, 3)
-                }
-                ProgressLine(stepNames(), active, failed = session.stage == LinkStage.FAILED,
-                    still = session.notice?.kind == com.carlink.core.core.LinkNoticeKind.NOT_ANSWERING)
-                noticeText(session)?.let {
-                    Spacer(Modifier.height(if (isCar) 18.dp else 12.dp))
-                    NoticeLine(it, noticeIcon(session))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun stepNames() = listOf(
-    stringResource(R.string.carlink_home_step_reaching), stringResource(R.string.carlink_home_step_answered),
-    stringResource(R.string.carlink_home_step_linking), stringResource(R.string.carlink_home_step_picture),
-)
 
 /** Phones paired before: one tap starts their connection instead of pairing again. */
 @Composable
 private fun KnownPhones(phones: List<PairedPhone>, actions: SetupActions) {
     val dimens = CarLinkTokens.dimens
     Column {
-        Eyebrow(stringResource(R.string.carlink_setup_pair_known), Modifier.padding(horizontal = 8.dp))
+        Eyebrow(stringResource(R.string.carlink_setup_pair_known))
         Spacer(Modifier.height(dimens.targetGap))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
             phones.forEach { phone ->
@@ -939,23 +960,139 @@ private fun KnownPhones(phones: List<PairedPhone>, actions: SetupActions) {
     }
 }
 
+// ---- Connect ------------------------------------------------------------------------------------
+
 @Composable
-private fun DoneSummary(ui: SetupUi) {
-    val colors = CarLinkTokens.colors
+private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+    val dimens = CarLinkTokens.dimens
+    val session = sessionOf(ui)
     val phone = ui.phone
+    val problem = session?.takeIf { it.stage == LinkStage.FAILED }?.let(::knownProblem)
+    val fix = oneTapFix(problem)
+    fun missing(item: SetupItem) = ui.permissions.any { it.item == item && !it.granted } && item !in ui.declined
+    val iphoneOnCable = ui.cable && (session?.engine == Engine.CARPLAY || ui.kind == PhoneKind.IPHONE)
+    val vpnAsk = iphoneOnCable && missing(SetupItem.VPN)
+    val overlayAsk = !vpnAsk && missing(SetupItem.OVERLAY) && session?.stage != LinkStage.FAILED
+
+    if (phone != null && phone.kind == PhoneKind.UNKNOWN) {
+        // The fallback only: the kind was neither chosen nor known.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+            IonButton(stringResource(R.string.carlink_home_kind_iphone), { actions.setKind(PhoneKind.IPHONE) }, first, icon = R.drawable.carlink_ic_phone_iphone)
+            GlassButton(stringResource(R.string.carlink_home_kind_android), { actions.setKind(PhoneKind.ANDROID) }, icon = R.drawable.carlink_ic_phone_android)
+        }
+        return
+    }
+    if (vpnAsk) {
+        AskCard(SetupItem.VPN, actions, first, onAllow = { actions.fix(LinkProblem.VPN_CONSENT) }, note = R.string.carlink_setup_vpn_note)
+    } else {
+        ConnectRows(ui, session)
+        session?.let { s -> noticeText(s)?.let { NoticeLine(it, noticeIcon(s)) } }
+        if (overlayAsk) AskCard(SetupItem.OVERLAY, actions, Modifier)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap),
+        itemVerticalAlignment = Alignment.CenterVertically) {
+        when {
+            // Retrying cannot help on this stereo; the cable button below can.
+            problem == LinkProblem.EXTERNAL_BLUETOOTH || problem == LinkProblem.EXTERNAL_MODULE -> Unit
+            problem != null && fix != null && !vpnAsk -> IonButton(stringResource(fix.first), { actions.fix(problem) }, first, icon = fix.second)
+            session?.stage == LinkStage.FAILED ->
+                IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, first, icon = R.drawable.carlink_ic_refresh)
+        }
+        GlassButton(stringResource(R.string.carlink_setup_pair_other), actions::otherPhone)
+        if (session?.stage == LinkStage.FAILED && !ui.cable) GlassButton(stringResource(R.string.carlink_setup_pair_cable), { actions.useCable(true) },
+            icon = R.drawable.carlink_ic_usb)
+    }
+}
+
+/** The three stages of the first connection: Paired, Link up, First picture, each with where it stands. */
+@Composable
+private fun ConnectRows(ui: SetupUi, session: LinkState?) {
+    val c = flowColors
+    val connected = session?.stage == LinkStage.CONNECTED
+    val failed = session?.stage == LinkStage.FAILED
+    val step = session?.step ?: 1
+    // 0 = paired and reaching, then linking, then the picture; the engine's four steps map onto these three rows.
+    val state = IntArray(3) { 0 } // 0 next, 1 now, 2 done
+    state[0] = 2
+    state[1] = when { connected || step >= 4 -> 2; else -> 1 }
+    state[2] = when { connected -> 2; step >= 4 -> 1; else -> 0 }
+    val engine = (session?.engine ?: ui.kind.engine)
+    val rows = listOf(
+        Triple(stringResource(R.string.carlink_setup_row_paired), ui.phone?.name?.let { isolate(it) }, R.drawable.carlink_ic_check),
+        Triple(stringResource(R.string.carlink_setup_row_link),
+            stringResource(if (ui.cable) R.string.carlink_setup_row_link_cable else R.string.carlink_setup_row_link_wireless), R.drawable.carlink_ic_link),
+        Triple(stringResource(R.string.carlink_setup_row_picture),
+            stringResource(R.string.carlink_setup_row_picture_detail, engine?.let { engineName(it) } ?: ""), R.drawable.carlink_ic_phone_iphone),
+    )
     GlassGroup {
-        SettingsRow(stringResource(R.string.carlink_setup_done_phone), icon = phone?.let { phoneIcon(it.kind) } ?: R.drawable.carlink_ic_smartphone,
-            value = phone?.let { p -> p.kind.engine?.let { stringResource(R.string.carlink_setup_done_phone_value, isolate(p.name), engineName(it)) }
-                ?: isolate(p.name) } ?: stringResource(R.string.carlink_setup_done_phone_none))
-        GroupDivider()
-        SettingsRow(stringResource(R.string.carlink_setup_done_car), icon = R.drawable.carlink_ic_directions_car,
-            value = carBrandLabel(ui.carBrand ?: ui.detectedBrand))
-        GroupDivider()
-        SettingsRow(stringResource(R.string.carlink_setup_done_access), icon = R.drawable.carlink_ic_lock,
-            value = if (ui.missing == 0) stringResource(R.string.carlink_setup_done_access_all)
-                else stringResource(R.string.carlink_setup_done_access_missing, ui.missing)) {
-            if (ui.missing == 0) Icon(painterResource(R.drawable.carlink_ic_check_circle_filled), null,
-                Modifier.size(CarLinkTokens.dimens.iconTertiary + 6.dp), tint = colors.success)
+        rows.forEachIndexed { i, (title, detail, icon) ->
+            if (i > 0) GroupDivider()
+            SettingsRow(title, description = detail, icon = icon) {
+                when {
+                    state[i] == 2 -> Icon(painterResource(R.drawable.carlink_ic_check_circle_filled), null,
+                        Modifier.size(CarLinkTokens.dimens.iconTertiary + 6.dp), tint = c.ok)
+                    state[i] == 1 -> Text(stringResource(if (failed) R.string.carlink_home_eyebrow_problem else R.string.carlink_setup_row_now),
+                        style = MaterialTheme.typography.labelLarge, color = if (failed) c.err else c.accText, maxLines = 1)
+                    else -> Text(stringResource(R.string.carlink_setup_row_next), style = MaterialTheme.typography.labelLarge, color = c.faint, maxLines = 1)
+                }
+            }
         }
     }
+}
+
+/** A just-in-time ask: only shown on the connecting screen, only when the item is missing, with a way to say not now. */
+@Composable
+private fun AskCard(item: SetupItem, actions: SetupActions, first: Modifier, onAllow: () -> Unit = { actions.allow(item) }, note: Int? = null) {
+    val dimens = CarLinkTokens.dimens
+    val c = flowColors
+    Column(verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(item.icon), null, Modifier.size(flowSizes.icon), tint = c.accText)
+            Spacer(Modifier.width(14.dp))
+            Text(stringResource(item.purpose), style = MaterialTheme.typography.titleMedium, color = c.fg)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+            IonButton(stringResource(R.string.carlink_setup_allow), onAllow, first)
+            GlassButton(stringResource(R.string.carlink_setup_not_now), { actions.decline(item) })
+        }
+        if (note != null) Text(stringResource(note), style = flowText(flowSizes.label), color = c.faint)
+    }
+}
+
+// ---- Done ---------------------------------------------------------------------------------------
+
+@Composable
+private fun DoneControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+    val dimens = CarLinkTokens.dimens
+    val c = flowColors
+    val session = sessionOf(ui)
+    val engine = session?.engine ?: ui.kind.engine
+    Column {
+        Eyebrow(stringResource(R.string.carlink_setup_done_label))
+        Spacer(Modifier.height(dimens.targetGap))
+        FinishRows(ui, actions, ui.laterItems)
+    }
+    if (session?.stage == LinkStage.CONNECTED) {
+        Column {
+            Eyebrow(stringResource(R.string.carlink_setup_size_title))
+            Spacer(Modifier.height(dimens.targetGap))
+            // The live session takes the new size where it can; otherwise it applies from the next connection.
+            FlowSegmented(listOf(InterfaceSize.SMALL, InterfaceSize.MEDIUM, InterfaceSize.LARGE, InterfaceSize.EXTRA_LARGE)
+                .map { it to interfaceSizeLabel(it) }, ui.interfaceSize, actions::setInterfaceSize, Modifier.widthIn(max = 640.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.carlink_setup_size_body), style = flowText(flowSizes.label), color = c.faint)
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        engine?.let { IonButton(stringResource(R.string.carlink_setup_done_open, engineName(it)), actions::openProjection, first) }
+        if (engine == null) IonButton(stringResource(R.string.carlink_setup_done_action), actions::exit, first, icon = R.drawable.carlink_ic_home)
+        else GlassButton(stringResource(R.string.carlink_setup_done_action), actions::exit, icon = R.drawable.carlink_ic_home)
+    }
+}
+
+/** The finish-up rows: each with its purpose and its own Allow; a hairline only between rows, as every Flow Pro list has. */
+@Composable
+private fun FinishRows(ui: SetupUi, actions: SetupActions, rows: List<SetupPermission>) {
+    if (rows.isEmpty()) return
+    PermissionRows(ui, actions, rows, showRefused = false)
 }

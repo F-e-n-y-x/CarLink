@@ -33,30 +33,33 @@ off unless you pick BYD as the car brand.
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/screenshots/home/home_ready-iphone-usual_tablet_dark.webp"><img src="docs/screenshots/home/home_ready-iphone-usual_tablet_dark.webp" alt="Home, ready to connect an iPhone"></a><br><sub>Home: one status, one action</sub></td>
-    <td width="50%"><a href="docs/screenshots/home/home_connecting-carplay-usb_tablet_dark.webp"><img src="docs/screenshots/home/home_connecting-carplay-usb_tablet_dark.webp" alt="Connecting CarPlay by cable, step by step"></a><br><sub>Connecting, step by step</sub></td>
+    <td width="50%"><a href="docs/screenshots/home/home_ready-phone_car-landscape_dark.webp"><img src="docs/screenshots/home/home_ready-phone_car-landscape_dark.webp" alt="Home: ready to connect a known phone, with the phones list and the status line"></a><br><sub>Home: one question, your phones, and where each part stands</sub></td>
+    <td width="50%"><a href="docs/screenshots/home/home_connecting-steps_car-landscape_dark.webp"><img src="docs/screenshots/home/home_connecting-steps_car-landscape_dark.webp" alt="Connecting: live steps with timings"></a><br><sub>Connecting: live steps, and a notice when one is slow</sub></td>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/switcher/switcher_panel_tablet_dark.webp"><img src="docs/screenshots/switcher/switcher_panel_tablet_dark.webp" alt="Floating switcher panel over CarPlay"></a><br><sub>Floating switcher over CarPlay and Android Auto</sub></td>
-    <td><a href="docs/screenshots/home/home_connected-android-auto-usb_tablet_dark.webp"><img src="docs/screenshots/home/home_connected-android-auto-usb_tablet_dark.webp" alt="Android Auto running over USB"></a><br><sub>A running session</sub></td>
+    <td><a href="docs/screenshots/home/home_failed-car-hotspot-off_car-landscape_dark.webp"><img src="docs/screenshots/home/home_failed-car-hotspot-off_car-landscape_dark.webp" alt="A problem: the car hotspot is off, with the fix and a report code"></a><br><sub>A problem: the fix first, and a code to report it</sub></td>
+    <td><a href="docs/screenshots/home/home_connected-carplay_car-landscape_dark.webp"><img src="docs/screenshots/home/home_connected-carplay_car-landscape_dark.webp" alt="Connected: CarPlay running, with the connection details"></a><br><sub>Connected: what runs, how, and a one-tap phone switch</sub></td>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/setup/setup_car_tablet_dark.webp"><img src="docs/screenshots/setup/setup_car_tablet_dark.webp" alt="First-time setup: car brand picker"></a><br><sub>First-time setup: car brand</sub></td>
-    <td><a href="docs/screenshots/settings/settings_display-schedule_tablet_light.webp"><img src="docs/screenshots/settings/settings_display-schedule_tablet_light.webp" alt="Display settings, light theme"></a><br><sub>Settings (light theme)</sub></td>
+    <td><a href="docs/screenshots/switcher/switcher_panel_car-landscape_dark.webp"><img src="docs/screenshots/switcher/switcher_panel_car-landscape_dark.webp" alt="Floating button and its panel over CarPlay"></a><br><sub>Over CarPlay and Android Auto: a movable button and its panel</sub></td>
+    <td><a href="docs/screenshots/settings/settings_root_car-landscape_dark.webp"><img src="docs/screenshots/settings/settings_root_car-landscape_dark.webp" alt="Settings: categories on the left, flat rows on the right"></a><br><sub>Settings: short pages, one-tap choices</sub></td>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/update/update_available_tablet_dark.webp"><img src="docs/screenshots/update/update_available_tablet_dark.webp" alt="Update available popup"></a><br><sub>In-app update (sample release notes)</sub></td>
-    <td><a href="docs/screenshots/diagnostics/diagnostics_phones-card_tablet_dark.webp"><img src="docs/screenshots/diagnostics/diagnostics_phones-card_tablet_dark.webp" alt="Diagnostics: per-phone connection health"></a><br><sub>Diagnostics: each phone's connection health</sub></td>
-  </tr>
-  <tr>
-    <td><a href="docs/screenshots/home/home_ready-iphone-usual_car-landscape_dark.webp"><img src="docs/screenshots/home/home_ready-iphone-usual_car-landscape_dark.webp" alt="Home on a car display"></a><br><sub>On a car display: larger targets and text</sub></td>
-    <td><a href="docs/screenshots/home/home_connected-carplay_headunit-1024x600_dark.webp"><img src="docs/screenshots/home/home_connected-carplay_headunit-1024x600_dark.webp" alt="Home on a 1024x600 head unit"></a><br><sub>On a 1024×600 head unit</sub></td>
+    <td><a href="docs/screenshots/home/home_ready-phone_car-landscape_light.webp"><img src="docs/screenshots/home/home_ready-phone_car-landscape_light.webp" alt="Home in the light theme"></a><br><sub>Day: follows the car's light mode</sub></td>
+    <td><a href="docs/screenshots/home/home_ready-phone_headunit-1024x600-lite_light.webp"><img src="docs/screenshots/home/home_ready-phone_headunit-1024x600-lite_light.webp" alt="Home on a 1024x600 head unit"></a><br><sub>On a 1024×600 head unit</sub></td>
   </tr>
 </table>
 
-Tablet screenshots above, car-display sizes in the last row. They are rendered from the app's
-screens with sample data, not captured from a phone. Every screen and state, on every size:
+Rendered from the app's screens with sample data, not captured from a phone. Every screen and
+state, on every size (car displays, ultrawide, tablets, phones, split screen):
 [screenshot gallery](docs/screenshots/README.md).
+
+**How is CarLink different from ZLink, Car Link 2.0, Autokit or Headunit Reloaded?** CarLink is
+one free, open-source app that does **both** CarPlay and Android Auto, by cable or wirelessly,
+with no extra hardware, no account, no activation code and no ads. ZLink and "Car Link 2.0" are
+closed apps that come preinstalled on many stereos; Autokit is the companion app of Carlinkit
+dongles (you buy the dongle); Headunit Reloaded is Android Auto only. CarLink can live next to
+them, and tells you when another projection app is getting in the way.
 
 ## Features
 
@@ -66,21 +69,32 @@ screens with sample data, not captured from a phone. Every screen and state, on 
   car's own hotspot and the same Wi-Fi network are options.
 - **Plug and play.** Plugging in starts at once; the last phone reconnects by itself when CarLink
   comes to the front.
-- **Switch phones.** A second phone asks "Switch to &lt;phone&gt;?" instead of taking over, and a
-  floating switcher over CarPlay and Android Auto changes phones or returns to CarLink.
-- **Simple by default, complete when you need it.** Home shows one status and one action, with a
-  one-tap fix when something is wrong; **Show advanced** in Settings has every engine option.
-- **Any Android head unit or tablet**, with car-display and phone/tablet layouts, dark and light.
-- **Low-end mode.** Lite rendering on head units with little memory or processor power.
+- **Switch phones.** A second phone asks "Switch to &lt;phone&gt;?" instead of taking over.
+- **A movable button over CarPlay and Android Auto.** Drag it anywhere out of your way; it shows an
+  iPhone or the Android robot and one status dot. Tap it for the phone switch, a screen dimmer,
+  picture size, the stereo's own apps, and back to CarLink. It stays clear of CarPlay's dock and
+  Android Auto's rail and never dims the map.
+- **Simple by default, complete when you need it.** Home asks one question with one button, shows
+  your phones and where Bluetooth, the network, the phone and the picture stand, and leads with the
+  fix when something is wrong. Settings are short pages with one-tap choices; each category's
+  **Advanced** has every engine option, split into CarPlay and Android Auto.
+- **Steering-wheel buttons.** Learn the car's buttons for voice, calls, media, a navigation knob
+  (Left, Right, Up, Down, Select), Back, Home and "CarLink controls". A learned knob also walks
+  CarLink's own screens.
+- **Any Android head unit or tablet**, with car-display and phone/tablet layouts, dark and light,
+  1024×600 to ultrawide.
+- **Light on cheap stereos.** Flat screens with no blur or glow, an even plainer mode for weak
+  hardware, and per-processor downloads of about 10-11 MB.
 - **In-app updates** from GitHub Releases, checked before they are installed.
 - **Car brands.** Pick your make (popular Indian makes, luxury makes, or Other); only BYD changes
   behaviour, turning on the DiLink extras.
-- **Diagnostics** with device checks and a shareable connection log.
+- **Diagnostics and reporting.** Device checks with problems first, a shareable connection log, and
+  **Report on GitHub** (or a QR code to scan with your phone) with the details already filled in.
 
 ## Requirements
 
-- **The display:** Android 7.1 or newer on ARM (`arm64-v8a` or `armeabi-v7a`): a car stereo, a
-  tablet or a phone used as the car's display. Install CarLink there, not on your phone.
+- **The display:** Android 7.1 or newer on ARM (`arm64-v8a` or `armeabi-v7a`) or Intel (`x86`):
+  a car stereo, a tablet or a phone used as the car's display. Install CarLink there, not on your phone.
 - **iPhone (CarPlay)** or **Android phone (Android Auto)**, with a USB cable, or with Bluetooth and
   Wi-Fi on for wireless. Wireless needs pairing once, started from the phone.
 
@@ -88,17 +102,28 @@ screens with sample data, not captured from a phone. Every screen and state, on 
 
 1. Open [Releases](https://github.com/F-e-n-y-x/CarLink/releases/latest) on the display (or on a
    computer, then copy the file over by USB stick or cable).
-2. Download `CarLink-X.Y.Z.apk`. To check the file, compare its SHA-256 with the
-   `CarLink-X.Y.Z.apk.sha256` file of the same release (`sha256sum -c CarLink-X.Y.Z.apk.sha256`).
+2. Download the APK for your display. **Which APK do I pick?**
+   - `CarLink-X.Y.Z-arm64-v8a.apk`: most car stereos and tablets (64-bit ARM).
+   - `CarLink-X.Y.Z-armeabi-v7a.apk`: older 32-bit stereos (take it if the arm64-v8a one says
+     "App not installed").
+   - `CarLink-X.Y.Z-x86.apk`: Intel stereos.
+   - `CarLink-X.Y.Z.apk`: all of the above in one larger file; always works.
+
+   To check the file, compare its SHA-256 with the `.sha256` file of the same name
+   (`sha256sum -c CarLink-X.Y.Z-arm64-v8a.apk.sha256`). Later updates from inside CarLink pick
+   the matching APK by themselves.
 3. Open the APK. Android asks you to allow installing apps from the browser or file manager you
    used ("Install unknown apps" › **Allow from this source**). Allow it, go back and tap
-   **Install**.
+   **Install**. If Google Play Protect warns about an unknown or "harmful" app, that is because
+   CarLink is not from the Play Store: tap **More details › Install anyway**, after checking the
+   SHA-256 and signing certificate below if you want to be sure.
 4. Open CarLink and follow the first-time setup.
 
 **Add to Obtainium.** [Obtainium](https://github.com/ImranR98/Obtainium) can track CarLink's GitHub
 releases and install each new one: in Obtainium tap **Add app** and paste
 `https://github.com/F-e-n-y-x/CarLink`, or open `obtainium://add/https://github.com/F-e-n-y-x/CarLink`
 on a device that has Obtainium ([deep links](https://wiki.obtainium.imranr.dev/deep_links/)).
+If it asks which APK to install, pick as in step 2.
 
 Each [release page](https://github.com/F-e-n-y-x/CarLink/releases) repeats these steps with the
 APK's own SHA-256 and the signing certificate.
@@ -111,14 +136,30 @@ another key is not an official build and cannot update it.
 
 ## First-time setup
 
-1. **Allow access.** CarLink asks for what it needs (Bluetooth, nearby Wi-Fi devices, location,
-   microphone, notifications, display over other apps) with one **Allow all**.
-2. **Choose your car.** Pick its brand, or Other. Only BYD changes anything.
-3. **Pair from the phone.** On the phone, open Bluetooth settings and tap this display's name. A
-   tablet cannot start the car-kit side of pairing itself, so pairing is always started on the
-   phone. A cable works without pairing.
-4. **Connect.** Tap **Connect** on Home (or plug in the cable). On the phone, accept "Use CarPlay"
-   or Android Auto's prompt the first time. Keep the phone unlocked during the first connection.
+Setup takes about two minutes, and **Skip to Home** works on every step.
+
+1. **Your device.** Say what the screen is in: Car, Two-wheeler, Tablet or Mobile. The brand is
+   optional (only BYD changes anything).
+2. **Your phone.** iPhone (CarPlay) or Android (Android Auto).
+3. **Connect.** One **Allow** for what CarLink needs to find your phone (Bluetooth, nearby Wi-Fi
+   devices, location). Then pair from the phone: open its Bluetooth settings and tap the name shown
+   on screen. A tablet cannot start the car-kit side of pairing itself, so pairing is always
+   started on the phone. A cable works without pairing.
+4. **Done.** CarLink connects. On the phone, accept "Use CarPlay" or Android Auto's prompt the first
+   time, and keep it unlocked during the first connection.
+
+<table>
+  <tr>
+    <td width="33%"><a href="docs/screenshots/setup/setup_hello_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_hello_car-landscape_dark.webp" alt="Setup: welcome screen"></a><br><sub>Hello: about two minutes</sub></td>
+    <td width="33%"><a href="docs/screenshots/setup/setup_device-car_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_device-car_car-landscape_dark.webp" alt="Setup: what is this screen in, Car selected"></a><br><sub>1 · Your device</sub></td>
+    <td width="33%"><a href="docs/screenshots/setup/setup_phone_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_phone_car-landscape_dark.webp" alt="Setup: which phone"></a><br><sub>2 · Your phone</sub></td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/setup/setup_allow_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_allow_car-landscape_dark.webp" alt="Setup: let CarLink find your phone, with the permissions it needs"></a><br><sub>3 · One Allow, each permission explained</sub></td>
+    <td><a href="docs/screenshots/setup/setup_pair-iphone_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_pair-iphone_car-landscape_dark.webp" alt="Setup: pair from the iPhone's Bluetooth settings"></a><br><sub>3 · Pair from the phone</sub></td>
+    <td><a href="docs/screenshots/setup/setup_done_car-landscape_dark.webp"><img src="docs/screenshots/setup/setup_done_car-landscape_dark.webp" alt="Setup: done"></a><br><sub>4 · Done: connected; microphone and the rest whenever you like</sub></td>
+  </tr>
+</table>
 
 Details: [user guide › First-time setup](docs/USER_GUIDE.md#first-time-setup).
 
@@ -178,9 +219,24 @@ module apps can't use (common on FYT and ZLink-type stereos). Use a USB cable; s
 **Does the car brand matter?** Only BYD changes anything (head-up display, instrument cluster,
 steering-wheel keys). The brand never reaches the phone.
 
+**The stereo's own ZLink or "Car Link 2.0" keeps taking the phone.** Many stereos ship one of these
+preinstalled, and it can grab the USB port or the phone's Bluetooth first. Setup and Diagnostics
+point it out and offer to turn it off where the stereo allows it.
+
+**How do I set up the steering-wheel buttons?** **Settings › Car › Steering-wheel buttons**: pick
+an action, press the car's button. For a navigation knob, learn Left, Right and Select (CarPlay
+ignores the knob until they are learned). Learn "CarLink controls" to open the floating button's
+panel from the wheel.
+
+**Does it start by itself when the car starts?** Turn on **Settings › Connection › Start when the
+car turns on**. Some stereos also need CarLink allowed in their own auto-start list.
+
+**Android 4.4 to 7.0, or other languages?** Not supported: CarLink needs Android 7.1 or newer, and
+it is in English only for now.
+
 **Something doesn't work.** See [troubleshooting](docs/TROUBLESHOOTING.md) for every message
 Home shows. To report a bug from the stereo itself, tap **Report on GitHub** (on Home when it
-couldn't connect, or in **Settings › General › Diagnostics**): the stereo's browser opens a new
+couldn't connect, or at the top of **Diagnostics**, at the foot of the Settings rail): the stereo's browser opens a new
 issue with the version, the screen, the error and a log excerpt filled in, and you tap Submit
 (the browser must be signed in to GitHub). Or use **Share log** and
 [open an issue](https://github.com/F-e-n-y-x/CarLink/issues/new/choose) yourself.
@@ -204,8 +260,9 @@ releasing and the engine changes are in the [documentation index](docs/README.md
 [building](docs/BUILDING.md) · [architecture](docs/ARCHITECTURE.md) ·
 [integration](docs/INTEGRATION.md) · [releasing](docs/RELEASING.md) ·
 [contributing](CONTRIBUTING.md) · [security](SECURITY.md) · [changelog](CHANGELOG.md).
-The project uses no GitHub Actions: tests run locally, and `scripts/release.sh` runs them before
-every release.
+Tests run locally, and `scripts/release.sh` runs them before every release. The only GitHub
+Action is a weekly report (`.github/workflows/upstream-watch.yml`) that opens an issue when the
+DiPlay, DiAuto or Open Headunit projects have new commits to review.
 
 ## Credits
 

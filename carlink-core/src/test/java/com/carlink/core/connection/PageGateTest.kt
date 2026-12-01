@@ -34,4 +34,14 @@ class PageGateTest {
         val waited = gate.await("AA:BB")
         assertTrue("waited $waited ms", waited in 150..2_000)
     }
+
+    @Test fun anAnswerBeforeTheWindowEndsLeavesTheRestOfItToWaitOut() {
+        val gate = PageGate(7_000) { clock.get() }
+        assertEquals("no page in flight", 0, gate.untilWindowEnds("AA:BB", BluetoothWarmup.PAGE_WINDOW_MILLIS))
+        gate.begin("AA:BB")
+        clock.addAndGet(6_030) // the service-list answer (#s10: 6028 ms)
+        assertEquals(670, gate.untilWindowEnds("aa:bb", BluetoothWarmup.PAGE_WINDOW_MILLIS))
+        clock.addAndGet(700)
+        assertEquals(0, gate.untilWindowEnds("AA:BB", BluetoothWarmup.PAGE_WINDOW_MILLIS))
+    }
 }

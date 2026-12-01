@@ -54,7 +54,7 @@ androidComponents {
 android {
     namespace = "com.carlink.app"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -67,6 +67,12 @@ android {
         versionName = "1.0.18"
         versionCode = carLinkVersionCode(versionName!!)
         buildConfigField("String", "DIPLAY_VERSION_NAME", "\"$diPlayVersionName\"")
+        // Field builds for the performance loop (docs/perf/LEDGER.md): `-Pcarlink.field=<label>`
+        // adds "-field-<label>" to the version and alternates experiment variants per session.
+        val fieldLabel = providers.gradleProperty("carlink.field").orNull?.takeIf { it.isNotBlank() }
+        require(fieldLabel == null || Regex("[A-Za-z0-9.]+").matches(fieldLabel)) { "carlink.field must be letters, digits or dots" }
+        if (fieldLabel != null) versionNameSuffix = "-field-$fieldLabel"
+        buildConfigField("boolean", "FIELD_BUILD", (fieldLabel != null).toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The Android Auto engine library ships two distribution flavors; CarLink uses github.
@@ -99,6 +105,18 @@ android {
     // it, release builds only with -Pcarlink.emulatorAbi=true (docs/LOW_END_PERFORMANCE.md).
     val deviceAbis = listOf("arm64-v8a", "armeabi-v7a", "x86")
     val releaseEmulatorAbi = providers.gradleProperty("carlink.emulatorAbi").orNull == "true"
+    val releaseAbis = if (releaseEmulatorAbi) deviceAbis + "x86_64" else deviceAbis
+    // `-Pcarlink.abiSplits=true` (dev.sh build-release, scripts/release.sh): one APK per ABI next to
+    // the universal one, all with the same versionCode, so any of them updates any older CarLink.
+    // The updater picks one by Build.SUPPORTED_ABIS (update/ReleaseInfo.kt); docs/RELEASING.md.
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("carlink.abiSplits").orNull == "true"
+            reset()
+            include(*releaseAbis.toTypedArray())
+            isUniversalApk = true
+        }
+    }
     buildTypes {
         debug {
             applicationIdSuffix = providers.gradleProperty("carlink.debugApplicationIdSuffix").get()
@@ -106,7 +124,7 @@ android {
             ndk { abiFilters += deviceAbis + "x86_64" }
         }
         release {
-            ndk { abiFilters += if (releaseEmulatorAbi) deviceAbis + "x86_64" else deviceAbis }
+            ndk { abiFilters += releaseAbis }
             // R8 shrinks and optimizes code and resources, without renaming (-dontobfuscate):
             // app rules in src/main/keepRules/carlink.keep, engine rules in the engines'
             // consumer files (design/RESEARCH_2026-10_R8_PLATFORM.md, phase 1).
@@ -131,9 +149,20 @@ android {
     // translations). Remove this filter and extend xml/locales_config.xml to bring them back.
     androidResources {
         localeFilters += listOf("en")
+        // Engine assets only the engines' own screens load, which CarLink never opens:
+        // DiPlayActivity's test tone and backup pages, DiAuto's map picker (MapPickerFragment).
+        // Matched by name; the files stay in vendor/.
+        ignoreAssetsPatterns += listOf(
+            "navigation_test.pcm", "settings-backup.html", "settings-code.html",
+            "map_picker.html", "<dir>leaflet",
+        )
     }
 
     packaging {
+        // Native libraries deflated in the APK (extractNativeLibs=true): about 6 MB less to
+        // download; Android extracts one ABI's libraries at install. Nothing maps a .so straight
+        // from the APK (only System.loadLibrary; the app_process tools load no native code).
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += listOf(
                 "META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt",
@@ -231,8 +260,9 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:${libs.versions.lifecycleRuntimeKtx.get()}")
     debugImplementation(libs.androidx.compose.ui.tooling)
-    // QR codes for source and project links in About (same version the Android Auto engine uses).
-    implementation("com.google.zxing:core:3.5.3")
+    // QR codes for source and project links in About (the catalog's version; it also wins over the
+    // Android Auto engine's own 3.5.3).
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.androidx.compose.bom))

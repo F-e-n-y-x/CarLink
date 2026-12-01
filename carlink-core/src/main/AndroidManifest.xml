@@ -44,6 +44,8 @@
         <package android:name="com.fyt.screenbutton" />
         <!-- Joying/QZD CarService (IRemote binder): QzdHeadUnit. -->
         <package android:name="com.car.service" />
+        <!-- Changan/Coagent (ChinaTSP) voice assistant, the marker of that firmware: CoagentUnit. -->
+        <package android:name="com.chinatsp.ifly" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

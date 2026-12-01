@@ -38,7 +38,7 @@ internal class AapMessageHandlerType(
              if (aapVideo.process(message)) {
                  if (msgType == 0 || msgType == 1) transport.onMainVideoData()
                  // Send ACK AFTER processing
-                 if (msgType == 0 || msgType == 1) {
+                 if (MediaAckPolicy.acks(flags.toInt(), msgType)) { // CarLink: one ack per message, not per fragment
                      transport.sendMediaAck(message.channel)
                  }
                  return
@@ -50,7 +50,7 @@ internal class AapMessageHandlerType(
         // offered and only what the assembler does not consume falls through to control.
         if (message.channel == Channel.ID_CLUSTER_VID) {
             if (transport.clusterVideo.process(message)) {
-                if (msgType == 0 || msgType == 1) {
+                if (MediaAckPolicy.acks(flags.toInt(), msgType)) { // CarLink: one ack per message, not per fragment
                     transport.sendMediaAck(message.channel)
                 }
                 return
@@ -67,7 +67,7 @@ internal class AapMessageHandlerType(
                 try {
                     aapAudio.process(message)
                 } finally {
-                    transport.sendMediaAck(message.channel)
+                    if (MediaAckPolicy.acks(flags.toInt(), msgType)) transport.sendMediaAck(message.channel) // CarLink: one ack per message
                 }
                 return
             }

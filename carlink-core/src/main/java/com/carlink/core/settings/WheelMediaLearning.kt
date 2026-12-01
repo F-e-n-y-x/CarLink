@@ -16,7 +16,10 @@ import com.andrerinas.openheadunit.HostIntegration
 import java.io.Closeable
 import java.util.UUID
 
-/** Routes system media buttons to the Learn panel, including those delivered to DiAuto in :aa. */
+/**
+ * Routes system media buttons to the Learn panel, including those delivered to DiAuto in :aa, and
+ * the stereo's wheel-key broadcasts ([WheelKeyBroadcasts]: Microntek and other units that send no key event).
+ */
 object WheelMediaLearning {
     private const val REQUEST = "com.carlink.core.action.WHEEL_MEDIA_LEARN"
     private const val RESULT = "com.carlink.core.action.WHEEL_MEDIA_LEARNED"
@@ -48,6 +51,11 @@ object WheelMediaLearning {
         }
         tellEngine(deadline)
 
+        val broadcastPress = MediaPress(::accept)
+        val broadcasts = WheelKeyBroadcasts.listen(app) { code, down ->
+            broadcastPress.handle(KeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code))
+        }
+
         val press = MediaPress(::accept)
         val session = runCatching { MediaSession(app, "CarLink Wheel Learn") }.getOrNull()
         if (session != null) {
@@ -70,6 +78,7 @@ object WheelMediaLearning {
             finished = true
             tellEngine(0L)
             app.unregisterReceiver(result)
+            broadcasts.close()
             runCatching { session?.release() }
         }
     }

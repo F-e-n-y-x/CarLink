@@ -46,10 +46,52 @@ object ConnectionDiagnosticLines {
             "attaches=$attaches detaches=$detaches" +
             (permissionRequested?.let { " permissionRequested=$it" } ?: "")
 
+    /**
+     * One window of wired USB network traffic (NcmLinkStats), about every five seconds while frames move (#1177).
+     * `out` is DiPlay to the iPhone: frames the link took and their bytes, frames it did not take (`outDropped`
+     * counts every such write, one that timed out or one that failed, not only the 2 s timeouts), the longest
+     * bulk OUT write and the time spent in all of them. `in` is the iPhone to DiPlay: bulk IN completions and
+     * their bytes, frames handed on, and the longest wait between completions. The times are wall time on the
+     * pump threads, so a pump that waits for the CPU reads the same as a slow link.
+     */
+    fun ncmLinkStats(
+        outFrames: Int,
+        outBytes: Long,
+        outDropped: Int,
+        outWriteMaxMs: Long,
+        outWriteTotalMs: Long,
+        inReads: Int,
+        inBytes: Long,
+        inFrames: Int,
+        inGapMaxMs: Long,
+        windowMs: Long,
+    ): String =
+        "$NCM_LINK_STATS outFrames=$outFrames outBytes=$outBytes outDropped=$outDropped " +
+            "outWriteMaxMs=$outWriteMaxMs outWriteTotalMs=$outWriteTotalMs inReads=$inReads inBytes=$inBytes " +
+            "inFrames=$inFrames inGapMaxMs=$inGapMaxMs windowMs=$windowMs"
+
+    /**
+     * True for a report line that carries [ncmLinkStats]. A running link repeats that line, so it is written
+     * only while the CarPlay screen's log is open: the few lines a log still takes after it closed are for
+     * teardown evidence (SessionLogFile.appendAfterClose).
+     */
+    fun isNcmLinkStats(line: String): Boolean = " $NCM_LINK_STATS " in line
+
+    /**
+     * One line from each wired USB network pump thread ([pump] is `in` or `out`) when it starts (#1177): the
+     * scheduling priority the thread really has after it asked for audio priority, read back on that thread
+     * (-16 is audio priority, 0 the default; `unknown` when the read failed), and the class of the exception
+     * when Android refused the raise.
+     */
+    fun ncmPumpPriority(pump: String, nice: Int?, refused: String? = null): String =
+        "NCM pump priority pump=$pump nice=${nice ?: "unknown"}" + (refused?.let { " refused=$it" } ?: "")
+
     fun bond(bondState: Int): String = when (bondState) {
         BluetoothDevice.BOND_NONE -> "NONE"
         BluetoothDevice.BOND_BONDING -> "BONDING"
         BluetoothDevice.BOND_BONDED -> "BONDED"
         else -> "UNKNOWN"
     }
+
+    private const val NCM_LINK_STATS = "NCM link stats"
 }
