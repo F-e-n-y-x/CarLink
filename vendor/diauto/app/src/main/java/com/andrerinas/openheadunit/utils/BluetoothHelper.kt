@@ -237,6 +237,8 @@ object BluetoothHelper {
      * CarLink: this unit's hands-free client's priority for [device] (hidden `getPriority`;
      * 0 = off, 100 = on, 1000 = auto-connect), or null when it cannot be read. Diagnostics only:
      * a priority of 0 is the stack refusing to reconnect that phone.
+     * Observed working on the CS75 Plus 2023 with Android 9; Android 11 and later block
+     * non-system apps from invoking this hidden method, so the value is unavailable there.
      */
     fun handsFreeClientPriority(context: Context, device: android.bluetooth.BluetoothDevice): Int? =
         withHandsFreeClient(context) { proxy ->
@@ -246,7 +248,10 @@ object BluetoothHelper {
     /**
      * CarLink: asks this unit's own hands-free client to connect to [device]
      * (`BluetoothHeadsetClient.connect`, hidden; BLUETOOTH_ADMIN up to Android 10). Returns what the
-     * stack answered, or null when the call could not be made. Used to give a phone's hands-free link
+     * stack answered, or null when the call could not be made.
+     * Observed working on the CS75 Plus 2023 with Android 9. On Android 11 and later, non-system
+     * apps are blocked from invoking these hidden BluetoothHeadsetClient methods, so this returns
+     * null there. Used to give a phone's hands-free link
      * back to the car after the wake poke took it ([com.andrerinas.openheadunit.aap.HandsFreeRestorePolicy]).
      */
     fun connectHandsFreeClient(context: Context, device: android.bluetooth.BluetoothDevice): Boolean? =
