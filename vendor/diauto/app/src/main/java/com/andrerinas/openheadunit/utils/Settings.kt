@@ -876,23 +876,6 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("native-aa-wake-armings-without-session", 0)
         set(value) { prefs.edit().putInt("native-aa-wake-armings-without-session", value).apply() }
 
-    /** Optional extra wake protection; disabled unless explicitly enabled. */
-    var handsFreeRestoreProtectionEnabled: Boolean
-        get() = prefs.getBoolean("hands-free-restore-protection-enabled", false)
-        set(value) { prefs.edit().putBoolean("hands-free-restore-protection-enabled", value).apply() }
-
-    var handsFreeRestoreConfirmedFailures: Int
-        get() = prefs.getInt("hands-free-restore-confirmed-failures", 0)
-        set(value) { prefs.edit().putInt("hands-free-restore-confirmed-failures", value.coerceAtLeast(0)).apply() }
-
-    var handsFreeRestoreProtectionUntilMs: Long
-        get() = prefs.getLong("hands-free-restore-protection-until-ms", 0L)
-        set(value) { prefs.edit().putLong("hands-free-restore-protection-until-ms", value.coerceAtLeast(0L)).apply() }
-
-    var handsFreeRestoreProtectionBootCount: Int
-        get() = prefs.getInt("hands-free-restore-protection-boot-count", -1)
-        set(value) { prefs.edit().putInt("hands-free-restore-protection-boot-count", value).apply() }
-
     var autoStartBluetoothDeviceName: String
         get() = prefs.getString("auto-start-bt-name", "")!!
         set(value) { prefs.edit().putString("auto-start-bt-name", value).apply() }

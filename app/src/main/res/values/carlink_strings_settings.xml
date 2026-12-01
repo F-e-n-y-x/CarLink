@@ -333,6 +333,4 @@
     <string name="carlink_restore_error_title">This file can\'t be restored</string>
     <string name="carlink_restore_error_body">It is not a CarLink settings backup, or it was changed (%1$s). Nothing was changed.</string>
     <string name="carlink_restore_error_ok">OK</string>
-    <string name="carlink_settings_hfp_restore_protection">Temporary Bluetooth wake protection (experimental)</string>
-    <string name="carlink_settings_hfp_restore_protection_detail">Off by default. When enabled, after three confirmed failures to restore the calls link, CarLink pauses wake pokes to an already connected phone for up to 24 hours. Manual Connect remains available.</string>
 </resources>

@@ -49,8 +49,6 @@ data class UnifiedSettings(
      * DPI stays Automatic (set from the switcher's Custom size). CarPlay's custom size is DiPlay's own width.
      */
     val customSizePercent: Int = 100,
-    /** Temporarily stand down repeated HFP wake pokes after confirmed restore failures; off by default. */
-    val handsFreeRestoreProtectionEnabled: Boolean = false,
     /** The head unit's Back key goes back inside Android Auto (GitHub #72); off, it opens the session menu. */
     val androidAutoBack: Boolean = true,
 )
@@ -105,7 +103,6 @@ class UnifiedSettingsStore(context: Context) {
         sameWifiWired = prefs.getBoolean("same_wifi_wired", false),
         micGainDb = prefs.getInt("mic_gain_db", 0),
         customSizePercent = prefs.getInt("custom_size_percent", 100),
-        handsFreeRestoreProtectionEnabled = prefs.getBoolean("hands_free_restore_protection_enabled", false),
         androidAutoBack = prefs.getBoolean("android_auto_back", true),
     )
 
@@ -142,7 +139,6 @@ class UnifiedSettingsStore(context: Context) {
             .putBoolean("same_wifi_wired", settings.sameWifiWired)
             .putInt("mic_gain_db", settings.micGainDb)
             .putInt("custom_size_percent", settings.customSizePercent)
-            .putBoolean("hands_free_restore_protection_enabled", settings.handsFreeRestoreProtectionEnabled)
             .putBoolean("android_auto_back", settings.androidAutoBack)
             .apply()
     }
