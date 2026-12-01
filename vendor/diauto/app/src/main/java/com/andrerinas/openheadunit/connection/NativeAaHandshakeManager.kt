@@ -1195,8 +1195,8 @@ class NativeAaHandshakeManager(
      * it again, unless it already has ([HandsFreeRestorePolicy]). Without this the phone keeps this
      * unit as media only ("no phone") until its Bluetooth is turned off and on. Waits out a
      * handshake, a handoff, another poke or a call before asking, so the radio is never shared with
-     * the Wi-Fi credential exchange. Not tied to the manager's run: a session that ends must not
-     * leave the link down either.
+     * the Wi-Fi credential exchange. Runs in [scope] and is cancelled with that scope.
+     * 
      */
     private fun restoreHandsFreeLink(device: BluetoothDevice) {
         val address = device.address ?: return
