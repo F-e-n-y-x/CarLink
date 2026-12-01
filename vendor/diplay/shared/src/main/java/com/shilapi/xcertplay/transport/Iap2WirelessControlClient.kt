@@ -166,7 +166,7 @@ class Iap2WirelessControlClient(
                             } else {
                                 preTransportWiFiConfigurationsSent++
                             }
-                            onProgress("iap2 tx=0x5703 accessory-wifi-configuration")
+                            onProgress("iap2 tx=0x5703 accessory-wifi-configuration security=${endpoint.security}") // CarLink
                         }
                     }
 
@@ -212,7 +212,7 @@ class Iap2WirelessControlClient(
                             wifiConfigurationsSent++
                             postTransportWiFiConfigurationsSent++
                             onProgress(
-                                "iap2 tx=0x5703 post-transport accessory-wifi-configuration",
+                                "iap2 tx=0x5703 post-transport accessory-wifi-configuration security=${endpoint.security}", // CarLink
                             )
                         }
                     }
