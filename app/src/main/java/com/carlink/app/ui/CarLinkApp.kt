@@ -41,6 +41,8 @@ enum class Route {
     SETUP,
     /** The setup's pairing step (Home's "Pair a phone"). */
     SETUP_PAIR,
+    /** The setup's finish-up list (Home's "Finish setup" card). */
+    SETUP_FINISH,
 }
 
 /**
@@ -137,9 +139,12 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
                         AboutScreen(onBack = back, labUnlocked = unified.labUnlocked,
                             onUnlockLab = { vm.updateSettings { it.copy(labUnlocked = true) } })
                     }
-                    Route.SETUP, Route.SETUP_PAIR -> com.carlink.app.ui.setup.SetupScreen(vm,
-                        start = if (current == Route.SETUP_PAIR) com.carlink.app.ui.setup.SetupStep.PAIR
-                            else com.carlink.app.ui.setup.SetupStep.WELCOME,
+                    Route.SETUP, Route.SETUP_PAIR, Route.SETUP_FINISH -> com.carlink.app.ui.setup.SetupScreen(vm,
+                        start = when (current) {
+                            Route.SETUP_PAIR -> com.carlink.app.ui.setup.SetupStep.PAIR
+                            Route.SETUP_FINISH -> com.carlink.app.ui.setup.SetupStep.DONE
+                            else -> com.carlink.app.ui.setup.SetupStep.HELLO
+                        },
                         onExit = { stack = listOf(Route.HOME) })
                 }
             }
