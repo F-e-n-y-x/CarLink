@@ -270,6 +270,8 @@ class CarPlayAdapter internal constructor(
             }
             CarPlayHostIntegration.vehicleIntegrations = profile == VehicleProfile.BYD_DILINK
             CarPlayHostIntegration.onHostState = HostStates::dispatch
+            // The engine's PERF lines (docs/perf/LEDGER.md) join CarLink's own log, which the export carries.
+            CarPlayHostIntegration.perfLog = { com.carlink.core.diagnostics.EventLog.add(com.carlink.core.perf.Perf.TAG, it) }
             // The default-grant wait counts from the iPhone's attach (UsbAttachTimes).
             com.shilapi.xcertplay.orchestration.CarPlayController.usbAttachAgeMillis =
                 { com.carlink.core.detect.UsbAttachTimes.ageMillis(it.deviceName) }

@@ -42,6 +42,20 @@ object CarPlayHostIntegration {
     @JvmStatic
     var knobKeys: Set<Int> = emptySet()
 
+    /**
+     * CarLink: the performance experiments switched on for this session (keys from docs/perf/LEDGER.md),
+     * default empty: upstream behaviour. Stored in `HostPerf` (the `shared` module), where the engine
+     * classes read it once per session.
+     */
+    var experiments: Set<String>
+        get() = com.shilapi.xcertplay.media.HostPerf.experiments
+        set(value) { com.shilapi.xcertplay.media.HostPerf.experiments = value }
+
+    /** CarLink: where the engine's `PERF` lines go (the whole line); null writes them to logcat. */
+    var perfLog: ((String) -> Unit)?
+        get() = com.shilapi.xcertplay.media.HostPerf.log
+        set(value) { com.shilapi.xcertplay.media.HostPerf.log = value }
+
     /** [event] with its key code replaced per [keyRemap], or [event] itself. */
     internal fun remapKey(event: android.view.KeyEvent): android.view.KeyEvent {
         val code = keyRemap[event.keyCode] ?: return event

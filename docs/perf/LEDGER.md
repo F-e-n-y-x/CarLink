@@ -60,6 +60,30 @@ The engine reads `HostIntegration.experiments` once per session and caches it. T
 not wired yet and could not see symptoms counted in `:aa` anyway (the registry lives in the main
 process): the symptom counters are in the PERF summaries and the analyser reads them from the log.
 
+### CarPlay lines (main process, `PERF` prefix)
+
+Written by DiPlay's classes through `HostPerf.emit` (`CarPlayHostIntegration.perfLog`, set in
+`CarPlayAdapter.install`) into CarLink's own log, so each line carries the session number and sits
+under that session's `PERF exp session=<n>` line. CarPlay experiments are decided in
+`SessionManager.start` like Android Auto's and reach the engine through
+`CarPlayHostIntegration.experiments` (set in `CarPlaySettingsPolicy.apply`); an engine class reads the
+set once per session.
+
+    PERF cp-video window 5.0s rx=300 decoded=298 shown=297 rx-avg=60.0 shown-avg=59.4 kbps-avg=8000 gap-p50=16 gap-p95=22 gap-max=140 phone-gap-max=17 link-delay-p95=4 link-delay-max=120 latency-p50=35 latency-p95=70 latency-max=130 input-wait-max=3 input-stalls=0 recoveries=0 flushes=0 lost=0 back-ms-max=0
+        (always on, main screen only, every 5 s with activity. rx = frames whose body arrived, decoded =
+        frames the codec released, shown = released to the screen (not the parked surface); gap-* = ms
+        between arrivals; phone-gap-max = the largest gap between the iPhone's own frame times, so a
+        quiet phone shows here and a slow link only in gap-*; link-delay = arrival minus the iPhone's
+        frame time, less the window's smallest, in ms (grows when frames wait on the network);
+        latency = arrival to the decoder's release, in ms, the car's share; input-wait-max = longest
+        wait for a free decoder input buffer, input-stalls = waits over 20 ms; recoveries, flushes
+        (the ones done by `cp-video-flush`) and lost frames are counted when the recovery begins and
+        back-ms-max is the longest time to the next picture)
+    PERF cp-video recovery cause=<backlog|overflow|input-stall|invalid-frame|input-size> mode=<flush|rebuild> lost=12 queued=10 in-decoder=2 back-ms=130
+        (one per recovery, written when the picture returns; back-ms=-1 when another recovery came
+        first. queued = frames dropped from the queue, the one in hand included; in-decoder = frames
+        inside the codec)
+
 <!-- A section for each experiment's log lines goes here, in key order: one above this line, the
      next below it. -->
 
