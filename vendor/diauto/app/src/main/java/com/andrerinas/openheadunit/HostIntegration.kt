@@ -325,5 +325,5 @@ object HostIntegration {
     var experiments: Set<String> = emptySet()
 
     // CarLink: the keys the engine reads from [experiments], the same strings as carlink-core's Perf.
-    // Experiment keys go here, in key order; the first comes with #122/#123.
+    // Experiment keys go here, in key order.
 }
