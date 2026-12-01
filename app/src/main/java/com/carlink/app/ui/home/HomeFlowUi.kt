@@ -181,6 +181,10 @@ private fun Strip(ui: HomeUi) {
         Text(stringResource(R.string.app_name), style = flowText(s.label, FontWeight.Medium), color = c.fg,
             modifier = Modifier.semantics { heading() })
         Spacer(Modifier.weight(1f))
+        // The phone in the session (matched by name; a cable session has no address), else the usual one.
+        val sessionPhone = ui.home.link.phoneName?.let { n -> ui.home.phones.firstOrNull { it.name == n } }
+        BatteryChips((sessionPhone ?: ui.home.defaultPhone)?.address)
+        Spacer(Modifier.width(s.gap * 1.1f))
         // Bluetooth is a real reading (on, or the stereo's module); Wi-Fi is not known here, so no glyph for it.
         val bluetoothOn = ui.bluetoothViaModule || ui.home.bluetooth == BluetoothAvailability.READY
         Icon(painterResource(if (bluetoothOn) R.drawable.carlink_ic_bluetooth else R.drawable.carlink_ic_bluetooth_disabled),
