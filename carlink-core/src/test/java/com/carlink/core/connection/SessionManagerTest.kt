@@ -69,9 +69,11 @@ class SessionManagerTest {
 
         /** A start-up report found the engine's process alive but idle (e.g. prewarmed). */
         var orphanIdle = false
+        /** The engine found at start-up still shows a picture (the main process was killed under it). */
+        var orphanProjecting = false
         override fun whenOrphanKnown(decide: (projecting: Boolean) -> Unit) {
             if (orphanIdle) session = false
-            decide(false)
+            decide(orphanProjecting)
         }
 
         val recovered = mutableListOf<RecoveryAction>()
@@ -1379,5 +1381,122 @@ class SessionManagerTest {
         assertTrue("the clock restarted when the screen opened", notes.none { "has not answered" in it })
         advance(60_000)
         assertTrue("the phone is blamed only once the screen had its time", notes.any { "has not answered" in it })
+    }
+
+    // --- Scenario matrix (docs: /DATA/carlink-ui-concepts/audit/scenario-matrix.md) ------------------
+
+    @Test fun theDriverExitingFromTheCarKeepsAndroidAutoGroupLikeDisconnect() { // Back / exit menu = Disconnect
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Ended(byUser = true)); idle()
+        assertTrue("exit keeps the group for a quick reconnect", "ANDROID_AUTO stop driver" in log)
+        assertTrue(androidAuto.kept)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("no release: the reconnect adopts the kept group", 0, log.count { it == "ANDROID_AUTO stop" })
+    }
+
+    @Test fun aPhoneThatLeftDoesNotKeepTheGroupOrPauseAutomaticStarts() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Ended(byUser = false)); idle()
+        assertTrue("ANDROID_AUTO stop" in log && "ANDROID_AUTO stop driver" !in log)
+        assertFalse(env.autoConnectPaused)
+        assertTrue("home" in log)
+    }
+
+    @Test fun switchingFromWirelessCarPlayToSameWifiAndroidAutoChecksWifiAgainAfterTheGroupTeardown() {
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        paths = listOf(WirelessPath.SAME_WIFI)
+        var reads = 0
+        problems = { _, p -> if (p == WirelessPath.SAME_WIFI && ++reads <= 2) listOf(Problem.SAME_WIFI_NOT_JOINED) else emptyList() }
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue("Wi-Fi still settling after CarPlay's Wi-Fi Direct group, not blocked", m.state.value is SessionState.Active)
+        advance(600)
+        assertEquals("ANDROID_AUTO start WIRELESS SAME_WIFI", starts.last())
+    }
+
+    @Test fun aKeptProjectionAfterAProcessRestartIsStoppedBeforeAnyNewStart() { // main process killed under a picture
+        carPlay.session = true
+        carPlay.orphanProjecting = true
+        val m = manager(); idle()
+        assertTrue("the running picture is kept at start-up", "CARPLAY stop" !in log)
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle() // FakeAdapter.start throws while a session still runs
+        assertEquals(listOf("CARPLAY stop", "CARPLAY start WIRELESS WIFI_DIRECT"), log.filter { "CARPLAY" in it })
+    }
+
+    @Test fun aPathSwitchThatEndsBlockedLeavesNoEngineEngaged() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        problems = { _, p -> if (p == WirelessPath.CAR_HOTSPOT) listOf(Problem.CAR_HOTSPOT_DETAILS) else emptyList() }
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI)); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertEquals("Android Auto's key receivers are off while nothing runs", null, engaged.last())
+    }
+
+    @Test fun aUsbAndroidAutoStartReleasesAKeptWirelessGroup() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.disconnect(); idle()
+        assertTrue(androidAuto.kept)
+        m.onUsbPhone(PhoneKind.ANDROID, "Pixel", null); idle()
+        assertFalse(androidAuto.kept)
+        assertEquals("ANDROID_AUTO start USB null", starts.last())
+    }
+
+    @Test fun disconnectOnAFailureOrAProblemClearsItAndPausesAutomaticStarts() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        m.disconnect(); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+        assertTrue(env.autoConnectPaused)
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals("the pause holds", 1, starts.size)
+    }
+
+    @Test fun bluetoothTurnedOffMidSessionBlocksThenTurningItOnStartsAgain() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        problems = { _, _ -> listOf(Problem.BLUETOOTH_OFF) }
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH)); idle()
+        advance(11_000)
+        assertEquals(listOf(Problem.BLUETOOTH_OFF), (m.state.value as SessionState.Blocked).problems)
+        problems = { _, _ -> emptyList() }
+        m.onSettingsChanged(); idle()
+        assertTrue(m.state.value is SessionState.Active)
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun aReplugAfterTheMicrophoneSwitchWasFixedStartsTheBlockedUsbPhone() {
+        val m = manager()
+        problems = { r, _ -> if (r.transport == Transport.USB) listOf(Problem.MIC_PRIVACY) else emptyList() }
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(listOf(Problem.MIC_PRIVACY), (m.state.value as SessionState.Blocked).problems)
+        assertTrue(starts.isEmpty())
+        problems = { _, _ -> emptyList() }
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("CARPLAY start USB null", starts.last())
+    }
+
+    @Test fun aWirelessLinkThatDiedForGoodWaitsForTryAgainEvenWhenThePhoneReturns() { // pins today's rule; verify on the tablet
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        repeat(5) {
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER)); idle()
+            advance(11_000)
+        }
+        assertTrue(m.state.value is SessionState.Failed)
+        val before = starts.size
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(before, starts.size)
+        m.retry(); idle()
+        assertEquals(before + 1, starts.size)
     }
 }
