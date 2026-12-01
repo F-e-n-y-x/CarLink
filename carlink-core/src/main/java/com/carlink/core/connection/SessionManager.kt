@@ -684,10 +684,11 @@ class SessionManager(
      * Removes the Wi-Fi Direct group Android Auto kept after a driver Disconnect (Bluetooth or Wi-Fi
      * off, the phone's Bluetooth gone: [phoneAddress]). The grace timer in ":aa" is the backstop.
      */
-    fun releaseKeptGroup(reason: String, phoneAddress: String? = null) {
-        if (running == Engine.ANDROID_AUTO || !adapters.getValue(Engine.ANDROID_AUTO).hasKeptGroup(phoneAddress)) return
+    fun releaseKeptGroup(reason: String, phoneAddress: String? = null): Boolean {
+        if (running == Engine.ANDROID_AUTO || !adapters.getValue(Engine.ANDROID_AUTO).hasKeptGroup(phoneAddress)) return false
         note("releasing kept Wi-Fi Direct group (reason=$reason)")
         stopEngine(Engine.ANDROID_AUTO)
+        return true
     }
 
     private fun stopSession(driver: Boolean) {
@@ -743,12 +744,13 @@ class SessionManager(
         // A kept Android Auto group (grace after Disconnect) is released before any start that does not
         // reuse it, and before the preflight: it hides the joined Wi-Fi (Same Wi-Fi blocked, tablet
         // 2026-12-01) and CarPlay's Wi-Fi Direct would find the radio taken.
-        if (!(request.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS && !request.selfMode &&
-                paths[0] == WirelessPath.WIFI_DIRECT)) {
-            releaseKeptGroup("${request.engine} ${request.transport} ${paths[0] ?: ""} start")
-        }
+        val reusesGroup = request.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS && !request.selfMode &&
+            paths[0] == WirelessPath.WIFI_DIRECT
+        val releasing = !reusesGroup && releaseKeptGroup("${request.engine} ${request.transport} ${paths[0] ?: ""} start")
         val startToken = token
-        whenEnginesStopped { if (startToken == token) begin(request, paths, index = 0, startToken, warm = true) }
+        // Only a release holds the start back; any other stop still overlaps the warm-up and preflight.
+        if (releasing) whenEnginesStopped { if (startToken == token) begin(request, paths, index = 0, startToken, warm = true) }
+        else begin(request, paths, index = 0, startToken, warm = true)
     }
 
     /**
