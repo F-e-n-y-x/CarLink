@@ -43,6 +43,15 @@ interface EngineAdapter {
      */
     fun stop(keepWirelessNetwork: Boolean, onStopped: () -> Unit) = stop(onStopped)
 
+    /**
+     * [stop] after the driver pressed Disconnect: a wireless Android Auto session leaves its Wi-Fi
+     * Direct group up for a grace period, so a quick reconnect needs no re-join. Others: plain [stop].
+     */
+    fun stopForDriver(onStopped: () -> Unit) = stop(onStopped)
+
+    /** True while a Wi-Fi Direct group is kept after a session ([phoneAddress]: only one kept for that phone). */
+    fun hasKeptGroup(phoneAddress: String? = null): Boolean = false
+
     /** True from [start] until the engine's teardown completes, including internal restarts. */
     fun hasSession(): Boolean
 

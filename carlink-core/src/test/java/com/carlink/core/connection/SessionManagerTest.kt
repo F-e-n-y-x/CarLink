@@ -57,9 +57,14 @@ class SessionManagerTest {
 
         override fun stop(keepWirelessNetwork: Boolean, onStopped: () -> Unit) {
             log += "$engine stop" + if (keepWirelessNetwork) " keep" else ""
+            kept = false
             if (stopsAtOnce) { session = false; onStopped() } else pendingStops += { session = false; onStopped() }
         }
 
+        /** A group kept after a driver stop (Android Auto's grace). */
+        var kept = false
+        override fun stopForDriver(onStopped: () -> Unit) { log += "$engine stop driver"; kept = true; session = false; onStopped() }
+        override fun hasKeptGroup(phoneAddress: String?) = kept
         override fun hasSession() = session
 
         /** A start-up report found the engine's process alive but idle (e.g. prewarmed). */
@@ -411,6 +416,39 @@ class SessionManagerTest {
         assertEquals("the next path waits for the old teardown", 1, starts.size)
         carPlay.completeStop(); idle()
         assertEquals(2, starts.size)
+    }
+
+    @Test fun aDriverDisconnectOfWirelessAndroidAutoKeepsItsGroupButOtherStopsDoNot() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.disconnect(); idle()
+        assertTrue(log.contains("ANDROID_AUTO stop driver"))
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.stop(); idle()
+        assertFalse("a plain stop is not a driver Disconnect", log.last() == "ANDROID_AUTO stop driver")
+    }
+
+    @Test fun aCarPlayStartReleasesAKeptAndroidAutoGroupButAnAndroidAutoWirelessStartKeepsIt() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.disconnect(); idle()
+        assertTrue(androidAuto.kept)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue("wireless Android Auto reuses it", androidAuto.kept)
+        m.disconnect(); idle()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        assertFalse(androidAuto.kept)
+        assertEquals("CARPLAY start WIRELESS WIFI_DIRECT", starts.last())
+    }
+
+    @Test fun bluetoothOffOrTheKeptPhoneGoingReleasesTheKeptGroup() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.disconnect(); idle()
+        m.releaseKeptGroup("Bluetooth off"); idle()
+        assertFalse(androidAuto.kept)
+        m.releaseKeptGroup("Bluetooth off"); idle()
+        assertEquals("nothing kept, nothing stopped", 1, log.count { it == "ANDROID_AUTO stop" })
     }
 
     @Test fun switchingEnginesStopsTheOtherFirst() {
