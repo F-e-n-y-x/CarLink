@@ -203,7 +203,8 @@ receiver pings the phone every second and tears the session down after 3 s of si
 host can rebuild the link several seconds sooner.
 Evidence before: `docs/perf/OFFICIAL_AA_RECEIVER.md` (head unit ping, interval 1 s, timeout 3 s)
 and iteration 1 (reconnects every 1-3 minutes with `AapRead: WiFi read timeout`).
-Change: `LinkPing` pings the phone once a second (always, as a measurement); with experiment
+Change: `LinkPing` pings the phone once a second over wireless, in debug and field builds as a
+measurement and in a release only with the experiment on (never over USB); with experiment
 `aa-ping-failfast` and a wireless session whose phone has answered once, a silence ends the session
 (`EngineEvent.PING_TIMEOUT`, recovery on the same path).
 Verification: L1 ✓ (`dev.sh test`, `dev.sh build`), L3 ✓ on the Tang with the experiment on:
