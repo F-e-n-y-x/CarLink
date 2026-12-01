@@ -8,6 +8,7 @@ import android.util.Log
 import com.carlink.core.core.Engine
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
+import com.carlink.core.perf.Perf
 import com.carlink.core.settings.WirelessPath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -163,6 +164,8 @@ class SessionManager(
     private val clock: () -> Long = SystemClock::uptimeMillis,
     /** Decides the performance experiments for a new connection request (docs/perf/LEDGER.md); once per request. */
     private val startPerfSession: () -> Unit = {},
+    /** Whether a perf experiment is on for the current connection request. */
+    private val perfOn: (String) -> Boolean = { Perf.experiments?.current?.isOn(it) == true },
 ) {
     /** Everything [SessionManager] reads from the device and the stored preferences. */
     interface Environment {
@@ -273,6 +276,9 @@ class SessionManager(
     private var quickRetries = 0
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
     private var wirelessRecoveryCount = 0
+    /** Wireless CarPlay (`cp-reconnect-long`): when the first drop of this re-dial window came; null outside one. */
+    private var redialSince: Long? = null
+    private var redialAttempts = 0
     /** When the current projection's first picture came; a minute of it starts a fresh recovery budget. */
     private var connectedSince: Long? = null
     private var wirelessRecovery: Runnable? = null
@@ -281,6 +287,8 @@ class SessionManager(
     private fun recordProjectionLoss() {
         if (connectedSince?.let { clock() - it >= 60_000L } == true) {
             wirelessRecoveryCount = 0
+            redialSince = null
+            redialAttempts = 0
             recoveries.clear()
             quickRetries = 0
         }
@@ -463,7 +471,7 @@ class SessionManager(
         val engine = kind.engine ?: return
         val failed = _state.value as? SessionState.Failed
         if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
-            failed.request.engine == engine && failed.request.transport == Transport.WIRELESS &&
+            failed.request.engine == Engine.ANDROID_AUTO && failed.request.engine == engine && failed.request.transport == Transport.WIRELESS &&
             (failed.request.phoneAddress == null || failed.request.phoneAddress.equals(address, ignoreCase = true))) {
             return note("wireless recovery budget exhausted for this phone; waiting for Try again")
         }
@@ -680,6 +688,7 @@ class SessionManager(
         wirelessRecovery?.let(main::removeCallbacks)
         wirelessRecovery = null
         connectedSince = null
+        redialSince = null
         if (_state.value.isActive) lastSessionEndedAt = SystemClock.uptimeMillis()
         // An offer from a Bluetooth phone must not outlive the session (a late tap started a phone that left);
         // a USB phone still plugged in is offered again on its next attach.
@@ -713,6 +722,8 @@ class SessionManager(
         everConnected = false
         quickRetries = 0
         wirelessRecoveryCount = 0
+        redialSince = null
+        redialAttempts = 0
         // Before any engine, warm-up or path: a wireless start cannot work on this stereo.
         if (request.transport == Transport.WIRELESS && !request.selfMode && environment.wirelessUnavailable(request.engine)) {
             note("${request.engine} blocked: wireless is not available on this stereo (external Bluetooth module)")
@@ -1107,11 +1118,28 @@ class SessionManager(
     private fun scheduleWirelessRecovery(a: Attempt, reason: FailureReason, detail: String?): Boolean {
         recordProjectionLoss()
         if (!recoveringWireless(a) ||
-            environment.autoConnectPaused || reason !in RECOVERABLE_WIRELESS_FAILURES ||
-            wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES) return false
+            environment.autoConnectPaused || reason !in RECOVERABLE_WIRELESS_FAILURES) return false
+        val carPlay = a.request.engine == Engine.CARPLAY
+        val now = clock()
+        // Android Auto: four restarts. CarPlay (cp-reconnect-long): restarts until the re-dial window is over.
+        val delay = if (carPlay) {
+            val since = redialSince ?: now.also { redialSince = it }
+            CarPlayRedial.pauseMillis(now - since) ?: run {
+                note("PERF redial ended attempts=$redialAttempts window=${(now - since) / 1000}s outcome=gave-up")
+                return false
+            }
+        } else {
+            if (wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES) return false
+            WIRELESS_RECOVERY_DELAY_MILLIS
+        }
         val current = _state.value as? SessionState.Active ?: return false
-        val delay = WIRELESS_RECOVERY_DELAY_MILLIS
         wirelessRecoveryCount++
+        if (carPlay) {
+            redialAttempts++
+            if (redialAttempts == 1) note("PERF redial start reason=$reason pause=${CarPlayRedial.PAUSE_MILLIS}ms " +
+                "slow-pause=${CarPlayRedial.SLOW_PAUSE_MILLIS}ms slow-after=${CarPlayRedial.SLOW_AFTER_MILLIS / 1000}s " +
+                "window=${CarPlayRedial.WINDOW_MILLIS / 1000}s")
+        }
         val sessionToken = token
         endAttempt()
         // Retain cleanup ownership during the pause: Disconnect must release a kept P2P group
@@ -1120,16 +1148,18 @@ class SessionManager(
         environment.onEngaged(null)
         // Give the phone its known network back on the first recovery. A repeated failure
         // gets a fresh group, after the old engine has completely stopped.
-        stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 &&
+        stopEngine(a.plan.engine, keepWirelessNetwork = !carPlay && wirelessRecoveryCount == 1 &&
             a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED)
         val phase = SessionState.Phase.Retrying(wirelessRecoveryCount, reason,
-            ProgressStage.WAITING_FOR_PHONE, detail ?: reason.retryText(a.plan.engine))
+            ProgressStage.WAITING_FOR_PHONE,
+            if (carPlay) CarPlayRedial.detail(now - (redialSince ?: now)) else detail ?: reason.retryText(a.plan.engine))
         _state.value = current.copy(phase = phase, notice = null)
         note("wireless recovery in ${delay / 1000}s after $reason (${detail.orEmpty()})")
         val resume = Runnable {
             wirelessRecovery = null
             if (sessionToken != token || !_state.value.isActive) return@Runnable
             if (environment.autoConnectPaused) { stop(); return@Runnable }
+            if (carPlay) note("PERF redial attempt n=$redialAttempts since=${(clock() - (redialSince ?: clock())) / 1000}s")
             recoveries.clear()
             quickRetries = 0
             // begin rechecks permissions/radios, and waits for stop completion before starting.
@@ -1145,8 +1175,21 @@ class SessionManager(
     }
 
     private fun recoveringWireless(a: Attempt): Boolean = everConnected &&
-        a.request.engine == Engine.ANDROID_AUTO && a.request.transport == Transport.WIRELESS &&
-        !a.request.selfMode
+        a.request.transport == Transport.WIRELESS && !a.request.selfMode &&
+        (a.request.engine == Engine.ANDROID_AUTO ||
+            a.request.engine == Engine.CARPLAY && perfOn(Perf.CP_RECONNECT_LONG))
+
+    /**
+     * The screen went off (the stereo sleeps at ignition off): a CarPlay re-dial that is still
+     * looking for the iPhone ends, since nobody is in the car to use it. The next screen-on starts
+     * from Home as usual. A connected session and Android Auto's recovery are left alone.
+     */
+    fun onScreenOff() {
+        val current = _state.value as? SessionState.Active ?: return
+        if (redialSince == null || current.request.engine != Engine.CARPLAY || current.phase == SessionState.Phase.Connected) return
+        note("PERF redial ended attempts=$redialAttempts window=${(clock() - (redialSince ?: clock())) / 1000}s outcome=screen-off")
+        stop()
+    }
 
     private fun endAttempt() {
         attempt = null

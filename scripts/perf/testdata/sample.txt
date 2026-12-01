@@ -25,3 +25,9 @@ PERF exp none
 2026-11-30 10:02:03.950  CL -  PERF cp-keepalive end reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no #s2
 2026-11-30 10:02:04.000  CP I  WIRED_TIMING first-frame plug+3400ms session+3000ms
 2026-11-30 10:02:04.100  CL -  CARPLAY connected on USB in 3412 ms #s2
+2026-11-30 10:03:00.000  CL -  start CARPLAY WIRELESS known=true #s3
+2026-11-30 10:03:20.000  CL -  CARPLAY connected on Wi-Fi Direct in 17000 ms #s3
+2026-11-30 10:05:00.000  CL -  PERF drop verdict=weak arm=on bt=false dropouts=2 rssi=n/a why=Wi-Fi_dropped_out_2x_earlier_in_this_session
+2026-11-30 10:05:30.000  CL -  PERF redial start reason=LINK_TOO_WEAK pause=5000ms slow-pause=15000ms slow-after=120s window=300s #s3
+2026-11-30 10:05:35.000  CL -  PERF redial attempt n=1 since=5s #s3
+2026-11-30 10:10:40.000  CL -  PERF redial ended attempts=24 window=300s outcome=gave-up #s3

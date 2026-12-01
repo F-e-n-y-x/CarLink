@@ -62,6 +62,18 @@ class CarPlayLinkWatchTest {
         assertNull(w.verdict(70_000))
     }
 
+    @Test fun dropoutsThatCameBackAreCounted() {
+        w.onClients(1, 1, 2_500)
+        w.onClients(0, 0, 3_000); w.onClients(1, 1, 3_500) // before the picture: not a link-quality sign
+        assertEquals(0, w.dropouts)
+        w.onConnected()
+        w.onClients(0, 0, 60_000); w.onClients(1, 1, 61_000)
+        w.onClients(0, 0, 90_000); w.onClients(1, 1, 90_500)
+        assertEquals(2, w.dropouts)
+        w.reset()
+        assertEquals(0, w.dropouts)
+    }
+
     @Test fun resetStartsOver() {
         w.onMilestone(Phase.WIFI_CONFIG, 0)
         assertEquals(Verdict.NOT_JOINED, w.verdict(9_000))
