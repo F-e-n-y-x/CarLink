@@ -296,6 +296,8 @@ class SessionManager(
     /** When the current projection's first picture came; a minute of it starts a fresh recovery budget. */
     private var connectedSince: Long? = null
     private var wirelessRecovery: Runnable? = null
+    /** When the last session failed for good ([QUIET_AFTER_FAILURE_MILLIS]). */
+    private var lastFailedAt = Long.MIN_VALUE / 2
 
     /** A minute of working projection starts a fresh recovery budget after a later drop. */
     private fun recordProjectionLoss() {
@@ -311,6 +313,8 @@ class SessionManager(
     private var driverStoppedAt = -REENUMERATION_WINDOW_MILLIS
     /** The engine of the USB session the driver last stopped; only its phone re-enumerates. */
     private var driverStoppedUsbEngine: Engine? = null
+    /** When a USB device last left; a cable out for [HUMAN_REPLUG_GAP_MILLIS] before an attach is a person, not the engine's re-enumeration (~1 s). */
+    private var lastUsbDetachAt = -HUMAN_REPLUG_GAP_MILLIS
 
     /** One engine start on one path, with its phase clock. */
     private class Attempt(
@@ -416,7 +420,8 @@ class SessionManager(
         }
         // Stopping a USB session re-enumerates the phone too; that is not the driver plugging in.
         // A real re-plug after stopping a wireless session (or the other phone) is honoured at once.
-        if (driverStoppedUsbEngine == engine && SystemClock.uptimeMillis() - driverStoppedAt < REENUMERATION_WINDOW_MILLIS) {
+        val replugged = lastUsbDetachAt >= driverStoppedAt && SystemClock.uptimeMillis() - lastUsbDetachAt >= HUMAN_REPLUG_GAP_MILLIS
+        if (driverStoppedUsbEngine == engine && !replugged && SystemClock.uptimeMillis() - driverStoppedAt < REENUMERATION_WINDOW_MILLIS) {
             return note("USB $engine attach right after the driver stopped; not restarting")
         }
         val request = SessionRequest(engine, Transport.USB, null, phoneName, attach)
@@ -456,6 +461,7 @@ class SessionManager(
 
     /** A USB device left. A USB session whose phone does not come back within the grace ends. */
     fun onUsbDetached() {
+        lastUsbDetachAt = SystemClock.uptimeMillis()
         _pendingSwitch.value?.let { pending ->
             main.postDelayed({
                 if (_pendingSwitch.value === pending && !environment.usbPhonePresent(pending.engine)) _pendingSwitch.value = null
@@ -490,6 +496,7 @@ class SessionManager(
         val engine = kind.engine ?: return
         val failed = _state.value as? SessionState.Failed
         if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
+            clock() - lastFailedAt < QUIET_AFTER_FAILURE_MILLIS &&
             failed.request.engine == engine && failed.request.transport == Transport.WIRELESS &&
             (failed.request.phoneAddress == null || failed.request.phoneAddress.equals(address, ignoreCase = true))) {
             return note("wireless recovery budget exhausted for this phone; waiting for Try again")
@@ -690,6 +697,15 @@ class SessionManager(
     fun onSettingsChanged() {
         if (_state.value !is SessionState.Blocked) return
         note("settings changed; checking the blocked request again")
+        retry()
+    }
+
+    /** Microphone/Camera access may have been switched: a USB request blocked on it starts once the switch no longer blocks it. */
+    fun onPrivacyMayHaveChanged() {
+        val s = _state.value as? SessionState.Blocked ?: return
+        val privacy = listOf(Problem.MIC_PRIVACY, Problem.CAMERA_PRIVACY)
+        if (s.problems.none { it in privacy } || environment.preflight(s.request, null).any { it in privacy }) return
+        note("Microphone/Camera access changed; checking the blocked request again")
         retry()
     }
 
@@ -989,7 +1005,11 @@ class SessionManager(
                 // the driver's stop or the engine's own end alike (else: restart loop).
                 markDriverStop(current)
                 // The driver's exit from the car (Back, exit menu) is a Disconnect: same kept group, same speed on reconnect.
-                if (event.byUser) stopSession(driver = true) else stop()
+                // A wireless Android Auto phone that ended by itself but is still on Bluetooth gets the same grace (a relaunch
+                // from the phone within 30 s adopts the group). Failures never keep it (they are not Ended).
+                val phoneNearby = !event.byUser && plan.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS &&
+                    request.phoneAddress != null && environment.connectedPhones().any { it.address.equals(request.phoneAddress, ignoreCase = true) }
+                if (event.byUser || phoneNearby) stopSession(driver = true) else stop()
             }
             is AdapterEvent.Failed -> {
                 profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
@@ -1205,6 +1225,7 @@ class SessionManager(
         // The engine's stop re-enumerates a USB phone; that attach must not restart the failed
         // session over and over while the failure ("unplug and plug in again") is on screen.
         markDriverStop(_state.value)
+        lastFailedAt = clock()
         token++
         endAttempt()
         running = null
@@ -1214,7 +1235,7 @@ class SessionManager(
     }
 
     /**
-     * Once wireless Android Auto has worked, a transient failure must not require a tap while
+     * Once a wireless session (Android Auto or CarPlay) has worked, a transient failure must not require a tap while
      * driving. Stop the failed engine attempt and retry after a 10 second pause, at most four
      * times (the budget starts again after a minute of stable picture). Never retry blocked permissions, USB, self mode or
      * a deliberate exit. A failed recovery then leaves the driver's Try again action available.
@@ -1235,7 +1256,7 @@ class SessionManager(
         environment.onEngaged(null)
         // Give the phone its known network back on the first recovery. A repeated failure
         // gets a fresh group, after the old engine has completely stopped.
-        stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 &&
+        stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 && a.plan.engine == Engine.ANDROID_AUTO &&
             a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED)
         val phase = SessionState.Phase.Retrying(wirelessRecoveryCount, reason,
             ProgressStage.WAITING_FOR_PHONE, detail ?: reason.retryText(a.plan.engine))
@@ -1260,8 +1281,7 @@ class SessionManager(
     }
 
     private fun recoveringWireless(a: Attempt): Boolean = everConnected &&
-        a.request.engine == Engine.ANDROID_AUTO && a.request.transport == Transport.WIRELESS &&
-        !a.request.selfMode
+        a.request.transport == Transport.WIRELESS && !a.request.selfMode
 
     private fun endAttempt() {
         attempt = null
@@ -1328,6 +1348,12 @@ class SessionManager(
 
         /** How long USB attaches after the driver's Disconnect count as re-enumeration. */
         const val REENUMERATION_WINDOW_MILLIS = 10_000L
+
+        /** Engines re-enumerate a phone in 0.6-1 s (AA 04e8 -> 18d1, CarPlay 05ac, tablet 2026-12-01); a cable out this long is a person. */
+        const val HUMAN_REPLUG_GAP_MILLIS = 2_000L
+
+        /** A wireless link that died for good is tried again on a returning phone's Bluetooth only after this quiet time. */
+        const val QUIET_AFTER_FAILURE_MILLIS = 60_000L
 
         /**
          * Immediate restarts for [AdapterEvent.Stalled] per request. Tablet 2026-10-20: a start

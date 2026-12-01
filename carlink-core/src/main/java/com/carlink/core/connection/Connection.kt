@@ -77,6 +77,15 @@ object Connection {
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         androidx.core.content.ContextCompat.registerReceiver(app, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        // The Microphone/Camera switch changes the app-op of this package; shortcut: not verified on a device, Home's resume re-checks too.
+        runCatching {
+            val ops = app.getSystemService(android.app.AppOpsManager::class.java)
+            val listener = android.app.AppOpsManager.OnOpChangedListener { _, _ ->
+                android.os.Handler(android.os.Looper.getMainLooper()).post { sessions.onPrivacyMayHaveChanged() }
+            }
+            listOf(android.app.AppOpsManager.OPSTR_RECORD_AUDIO, android.app.AppOpsManager.OPSTR_CAMERA)
+                .forEach { ops?.startWatchingMode(it, app.packageName, listener) }
+        }
     }
 
     /**
@@ -121,6 +130,7 @@ object Connection {
     fun onHomeShown(context: Context) {
         val app = context.applicationContext
         afterProbe(app) { homeShown(app) }
+        get(app).onPrivacyMayHaveChanged() // the driver comes back from Quick settings
     }
 
     /**
