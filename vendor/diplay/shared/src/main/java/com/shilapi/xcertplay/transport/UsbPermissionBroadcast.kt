@@ -30,4 +30,11 @@ internal object UsbPermissionBroadcast {
      */
     fun pendingIntentFlags(sdk: Int): Int =
         PendingIntent.FLAG_UPDATE_CURRENT or if (sdk >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+
+    /**
+     * CarLink: Samsung's `hasPermission` returns false for an iPhone the system just granted (Tab S9, One UI 8,
+     * Knox ApplicationPolicy), so a successful `openDevice` counts as permission too. [probeOpen] runs only
+     * when `hasPermission` said no.
+     */
+    fun canOpen(hasPermission: Boolean, probeOpen: () -> Boolean): Boolean = hasPermission || probeOpen()
 }
