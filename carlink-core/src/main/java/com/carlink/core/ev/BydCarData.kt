@@ -20,8 +20,14 @@ object BydCarData {
     @Volatile private var soh: Int? = null
     @Volatile private var tries = 0
 
-    /** Installs the hook; idempotent. */
+    /** The car's last battery reading, for Home's status strip; null until one arrives. */
+    val battery = kotlinx.coroutines.flow.MutableStateFlow<com.carlink.core.status.BatteryReading?>(null)
+
+    /** Installs the hooks; idempotent. */
     fun install(clock: () -> Long = SystemClock::elapsedRealtime) {
+        com.shilapi.xcertplay.hud.BydNavigationOutputs.onBatteryPercent = { percent, charging ->
+            battery.value = com.carlink.core.status.BatteryStatus.car(percent, charging)
+        }
         com.shilapi.xcertplay.hud.BydNavigationOutputs.onBatteryRead = { shell -> onBatteryRead(shell, clock()) }
     }
 
@@ -38,6 +44,7 @@ object BydCarData {
     }
 
     internal fun reset() {
+        battery.value = null
         latest = null
         soh = null
         tries = 0
