@@ -37,4 +37,12 @@ internal object UsbPermissionBroadcast {
      * when `hasPermission` said no.
      */
     fun canOpen(hasPermission: Boolean, probeOpen: () -> Boolean): Boolean = hasPermission || probeOpen()
+
+    /**
+     * CarLink: a failed probe `openDevice` throws a SecurityException that Android logs with a stack, so the polls
+     * (every 100 to 500 ms) must not probe each time: at most once a second, unless [force] (one per grant or broadcast).
+     */
+    fun shouldProbe(nowMs: Long, lastProbeMs: Long, force: Boolean): Boolean = force || nowMs - lastProbeMs >= PROBE_MIN_INTERVAL_MS
+
+    const val PROBE_MIN_INTERVAL_MS = 1_000L
 }

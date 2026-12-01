@@ -54,7 +54,7 @@ internal enum class LineNode { BLUETOOTH, NETWORK, PHONE, PICTURE }
 
 internal fun failedNode(link: LinkState): LineNode = when (link.problem) {
     LinkProblem.BLUETOOTH_OFF, LinkProblem.PERMISSIONS, LinkProblem.BLUETOOTH, LinkProblem.USB,
-    LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE -> LineNode.BLUETOOTH
+    LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> LineNode.BLUETOOTH
     LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.CAR_HOTSPOT_OFF, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING,
     LinkProblem.SAME_WIFI_DETAILS_MISSING, LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.PHONE_REFUSED_WIFI,
     LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_WIFI_OFF, LinkProblem.HEAD_UNIT_SERVER_OFF,

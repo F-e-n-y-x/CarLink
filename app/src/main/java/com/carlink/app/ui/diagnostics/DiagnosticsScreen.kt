@@ -200,6 +200,10 @@ fun DiagnosticsScreen(vm: CarLinkViewModel, onBack: () -> Unit, openSettings: (S
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }.let { }
+                CheckFix.OpenPrivacySettings -> runCatching {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_PRIVACY_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.let { }
                 CheckFix.OpenVpnSettings -> runCatching {
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

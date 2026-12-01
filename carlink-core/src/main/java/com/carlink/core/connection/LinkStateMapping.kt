@@ -128,6 +128,8 @@ fun Problem.toLinkProblem(): LinkProblem = when (this) {
     Problem.CAR_HOTSPOT_OFF -> LinkProblem.CAR_HOTSPOT_OFF
     Problem.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH
     Problem.PAIRING_LOST -> LinkProblem.PAIRING_LOST
+    Problem.MIC_PRIVACY -> LinkProblem.MIC_PRIVACY
+    Problem.CAMERA_PRIVACY -> LinkProblem.CAMERA_PRIVACY
 }
 
 fun FailureReason.toLinkProblem(): LinkProblem = when (this) {

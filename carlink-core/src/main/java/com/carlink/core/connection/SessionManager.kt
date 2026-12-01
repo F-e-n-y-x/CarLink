@@ -53,6 +53,10 @@ enum class Problem {
     EXTERNAL_BLUETOOTH,
     /** Android 16+ lost this phone's Bluetooth key (`ACTION_KEY_MISSING`): pair again. See detect/PairingLoss. */
     PAIRING_LOST,
+    /** USB phone that records audio, Microphone access (Quick settings) is off: Android blocks the USB device. */
+    MIC_PRIVACY,
+    /** USB phone that records video, Camera access is off. */
+    CAMERA_PRIVACY,
 }
 
 

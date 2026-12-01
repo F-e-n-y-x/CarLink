@@ -105,9 +105,15 @@ class IphoneUsbHost(
     fun hasPermission(device: UsbDevice): Boolean = runCatching { usbManager.hasPermission(device) }.getOrDefault(false)
 
     /** CarLink: [hasPermission], or a probe `openDevice` that works (see [UsbPermissionBroadcast.canOpen]). */
-    fun canOpen(device: UsbDevice): Boolean = UsbPermissionBroadcast.canOpen(hasPermission(device)) {
+    fun canOpen(device: UsbDevice, force: Boolean = false): Boolean = UsbPermissionBroadcast.canOpen(hasPermission(device)) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!UsbPermissionBroadcast.shouldProbe(now, lastProbeMs, force)) return@canOpen false
+        lastProbeMs = now
         runCatching { usbManager.openDevice(device)?.also { it.close() } != null }.getOrDefault(false)
     }
+
+    private var lastProbeMs = -UsbPermissionBroadcast.PROBE_MIN_INTERVAL_MS // CarLink
+
     /**
      * Every USB device Android lists, as `vid:pid node` like [Ch341UsbHost.describe], sorted. When no iPhone is
      * listed, this shows whether Android sees anything on the head unit's port at all.
@@ -122,7 +128,7 @@ class IphoneUsbHost(
     @Throws(IphoneUsbException::class)
     fun requestPermission(device: UsbDevice, allowAdbFallback: Boolean = true): PermissionRequest {
         requireConfiguredDevice(device)
-        if (canOpen(device)) return PermissionRequest.AlreadyGranted(device) // CarLink: canOpen
+        if (canOpen(device, force = true)) return PermissionRequest.AlreadyGranted(device) // CarLink: canOpen
 
         val ui = UsbPermissionActivityProbe.inspect(appContext)
         if (ui.state != UsbPermissionActivityProbe.State.UNKNOWN) {

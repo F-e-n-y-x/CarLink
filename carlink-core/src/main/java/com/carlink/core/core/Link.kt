@@ -90,6 +90,10 @@ enum class LinkProblem {
     HEAD_UNIT_SERVER_OFF,
     /** Android Auto's head unit server took the connection and never answered; it needs a restart. */
     HEAD_UNIT_SERVER_STUCK,
+    /** A USB phone is blocked by Android while Microphone access (Quick settings) is off. */
+    MIC_PRIVACY,
+    /** A USB phone is blocked by Android while Camera access is off. */
+    CAMERA_PRIVACY,
 }
 
 /**
