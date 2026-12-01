@@ -252,6 +252,40 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** The setup was finished or skipped; it is not shown at launch again (Settings can re-run it). */
     fun finishSetup() { uiPreferences.setupDone = true }
 
+    /** The wizard ended (not Home's "Pair a phone"): what it skipped becomes Home's "Finish setup" card. */
+    fun endSetupWizard() { uiPreferences.finishCard = true; refreshFinishCount() }
+
+    /** The finish-up list was left: the card goes away even with items still open. */
+    fun dismissFinishCard() { uiPreferences.finishCard = false; refreshFinishCount() }
+
+    /** What the setup's device step saved, or null. */
+    fun deviceType(): String? = uiPreferences.deviceType
+    fun setDeviceType(type: String) { uiPreferences.deviceType = type }
+
+    private val _finishCount = MutableStateFlow(0)
+    /** How many skipped or refused items Home's "Finish setup" card counts; 0 hides the card. */
+    val finishCount: StateFlow<Int> = _finishCount.asStateFlow()
+
+    private fun refreshFinishCount() {
+        _finishCount.value = if (!uiPreferences.finishCard) 0
+            else com.carlink.app.ui.setup.SetupPermissions.deferred(com.carlink.app.ui.setup.SetupPermissions.read(app)).size
+    }
+
+    /**
+     * The size the driver picks on the first picture: saved, and applied to the running session when it can
+     * take it live (the switcher's rules: CarPlay up to the width it started with, Android Auto on a turning screen).
+     */
+    fun setInterfaceSizeLive(size: com.carlink.core.settings.InterfaceSize) {
+        updateSettings { it.copy(interfaceSize = size) }
+        when (link.value.engine) {
+            Engine.CARPLAY -> com.carlink.core.connection.CarPlaySettingsPolicy.widthMm(size)
+                ?.let { com.shilapi.xcertplay.CarPlayHostIntegration.setInterfaceSizeLive(it) }
+            Engine.ANDROID_AUTO -> com.carlink.core.connection.aa.AaLiveSize.request(app,
+                com.carlink.core.connection.aa.AaSessionSettings.sizePercent(size)) { }
+            null -> Unit
+        }
+    }
+
     private val _display = MutableStateFlow(readDisplay())
     val display: StateFlow<DisplayPrefs> = _display.asStateFlow()
 
@@ -418,6 +452,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
         phonesRepository.refresh()
         _permissionsNeeded.value = missingPermissions().isNotEmpty()
+        refreshFinishCount()
         refreshNetwork()
         val method = _unified.value.connectionMethod
         if (method == ConnectionMethod.CAR_HOTSPOT ||
@@ -529,9 +564,11 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         }, "carlink-battery-check").start()
     }
 
-    /** Runtime permissions CarLink asks for in one go (Bluetooth, Wi-Fi, location, microphone, notifications). */
-    // The setup's list: it adds the CarPlay host's own, e.g. Local network on Android 17 (#38).
-    fun missingPermissions(): List<String> = com.carlink.app.ui.setup.SetupPermissions.runtimePermissions()
+    /**
+     * Runtime permissions a wireless session cannot start without (Bluetooth, Wi-Fi, location, Local network on
+     * Android 17): Home's Allow state. Microphone and notifications are asked later and never block.
+     */
+    fun missingPermissions(): List<String> = com.carlink.app.ui.setup.SetupPermissions.connectionPermissions()
         .filter { app.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
 
     /**

@@ -30,6 +30,16 @@ class UiPreferences(context: Context) : UpdatePrefs {
         get() = prefs.getBoolean(KEY_SETUP_DONE, false)
         set(value) = prefs.edit().putBoolean(KEY_SETUP_DONE, value).apply()
 
+    /** What the driver said this screen is in (setup's device step: CAR, TWO_WHEELER, TABLET, MOBILE); null until asked. */
+    var deviceType: String?
+        get() = prefs.getString(KEY_DEVICE_TYPE, null)
+        set(value) = prefs.edit().putString(KEY_DEVICE_TYPE, value).apply()
+
+    /** The first-time setup ended: Home may offer "Finish setup" until the driver opens or dismisses it. */
+    var finishCard: Boolean
+        get() = prefs.getBoolean(KEY_FINISH_CARD, false)
+        set(value) = prefs.edit().putBoolean(KEY_FINISH_CARD, value).apply()
+
     /** Follow the car/system day-night mode by default (DESIGN_SPEC §5.1). */
     var themeMode: ThemeMode
         get() = enumOr(prefs.getString(KEY_THEME, null), ThemeMode.FOLLOW_SYSTEM)
@@ -84,6 +94,8 @@ class UiPreferences(context: Context) : UpdatePrefs {
         private const val KEY_RENDERING = "rendering_mode"
         private const val KEY_FLOATING_SWITCHER = "floating_switcher"
         private const val KEY_SETUP_DONE = "setup_done"
+        private const val KEY_DEVICE_TYPE = "device_type"
+        private const val KEY_FINISH_CARD = "finish_card"
         private const val KEY_AUTO_UPDATES = "update_auto_check"
         private const val KEY_IGNORED_UPDATE = "update_ignored_tag"
         private const val KEY_LAST_UPDATE_CHECK = "update_last_check"
