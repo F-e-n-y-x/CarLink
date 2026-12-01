@@ -58,6 +58,7 @@ object AaSessionSettings {
         bydHeadUnit: Boolean = profile == VehicleProfile.BYD_DILINK,
         stereoLights: Boolean = false,
         audioStreams: Map<String, Int> = emptyMap(),
+        perf: com.carlink.core.perf.PerfSession? = null,
     ): AaSessionValues {
         var problem: String? = null
         val values = buildMap<String, Any> {
@@ -135,6 +136,10 @@ object AaSessionSettings {
                 put("car-navi-stream", it)
                 put("car-voice-stream", audioStreams["ASSISTANT"] ?: -1)
             }
+            // The session's performance experiments, decided in the main process (docs/perf/LEDGER.md);
+            // always written, so no session inherits the last one's.
+            put(PERF_ON_KEY, perf?.decisions?.filter { it.on }?.map { it.key }?.toSet() ?: emptySet<String>())
+            put(PERF_TOKEN_KEY, perf?.let { "session=${it.number} ${it.token()}" } ?: "session=0 exp=none")
             put(MIC_GAIN_KEY, settings.micGainDb)
             put(RESUME_MUSIC_KEY, settings.resumeMusic)
             // The engine's Bluetooth route for mode 3 (design/EXTERNAL_BLUETOOTH.md). A wireless
@@ -275,6 +280,10 @@ object AaSessionSettings {
     const val MEDIA_BOOST_KEY = "carlink-media-boost-db"
     const val NAVIGATION_BOOST_KEY = "carlink-navigation-boost-db"
     const val RESUME_MUSIC_KEY = "carlink-resume-music"
+
+    /** The experiments on for this session (string set) and the session's PERF token, read in ":aa" ([AaEngineHooks.refreshExperiments]). */
+    const val PERF_ON_KEY = "carlink-perf-on"
+    const val PERF_TOKEN_KEY = "carlink-perf-token"
 
     /**
      * The largest interface size (percent of Small) Android Auto can show on a turning screen of

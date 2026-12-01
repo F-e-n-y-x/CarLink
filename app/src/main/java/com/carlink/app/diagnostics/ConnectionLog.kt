@@ -4,6 +4,7 @@ import android.content.Context
 import com.carlink.core.detect.ExternalBluetoothProbe
 import com.carlink.core.diagnostics.EventLog
 import com.carlink.core.diagnostics.LogMasking
+import com.carlink.core.perf.Perf
 import java.io.File
 import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
@@ -183,7 +184,9 @@ object ConnectionLog {
         dir.listFiles()?.forEach { it.delete() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val stereo = runCatching { ExternalBluetoothProbe.await(context).format() }.getOrElse { "External Bluetooth probe: failed (${it.message})" }
-        return File(dir, "carlink-connection-log-$stamp.txt").apply { writeText(format(read(context), withProbe(header, stereo))) }
+        // Device facts and experiment states, for scripts/perf/analyze.py (docs/perf/LEDGER.md).
+        val perf = runCatching { Perf.exportBlock(context) }.getOrElse { "PERF caps failed (${it.javaClass.simpleName})" }
+        return File(dir, "carlink-connection-log-$stamp.txt").apply { writeText(format(read(context), withProbe(header, "$stereo\n\n$perf"))) }
     }
 
     private fun headerFormat() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
