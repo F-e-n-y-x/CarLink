@@ -167,6 +167,7 @@ class Iap2WirelessControlClient(
                                 preTransportWiFiConfigurationsSent++
                             }
                             onProgress("iap2 tx=0x5703 accessory-wifi-configuration security=${endpoint.security}") // CarLink
+                            onProgress(endpoint.wifiConfigLine()) // CarLink
                         }
                     }
 
@@ -214,6 +215,7 @@ class Iap2WirelessControlClient(
                             onProgress(
                                 "iap2 tx=0x5703 post-transport accessory-wifi-configuration security=${endpoint.security}", // CarLink
                             )
+                            onProgress(endpoint.wifiConfigLine()) // CarLink
                         }
                     }
 
@@ -283,7 +285,7 @@ class Iap2WirelessControlClient(
                 ssid = endpoint.ssid,
                 passphrase = endpoint.passphrase,
                 channel = endpoint.channel,
-                securityType = endpoint.security.wireValue,
+                securityType = endpoint.securityWire, // CarLink: debug probe
                 bssid = endpoint.accessPointBssid,
             )
 
@@ -295,7 +297,7 @@ class Iap2WirelessControlClient(
                     passphrase = endpoint.passphrase,
                     channel = endpoint.channel,
                     ipAddresses = endpoint.ipAddresses,
-                    securityType = endpoint.security.wireValue,
+                    securityType = endpoint.securityWire, // CarLink: debug probe
                 ),
                 airPlayPort = endpoint.airPlayPort,
                 deviceIdentifier = endpoint.deviceIdentifier,
@@ -331,7 +333,16 @@ class Iap2WirelessCarPlayEndpoint(
     val publicKey: String,
     val sourceVersion: String,
     accessPointBssid: ByteArray? = null,
+    /** CarLink, debug builds only: raw security value sent instead of [security] (see [Iap2DebugProbe]). */
+    val securityOverride: Int? = null,
 ) {
+    val securityWire: Int get() = securityOverride ?: security.wireValue // CarLink
+
+    /** CarLink: one line per 0x5703, so a probe run shows exactly what the iPhone was sent. */
+    fun wifiConfigLine(): String =
+        "iap2 tx=0x5703 security=$securityWire (override=${if (securityOverride != null) "yes" else "no"}) " +
+            "bssid=${if (accessPointBssid != null) "sent" else "omitted"} channel=$channel"
+
     val ipAddresses: List<String> = ipAddresses.toList()
     val accessPointBssid: ByteArray? = accessPointBssid?.copyOf()
 
@@ -424,5 +435,34 @@ internal class WirelessControlDeadline(timeoutMillis: Long, private val nowNanos
     private companion object {
         const val NANOS_PER_MILLISECOND = 1_000_000L
         const val MAX_POLL_MILLIS = 5 * 60 * 1_000L
+    }
+}
+
+/**
+ * CarLink, debug builds only: system properties that change what an Existing Wi-Fi 0x5703/0x4301 carries, to find
+ * out empirically what an iPhone accepts (WPA3-only routers). Absent or malformed = no override.
+ * `debug.carlink.iap2.sec` raw security 0..255, `debug.carlink.iap2.omitbssid` 1 = leave the BSSID out,
+ * `debug.carlink.iap2.channel` raw channel 0..255 (0 is sent as 0).
+ */
+data class Iap2DebugProbe(val security: Int?, val omitBssid: Boolean, val channel: Int?) {
+    companion object {
+        val NONE = Iap2DebugProbe(null, false, null)
+
+        private fun byte(text: String?): Int? = text?.trim()?.toIntOrNull()?.takeIf { it in 0..255 }
+
+        fun parse(get: (String) -> String?): Iap2DebugProbe = Iap2DebugProbe(
+            byte(get("debug.carlink.iap2.sec")),
+            get("debug.carlink.iap2.omitbssid")?.trim() == "1",
+            byte(get("debug.carlink.iap2.channel")),
+        )
+
+        /** [debuggable] is the app's FLAG_DEBUGGABLE; a release build never reads the properties. */
+        fun read(debuggable: Boolean, get: (String) -> String? = ::systemProperty): Iap2DebugProbe =
+            if (debuggable) parse(get) else NONE
+
+        private fun systemProperty(key: String): String? = runCatching {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java, String::class.java)
+                .invoke(null, key, "") as String
+        }.getOrNull()
     }
 }

@@ -86,6 +86,7 @@ import com.shilapi.xcertplay.transport.Iap2UsbSession
 import com.shilapi.xcertplay.transport.Iap2WiredCarPlayEndpoint
 import com.shilapi.xcertplay.transport.Iap2WiredControlClient
 import com.shilapi.xcertplay.transport.Iap2WiredControlTerminal
+import com.shilapi.xcertplay.transport.Iap2DebugProbe
 import com.shilapi.xcertplay.transport.Iap2WirelessCarPlayEndpoint
 import com.shilapi.xcertplay.transport.Iap2WirelessControlClient
 import com.shilapi.xcertplay.transport.Iap2WirelessControlTerminal
@@ -1908,17 +1909,22 @@ class CarPlayController(
             val endpointAddresses = WirelessAddressFamilyPlan.endpointAddresses(publishedHost, servedAddresses) // CarLink: upstream PR #1071, minus link-local IPv6 next to IPv4 (#1344)
                 .map { hostAddressText(it) }
                 .distinct()
+            // CarLink: debug-only probe of what an iPhone accepts on a WPA3-only network (docs/VENDOR_CHANGES.md)
+            val probe = if (hotspotInfo.backend == WirelessHotspotBackend.EXISTING_WIFI) {
+                Iap2DebugProbe.read(appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+            } else Iap2DebugProbe.NONE
             val endpoint = Iap2WirelessCarPlayEndpoint(
                 ssid = hotspotInfo.ssid,
                 passphrase = hotspotInfo.passphrase,
-                channel = hotspotInfo.channel,
+                channel = probe.channel ?: hotspotInfo.channel,
                 security = hotspotInfo.security,
                 ipAddresses = endpointAddresses,
                 airPlayPort = listenerPort,
                 deviceIdentifier = deviceIdentifier,
                 publicKey = identity.publicKeyHex,
                 sourceVersion = airPlayConfig.sourceVersion,
-                accessPointBssid = hotspotInfo.accessPointBssid,
+                accessPointBssid = if (probe.omitBssid) null else hotspotInfo.accessPointBssid, // CarLink
+                securityOverride = probe.security, // CarLink
             )
             wirelessRuntimeIdentification = runtimeIdentification
             wirelessAirPlayEndpoint = endpoint
