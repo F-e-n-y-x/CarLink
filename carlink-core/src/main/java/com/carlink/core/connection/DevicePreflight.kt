@@ -45,7 +45,8 @@ object DevicePreflight {
     fun check(request: SessionRequest, path: WirelessPath?, facts: Facts, settings: UnifiedSettings, wifi: WifiEnvironment,
               bluetoothViaModule: Boolean = false): List<Problem> =
         buildList {
-            if (facts.missingPermissions.isNotEmpty()) add(Problem.PERMISSIONS)
+            // A cable needs none of the radio permissions (the setup's "Use a cable instead" must work with them denied).
+            if (facts.missingPermissions.isNotEmpty() && request.transport == Transport.WIRELESS) add(Problem.PERMISSIONS)
             // No overlay check: a session always starts with CarLink in front (Connect, Home, the
             // USB router), and without the permission only the floating switcher degrades to its
             // in-app prompt. Blocking here stopped phones whose OEM hides the setting (issue #2).
@@ -114,19 +115,25 @@ object DevicePreflight {
         )
     }
 
-    /** Runtime permissions a session needs; the onboarding flow asks for all of them at once. */
-    fun requiredPermissions(): List<String> = buildList {
-        if (Build.VERSION.SDK_INT >= 31) {
+    /**
+     * Runtime permissions a wireless session needs to find and link the phone; only these block one.
+     * Microphone and notifications are [laterPermissions]: both engines start without them (the
+     * foreground-service microphone type is added only when it is granted).
+     */
+    fun requiredPermissions(sdk: Int = Build.VERSION.SDK_INT): List<String> = buildList {
+        if (sdk >= 31) {
             add(Manifest.permission.BLUETOOTH_CONNECT)
             add(Manifest.permission.BLUETOOTH_SCAN)
         }
-        if (Build.VERSION.SDK_INT >= 33) {
-            add(Manifest.permission.NEARBY_WIFI_DEVICES)
-            add(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (sdk >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
         add(Manifest.permission.ACCESS_FINE_LOCATION)
-        add(Manifest.permission.RECORD_AUDIO)
         // Android 17 drops local-network traffic without it; wireless Android Auto is local traffic too (#38).
-        if (Build.VERSION.SDK_INT >= 37) add(CarPlayPreflight.ACCESS_LOCAL_NETWORK)
+        if (sdk >= 37) add(CarPlayPreflight.ACCESS_LOCAL_NETWORK)
+    }
+
+    /** Permissions that make a session better but never block it: the microphone (Siri, Assistant, calls) and notifications. */
+    fun laterPermissions(sdk: Int = Build.VERSION.SDK_INT): List<String> = buildList {
+        add(Manifest.permission.RECORD_AUDIO)
+        if (sdk >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }
 }

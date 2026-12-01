@@ -44,6 +44,23 @@ class DevicePreflightTest {
         assertEquals(listOf(Problem.PERMISSIONS), check(ready.copy(missingPermissions = listOf("x"))))
     }
 
+    @Test fun aCableIsNeverBlockedByMissingRuntimePermissions() {
+        assertEquals(emptyList<Problem>(), check(ready.copy(missingPermissions = listOf("x")), usb, null))
+    }
+
+    @Test fun microphoneAndNotificationsNeverBlock() {
+        for (sdk in listOf(30, 33, 37)) {
+            val blocking = DevicePreflight.requiredPermissions(sdk)
+            val later = DevicePreflight.laterPermissions(sdk)
+            assertEquals(emptyList<String>(), blocking.filter { it in later })
+            assertEquals(false, android.Manifest.permission.RECORD_AUDIO in blocking)
+            assertEquals(false, "android.permission.POST_NOTIFICATIONS" in blocking)
+        }
+        assertEquals(setOf("android.permission.ACCESS_FINE_LOCATION"), DevicePreflight.requiredPermissions(30).toSet())
+        assertEquals(true, CarPlayPreflight.ACCESS_LOCAL_NETWORK in DevicePreflight.requiredPermissions(37))
+        assertEquals(false, CarPlayPreflight.ACCESS_LOCAL_NETWORK in DevicePreflight.requiredPermissions(36))
+    }
+
     @Test fun overlayNeverBlocksASession() { // issue #2
         assertEquals(emptyList<Problem>(), check(ready.copy(canDrawOverlays = false)))
         assertEquals(emptyList<Problem>(), check(ready.copy(canDrawOverlays = false), usb, null))
