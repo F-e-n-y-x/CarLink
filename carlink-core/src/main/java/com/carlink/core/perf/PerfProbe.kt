@@ -42,7 +42,6 @@ object PerfProbe {
     @Volatile private var resumed: Activity? = null
     private val frames = HashMap<String, Frames>()
 
-    /** @param keepLogcat debug and field builds: this process's logcat into files/perf/ (rolling, ~8 MB). */
     /** Android Auto's frames from phone to screen (FrameTrace), through DiAuto's videoTrace hook. */
     private fun installFrameTrace() {
         val trace = FrameTrace { line -> out(line) }
@@ -58,12 +57,21 @@ object PerfProbe {
     /** One `PERF` line from outside this object, into the same sink (":aa" journal or the main EventLog). */
     fun emit(line: String) { if (installed) out(line) }
 
-    fun install(app: Application, engineProcess: Boolean, keepLogcat: Boolean) {
+    /**
+     * The `PERF` line sink is always set up (the `PERF exp` hand-off from `:aa` uses it, in release
+     * too). The probes themselves (stall watcher, FrameMetrics, the 10 s tick, the receiver, the
+     * frame trace, the logcat file) run only when [probes] is true.
+     *
+     * @param probes debug and field builds: the probes, and this process's logcat into files/perf/
+     * (rolling, ~8 MB).
+     */
+    fun install(app: Application, engineProcess: Boolean, probes: Boolean) {
         if (installed) return
-        installed = true
-        if (keepLogcat) LogcatFile.start(app, if (engineProcess) "aa" else "main")
         out = if (engineProcess) { line -> com.andrerinas.openheadunit.utils.AppLog.i("PERF $line") }
             else { line -> EventLog.add(Perf.TAG, line) }
+        installed = true
+        if (!probes) return
+        LogcatFile.start(app, if (engineProcess) "aa" else "main")
         worker = Handler(HandlerThread("carlink-perf", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }.looper)
         app.registerActivityLifecycleCallbacks(Lifecycle)
         if (engineProcess) Net.install(app)
@@ -293,7 +301,7 @@ object PerfProbe {
                 val group = intent.getParcelableExtra<WifiP2pGroup>(WifiP2pManager.EXTRA_WIFI_P2P_GROUP)
                 groupUp = info?.groupFormed == true
                 "net p2p connection formed=${info?.groupFormed} owner=${info?.isGroupOwner} state=${net?.detailedState} " +
-                    "group=${group?.networkName} freq=${if (android.os.Build.VERSION.SDK_INT >= 29) group?.frequency else null} " +
+                    "freq=${if (android.os.Build.VERSION.SDK_INT >= 29) group?.frequency else null} " +
                     "clients=${group?.clientList?.size} iface=${group?.`interface`} mine=${group?.networkName?.contains("CarLink")}"
             }
             WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION ->
