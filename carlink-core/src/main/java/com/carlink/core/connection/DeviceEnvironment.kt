@@ -205,6 +205,8 @@ class DeviceEnvironment(
 
     override fun returnHome() = CarLinkCore.config.host.openHome(app, CarLinkHost.OpenReason.UNPLUGGED)
 
+    override fun screenOn(): Boolean = app.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+
     override fun log(message: String) = EventLog.add("CarLink", message)
 
     companion object {

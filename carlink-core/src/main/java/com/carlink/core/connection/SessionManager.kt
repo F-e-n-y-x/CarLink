@@ -221,6 +221,8 @@ class SessionManager(
         fun usbPhonePresent(engine: Engine): Boolean
         /** The phone of a USB session was unplugged: bring CarLink's Home back in front. */
         fun returnHome()
+        /** The screen is on (interactive); Home's automatic start waits for it, as nobody sees a start behind a dark screen. */
+        fun screenOn(): Boolean = true
         /** Called when an engine becomes engaged or none is (DiAuto's key receivers follow this). */
         fun onEngaged(engine: Engine?)
         fun log(message: String)
@@ -318,6 +320,8 @@ class SessionManager(
         var totalFired = false
         var phoneSilent = false
         var connectedOnce = false
+        /** The engine's screen waits for CarLink to come to front ([AdapterEvent.HostDeferred]): the phone was not asked yet. */
+        var hostDeferred = false
         /** The engine's last progress or retry report: its dial may have just started. */
         var engineMovedAt = now
     }
@@ -540,6 +544,8 @@ class SessionManager(
         when {
             !environment.autoConnectBluetooth || environment.autoConnectPaused -> return
             _state.value !is SessionState.Idle -> return
+            // Waking the screen shows Home again, which asks again.
+            !environment.screenOn() -> return note("Home shown: the screen is off; not connecting until it wakes")
             // No Bluetooth attempt and no Wi-Fi Direct churn on a stereo where wireless cannot start.
             environment.wirelessUnavailable(engine) -> return note("Home shown: wireless is not available on this stereo; not connecting")
             usbHolds(engine) -> return note("Home shown: a $engine phone is on USB; not connecting wirelessly")
@@ -566,6 +572,7 @@ class SessionManager(
     fun onHomeShown(options: List<PhoneOption>, lastPhone: String?) {
         val now = SystemClock.uptimeMillis()
         if (!environment.autoConnectBluetooth || environment.autoConnectPaused || _state.value !is SessionState.Idle) return
+        if (!environment.screenOn()) return note("Home shown: the screen is off; not connecting until it wakes")
         // Phones that cannot start wirelessly here (or are on USB) are no candidates.
         val usable = options.filter { o -> o.kind.engine?.let { !environment.wirelessUnavailable(it) && !usbHolds(it) } == true }
         when (val decision = PhoneChoice.decide(usable, lastPhone)) {
@@ -830,6 +837,18 @@ class SessionManager(
         a.engineMovedAt = clock()
         when (event) {
             is AdapterEvent.Progress -> onProgress(a, current, event)
+            is AdapterEvent.HostDeferred -> {
+                a.hostDeferred = event.waiting
+                if (event.waiting) main.removeCallbacks(watchdog)
+                else {
+                    // The attempt's clock starts when the screen opens, not when it was asked to.
+                    val now = clock()
+                    a.startedAt = now
+                    a.totalFired = false
+                    enterStage(a, a.stage, now)
+                    armWatchdog()
+                }
+            }
             is AdapterEvent.Retrying -> {
                 val now = clock()
                 if (current.phase == SessionState.Phase.Connected) {
@@ -983,6 +1002,7 @@ class SessionManager(
     private fun armWatchdog() {
         main.removeCallbacks(watchdog)
         val a = attempt ?: return
+        if (a.hostDeferred) return
         if ((_state.value as? SessionState.Active)?.phase == SessionState.Phase.Connected) return
         val deadline = stageDeadline(a)
         var due = a.stageSince + deadline * (a.expiries + 1)

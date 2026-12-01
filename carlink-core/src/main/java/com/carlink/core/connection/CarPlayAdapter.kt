@@ -126,6 +126,7 @@ class CarPlayAdapter internal constructor(
             main.postDelayed(linkPoll, CarPlayLinkWatch.POLL_MILLIS)
         }
         deliver(listOf(tracker.started()))
+        hooks.setHostWaitListener { waiting -> deliver(listOf(AdapterEvent.HostDeferred(waiting))) }
         hooks.openHost(plan.usbAttach)?.let { error ->
             Log.w(TAG, "could not open CarPlay: ${error.javaClass.simpleName}")
             deliver(listOf(AdapterEvent.Failed(FailureReason.ENGINE, error.message)))
@@ -243,6 +244,7 @@ class CarPlayAdapter internal constructor(
         hooks.removeStatusListener(statusListener)
         hooks.removeHostStateListener(hostStateListener)
         hooks.setMilestoneListener(null)
+        hooks.setHostWaitListener(null)
     }
 
     companion object {
@@ -322,6 +324,9 @@ interface CarPlayEngineHooks {
     /** Opens the projection host; returns why it could not, or null. */
     fun openHost(usbAttach: Intent?): Throwable?
 
+    /** [openHost] waits for CarLink to come to the front (true) and has opened the screen (false); main thread. */
+    fun setHostWaitListener(listener: ((Boolean) -> Unit)?) {}
+
     /** DiPlay's wireless `WIRELESS_TIMING` milestones (any thread); null stops them. */
     fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) {}
 
@@ -353,6 +358,9 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
 
     /** A CarPlay screen waiting for CarLink to come to the front; dropped by a newer start or a stop. */
     @Volatile private var pendingOpen: Application.ActivityLifecycleCallbacks? = null
+    private var hostWait: ((Boolean) -> Unit)? = null
+
+    override fun setHostWaitListener(listener: ((Boolean) -> Unit)?) { hostWait = listener }
 
     private fun cancelPendingOpen() {
         pendingOpen?.let { (app as Application).unregisterActivityLifecycleCallbacks(it) }
@@ -439,7 +447,12 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
                 override fun onActivityResumed(activity: Activity) {
                     application.unregisterActivityLifecycleCallbacks(this)
                     if (pendingOpen === this) pendingOpen = null
+<<<<<<< HEAD
                     runCatching { activity.startActivity(host, noTransition()) }
+=======
+                    hostWait?.invoke(false)
+                    runCatching { activity.startActivity(host) }
+>>>>>>> carplay-deferred-start
                         .onFailure { Log.w("CarLink-CarPlay", "deferred CarPlay open failed: ${it.javaClass.simpleName}") }
                 }
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -449,6 +462,7 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
                 override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
                 override fun onActivityDestroyed(activity: Activity) = Unit
             }.also { application.registerActivityLifecycleCallbacks(it) }
+            hostWait?.invoke(true)
             return null
         }
         return runCatching { app.startActivity(host, noTransition()) }.exceptionOrNull()

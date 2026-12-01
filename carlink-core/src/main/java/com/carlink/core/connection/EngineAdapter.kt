@@ -122,6 +122,14 @@ sealed interface AdapterEvent {
      */
     data class Restart(val detail: String) : AdapterEvent
 
+    /**
+     * The engine's screen could not open yet because CarLink is not in front (screen off, another
+     * app on top) and opens when CarLink resumes: [waiting] true until then. The phone has not been
+     * asked anything meanwhile, so [SessionManager] holds the stall clock and starts it when this
+     * turns false.
+     */
+    data class HostDeferred(val waiting: Boolean) : AdapterEvent
+
     /** Terminal for this session: the engine stopped trying. */
     data class Failed(val reason: FailureReason, val detail: String? = null) : AdapterEvent
 }
