@@ -78,7 +78,7 @@ Written by DiPlay's classes through `HostPerf.emit` (`CarPlayHostIntegration.per
 set once per session.
 
     PERF cp-video window 5.0s rx=300 decoded=298 shown=297 rx-avg=60.0 shown-avg=59.4 kbps-avg=8000 gap-p50=16 gap-p95=22 gap-max=140 phone-gap-max=17 link-delay-p95=4 link-delay-max=120 latency-p50=35 latency-p95=70 latency-max=130 input-wait-max=3 input-stalls=0 recoveries=0 flushes=0 lost=0 back-ms-max=0
-        (always on, main screen only, every 5 s with activity. rx = frames whose body arrived, decoded =
+        (debug and field builds only, main screen only, every 5 s with activity. rx = frames whose body arrived, decoded =
         frames the codec released, shown = released to the screen (not the parked surface); gap-* = ms
         between arrivals; phone-gap-max = the largest gap between the iPhone's own frame times, so a
         quiet phone shows here and a slow link only in gap-*; link-delay = arrival minus the iPhone's

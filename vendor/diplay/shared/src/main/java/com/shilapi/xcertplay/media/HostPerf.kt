@@ -21,6 +21,14 @@ object HostPerf {
     @JvmStatic
     var experiments: Set<String> = emptySet()
 
+    /**
+     * Whether the main screen's `cp-video` trace runs. The host turns it on for its test builds only;
+     * standalone DiPlay and CarLink's releases leave it off, so a release pays nothing per frame.
+     */
+    @Volatile
+    @JvmStatic
+    var videoTrace: Boolean = false
+
     /** Receives each `PERF ...` line (the whole line, prefix included). */
     @Volatile
     @JvmStatic

@@ -1045,7 +1045,7 @@ private class VideoDecoder(
     private val queuedArrivalNs = LongArray(64) // CarLink: when each queued frame arrived, for the PERF trace
     private val queue = VideoDecodeQueue()
     // CarLink: the main screen's PERF trace (docs/perf/LEDGER.md); null for mirrors and the cluster.
-    private val trace = if (streamType == MAIN_SCREEN_TYPE && statsLabel == null) CarPlayVideoTrace(HostPerf::emit) else null
+    private val trace = if (streamType == MAIN_SCREEN_TYPE && statsLabel == null && HostPerf.videoTrace) CarPlayVideoTrace(HostPerf::emit) else null
     private var perfConfigLogged = false
     // CarLink (cp-video-flush): clears a backlog with MediaCodec.flush() while the experiment is on.
     private val flushPolicy = VideoFlushPolicy(streamType == MAIN_SCREEN_TYPE && statsLabel == null && HostPerf.isOn(HostPerf.VIDEO_FLUSH))
