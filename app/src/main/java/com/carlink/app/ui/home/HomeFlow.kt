@@ -49,21 +49,32 @@ internal fun ConnectionLine.segments(): List<Segment> = stops.zipWithNext { a, b
     }
 }
 
+/**
+ * "Not on your Wi-Fi", made specific: the network this screen is on and the one Same Wi-Fi was set up
+ * for, as (joined, saved). Null unless Android gave both names (it hides them without Location) and
+ * they differ, so the copy stays generic rather than guessing.
+ */
+internal fun wifiMismatch(network: com.carlink.app.ui.NetworkPreview?): Pair<String, String>? {
+    val joined = network?.joinedSsid?.trim()?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" } ?: return null
+    val saved = network.savedSameWifi.trim().takeIf { it.isNotEmpty() } ?: return null
+    return if (joined != saved) joined to saved else null
+}
+
 /** The line stop a failure breaks at. */
 internal enum class LineNode { BLUETOOTH, NETWORK, PHONE, PICTURE }
 
 internal fun failedNode(link: LinkState): LineNode = when (link.problem) {
-    LinkProblem.BLUETOOTH_OFF, LinkProblem.PERMISSIONS, LinkProblem.BLUETOOTH, LinkProblem.USB,
+    LinkProblem.BLUETOOTH_OFF, LinkProblem.PERMISSIONS, LinkProblem.BLUETOOTH, LinkProblem.BLUETOOTH_UNUSABLE, LinkProblem.USB,
     LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> LineNode.BLUETOOTH
     LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.CAR_HOTSPOT_OFF, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING,
     LinkProblem.SAME_WIFI_DETAILS_MISSING, LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.PHONE_REFUSED_WIFI,
-    LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_WIFI_OFF, LinkProblem.HEAD_UNIT_SERVER_OFF,
+    LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN, LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.HEAD_UNIT_SERVER_OFF,
     LinkProblem.HEAD_UNIT_SERVER_STUCK -> LineNode.NETWORK
     LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED,
     LinkProblem.PAIRING_LOST -> LineNode.PHONE
     LinkProblem.LINK_TOO_WEAK -> LineNode.PICTURE
     // No step of its own: the one the attempt stopped on (1-3 is still about the phone).
-    LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT, LinkProblem.ENGINE, null ->
+    LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.CARPLAY_AUTH_FAILED, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT, LinkProblem.ENGINE, null ->
         if (link.step in 1..3) LineNode.PHONE else LineNode.PICTURE
 }
 
@@ -171,10 +182,13 @@ internal fun stepRows(link: LinkState): List<StepRow> {
  * when there is one) and the panel (everything else; Diagnostics always ends up there).
  */
 internal fun splitFailureActions(actions: List<FailureAction>): Pair<List<FailureAction>, List<FailureAction>> {
-    val primary = actions.firstOrNull() ?: return emptyList<FailureAction>() to listOf(FailureAction.DIAGNOSTICS)
-    val secondary = (if (primary != FailureAction.RETRY && FailureAction.RETRY in actions) FailureAction.RETRY
-        else actions.drop(1).firstOrNull { it != FailureAction.DIAGNOSTICS })
+    // Back always ends the hero, so no failure is a dead end; it is never in the panel.
+    val back = listOfNotNull(FailureAction.DISMISS.takeIf { it in actions })
+    val fixes = actions - FailureAction.DISMISS
+    val primary = fixes.firstOrNull() ?: return back to listOf(FailureAction.DIAGNOSTICS)
+    val secondary = (if (primary != FailureAction.RETRY && FailureAction.RETRY in fixes) FailureAction.RETRY
+        else fixes.drop(1).firstOrNull { it != FailureAction.DIAGNOSTICS })
     val hero = listOfNotNull(primary, secondary)
-    val panel = (actions - hero.toSet()).let { if (FailureAction.DIAGNOSTICS in it) it else it + FailureAction.DIAGNOSTICS }
-    return hero to panel
+    val panel = (fixes - hero.toSet()).let { if (FailureAction.DIAGNOSTICS in it) it else it + FailureAction.DIAGNOSTICS }
+    return hero + back to panel
 }

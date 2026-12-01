@@ -247,12 +247,13 @@ private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLo
             style = flowText(if (long) s.label else s.body, line = 1.45f).copy(lineBreak = LineBreak.Paragraph),
             color = c.dim)
         Spacer(Modifier.height(if (long) s.gap * 1.2f else s.gap * 2))
-        val (first, second, outline) = heroActions(mode, ui, actions, local)
+        val (first, second, outline, third) = heroActions(mode, ui, actions, local)
         FlowRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(s.gap),
             verticalArrangement = Arrangement.spacedBy(s.gap)) {
             first?.let { FlowButton(it.text, if (outline) ButtonStyle.OUTLINE else ButtonStyle.SOLID, it.onClick,
                 Modifier.focusRequester(primary)) }
             second?.let { FlowButton(it.text, ButtonStyle.GHOST, it.onClick) }
+            third?.let { FlowButton(it.text, ButtonStyle.GHOST, it.onClick) }
         }
     }
 }
@@ -277,40 +278,49 @@ private fun stateWord(mode: HomeMode): Int = when (mode) {
     else -> R.string.carlink_home_eyebrow_ready
 }
 
+/** The hero's buttons: [first] filled (outlined while connecting), then up to two quiet ones. */
+private data class Hero(val first: HeroAction?, val second: HeroAction?, val outline: Boolean, val third: HeroAction? = null)
+
+/** Problems whose "Use Wi-Fi Direct" fix also connects again. */
+private val WIFI_RETRY_PROBLEMS = setOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR,
+    LinkProblem.PHONE_DID_NOT_JOIN, LinkProblem.CAR_WIFI_SETUP_FAILED)
+
 /** The hero's filled (or, while connecting, outlined) action and its quiet alternative (HOME-UX §2.2). */
 @Composable
-private fun heroActions(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLocal): Triple<HeroAction?, HeroAction?, Boolean> {
+private fun heroActions(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLocal): Hero {
     val link = ui.home.link
     val engine = link.engine?.let { engineName(it) } ?: ""
     val cancel = HeroAction(stringResource(R.string.carlink_home_cancel), actions::disconnect)
     return when (mode) {
-        HomeMode.PERMISSION -> Triple(HeroAction(stringResource(R.string.carlink_home_permission_action), actions::requestPermissions), null, false)
+        HomeMode.PERMISSION -> Hero(HeroAction(stringResource(R.string.carlink_home_permission_action), actions::requestPermissions), null, false)
         // Android's one-tap "turn on Bluetooth" dialog, not its settings page.
-        HomeMode.BLUETOOTH_OFF -> Triple(HeroAction(stringResource(R.string.carlink_home_bt_off_action)) { actions.fix(LinkProblem.BLUETOOTH_OFF) },
+        HomeMode.BLUETOOTH_OFF -> Hero(HeroAction(stringResource(R.string.carlink_home_bt_off_action)) { actions.fix(LinkProblem.BLUETOOTH_OFF) },
             null, false)
         // Module stereos pair in their own settings: the Phones sheet connects a new phone through the module.
-        HomeMode.READY_EMPTY -> Triple(if (ui.bluetoothViaModule) HeroAction(stringResource(R.string.carlink_home_add_phone), actions::openPhones)
+        HomeMode.READY_EMPTY -> Hero(if (ui.bluetoothViaModule) HeroAction(stringResource(R.string.carlink_home_add_phone), actions::openPhones)
             else HeroAction(stringResource(R.string.carlink_home_pair_action), actions::pairPhone), null, false)
-        HomeMode.CABLE_ONLY -> Triple(HeroAction(stringResource(R.string.carlink_home_how_to_connect), local.cableHelp), null, false)
-        HomeMode.READY_PHONE -> Triple(ui.home.defaultPhone?.let { phone -> HeroAction(stringResource(R.string.carlink_home_connect)) { actions.connect(phone) } },
+        HomeMode.CABLE_ONLY -> Hero(HeroAction(stringResource(R.string.carlink_home_how_to_connect), local.cableHelp), null, false)
+        HomeMode.READY_PHONE -> Hero(ui.home.defaultPhone?.let { phone -> HeroAction(stringResource(R.string.carlink_home_connect)) { actions.connect(phone) } },
             HeroAction(stringResource(R.string.carlink_home_another_phone), actions::openPhones), false)
         HomeMode.CONNECTING -> when {
             // iOS 27: sound but no picture; Direct video output fixes it for some drivers.
             link.notice?.kind == LinkNoticeKind.NO_PICTURE ->
-                Triple(HeroAction(stringResource(R.string.carlink_home_direct_video_action), actions::turnOnDirectVideo), cancel, false)
+                Hero(HeroAction(stringResource(R.string.carlink_home_direct_video_action), actions::turnOnDirectVideo), cancel, false)
             // Apps cannot open a phone's Bluetooth link; the driver connects it once.
             androidWaiting(ui) && !sessionPhoneConnected(ui) ->
-                Triple(HeroAction(stringResource(R.string.carlink_home_bluetooth_settings), actions::openBluetoothSettings), cancel, false)
-            else -> Triple(cancel, null, true)
+                Hero(HeroAction(stringResource(R.string.carlink_home_bluetooth_settings), actions::openBluetoothSettings), cancel, false)
+            else -> Hero(cancel, null, true)
         }
         // The session still runs: Try again restarts it, Cancel ends it.
-        HomeMode.NOT_ANSWERING -> Triple(HeroAction(stringResource(R.string.carlink_home_try_again), actions::retry), cancel, false)
-        HomeMode.CONNECTED -> Triple(HeroAction(stringResource(R.string.carlink_home_return, engine), actions::returnToProjection),
+        HomeMode.NOT_ANSWERING -> Hero(HeroAction(stringResource(R.string.carlink_home_try_again), actions::retry), cancel, false)
+        HomeMode.CONNECTED -> Hero(HeroAction(stringResource(R.string.carlink_home_return, engine), actions::returnToProjection),
             HeroAction(stringResource(R.string.carlink_home_disconnect), actions::disconnect), false)
         HomeMode.FAILED -> {
             val (hero, _) = splitFailureActions(failureActionsFor(ui))
-            Triple(hero.getOrNull(0)?.let { failureAction(it, ui, actions, local) },
-                hero.getOrNull(1)?.let { failureAction(it, ui, actions, local) }, false)
+            // Back is always the last of the hero's buttons (splitFailureActions).
+            Hero(hero.getOrNull(0)?.let { failureAction(it, ui, actions, local) },
+                hero.getOrNull(1)?.let { failureAction(it, ui, actions, local) }, false,
+                hero.getOrNull(2)?.let { failureAction(it, ui, actions, local) })
         }
     }
 }
@@ -318,7 +328,7 @@ private fun heroActions(mode: HomeMode, ui: HomeUi, actions: HomeActions, local:
 @Composable
 internal fun failureActionsFor(ui: HomeUi): List<FailureAction> =
     failureActions(ui.home.link.problem, ui.home.link.path ?: ui.network?.path, wifiDirectHere(),
-        failedPhone(ui) != null && offersRepair(ui.home.link))
+        failedPhone(ui) != null && offersRepair(ui.home.link), otherWifiKnown = wifiMismatch(ui.network) != null)
 
 /** What a failure action says and does. */
 @Composable
@@ -328,7 +338,7 @@ private fun failureAction(action: FailureAction, ui: HomeUi, actions: HomeAction
         FailureAction.ONE_TAP_FIX -> oneTapFix(problem)?.let { (label, _) -> HeroAction(stringResource(label)) { problem?.let(actions::fix) } }
         FailureAction.USE_DIRECT -> HeroAction(stringResource(R.string.carlink_home_fix_use_direct)) {
             // Refused / never reached: the fix also connects again.
-            if (problem == LinkProblem.PHONE_REFUSED_WIFI || problem == LinkProblem.PHONE_NEVER_REACHED_CAR) actions.fix(problem)
+            if (problem in WIFI_RETRY_PROBLEMS && problem != null) actions.fix(problem)
             else actions.setConnectionMethod(ConnectionMethod.WIFI_DIRECT)
         }
         // Never given: ask for it right here; saving connects again.
@@ -341,6 +351,10 @@ private fun failureAction(action: FailureAction, ui: HomeUi, actions: HomeAction
         FailureAction.REPAIR -> HeroAction(stringResource(R.string.carlink_repair_action), local.repair)
         FailureAction.RETRY -> HeroAction(stringResource(R.string.carlink_home_try_again), actions::retry)
         FailureAction.DIAGNOSTICS -> HeroAction(stringResource(R.string.carlink_home_diagnostics)) { actions.navigate(Route.DIAGNOSTICS) }
+        FailureAction.DISMISS -> HeroAction(stringResource(R.string.carlink_home_back), actions::dismissFailure)
+        // The dialog opens with this network's name filled in (HomeContent); the driver types its password.
+        FailureAction.USE_CURRENT_WIFI -> wifiMismatch(ui.network)?.let { (joined, _) ->
+            HeroAction(stringResource(R.string.carlink_home_use_wifi_instead, isolate(joined)), local.wifiPassword) }
     }
 }
 
@@ -355,6 +369,8 @@ private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = whe
     FailureAction.REPAIR -> R.drawable.carlink_ic_bluetooth_searching
     FailureAction.RETRY -> R.drawable.carlink_ic_refresh
     FailureAction.DIAGNOSTICS -> R.drawable.carlink_ic_monitor_heart
+    FailureAction.DISMISS -> R.drawable.carlink_ic_check
+    FailureAction.USE_CURRENT_WIFI -> R.drawable.carlink_ic_wifi
 }
 
 // --- Notice and line -------------------------------------------------------------------------

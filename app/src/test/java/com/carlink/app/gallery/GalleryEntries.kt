@@ -163,6 +163,11 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     home("failed-same-wifi-not-joined") {
         HomeContent(ui(link = failed(LinkProblem.SAME_WIFI_NOT_JOINED), network = sameWifi), actions)
     },
+    // Saved network "Home", but the screen is on another one whose name Android gives: use it, or Wi-Fi Direct.
+    home("failed-same-wifi-other-network") {
+        HomeContent(ui(link = failed(LinkProblem.SAME_WIFI_NOT_JOINED),
+            network = NetworkPreview(com.carlink.core.settings.WirelessPath.SAME_WIFI, "WPA2-Net", "WPA2-Net", "Home")), actions)
+    },
     // The iPhone never answered over Bluetooth: the timeline stops at Bluetooth, and Forget and re-pair is offered.
     home("failed-no-answer") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions) },
     // Forget and re-pair asks first and says what goes.
@@ -173,6 +178,13 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     home("failed-pairing-lost") { HomeContent(ui(link = failed(LinkProblem.PAIRING_LOST)), actions) },
     home("failed-iphone-unreached") {
         HomeContent(ui(link = failed(LinkProblem.PHONE_NEVER_REACHED_CAR), network = sameWifi), actions)
+    },
+    // The iPhone took the Wi-Fi details but never joined: no claim that its Wi-Fi was off.
+    home("failed-iphone-not-joined") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_JOIN)), actions) },
+    home("failed-car-wifi-setup") { HomeContent(ui(link = failed(LinkProblem.CAR_WIFI_SETUP_FAILED)), actions) },
+    home("failed-carplay-auth-failed") { HomeContent(ui(link = failed(LinkProblem.CARPLAY_AUTH_FAILED)), actions) },
+    home("failed-no-answer-usb") {
+        HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER, engine = Engine.ANDROID_AUTO, transport = Transport.USB), phones = listOf(pixel)), actions)
     },
     home("connected-carplay-usb") {
         val since = remember { SystemClock.elapsedRealtime() - 1_394_000 }

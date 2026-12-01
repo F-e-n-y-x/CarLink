@@ -42,6 +42,7 @@ object CarPlayWaitingContent {
         val actions = object : HomeActions {
             override fun disconnect() = session.disconnect()
             override fun retry() = session.retry()
+            override fun dismissFailure() { session.dismissFailure(); openHome(context) }
             override fun navigate(route: Route) = openHome(context)
             override fun fix(problem: LinkProblem) = openHome(context)
             override fun openBluetoothSettings() = openHome(context)

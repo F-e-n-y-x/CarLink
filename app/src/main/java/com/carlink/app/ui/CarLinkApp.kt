@@ -98,7 +98,10 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
 
     val openSettings: (SettingsCategory) -> Unit = { category -> navigate(Route.SETTINGS); settingsStart = category }
     BackHandler(enabled = route != Route.HOME) { back() }
-    BackHandler(enabled = route == Route.HOME) { onExitToCarHome() }
+    // A failure on Home: Back closes it first (the screen's own "Back" button does the same); a second Back leaves.
+    BackHandler(enabled = route == Route.HOME) {
+        if (link.stage == LinkStage.FAILED) vm.dismissFailure() else onExitToCarHome()
+    }
 
     // A short cross-fade, or none on lite rendering and with "Remove animations": a full-screen
     // slide and fade per route was the most expensive frame CarLink drew on weak head units.
