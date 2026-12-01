@@ -77,8 +77,8 @@ trims are out. Automatic picks a size class from the measured pack.
 ## Capacity, and which cars qualify
 
 - A **chosen model** gives the capacity. This works on CAN cars too, which report % only.
-  The car's state of health (`STATISTIC_BATTERY_HEALTHY_INDEX`, 1014 / 1145045032, 1145047080 on the
-  Song Plus; whole %, 50..100 accepted) wears it: 90 % SOH on a 60.48 kWh pack announces 54.4 kWh. It
+  The car's state of health (`STATISTIC_BATTERY_HEALTHY_INDEX`, 1014 / 1145045032 on CAN-FD, 1145047080 on
+  CAN; whole %, 50..100 accepted) wears it: 90 % SOH on a 60.48 kWh pack announces 54.4 kWh. It
   is read once per reader start and saved, because the capacity is decided before the first reading.
   A learned capacity is not worn again (remaining ÷ % is already the worn pack).
 - `getBatteryCapacity` (1001 / 1146093584) is read and logged only. It is Ah on newer cars, but Ah

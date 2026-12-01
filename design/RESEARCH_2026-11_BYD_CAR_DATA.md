@@ -490,3 +490,24 @@ Confirmed. Device 1011 (GEARBOX), feature 555745336 = GEARBOX_AUTO_MODE_TYPE (0x
 - Numeric fid for `vehiclehealth.getBatteryHealthStatus`.
 - A better gear id than 555745336.
 - Real SOH values on cars other than Leopard 3 and Sealion 7 (both read 100).
+
+## Part 4: checked on a car (2026-12-01)
+
+Tang EV 86.4 kWh, DiLink 3.0 (`di3_3.0ui_row`), system 15.1.28.2510120.1, Android 10,
+`ro.car.protocol=CAN`. Read over local ADB with `service call autoservice 5 i32 <device> i32 <id>`.
+
+The IDs in parts 2 and 3 are the **CAN-FD** ones. The car's own SDK (`/system/framework/framework.jar`,
+`BYDAutoFeatureIds.<clinit>`) picks each address from `isCanFD` (and `isToyota`), the same split
+DiPlay's battery reader already makes:
+
+| Value | CAN-FD | CAN | On this car (CAN) |
+|---|---|---|---|
+| Outside °C, A/C `getTemprature(4)` (AC_TEMP_OUT, device 1000) | `0x40400038` | `0x13B00038` | **1** (the dash showed 1 °C) |
+| Outside °C, `getOutCarTemperature` (INSTRUMENT_DD_OUT_TEMP, device 1007) | `0x4A503040` | `0x408` (1032) | -10011 (not available) |
+| State of health (STATISTIC_BATTERY_HEALTHY_INDEX, device 1014) | `0x44400028` (1145045032) | `0x44400828` (1145047080) | **88** |
+| `getBatteryCapacity` (BODYWORK_BATTERY_CAPACITY, device 1001) | `0x44500010` | `0x44500810` | 118 (units unclear) |
+
+-10011 (`0xffffd8e5`) is the "not available" reply, and the CAN-FD addresses all return it on this
+car. The id that part 3 put down to the Song Plus is simply the CAN one. The A/C `getTemprature(3)`
+uses a fixed `0x48a00010` and areas 1/2 the AC_TEMP_MAIN/DEPUTY fields; CAN cabin set point
+`0x13B00030` read 22, as the SDK logged. CarLink's `ev/BydCarData` now tries the detected protocol's IDs first, then the other set.
