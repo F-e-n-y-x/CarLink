@@ -1,5 +1,7 @@
 package com.carlink.app.ui.flow
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -182,8 +184,16 @@ internal fun <T> FlowSegmented(options: List<Pair<T, String>>, selected: T?, onS
     // Too narrow for every option side by side (a ⅓ split, a phone): two rows, no word cut.
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // [wrapBelow]: the narrowest option before the row wraps (0 dp: never, for short labels such as Off · 1 · 2 · 3).
-        val narrowest = if (wrapBelow == Dp.Unspecified) s.buttonMin * 0.62f else wrapBelow
-        val perRow = if (options.size > 2 && maxWidth / options.size < narrowest) (options.size + 1) / 2 else options.size
+        // The widest label in its selected (Medium) weight plus the option's padding, so a selected
+        // "Two-wheeler" never breaks mid-word.
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val widest = options.maxOfOrNull { (_, label) ->
+            with(density) { measurer.measure(label, flowText(s.label, FontWeight.Medium)).size.width.toDp() }
+        }?.plus(12.dp) ?: 0.dp
+        val narrowest = if (wrapBelow == Dp.Unspecified) maxOf(s.buttonMin * 0.62f, widest) else wrapBelow
+        // Each option gets its share after the 4 dp edge padding; 2 dp slack for rounding.
+        val perRow = if (options.size > 2 && (maxWidth - 8.dp) / options.size < narrowest + 2.dp) (options.size + 1) / 2 else options.size
         Column(Modifier.fillMaxWidth().background(c.hi, outer).padding(4.dp).focusGroup()) {
             options.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {

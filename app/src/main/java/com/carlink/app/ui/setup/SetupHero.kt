@@ -58,10 +58,12 @@ private fun artFor(step: SetupStep, device: DeviceType, phone: PhoneKind) = when
 @Composable
 internal fun SetupHero(step: SetupStep, device: DeviceType, phone: PhoneKind, modifier: Modifier = Modifier) {
     val art = artFor(step, device, phone)
-    val still = LocalReduceMotion.current || LocalLiteRendering.current
+    val lite = LocalLiteRendering.current
+    val still = LocalReduceMotion.current || lite
     val c = flowColors
     Crossfade(art, modifier, animationSpec = if (still) snap() else tween(CarMotion.SHORT), label = "setup-hero") { shown ->
-        if (still || !c.dark) {
+        // "Remove animations" only stops the crossfade; the render stays (it was swapped for the icon too).
+        if (lite || !c.dark) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(painterResource(shown.icon), null, Modifier.size(144.dp), tint = c.dim)
             }
