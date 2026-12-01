@@ -51,6 +51,17 @@ object CarPlayHostIntegration {
         get() = com.shilapi.xcertplay.media.HostPerf.experiments
         set(value) { com.shilapi.xcertplay.media.HostPerf.experiments = value }
 
+    /**
+     * CarLink: the audio delay (input, output; microseconds) /info tells the iPhone while `cp-audio-latency`
+     * is on; null advertises 0 as upstream does.
+     */
+    var audioLatencyMicros: Pair<Long, Long>?
+        get() = com.shilapi.xcertplay.media.HostPerf.audioLatency?.let { it.inputMicros to it.outputMicros }
+        set(value) {
+            com.shilapi.xcertplay.media.HostPerf.audioLatency =
+                value?.let { com.shilapi.xcertplay.media.AudioLatencyMicros(it.first, it.second) }
+        }
+
     /** CarLink: where the engine's `PERF` lines go (the whole line); null writes them to logcat. */
     var perfLog: ((String) -> Unit)?
         get() = com.shilapi.xcertplay.media.HostPerf.log

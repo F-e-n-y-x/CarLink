@@ -18,6 +18,7 @@ PERF exp none
 2026-11-30 10:02:01.000  CL -  CARPLAY retrying at SESSION (attempt 2, TIMEOUT: no answer) #s2
 2026-11-30 10:02:03.500  CL -  PERF cp-video window 5.0s rx=300 decoded=298 shown=297 rx-avg=60.0 shown-avg=59.4 kbps-avg=8000 gap-p50=16 gap-p95=22 gap-max=140 phone-gap-max=17 link-delay-p95=4 link-delay-max=120 latency-p50=35 latency-p95=70 latency-max=130 input-wait-max=3 input-stalls=0 recoveries=0 flushes=0 lost=0 back-ms-max=0 #s2
 2026-11-30 10:02:03.800  CL -  PERF cp-video recovery cause=backlog mode=rebuild lost=12 queued=10 in-decoder=2 back-ms=130 #s2
+2026-11-30 10:02:03.800  CL -  PERF cp-audio-latency advertised input-us=40000 output-us=40000 #s2
 2026-11-30 10:02:03.900  CL -  PERF cp-keepalive window 5.0s beacons=3 bytes=120 gap-max=2500 #s2
 2026-11-30 10:02:03.950  CL -  PERF cp-keepalive end reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no #s2
 2026-11-30 10:02:04.000  CP I  WIRED_TIMING first-frame plug+3400ms session+3000ms

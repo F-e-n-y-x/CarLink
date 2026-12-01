@@ -39,6 +39,7 @@ override beats A/B and the kill switch, never the capability gate.
 
 | Name | Gate | Status | DiLink 3 | DiLink 5 | low-end | modern |
 |---|---|---|---|---|---|---|
+| `cp-audio-latency` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-keepalive` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
 
@@ -85,6 +86,9 @@ set once per session.
         first. queued = frames dropped from the queue, the one in hand included; in-decoder = frames
         inside the codec)
 
+    PERF cp-audio-latency advertised input-us=40000 output-us=40000
+        (cp-audio-latency, each time the iPhone asks /info; the figure is four periods of the device's
+        output buffer, 20 to 80 ms, an estimate and not a measurement)
     PERF cp-keepalive on requested=true port=49160 low-power=true stats-body=true tcp-liveness=idle10s/3s/x3
         (cp-keepalive, once per session at the iPhone's SETUP; requested=false when the iPhone did not ask
         for the keepalive port although it was advertised)

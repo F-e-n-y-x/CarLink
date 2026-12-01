@@ -23,6 +23,16 @@ class KeepAliveStatsTest {
         assertEquals(rest(off), rest(on))
     }
 
+    @Test fun infoAdvertisesTheAudioLatencyOnlyWhenGiven() {
+        fun latencies(m: Map<String, Any?>) = (m["audioLatencies"] as List<*>).map { (it as Map<*, *>) }
+        assertTrue(latencies(AirPlayInfoPlist.build(config, keepAlive = false, audioLatency = null)).all {
+            it["inputLatencyMicros"] == 0L && it["outputLatencyMicros"] == 0L })
+        val set = latencies(AirPlayInfoPlist.build(config, keepAlive = false,
+            audioLatency = com.shilapi.xcertplay.media.AudioLatencyMicros(30_000, 40_000)))
+        assertEquals(9, set.size)
+        assertTrue(set.all { it["inputLatencyMicros"] == 30_000L && it["outputLatencyMicros"] == 40_000L })
+    }
+
     @Test fun windowCountsBeaconsAndTheLargestGap() {
         val stats = KeepAliveStats(0)
         assertNull(stats.window(ms(4_000)))
