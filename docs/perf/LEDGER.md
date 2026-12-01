@@ -41,7 +41,7 @@ override beats A/B and the kill switch, never the capability gate.
 |---|---|---|---|---|---|---|
 | `cp-audio-latency` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-keepalive` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
-| `cp-reconnect-long` | none | ships as an experiment, default off; not run on a device | no data | no data | no data | no data |
+| `cp-reconnect-long` | none | ships as an experiment, default off; not run on a device; each re-dial builds a fresh Wi-Fi Direct group (DiPlay cannot keep one), about 15 in 5 min: on a single-radio unit whose home Wi-Fi is on 2.4 GHz this may disturb the station link, so check `carlink.log` for station drops | no data | no data | no data | no data |
 | `cp-screen-socket` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-signal-aware-drop` | none | ships as an experiment, default off; not run on a device | no data | no data | no data | no data |
 | `cp-video-flush` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
@@ -70,8 +70,9 @@ process): the symptom counters are in the PERF summaries and the analyser reads 
 ### CarPlay lines (main process, `PERF` prefix)
 
 Written by DiPlay's classes through `HostPerf.emit` (`CarPlayHostIntegration.perfLog`, set in
-`CarPlayAdapter.install`) into CarLink's own log, so each line carries the session number and sits
-under that session's `PERF exp session=<n>` line. CarPlay experiments are decided in
+`CarPlayAdapter.install`) into CarLink's own log. These lines (and `PERF drop verdict`) carry no
+`#s<n>` tag: they belong to the session whose `PERF exp session=<n>` line comes before them, and
+`analyze.py` files them that way. CarPlay experiments are decided in
 `SessionManager.start` like Android Auto's and reach the engine through
 `CarPlayHostIntegration.experiments` (set in `CarPlaySettingsPolicy.apply`); an engine class reads the
 set once per session.
