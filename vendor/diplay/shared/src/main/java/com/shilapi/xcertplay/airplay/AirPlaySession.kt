@@ -22,6 +22,7 @@ data class AirPlayDeviceInfo(
     val deviceId: String,
     val wifiMac: String,
     val model: String,
+    val osVersion: String = "", // CarLink
 )
 
 /** Session lifecycle and command callbacks for the driver/UI layer. */
@@ -775,7 +776,7 @@ class AirPlaySession(
             string(dict["osBuildVersion"])))
         if (deviceId.isNotEmpty()) deviceBtMac = deviceId
         if (name.isNotEmpty() || deviceId.isNotEmpty() || wifiMac.isNotEmpty()) {
-            listener.onDeviceInfo(this, AirPlayDeviceInfo(name, deviceId, wifiMac, model))
+            listener.onDeviceInfo(this, AirPlayDeviceInfo(name, deviceId, wifiMac, model, string(dict["osVersion"])))
         }
 
         val peerTimingPort = long(dict["timingPort"])?.toInt() ?: 0

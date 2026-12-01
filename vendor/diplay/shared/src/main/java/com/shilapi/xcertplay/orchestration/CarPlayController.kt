@@ -512,6 +512,7 @@ class CarPlayController(
                 "AirPlay device info name=${info.name} deviceId=${info.deviceId} " +
                     "wifiMac=${info.wifiMac} model=${info.model}",
             )
+            onPeerInfo?.invoke(info.name, info.deviceId, info.model, info.osVersion) // CarLink
             uiListener?.onDeviceInfo(session, info)
         }
 
@@ -4007,6 +4008,10 @@ class CarPlayController(
         @Volatile
         @JvmStatic
         var onPhonePlaying: ((Boolean?) -> Unit)? = null
+        /** CarLink: the iPhone's name, deviceId (its Bluetooth address), model and iOS version from the AirPlay SETUP. */
+        @Volatile
+        @JvmStatic
+        var onPeerInfo: ((name: String, deviceId: String, model: String, osVersion: String) -> Unit)? = null
         /** CarLink: how long Bonjour waits for the group's IPv6 link-local before starting without it. */
         private const val BONJOUR_LINK_LOCAL_WAIT_MILLIS = 600L
 

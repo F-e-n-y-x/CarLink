@@ -42,6 +42,7 @@ class KnownPhones(context: Context) {
     fun forget(address: String) {
         prefs.edit().remove(normalize(address)).apply()
         names.edit().remove(normalize(address)).apply()
+        peers.edit().remove(normalize(address)).apply()
     }
 
     /**
@@ -70,6 +71,17 @@ class KnownPhones(context: Context) {
         if (nameOf(address) != clean) names.edit().putString(normalize(address), clean).apply()
     }
 
+    /** What the phone told a CarPlay session about itself (name, model, iOS), for a real name on Home. */
+    fun peerOf(address: String): PhonePeer? =
+        peers.getString(normalize(address), null)?.split('\t')?.takeIf { it.size == 3 }?.let { PhonePeer(it[0], it[1], it[2]) }
+
+    fun rememberPeer(address: String, peer: PhonePeer) {
+        if (peer.model.isBlank() && PhoneIdentity.isGeneric(peer.name)) return
+        val line = listOf(peer.name, peer.model, peer.osVersion).joinToString("\t") { it.replace('\t', ' ').trim() }
+        peers.edit().putString(normalize(address), line).apply()
+    }
+
+    private val peers get() = app.getSharedPreferences(PEERS, Context.MODE_PRIVATE)
     private val names get() = app.getSharedPreferences(NAMES, Context.MODE_PRIVATE)
 
     /** DiPlay stores the iPhone chosen in its connection setup in its "diplay" preferences. */
@@ -79,6 +91,7 @@ class KnownPhones(context: Context) {
     companion object {
         private const val PREFS = "carlink_known_phones"
         private const val NAMES = "carlink_known_phone_names"
+        private const val PEERS = "carlink_known_phone_peers"
         private const val MIGRATIONS = "carlink_known_phones_migrations"
         private const val KEY_UNPROVEN_ANDROID = "unproven_android_dropped"
         fun normalize(address: String): String = address.trim().uppercase(Locale.ROOT)

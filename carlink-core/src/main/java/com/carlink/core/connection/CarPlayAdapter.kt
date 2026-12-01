@@ -280,6 +280,11 @@ class CarPlayAdapter internal constructor(
             com.shilapi.xcertplay.orchestration.CarPlayController.onPhonePlaying = { playing ->
                 if (playing == null) resume.onSessionEnded() else resume.onPhonePlaying(playing)
             }
+            // The iPhone's real name and model from the AirPlay session; its deviceId is the Bluetooth address.
+            val known = com.carlink.core.detect.KnownPhones(app)
+            com.shilapi.xcertplay.orchestration.CarPlayController.onPeerInfo = { name, deviceId, model, osVersion ->
+                if (deviceId.isNotBlank()) known.rememberPeer(deviceId, com.carlink.core.detect.PhonePeer(name, model, osVersion))
+            }
             HostStates.add { state ->
                 if (state == HostState.FirstFrame) {
                     resume.scheduleAfterFirstPicture(CarPlaySettingsPolicy.resumeMusic, CarPlayHostIntegration::pressPlay, TAG)

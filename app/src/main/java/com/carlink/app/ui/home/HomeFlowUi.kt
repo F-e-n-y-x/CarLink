@@ -605,7 +605,7 @@ private fun ColumnScope.PhonesPanel(mode: HomeMode, ui: HomeUi, actions: HomeAct
             PhoneKind.ANDROID -> stringResource(R.string.carlink_home_kind_android_short)
             PhoneKind.UNKNOWN -> stringResource(R.string.carlink_home_kind_title)
         }
-        val sub = listOfNotNull(kind, ui.lastPaths[phone.address]?.let { pathLabel(it) },
+        val sub = listOfNotNull(phone.detail ?: kind, ui.lastPaths[phone.address]?.let { pathLabel(it) },
             stringResource(R.string.carlink_home_last_used).takeIf { ui.lastUsed != null && phone.address.equals(ui.lastUsed, ignoreCase = true) })
             .joinToString(" · ")
         // A phone of unknown kind asks first (the Phones sheet's chooser).
@@ -772,7 +772,7 @@ private fun ColumnScope.SessionPanel(ui: HomeUi, local: HomeLocal) {
             modifier = Modifier.padding(start = 8.dp, top = s.gap, bottom = 4.dp))
         others.forEachIndexed { i, phone ->
             val kind = stringResource(if (phone.kind == PhoneKind.IPHONE) R.string.carlink_home_kind_iphone else R.string.carlink_home_kind_android_short)
-            val sub = listOfNotNull(kind, ui.lastPaths[phone.address]?.let { pathLabel(it) }).joinToString(" · ")
+            val sub = listOfNotNull(phone.detail ?: kind, ui.lastPaths[phone.address]?.let { pathLabel(it) }).joinToString(" · ")
             PanelRow(phoneIcon(phone.kind), isolate(phone.name), sub, { local.switchTo(phone) }, first = i == 0) { SwitchMini() }
         }
     }

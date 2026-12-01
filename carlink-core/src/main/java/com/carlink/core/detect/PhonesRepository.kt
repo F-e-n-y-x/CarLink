@@ -26,6 +26,8 @@ data class PairedPhone(
     val kind: PhoneKind,
     /** Its Bluetooth is connected to the car right now (hands-free or media). */
     val connected: Boolean,
+    /** "iPhone 12 mini · iOS 26.5.2", learned from a CarPlay session; null until one ran. */
+    val detail: String? = null,
 )
 
 /** Whether CarLink can list phones at all. */
@@ -164,11 +166,14 @@ class PhonesRepository(
                     majorClass = runCatching { device.bluetoothClass?.majorDeviceClass }.getOrNull(),
                 )
                 knownPhones.rememberName(address, info.name)
+                val peer = knownPhones.peerOf(address)
+                val btName = info.name?.takeIf { it.isNotBlank() } ?: knownPhones.nameOf(address)
                 PairedPhone(
                     address = address,
-                    name = info.name?.takeIf { it.isNotBlank() } ?: knownPhones.nameOf(address) ?: address,
+                    name = if (peer != null && PhoneIdentity.isGeneric(btName)) PhoneIdentity.iPhoneName(peer.name, peer.model) else btName ?: address,
                     kind = PhoneClassifier.classifyBluetooth(info, knownPhones.kindOf(address)),
                     connected = address in connected,
+                    detail = peer?.detail(),
                 )
             }
         _phones.value = distinguishSameNames(if (module) listed + modulePhones(listed.map { it.address }.toSet()) else listed)
@@ -188,8 +193,11 @@ class PhonesRepository(
                 kind.engine?.let { paths.lastWorking(it, address) } != null
         }
         .map { (address, kind) ->
-            PairedPhone(address, knownPhones.nameOf(address) ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
-                kind, connected = false)
+            val peer = knownPhones.peerOf(address)
+            val name = knownPhones.nameOf(address)
+            PairedPhone(address, if (peer != null && PhoneIdentity.isGeneric(name)) PhoneIdentity.iPhoneName(peer.name, peer.model)
+                else name ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
+                kind, connected = false, detail = peer?.detail())
         }
 
     companion object {
