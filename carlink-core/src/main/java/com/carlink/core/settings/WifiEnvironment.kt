@@ -101,9 +101,9 @@ object WifiEnvironmentReader {
             joinedInterface = if (wifiNetworks == 1) iface else null,
             joinedOpen = if (wifiNetworks == 1) open else null,
             androidAutoRefusedJoined = joined != null && settings != null &&
-                WirelessRefusals(context).isRefused(Engine.ANDROID_AUTO, joined, settings.homeWifi.password),
+                WirelessRefusals(context).isRefused(Engine.ANDROID_AUTO, joined, SameWifiNetworks.pick(settings, joined).password),
             carPlayRefusedJoined = joined != null && settings != null &&
-                WirelessRefusals(context).isRefused(Engine.CARPLAY, joined, settings.homeWifi.password),
+                WirelessRefusals(context).isRefused(Engine.CARPLAY, joined, SameWifiNetworks.pick(settings, joined).password),
             systemHotspot = if (hotspotOn == true) systemHotspot(context) else null,
         )
     }

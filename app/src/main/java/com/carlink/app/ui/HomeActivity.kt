@@ -43,8 +43,9 @@ class HomeActivity : ComponentActivity() {
     }
 
     /**
-     * The update dialog over every CarLink screen. An offer waits while a projection session is
-     * starting or running (or a phone switch is asked); a download the driver started stays.
+     * The update dialog. An offer waits while a projection session is starting or running (or a
+     * phone switch is asked) and opens only over Home or About ([offersUpdateOn]); a download the
+     * driver started stays over any screen.
      */
     @androidx.compose.runtime.Composable
     private fun UpdatePrompt() {
@@ -53,7 +54,8 @@ class HomeActivity : ComponentActivity() {
         val connection = remember { Connection.get(this) }
         val session by connection.state.collectAsStateWithLifecycle()
         val pendingSwitch by connection.pendingSwitch.collectAsStateWithLifecycle()
-        val quiet = UpdatePolicy.sessionQuiet(session, pendingSwitch)
+        val route by vm.route.collectAsStateWithLifecycle()
+        val quiet = UpdatePolicy.sessionQuiet(session, pendingSwitch) && offersUpdateOn(route)
         if (!state.showsDialog || (state is UpdateState.Available && !quiet)) return
         val actions = remember(updater) {
             object : UpdateDialogActions {

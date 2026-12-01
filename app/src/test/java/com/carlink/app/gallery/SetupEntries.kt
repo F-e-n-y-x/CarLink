@@ -1,6 +1,6 @@
 package com.carlink.app.gallery
 
-import com.carlink.app.ui.setup.Need
+import com.carlink.app.ui.setup.DeviceType
 import com.carlink.app.ui.setup.SetupActions
 import com.carlink.app.ui.setup.SetupContent
 import com.carlink.app.ui.setup.SetupItem
@@ -21,61 +21,54 @@ import com.carlink.core.settings.CarBrand
 
 private object GallerySetupActions : SetupActions
 
-/** The first-time setup, one entry per step (and the pairing step's live states). */
+/** The first-time setup, one entry per screen (and the pairing and connecting screens' live states). */
 internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
-    val carName = "CarLink · Redmi Pad"
-    // Bluetooth and location allowed; the rest still to allow.
-    val permissions = SetupPermissions.items(35).map { (item, names) ->
-        SetupPermission(item, names, granted = item == SetupItem.BLUETOOTH || item == SetupItem.LOCATION)
-    }
-    val allGranted = permissions.map { it.copy(granted = it.item != SetupItem.VPN) }
-    // Everything a session needs is allowed; the recommended overlay and VPN (and optional battery) are not yet.
-    val recommendedMissing = permissions.map { it.copy(granted = it.item.need == Need.REQUIRED) }
-    fun ui(step: SetupStep, pairing: PairingSession.State = PairingSession.State.Waiting(carName), visible: Boolean = true,
-           link: LinkState = LinkState.Idle, phone: PairedPhone? = null, cable: Boolean = false,
-           known: List<PairedPhone> = emptyList(), perms: List<SetupPermission> = permissions,
-           brand: CarBrand? = null, detected: CarBrand? = null, wirelessUnavailable: Boolean = false) =
-        SetupUi(step, perms, brand, detected, pairing, carName, visible, link, phone, known, cable, wirelessUnavailable)
+    val carName = "CarLink-4F2A"
+    val all = SetupPermissions.items(35).map { (item, names) -> SetupPermission(item, names, granted = false) }
+    // The find-your-phone group allowed; the overlay and everything later still open.
+    val found = all.map { it.copy(granted = it.item.group == com.carlink.app.ui.setup.SetupGroup.FIND) }
+    val granted = all.map { it.copy(granted = it.item != SetupItem.VPN) }
+    fun ui(step: SetupStep, pairing: PairingSession.State = PairingSession.State.Waiting(carName), link: LinkState = LinkState.Idle,
+           phone: PairedPhone? = null, cable: Boolean = false, perms: List<SetupPermission> = found, brand: CarBrand? = null,
+           detected: CarBrand? = null, device: DeviceType = DeviceType.CAR, kind: PhoneKind? = null) =
+        SetupUi(step, perms, brand, detected, pairing, carName, visible = true, link = link, phone = phone, cable = cable,
+            deviceType = device, phoneKind = kind)
     fun entry(name: String, content: () -> SetupUi) = GalleryEntry("setup", name) { SetupContent(content(), GallerySetupActions) }
-    val s25 = PairedPhone(unknown.address, "Ayush’s S25 Ultra", PhoneKind.UNKNOWN, connected = false)
+    val connecting = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 3, 4, notice = LinkNotice(LinkNoticeKind.SLOW))
+    val pairedIphone = PairingSession.State.Paired(iphone.address, iphone.name, PhoneKind.IPHONE)
     listOf(
-        entry("welcome") { ui(SetupStep.WELCOME) },
-        entry("permissions") { ui(SetupStep.PERMISSIONS) },
-        entry("permissions-recommended") { ui(SetupStep.PERMISSIONS, perms = recommendedMissing) },
-        // Nothing chosen on a generic screen: "Other" is in effect.
-        entry("car") { ui(SetupStep.CAR, perms = allGranted) },
-        // A BYD DiLink unit, detected; the BYD tile is in effect and the DiLink extras are explained.
-        entry("car-byd-detected") { ui(SetupStep.CAR, perms = allGranted, detected = CarBrand.BYD) },
-        // The optional size step: Large picked.
-        entry("size") { ui(SetupStep.SIZE, perms = allGranted).copy(interfaceSize = com.carlink.core.settings.InterfaceSize.LARGE) },
-        entry("pair-waiting") { ui(SetupStep.PAIR, visible = false, perms = allGranted, known = listOf(pixel)) },
-        // Paired; the iPhone answered and is linking, slower than usual.
-        // A stereo whose Bluetooth is an external module: wireless cannot start yet, the cable can.
-        entry("pair-external-bluetooth") { ui(SetupStep.PAIR, visible = false, perms = allGranted, wirelessUnavailable = true) },
-        entry("pair-found-iphone") {
-            ui(SetupStep.PAIR, PairingSession.State.Paired(iphone.address, iphone.name, PhoneKind.IPHONE), perms = allGranted,
-                phone = iphone, link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 3, 4,
-                    notice = LinkNotice(LinkNoticeKind.SLOW)))
+        entry("hello") { ui(SetupStep.HELLO) },
+        entry("device-car") { ui(SetupStep.DEVICE, brand = CarBrand.HYUNDAI) },
+        entry("device-byd-detected") { ui(SetupStep.DEVICE, detected = CarBrand.BYD) },
+        entry("device-two-wheeler") { ui(SetupStep.DEVICE, device = DeviceType.TWO_WHEELER, brand = CarBrand.TVS) },
+        entry("device-tablet") { ui(SetupStep.DEVICE, device = DeviceType.TABLET) },
+        entry("phone") { ui(SetupStep.PHONE, kind = PhoneKind.IPHONE) },
+        entry("phone-mobile") { ui(SetupStep.PHONE, device = DeviceType.MOBILE) },
+        entry("allow") { ui(SetupStep.ALLOW, perms = all, kind = PhoneKind.IPHONE) },
+        entry("allow-refused") {
+            ui(SetupStep.ALLOW, perms = all, kind = PhoneKind.ANDROID).let { it.copy(refused = setOf(SetupItem.BLUETOOTH)) }
         },
-        entry("pair-kind-unknown") {
-            ui(SetupStep.PAIR, PairingSession.State.Paired(s25.address, s25.name, PhoneKind.UNKNOWN), perms = allGranted, phone = s25)
+        entry("allow-blocked") {
+            ui(SetupStep.ALLOW, perms = all).copy(refused = setOf(SetupItem.BLUETOOTH, SetupItem.NEARBY_WIFI), blocked = true)
         },
-        entry("pair-android-connected") {
-            ui(SetupStep.PAIR, PairingSession.State.Paired(pixel.address, pixel.name, PhoneKind.ANDROID), perms = allGranted, phone = pixel,
-                link = LinkState(LinkStage.CONNECTED, Engine.ANDROID_AUTO, Transport.WIRELESS, pixel.name, 4, 4))
+        entry("pair-iphone") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE) },
+        entry("pair-none-yet") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(noPhoneYet = true) },
+        entry("pair-zlink") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(otherApps = listOf("ZLink")) },
+        entry("pair-bluetooth-off") { ui(SetupStep.PAIR, PairingSession.State.BluetoothOff) },
+        entry("pair-external-bluetooth") { ui(SetupStep.PAIR, cable = true).copy(wirelessUnavailable = true) },
+        entry("pair-cable") { ui(SetupStep.PAIR, cable = true) },
+        entry("connect-iphone") { ui(SetupStep.CONNECT, pairedIphone, connecting, iphone, perms = all.map { it.copy(granted = it.item != SetupItem.OVERLAY && it.item != SetupItem.MICROPHONE) }) },
+        entry("connect-wired-iphone") {
+            ui(SetupStep.CONNECT, link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.USB, "iPhone", 2, 4), cable = true,
+                perms = found, kind = PhoneKind.IPHONE)
         },
-        // "Plug in with a cable" chosen, nothing plugged in yet: the one-time prompts are said first.
-        entry("pair-cable-waiting") { ui(SetupStep.PAIR, perms = allGranted, cable = true) },
-        entry("pair-cable") {
-            ui(SetupStep.PAIR, perms = allGranted, cable = true,
-                link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.USB, "iPhone", 2, 4))
+        entry("connect-failed-location") {
+            ui(SetupStep.CONNECT, pairedIphone, failed(com.carlink.core.core.LinkProblem.LOCATION_OFF), iphone, perms = granted)
         },
-        // Tablet 2026-10-20: the first connection was blocked because Location was off; Home's words and its fix.
-        entry("pair-location-off") {
-            ui(SetupStep.PAIR, PairingSession.State.Paired(iphone.address, iphone.name, PhoneKind.IPHONE), perms = allGranted,
-                phone = iphone, link = failed(com.carlink.core.core.LinkProblem.LOCATION_OFF))
+        entry("done") {
+            ui(SetupStep.DONE, pairedIphone, LinkState(LinkStage.CONNECTED, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 4, 4), iphone,
+                perms = found)
         },
-        entry("pair-bluetooth-off") { ui(SetupStep.PAIR, PairingSession.State.BluetoothOff, perms = allGranted) },
-        entry("done") { ui(SetupStep.DONE, perms = allGranted, phone = iphone, brand = CarBrand.MARUTI_SUZUKI) },
+        entry("finish") { ui(SetupStep.DONE, perms = found).copy(finishOnly = true) },
     )
 }

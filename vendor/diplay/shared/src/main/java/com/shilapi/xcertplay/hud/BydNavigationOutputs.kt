@@ -91,6 +91,9 @@ object BydNavigationOutputs {
     /** CarLink (#115): runs on the battery thread after each battery reading, with that reading's adb shell. */
     @Volatile var onBatteryRead: ((shell: (String) -> String?) -> Unit)? = null
 
+    /** CarLink: the car's battery percent and charging flag, each time a reading is accepted (Home's status strip). */
+    @Volatile var onBatteryPercent: ((percent: Double, charging: Boolean) -> Unit)? = null
+
     /** The car's wheel speed and gear for the iPhone's dead reckoning; read over adb while asked for. */
     fun wheelSpeed(context: Context): com.shilapi.xcertplay.transport.VehicleSpeedSource =
         BydWheelSpeedSource.attach(context)

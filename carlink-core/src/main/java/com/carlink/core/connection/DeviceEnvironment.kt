@@ -85,7 +85,9 @@ class DeviceEnvironment(
         // The module carries Bluetooth and the phone pairs with it, so no check asks for Android's
         // radio or an Android pairing (CarPlay was blocked "not paired" on a module stereo, 2026-11-04).
         val engine = enginePreflight(request, path).filterNot { viaModule && it in MODULE_IRRELEVANT }
-        return (DevicePreflight.check(request, path, facts, settings, wifi, viaModule) + engine).distinct()
+        // A USB phone Android would block silently (Microphone/Camera access off) is named before any Allow dialog.
+        val privacy = UsbSensorPrivacy.problems(app, request)
+        return (DevicePreflight.check(request, path, facts, settings, wifi, viaModule) + engine + privacy).distinct()
     }
 
     override fun wirelessPaths(request: SessionRequest): List<WirelessPath> {
@@ -120,6 +122,8 @@ class DeviceEnvironment(
         knownPhones.rememberName(phoneAddress, name)
         lastPhone(app).edit().putString(KEY_LAST_PHONE, phoneAddress).apply()
     }
+
+    override fun phoneLabel(phoneAddress: String, name: String?): String? = knownPhones.label(phoneAddress, name)
 
     override fun usbSerial(attach: android.content.Intent?): String? = runCatching {
         val device = if (android.os.Build.VERSION.SDK_INT >= 33)
@@ -202,6 +206,8 @@ class DeviceEnvironment(
     }
 
     override fun returnHome() = CarLinkCore.config.host.openHome(app, CarLinkHost.OpenReason.UNPLUGGED)
+
+    override fun screenOn(): Boolean = app.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
 
     override fun log(message: String) = EventLog.add("CarLink", message)
 

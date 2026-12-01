@@ -16,9 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -48,14 +48,15 @@ internal fun failedStep(link: LinkState): Int? {
     if (link.stage != LinkStage.FAILED || link.transport == null) return null
     val byProblem = when (link.problem) {
         LinkProblem.BLUETOOTH_OFF, LinkProblem.PHONE_NOT_PAIRED, LinkProblem.PAIRING_LOST, LinkProblem.NO_IPHONE_SELECTED,
-        LinkProblem.BLUETOOTH, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE,
+        LinkProblem.BLUETOOTH, LinkProblem.BLUETOOTH_UNUSABLE, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE,
         LinkProblem.USB -> 0
-        LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_WIFI_OFF -> 2
+        LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN,
+        LinkProblem.CAR_WIFI_SETUP_FAILED -> 2
         LinkProblem.LINK_TOO_WEAK -> 3
-        LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.SAME_WIFI_DETAILS_MISSING,
+        LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.CARPLAY_AUTH_FAILED, LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.SAME_WIFI_DETAILS_MISSING,
         LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.CAR_HOTSPOT_OFF,
         LinkProblem.PERMISSIONS, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT, LinkProblem.HEAD_UNIT_SERVER_OFF,
-        LinkProblem.HEAD_UNIT_SERVER_STUCK -> return null
+        LinkProblem.HEAD_UNIT_SERVER_STUCK, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> return null
         LinkProblem.ENGINE, null -> null
     }
     return byProblem ?: link.step.takeIf { it in 1..4 }?.minus(1)
@@ -64,17 +65,8 @@ internal fun failedStep(link: LinkState): Int? {
 /** A wireless failure on the Bluetooth or handshake step: forgetting the phone and pairing again may clear it. */
 internal fun offersRepair(link: LinkState): Boolean =
     link.transport == Transport.WIRELESS && (failedStep(link) ?: -1) in 0..1 &&
-        link.problem != LinkProblem.BLUETOOTH_OFF && link.problem != LinkProblem.EXTERNAL_BLUETOOTH &&
+        link.problem != LinkProblem.BLUETOOTH_OFF && link.problem != LinkProblem.EXTERNAL_BLUETOOTH && link.problem != LinkProblem.BLUETOOTH_UNUSABLE &&
         link.problem != LinkProblem.EXTERNAL_MODULE
-
-/** The failure timeline's step names: what a cable or a wireless start goes through. */
-@Composable
-internal fun failureStepNames(transport: Transport?): List<String> = listOf(
-    stringResource(if (transport == Transport.USB) R.string.carlink_home_fail_step_cable else R.string.carlink_home_fail_step_bluetooth),
-    stringResource(R.string.carlink_home_fail_step_handshake),
-    stringResource(if (transport == Transport.USB) R.string.carlink_home_fail_step_link else R.string.carlink_home_fail_step_wifi),
-    stringResource(R.string.carlink_home_fail_step_picture),
-)
 
 /**
  * "Forget and re-pair": asks first, names what goes, and lets the driver pick the phone when
@@ -82,7 +74,7 @@ internal fun failureStepNames(transport: Transport?): List<String> = listOf(
  */
 @Composable
 internal fun ForgetRepairDialog(phones: List<PairedPhone>, initial: PairedPhone?, onConfirm: (PairedPhone) -> Unit,
-                                onDismiss: () -> Unit) {
+                                onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
     val dimens = CarLinkTokens.dimens
     var chosen by rememberSaveable { mutableStateOf((initial ?: phones.firstOrNull())?.address) }

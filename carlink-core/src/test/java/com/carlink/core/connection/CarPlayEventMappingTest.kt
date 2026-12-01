@@ -45,8 +45,9 @@ class CarPlayEventMappingTest {
         CarPlayStatus.OpeningDataPaths to ProgressStage.HANDSHAKE,
         CarPlayStatus.Pairing to ProgressStage.HANDSHAKE,
         CarPlayStatus.ConnectingControl to ProgressStage.HANDSHAKE,
-        CarPlayStatus.AttachingNetwork to ProgressStage.STARTING_PROJECTION,
-        CarPlayStatus.RunningControl to ProgressStage.STARTING_PROJECTION,
+        // Still the iAP2 handshake: the picture step starts when StartSession goes out (onWiredStartSession).
+        CarPlayStatus.AttachingNetwork to ProgressStage.HANDSHAKE,
+        CarPlayStatus.RunningControl to ProgressStage.HANDSHAKE,
     )
 
     @Test fun everyStatusHasAStage() {
@@ -72,7 +73,11 @@ class CarPlayEventMappingTest {
         val usb = CarPlaySessionTracker(Transport.USB)
         assertEquals(AdapterEvent.Progress(1, 3, ProgressStage.WAITING_FOR_PHONE), usb.started())
         assertEquals(listOf(AdapterEvent.Progress(2, 3, ProgressStage.HANDSHAKE)), usb.onStatus(CarPlayStatus.Pairing))
-        assertEquals(listOf(AdapterEvent.Progress(3, 3, ProgressStage.STARTING_PROJECTION)), usb.onStatus(CarPlayStatus.RunningControl))
+        // A silent iPhone (tablet 2026-12-02: no answer to the link SYN) stays in the handshake.
+        assertEquals(emptyList<AdapterEvent>(), usb.onStatus(CarPlayStatus.RunningControl))
+        assertEquals(listOf(AdapterEvent.Progress(3, 3, ProgressStage.STARTING_PROJECTION)), usb.onWiredStartSession())
+        assertEquals(emptyList<AdapterEvent>(), usb.onWiredStartSession())
+        assertEquals(emptyList<AdapterEvent>(), CarPlaySessionTracker(Transport.WIRELESS).onWiredStartSession())
     }
 
     @Test fun nullStatusIsNeverTheEndOfASession() {
@@ -206,7 +211,7 @@ class CarPlayEventMappingTest {
     @Test fun namedCausesNoRetryCanChangeStopAtOnce() {
         fun classify(cause: ConnectionFailureCause, startup: WirelessStartupFailure? = null) = CarPlayEventMapping.classify(
             CarPlayStatus.Failed("boom", startupFailure = startup, knownCause = cause), CarPlayStatus.ConnectingBluetooth, Transport.WIRELESS)
-        assertEquals(FailureReason.BLUETOOTH, classify(ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED).reason)
+        assertEquals(FailureReason.NOT_PAIRED, classify(ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED).reason)
         assertTrue(classify(ConnectionFailureCause.IPHONE_NOT_CHOSEN).hard)
         val noInterface = classify(ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND, WirelessStartupFailure.HOTSPOT_NOT_READY)
         assertEquals(FailureReason.WIFI_SETUP_FAILED, noInterface.reason)
@@ -231,7 +236,7 @@ class CarPlayEventMappingTest {
         val tracker = CarPlaySessionTracker(Transport.WIRELESS)
         tracker.started()
         tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
-        assertEquals(listOf(AdapterEvent.Failed(FailureReason.BLUETOOTH, unusable.message)),
+        assertEquals(listOf(AdapterEvent.Failed(FailureReason.BLUETOOTH_UNUSABLE, unusable.message)),
             tracker.onHostState(HostState.RetriesStopped(unusable, WirelessStartupFailure.BLUETOOTH_UNUSABLE, 0, exhausted = false)))
         assertTrue(tracker.lastFailure!!.hard)
         assertEquals(WirelessStartupFailure.BLUETOOTH_UNUSABLE, tracker.lastFailure?.startupFailure)
@@ -247,10 +252,9 @@ class CarPlayEventMappingTest {
             tracker.onHostState(HostState.RetriesStopped(unusable, WirelessStartupFailure.BLUETOOTH_UNUSABLE, 0, exhausted = false)))
         assertTrue(tracker.lastFailure!!.hard)
         assertEquals(com.carlink.core.core.LinkProblem.EXTERNAL_BLUETOOTH, FailureReason.EXTERNAL_BLUETOOTH.toLinkProblem())
-        assertEquals(com.carlink.core.core.LinkProblem.PHONE_WIFI_OFF, FailureReason.PHONE_WIFI_OFF.toLinkProblem())
-        assertTrue(!FailureReason.PHONE_WIFI_OFF.pathRelated) // no other Wi-Fi path helps an iPhone with Wi-Fi off
-        // Without the probe's signals it stays the ordinary Bluetooth problem.
-        assertEquals(FailureReason.BLUETOOTH, CarPlayEventMapping.classify(unusable, CarPlayStatus.ConnectingBluetooth, Transport.WIRELESS).reason)
+        assertTrue(!FailureReason.PHONE_DID_NOT_JOIN.pathRelated) // unchanged policy: no automatic other path for a phone that never joined
+        // Without the probe's signals it is its own problem (a cable, a report), not a re-pairing one.
+        assertEquals(FailureReason.BLUETOOTH_UNUSABLE, CarPlayEventMapping.classify(unusable, CarPlayStatus.ConnectingBluetooth, Transport.WIRELESS).reason)
         // Other Bluetooth failures on such a stereo keep their own meaning.
         assertEquals(FailureReason.BLUETOOTH, CarPlayEventMapping.classify(CarPlayStatus.Failed("Bluetooth is not enabled"),
             CarPlayStatus.WaitingForPairedIphone, Transport.WIRELESS, externalBluetooth = true).reason)
@@ -261,7 +265,7 @@ class CarPlayEventMappingTest {
         val failure = CarPlayEventMapping.classify(
             CarPlayStatus.Failed("no adapter", startupFailure = WirelessStartupFailure.BLUETOOTH_UNUSABLE),
             CarPlayStatus.MfiReady, Transport.WIRELESS)
-        assertEquals(FailureReason.BLUETOOTH, failure.reason)
+        assertEquals(FailureReason.BLUETOOTH_UNUSABLE, failure.reason)
         assertTrue(failure.hard)
         assertFalse(failure.reason.pathRelated)
     }
@@ -276,7 +280,7 @@ class CarPlayEventMappingTest {
 
     @Test fun hostBlockingStatesAreBlockedOrEngine() {
         fun first(state: HostState) = CarPlaySessionTracker(Transport.USB).run { started(); onHostState(state).single() }
-        assertEquals(FailureReason.BLOCKED, (first(HostState.VpnConsentDenied) as AdapterEvent.Failed).reason)
+        assertEquals(FailureReason.VPN_CONSENT_DENIED, (first(HostState.VpnConsentDenied) as AdapterEvent.Failed).reason)
         assertEquals(FailureReason.BLOCKED, (first(HostState.PermissionsDenied(listOf("p"))) as AdapterEvent.Failed).reason)
         assertEquals(FailureReason.ENGINE, (first(HostState.ForegroundServiceFailed("fgs")) as AdapterEvent.Failed).reason)
         assertEquals(FailureReason.AUTHENTICATION, (first(HostState.AuthenticationUnavailable) as AdapterEvent.Failed).reason)

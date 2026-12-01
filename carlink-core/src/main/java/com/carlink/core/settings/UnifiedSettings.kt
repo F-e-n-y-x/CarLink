@@ -13,7 +13,9 @@ import com.shilapi.xcertplay.AirPlayPersistence
 data class UnifiedSettings(
     val connectionMethod: ConnectionMethod = ConnectionMethod.AUTOMATIC,
     val carHotspot: WifiDetails = WifiDetails(),
+    /** The first saved Same Wi-Fi network; the others are [moreWifis] (see [SameWifiNetworks]). */
     val homeWifi: WifiDetails = WifiDetails(),
+    val moreWifis: List<WifiDetails> = emptyList(),
     val picture: Picture = Picture.AUTOMATIC,
     val interfaceSize: InterfaceSize = InterfaceSize.MEDIUM,
     val dayNight: DayNight = DayNight.AUTOMATIC,
@@ -62,7 +64,8 @@ data class UnifiedSettings(
     val chargingPlugs: com.carlink.core.ev.EvPlugs = com.carlink.core.ev.EvPlugs.CCS2_TYPE2,
 )
 
-data class WifiDetails(val ssid: String = "", val password: String = "")
+/** [security] is "OPEN" or "" (unknown); [lastUsed] is when a saved Same Wi-Fi network was last saved. */
+data class WifiDetails(val ssid: String = "", val password: String = "", val security: String = "", val lastUsed: Long = 0)
 
 /** [HEADUNIT_SERVER] is Android Auto only; CarPlay treats it as [AUTOMATIC]. */
 enum class ConnectionMethod { AUTOMATIC, SAME_WIFI, CAR_HOTSPOT, WIFI_DIRECT, HEADUNIT_SERVER }
@@ -83,10 +86,15 @@ class UnifiedSettingsStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun load() = UnifiedSettings(
+    // The single entry older versions kept loads as the first saved network (migration).
+    fun load(): UnifiedSettings {
+        val savedWifis = SameWifiNetworks.merge(SameWifiNetworks.decode(prefs.getString("home_wifis", null)),
+            WifiDetails(prefs.getString("home_wifi_ssid", "")!!, prefs.getString("home_wifi_password", "")!!))
+        return UnifiedSettings(
         connectionMethod = enumOr(prefs.getString("connection_method", null), ConnectionMethod.AUTOMATIC),
         carHotspot = WifiDetails(prefs.getString("car_hotspot_ssid", "")!!, prefs.getString("car_hotspot_password", "")!!),
-        homeWifi = WifiDetails(prefs.getString("home_wifi_ssid", "")!!, prefs.getString("home_wifi_password", "")!!),
+        homeWifi = savedWifis.firstOrNull() ?: WifiDetails(),
+        moreWifis = savedWifis.drop(1),
         picture = enumOr(prefs.getString("picture", null), Picture.AUTOMATIC),
         interfaceSize = enumOr(prefs.getString("interface_size", null), InterfaceSize.MEDIUM),
         dayNight = enumOr(prefs.getString("day_night", null), DayNight.AUTOMATIC),
@@ -117,6 +125,7 @@ class UnifiedSettingsStore(context: Context) {
         evModel = com.carlink.core.ev.EvCarModel.fromName(prefs.getString("ev_model", null)),
         chargingPlugs = com.carlink.core.ev.EvPlugs.fromName(prefs.getString("charging_plugs", null)),
     )
+    }
 
     fun save(settings: UnifiedSettings) {
         // The driving side counts as chosen once the driver changes it from what CarLink showed.
@@ -128,6 +137,7 @@ class UnifiedSettingsStore(context: Context) {
             .putString("car_hotspot_password", settings.carHotspot.password)
             .putString("home_wifi_ssid", settings.homeWifi.ssid)
             .putString("home_wifi_password", settings.homeWifi.password)
+            .putString("home_wifis", SameWifiNetworks.encode(SameWifiNetworks.all(settings)))
             .putString("picture", settings.picture.name)
             .putString("interface_size", settings.interfaceSize.name)
             .putString("day_night", settings.dayNight.name)

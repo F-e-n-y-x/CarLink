@@ -30,6 +30,7 @@ import com.shilapi.xcertplay.CarPlayHostIntegration.HostState
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.orchestration.CarPlayStatus
 import com.shilapi.xcertplay.orchestration.CarPlayStatusBus
+import com.shilapi.xcertplay.orchestration.WiredStartupTimeline
 import com.shilapi.xcertplay.orchestration.WirelessStartupTimeline
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -70,6 +71,7 @@ class CarPlayAdapter internal constructor(
     private val statusListener: (CarPlayStatus?) -> Unit = { status -> main.post { onStatus(status) } }
     private val hostStateListener: (HostState) -> Unit = { state -> main.post { onHostState(state) } }
     private val milestoneListener: (WirelessStartupTimeline.Phase) -> Unit = { phase -> main.post { onMilestone(phase) } }
+    private val wiredStartListener: () -> Unit = { main.post { onWiredStartSession() } }
 
     /** Wireless CarPlay on Wi-Fi Direct only: stuck starts and a departed iPhone ([CarPlayLinkWatch]). */
     private val linkWatch = CarPlayLinkWatch()
@@ -109,6 +111,7 @@ class CarPlayAdapter internal constructor(
         hooks.addHostStateListener(hostStateListener)
         hooks.addStatusListener(statusListener)
         hooks.setMilestoneListener(milestoneListener)
+        hooks.setWiredStartSessionListener(wiredStartListener)
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} attempt=${plan.attempt} " +
             "phone=${plan.phoneAddress != null} usb=${plan.usbAttach != null}")
         // DiPlay reads the transport and the iPhone from its preferences when the host opens (§6).
@@ -119,6 +122,8 @@ class CarPlayAdapter internal constructor(
         if (plan.transport == Transport.WIRELESS) hooks.holdWifi(true)
         if (plan.transport == Transport.WIRELESS && plan.path == WirelessPath.WIFI_DIRECT) {
             linkWatch.reset()
+            // The watch's own 9 s ended joins the manager's switch window had promised 25 s (2026-12-02 #s22).
+            linkWatch.notJoinedMillis = maxOf(CarPlayLinkWatch.NOT_JOINED_MILLIS, plan.joinGraceMillis)
             watching = true
             hooks.watchClients(clientsListener)
             startAgainWanted.set(false)
@@ -126,6 +131,7 @@ class CarPlayAdapter internal constructor(
             main.postDelayed(linkPoll, CarPlayLinkWatch.POLL_MILLIS)
         }
         deliver(listOf(tracker.started()))
+        hooks.setHostWaitListener { waiting -> deliver(listOf(AdapterEvent.HostDeferred(waiting))) }
         hooks.openHost(plan.usbAttach)?.let { error ->
             Log.w(TAG, "could not open CarPlay: ${error.javaClass.simpleName}")
             deliver(listOf(AdapterEvent.Failed(FailureReason.ENGINE, error.message)))
@@ -188,6 +194,12 @@ class CarPlayAdapter internal constructor(
         deliver(tracker.onMilestone(phase))
     }
 
+    private fun onWiredStartSession() {
+        val tracker = tracker ?: return
+        if (listener == null) return
+        deliver(tracker.onWiredStartSession())
+    }
+
     private fun onHostState(state: HostState) {
         val tracker = tracker ?: return
         if (listener == null) return
@@ -209,8 +221,8 @@ class CarPlayAdapter internal constructor(
                 "the iPhone took the Wi-Fi details but did not start CarPlay"))
             CarPlayLinkWatch.Verdict.NO_TCP -> listOf(AdapterEvent.Stalled(FailureReason.PHONE_NEVER_REACHED_CAR,
                 "the iPhone joined the car's Wi-Fi but did not open CarPlay"))
-            CarPlayLinkWatch.Verdict.NOT_JOINED -> tracker.fail(FailureReason.PHONE_WIFI_OFF,
-                "the iPhone did not join the car's Wi-Fi: turn its Wi-Fi on in Settings")
+            CarPlayLinkWatch.Verdict.NOT_JOINED -> tracker.fail(FailureReason.PHONE_DID_NOT_JOIN,
+                "the iPhone did not join the car's Wi-Fi (its Wi-Fi may be off, or the join was refused)")
             // Still on Bluetooth: one fresh attempt (a long roam or a Control Center Wi-Fi toggle,
             // which iOS still lets CarPlay rejoin through); gone from both: it left.
             CarPlayLinkWatch.Verdict.PHONE_LEFT -> if (plan?.phoneAddress?.let(hooks::phoneLinked) == true) {
@@ -243,6 +255,8 @@ class CarPlayAdapter internal constructor(
         hooks.removeStatusListener(statusListener)
         hooks.removeHostStateListener(hostStateListener)
         hooks.setMilestoneListener(null)
+        hooks.setWiredStartSessionListener(null)
+        hooks.setHostWaitListener(null)
     }
 
     companion object {
@@ -280,6 +294,14 @@ class CarPlayAdapter internal constructor(
             com.shilapi.xcertplay.orchestration.CarPlayController.onPhonePlaying = { playing ->
                 if (playing == null) resume.onSessionEnded() else resume.onPhonePlaying(playing)
             }
+            // The iPhone's real name and model from the AirPlay session; its deviceId is the Bluetooth address.
+            val known = com.carlink.core.detect.KnownPhones(app)
+            com.shilapi.xcertplay.orchestration.CarPlayController.onPeerInfo = { name, deviceId, model, osVersion ->
+                if (deviceId.isNotBlank()) {
+                    known.rememberPeer(deviceId, com.carlink.core.detect.PhonePeer(name, model, osVersion))
+                    Connection.get(app).onPhoneIdentified(deviceId)
+                }
+            }
             HostStates.add { state ->
                 if (state == HostState.FirstFrame) {
                     resume.scheduleAfterFirstPicture(CarPlaySettingsPolicy.resumeMusic, CarPlayHostIntegration::pressPlay, TAG)
@@ -314,8 +336,12 @@ interface CarPlayEngineHooks {
     /** Opens the projection host; returns why it could not, or null. */
     fun openHost(usbAttach: Intent?): Throwable?
 
+    /** [openHost] waits for CarLink to come to the front (true) and has opened the screen (false); main thread. */
+    fun setHostWaitListener(listener: ((Boolean) -> Unit)?) {}
+
     /** DiPlay's wireless `WIRELESS_TIMING` milestones (any thread); null stops them. */
     fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) {}
+    fun setWiredStartSessionListener(listener: (() -> Unit)?) {}
 
     /** DiPlay's iAP2 thread asks it whether to send StartSession once more; null: never. */
     fun setStartSessionAgain(hook: (() -> Boolean)?) {}
@@ -345,6 +371,9 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
 
     /** A CarPlay screen waiting for CarLink to come to the front; dropped by a newer start or a stop. */
     @Volatile private var pendingOpen: Application.ActivityLifecycleCallbacks? = null
+    private var hostWait: ((Boolean) -> Unit)? = null
+
+    override fun setHostWaitListener(listener: ((Boolean) -> Unit)?) { hostWait = listener }
 
     private fun cancelPendingOpen() {
         pendingOpen?.let { (app as Application).unregisterActivityLifecycleCallbacks(it) }
@@ -371,6 +400,10 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
 
     override fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) {
         WirelessStartupTimeline.milestoneListener = listener
+    }
+
+    override fun setWiredStartSessionListener(listener: (() -> Unit)?) {
+        WiredStartupTimeline.startSessionListener = listener
     }
 
     override fun setStartSessionAgain(hook: (() -> Boolean)?) {
@@ -431,7 +464,8 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
                 override fun onActivityResumed(activity: Activity) {
                     application.unregisterActivityLifecycleCallbacks(this)
                     if (pendingOpen === this) pendingOpen = null
-                    runCatching { activity.startActivity(host) }
+                    hostWait?.invoke(false)
+                    runCatching { activity.startActivity(host, noTransition()) }
                         .onFailure { Log.w("CarLink-CarPlay", "deferred CarPlay open failed: ${it.javaClass.simpleName}") }
                 }
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -441,10 +475,17 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
                 override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
                 override fun onActivityDestroyed(activity: Activity) = Unit
             }.also { application.registerActivityLifecycleCallbacks(it) }
+            hostWait?.invoke(true)
             return null
         }
-        return runCatching { app.startActivity(host) }.exceptionOrNull()
+        return runCatching { app.startActivity(host, noTransition()) }.exceptionOrNull()
     }
+
+    /**
+     * The host's waiting view is CarLink's Home content (CarPlayWaitingContent), so the start must
+     * not slide or fade between two near-identical screens: the driver would see "a different UI".
+     */
+    private fun noTransition(): Bundle? = android.app.ActivityOptions.makeCustomAnimation(app, 0, 0).toBundle()
 
     // Only the caller's own processes are listed; IMPORTANCE_FOREGROUND is a resumed activity.
     private fun inFront(): Boolean = Build.VERSION.SDK_INT < 29 ||

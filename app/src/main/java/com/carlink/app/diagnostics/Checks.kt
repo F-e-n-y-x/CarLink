@@ -35,6 +35,8 @@ enum class CheckId {
     MICROPHONE_PERMISSION,
     NOTIFICATIONS_PERMISSION,
     OVERLAY,
+    /** Quick settings Microphone/Camera access off: Android blocks USB phones (iPhone: audio interface). */
+    SENSOR_PRIVACY,
     BATTERY_OPTIMIZATION,
     USB_HOST,
     WIFI_DIRECT,
@@ -65,6 +67,7 @@ sealed interface CheckFix {
     data object OpenStorageSettings : CheckFix
     data object OpenWifiSettings : CheckFix
     data object OpenVpnSettings : CheckFix
+    data object OpenPrivacySettings : CheckFix
 
     /** Android's info screen of [packageName] (disable or force-stop a competing app). */
     data class OpenAppDetails(val packageName: String) : CheckFix
@@ -159,6 +162,9 @@ object Checks {
         if (Build.VERSION.SDK_INT >= 33 && Manifest.permission.POST_NOTIFICATIONS in requested) {
             results += permission(app, CheckId.NOTIFICATIONS_PERMISSION, CheckStatus.WARN, Manifest.permission.POST_NOTIFICATIONS)
         }
+        val sensorOff = com.carlink.core.connection.UsbSensorPrivacy.micBlocked(app) || com.carlink.core.connection.UsbSensorPrivacy.cameraBlocked(app)
+        results += CheckResult(CheckId.SENSOR_PRIVACY, if (sensorOff) CheckStatus.WARN else CheckStatus.PASS,
+            fix = CheckFix.OpenPrivacySettings.takeIf { sensorOff })
         results += CheckResult(CheckId.OVERLAY,
             if (Settings.canDrawOverlays(app)) CheckStatus.PASS else CheckStatus.WARN,
             fix = CheckFix.OpenOverlaySettings.takeUnless { Settings.canDrawOverlays(app) })

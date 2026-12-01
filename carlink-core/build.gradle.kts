@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.carlink.core"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {

@@ -100,10 +100,10 @@ entry/ (USB, boot, Bluetooth)  ui/ (Home, Settings, …)  switcher/ (bubble, swi
 
 ## Vendor engines
 
-`vendor/diplay` (CarPlay, main process; upstream main 32f00ff21, DiPlay 0.2.22+) and `vendor/diauto`
+`vendor/diplay` (CarPlay, main process; upstream main 476e3115, DiPlay 0.2.22+) and `vendor/diauto`
 (Android Auto, `:aa`; upstream main e11553c91, DiAuto 0.3.12+) were imported as git subtrees. Change them only through small hooks marked `// CarLink`, and add a row
 to `docs/VENDOR_CHANGES.md` for every edit (every edit needs a row, every row an edit; audit with
-`git diff --stat 32f00ff21: HEAD:vendor/diplay`, `git diff --stat e11553c91: HEAD:vendor/diauto` and
+`git diff --stat 476e3115: HEAD:vendor/diplay`, `git diff --stat e11553c91: HEAD:vendor/diauto` and
 `grep -rn CarLink vendor/`). Prefer a host hook over editing engine logic. An open upstream PR worth having early is ported with `// CarLink: upstream PR #N` on each line and its number added to the "already carries ports" list in `docs/VENDOR_CHANGES.md`, so the next engine update drops it once merged. Before an update, check upstream main, open PRs and active forks (CarLink's own forks too: pphan93 and 0nezar0 carried fixes in 2026-11). Do not run
 `git subtree pull`; neither engine can be subtree-pulled any more (no merge base): each is updated by applying the upstream diff (commands in `docs/VENDOR_CHANGES.md`).
 
@@ -116,7 +116,10 @@ The hooks CarLink sets (where):
 | | `chromeStyler`, `exitMenuHomeLabel` | `engine/EngineChrome` |
 | | `microphonePcm` (microphone level), `playbackPcm` (level boosts, soft clip), `onPhonePlaying` (resume music) | `connection/aa/AaEngineHooks` |
 | | `onLearnMediaButton` (wheel Learn during Android Auto, #81) | `settings/WheelMediaLearning` (installed by `AaEngineHooks`) |
+| | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not the phone; asked by the projection's key dispatch and by `CommManager.sendKey`, so broadcast and media keys too) | `switcher/ProjectionVisibility.installInEngineProcess` (`:aa`) |
 | | `vehicleEnergy` (EV routing in Google Maps, #115: sensors 23 and 6, fuel type, plugs) | `connection/aa/AaVehicleEnergy` (installed by `AaEngineHooks`; the main side is `connection/aa/EvBatteryFeed` in `AndroidAutoAdapter`) |
+| DiAuto `HostIntegration` `extraKeyActions`, `extraKey`, `carSignalKey`, `carSignalDayValue` (Coagent/Changan units: `KEY_CHANGED` wheel keys and `show_mode` lights, #99) | `settings/CoagentUnit` (installed in both processes by `CarLinkCore.install`) |
+| DiAuto `CarKeyBroadcastReceiver` | `open class`, `abortsOrderedBroadcast` (the stereo's wheel-key broadcasts read in the main process with DiAuto's mapping: Learn, and learned buttons over CarPlay) | `settings/WheelKeyBroadcasts` (used by `WheelMediaLearning.listen` and `SwitcherController.install`) |
 | DiPlay `CarPlayHostIntegration` | `homeActivity`, `appName`, `mediaSessionTag`, `toastHandler` | `CarLinkApplication.brandEngines` |
 | | `accessoryName` (from `CarLinkConfig`), `resetDebugLogsOnBootstrap`, `vehicleIntegrations`, `onHostState`, `waitingView` (`CarLinkConfig.waitingView` = `ui/home/CarPlayWaitingContent`) | `connection/CarPlayAdapter.install` (via `CarLinkCore.install`), `CarPlayWaitingView` |
 | | `hasSession`, `stopSession`, `retryNow`, `selectPhone`, `selectedPhoneAddress`, `authenticationError`, `homeIntent` (calls) | `CarPlayAdapter`, `CarPlayPreflight`, `CarPlayWaitingView` |
@@ -124,6 +127,7 @@ The hooks CarLink sets (where):
 | | `palette`, `chromeStyler`, `menuItems` | `engine/EngineChrome` |
 | DiPlay `HostAudio` | `playbackPcm` (Sound levels), `microphonePcm`, `duckMediaForPrompts` (#83), `legacyStreamTypes` (Joying streams, `QzdHeadUnit.audioStreams`) | `CarPlaySettingsPolicy.apply` (also writes upstream's `call_media_output` for "Call audio plays as: Media") |
 | DiPlay `CarPlayHostIntegration` | `keyRemap`, `knobKeys` (learned wheel buttons, incl. navigation) | `CarPlaySettingsPolicy.apply` |
+| | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not CarPlay; asked by the CarPlay screen's key dispatch and by its media session's buttons; first drops a press the stereo also broadcast, `WheelKeyBroadcasts.duplicateOnCarPlay`) | `switcher/SwitcherController.install` |
 | DiPlay `CarPlayController` / `CarPlayHostIntegration` | `onPhonePlaying` / `pressPlay` (resume music, `connection/ResumeMusic`) | `CarPlayAdapter.install` |
 | DiPlay `WirelessStartupTimeline` | `milestoneListener` (wireless milestones as progress) | `CarPlayAdapter` |
 | DiPlay `CarPlayController` | `openCarScreen` (the iPhone's car tile → Settings) | `CarLinkApplication.brandEngines` |
@@ -144,7 +148,7 @@ $S shot home    # /tmp/carlink-shots/home.png — then LOOK at it with the Read 
 $S size 1080x2400 420   # phone; "1920x1080 240" head unit; "reset" to restore
 $S logs
 ./gradlew --no-daemon :app:recordScreenshots   # docs/screenshots gallery (half-size WebP), no device needed
-$S build-release                        # the shrunk (R8) release APK, com.carlink.app
+$S build-release                        # the shrunk (R8) release APKs (universal + per ABI), com.carlink.app
 CARLINK_TARGET=tablet $S install-release   # install it on the tablet and launch it
 ```
 
@@ -172,7 +176,10 @@ research note, not only by a green build.
 in `~/.carlink-private/release/`. The updater (`app/.../update/`, UI-free, and
 `ui/update/UpdateDialog.kt`) reads GitHub's `releases/latest`, only in the release package signed
 with the pinned key, never during a session, and installs only after the SHA-256, package/version
-and signer checks pass. Do not publish or tag unless the user asks.
+and signer checks pass. A release carries the universal `CarLink-X.Y.Z.apk` (the only asset
+1.0.x copies know; never drop it) plus `CarLink-X.Y.Z-<abi>.apk` for arm64-v8a, armeabi-v7a and
+x86, all with one versionCode; the updater takes the primary ABI's APK (`SUPPORTED_ABIS[0]`) when
+it has its own `.sha256`, else the universal one. Do not publish or tag unless the user asks.
 
 `SmoothVideoHostLifecycleTest` (DiPlay) is a known flaky timing test: rerun when it is the only
 failure. Environment facts: the Gradle daemon needs JDK 25 (registered in

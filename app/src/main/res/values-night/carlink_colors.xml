@@ -2,5 +2,5 @@
 <resources>
     <color name="carlink_window_background">#0B0F14</color>
     <color name="carlink_window_surface">#0B0F14</color>
-    <color name="carlink_accent">#5CCFE6</color>
+    <color name="carlink_accent">#7C9BFF</color>
 </resources>

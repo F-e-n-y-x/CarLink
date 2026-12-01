@@ -3,6 +3,7 @@ package com.carlink.app
 import android.util.Log
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.HostIntegration
+import com.carlink.app.engine.EngineToastFilter
 import com.carlink.app.entry.HomeLauncher
 import com.carlink.app.ui.HomeActivity
 import com.carlink.app.ui.home.CarPlayWaitingContent
@@ -62,9 +63,11 @@ class CarLinkApplication : App() {
         HostIntegration.mediaSessionTag = "CarLink Android Auto"
         // Debug and field builds measure the wireless link with the head unit's own ping.
         HostIntegration.measureLinkPing = BuildConfig.DEBUG || BuildConfig.FIELD_BUILD
-        HostIntegration.toastHandler = { _, text, forced ->
-            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced: $text")
-            !forced
+        HostIntegration.toastHandler = { context, text, forced ->
+            val hint = text.toString() == context.getString(com.andrerinas.openheadunit.R.string.wifi_disconnect_toast)
+            val shown = EngineToastFilter.shows(forced, hint)
+            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced ${if (shown) "shown" else "dropped"}: $text")
+            !shown
         }
         CarPlayHostIntegration.homeActivity = HomeActivity::class.java
         CarPlayHostIntegration.appName = name

@@ -134,18 +134,19 @@ internal class AaSessionTracker(
         if (wirelessOnly && !wireless) return emptyList() // the engine also arms wireless during USB sessions (DA§2.3)
         if (kind == EngineEvent.USB_PERMISSION_DENIED.name && wireless) return emptyList()
         return when (kind) {
-            EngineEvent.WIFI_OFF.name -> fail(FailureReason.BLOCKED, "Wi-Fi is off")
+            EngineEvent.WIFI_OFF.name -> fail(FailureReason.WIFI_OFF, "Wi-Fi is off")
             EngineEvent.P2P_OWNED_BY_OTHER.name -> fail(FailureReason.WIFI_SETUP_FAILED, "Wi-Fi Direct is in use by another app")
             // Reported as "phone didn't answer" before: the phone was never given a network (#40).
             EngineEvent.WIFI_DIRECT_GROUP_FAILED.name -> fail(FailureReason.WIFI_SETUP_FAILED,
                 "this screen could not create its Wi-Fi Direct group" + (d["reason"]?.let { " ($it)" } ?: ""))
             EngineEvent.DFS_CHANNEL.name -> { dfsChannel = d["frequency"]; emptyList() }
             EngineEvent.BSSID_UNRESOLVED.name ->
-                if (d["location"] == "off") fail(FailureReason.BLOCKED, "Location is off, so the Wi-Fi Direct address is hidden")
+                if (d["location"] == "off") fail(FailureReason.LOCATION_OFF, "Location is off, so the Wi-Fi Direct address is hidden")
                 else repeatOrFail(++bssidUnresolved, limits.maxBssidUnresolved, FailureReason.WIFI_SETUP_FAILED,
                     "the Wi-Fi Direct address could not be read", now)
             EngineEvent.BLUETOOTH_UNAVAILABLE.name ->
-                fail(FailureReason.BLOCKED, if (d["cause"] == "permission") "Bluetooth permission missing" else "Bluetooth is off")
+                if (d["cause"] == "permission") fail(FailureReason.BLOCKED, "Bluetooth permission missing")
+                else fail(FailureReason.BLUETOOTH_OFF, "Bluetooth is off")
             EngineEvent.EXTERNAL_BLUETOOTH.name ->
                 fail(FailureReason.EXTERNAL_BLUETOOTH, "this unit's Bluetooth is an external module the app cannot reach" +
                     (d["evidence"]?.let { " ($it)" } ?: ""))
@@ -227,6 +228,7 @@ internal class AaSessionTracker(
         }
         // Self Mode: SessionManager's whole-attempt backstop decides (it never tears down sooner).
         if (sessionLive || accepted || selfMode) return emptyList()
+        if (screenHeld) return emptyList()
         val waited = now - waitingSince
         if (!wireless) {
             return if (waited >= limits.usbTimeoutMillis)
@@ -359,6 +361,26 @@ internal class AaSessionTracker(
             }
             listOf(AdapterEvent.Retrying(count, reason))
         }
+
+    /** The screen was off while the phone was being reached: no "phone did not answer" until it wakes. */
+    private var screenHeld = false
+
+    /**
+     * Polled with the screen state. While the screen is off before the phone has answered, the wait
+     * is the screen's, not the phone's ([AdapterEvent.HostDeferred], as CarPlay reports it): the
+     * answer clocks stop, and start again when the screen wakes.
+     */
+    fun onScreen(on: Boolean, now: Long): List<AdapterEvent> = when {
+        terminal -> emptyList()
+        !on && !screenHeld && !sessionLive && !accepted && !connected -> { screenHeld = true; listOf(AdapterEvent.HostDeferred(true)) }
+        on && screenHeld -> {
+            screenHeld = false
+            waitingSince = now
+            hinted = false
+            listOf(AdapterEvent.HostDeferred(false))
+        }
+        else -> emptyList()
+    }
 
     private fun backToWaiting(now: Long) {
         waitingSince = now
