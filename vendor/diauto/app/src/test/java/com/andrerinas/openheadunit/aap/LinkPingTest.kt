@@ -113,3 +113,77 @@ class LinkPingTest {
         assertEquals("off unless the experiment is on", false, LinkPing.failFastWanted(wireless = true, experiments = emptySet()))
     }
 }
+
+class LinkPingWantedTest {
+    private val on = setOf(com.andrerinas.openheadunit.HostIntegration.EXPERIMENT_PING_FAILFAST)
+
+    @Test fun usbNeverPings() {
+        assertFalse(LinkPing.pingWanted(wireless = false, measure = true, experiments = on))
+        assertFalse(LinkPing.pingWanted(wireless = false, measure = false, experiments = on))
+    }
+
+    @Test fun releaseWithTheExperimentOffNeverPings() {
+        assertFalse(LinkPing.pingWanted(wireless = true, measure = false, experiments = emptySet()))
+    }
+
+    @Test fun wirelessPingsWithTheExperimentOrInAMeasuringBuild() {
+        assertTrue(LinkPing.pingWanted(wireless = true, measure = false, experiments = on))
+        assertTrue(LinkPing.pingWanted(wireless = true, measure = true, experiments = emptySet()))
+    }
+
+    @Test fun aMeasuringBuildPingsButOnlyTheExperimentEndsTheSession() {
+        assertFalse(LinkPing.failFastWanted(wireless = true, experiments = emptySet()))
+    }
+}
+
+class LinkPingDriverTest {
+    private var now = 0L
+    private val sent = mutableListOf<Long>()
+    private val lines = mutableListOf<String>()
+    private var timeouts = 0
+
+    private fun driver(failFast: Boolean, send: (Long) -> Unit = { sent += it }) =
+        LinkPingDriver(LinkPing(failFast), { now }, send, { lines += it }, { timeouts++ })
+
+    private fun run(d: LinkPingDriver, untilMs: Long): Boolean {
+        while (now < untilMs) { if (!d.tick()) return false; now += 250 }
+        return true
+    }
+
+    @Test fun firesWhileTheSendPathIsBlocked() {
+        // The send path: a single thread stuck in a write that does not return until released.
+        val release = java.util.concurrent.CountDownLatch(1)
+        val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            writer.execute { release.await() }
+            val d = driver(failFast = true) { ts -> sent += ts; writer.execute { } }
+            d.tick(); d.onResponse(1) // armed: the phone answered once
+            now = 250
+            assertFalse("the timer stops once it fired", run(d, 10_000))
+            assertEquals(1, timeouts)
+            assertTrue(lines.any { it.startsWith("ping failfast fired") })
+            assertTrue("fired within 4.25 s of the first unanswered ping", now <= 6_000)
+        } finally {
+            release.countDown()
+            writer.shutdownNow()
+        }
+    }
+
+    @Test fun neverFiresWithoutTheExperiment() {
+        val d = driver(failFast = false)
+        d.tick(); d.onResponse(1)
+        assertTrue(run(d, 30_000))
+        assertEquals(0, timeouts)
+    }
+
+    @Test fun aHealthyLinkNeverFires() {
+        val d = driver(failFast = true)
+        var next = 0
+        while (now < 20_000) {
+            assertTrue(d.tick())
+            if (sent.size > next) d.onResponse(sent[next++])
+            now += 250
+        }
+        assertEquals(0, timeouts)
+    }
+}

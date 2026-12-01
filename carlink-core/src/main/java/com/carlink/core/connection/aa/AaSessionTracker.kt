@@ -188,6 +188,7 @@ internal class AaSessionTracker(
             EngineEvent.STARVATION_ADVICE.name ->
                 fail(FailureReason.LINK_TOO_WEAK, "${d["sessions"] ?: "several"} sessions in a row carried no video")
             EngineEvent.LINK_READ_TIMEOUT.name -> { readTimeout = true; emptyList() }
+            // PING_TIMEOUT is wireless-only: the engine pings only wireless sessions, and the detail below is used only on the wireless branch.
             // Experiment aa-ping-failfast: the engine ends the session itself; the SESSION_ENDED that
             // follows takes the ordinary lost-link recovery on the same path, with this detail.
             // A late one (after the session already ended) must not label the next loss.

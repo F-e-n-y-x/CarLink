@@ -60,6 +60,8 @@ class CarLinkApplication : App() {
         HostIntegration.appName = name
         HostIntegration.serviceChannelName = getString(R.string.carlink_notification_channel_android_auto)
         HostIntegration.mediaSessionTag = "CarLink Android Auto"
+        // Debug and field builds measure the wireless link with the head unit's own ping.
+        HostIntegration.measureLinkPing = BuildConfig.DEBUG || BuildConfig.FIELD_BUILD
         HostIntegration.toastHandler = { _, text, forced ->
             Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced: $text")
             !forced

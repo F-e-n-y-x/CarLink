@@ -40,7 +40,7 @@ override beats A/B and the kill switch, never the capability gate.
 | Name | Gate | Status | DiLink 3 | DiLink 5 | low-end | modern |
 |---|---|---|---|---|---|---|
 | *(every other experiment, in key order)* | | | | | | |
-| `aa-ping-failfast` | wireless only (checked in the engine) | ships as an experiment, default off | Tang, S24, Wi-Fi Direct: with the phone's Wi-Fi off it fired at gap=4011 ms, picture back about 11 s after the drop (7.1 s after restart); 0 false teardowns in 60 s healthy runs; `would-timeout` is the check before default-on | no data | no data | no data |
+| `aa-ping-failfast` | wireless only (checked in the engine); the ping itself is sent only when this is on or in a debug or field build | ships as an experiment, default off; default-on needs field logs from units other than the Tang with `would-timeout=0` over at least 10 driving hours in total, or the timeout re-tuned (`LinkPing.DEFAULT_TIMING`) | Tang, S24, Wi-Fi Direct: with the phone's Wi-Fi off it fired at gap=4011 ms, picture back about 11 s after the drop (7.1 s after restart); 0 false teardowns in 60 s healthy runs; `would-timeout` is the check before default-on | no data | no data | no data |
 
 ### How an experiment reaches Android Auto
 
@@ -71,12 +71,19 @@ Written by `AapTransport` through `AppLog.i("PERF ...")`; the analyser sums the 
 
     PERF ping on interval=1000ms timeout=3000ms failfast=off|on                   (once per session)
     PERF ping window 5.0s sent=5 answered=5 unanswered=0 rtt p50=12 p95=80 max=95 ms gap-max=1010 ms would-timeout=0 fired=0
-        (always on: the head unit pings the phone every 1 s and matches the echoed timestamp;
-        would-timeout counts 3 s of silence after the first answer, fired counts actual teardowns)
+        (wireless only, and only when `aa-ping-failfast` is on or the build is debug or field: the head
+        unit pings the phone every 1 s and matches the echoed timestamp; would-timeout counts 3 s of silence after the first answer, fired counts actual teardowns)
     PERF ping failfast fired gap=4011ms last-rtt=12ms sent=40 answered=39 timeout=3000ms
 
-The measuring pings are always on in this branch. A log from before it has no ping lines and a run
-with it is not a clean baseline for ping-free behaviour.
+No `PingRequest` is sent on USB, and none in a release build with the experiment off. A debug or
+field build pings every wireless session; a log from before this has no ping lines and a run with it
+is not a clean baseline for ping-free behaviour.
+
+The timer runs on its own thread (`AapTransport:LinkPing`, started with the session's ping and quit
+with the transport), not the send thread, so a write blocked on a full buffer cannot delay the check
+or the teardown. After a ping timeout the host keeps Android Auto's Wi-Fi Direct group: the engine
+ends the session as an unexpected loss, the tracker answers with a same-path retry and no engine
+stop, and the engine's group is released only on a user exit.
 
 `aa-ping-failfast` (wireless only): after the first ping answer, a silence ends the session as a
 lost link (`EngineEvent.PING_TIMEOUT`, then the ordinary `SESSION_ENDED` recovery on the same path,

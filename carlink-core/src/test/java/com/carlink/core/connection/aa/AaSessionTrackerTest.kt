@@ -144,6 +144,16 @@ class AaSessionTrackerTest {
         assertEquals(null, again.detail)
     }
 
+    @Test fun aPingTimeoutRetriesWithoutStoppingTheEngine() {
+        // Same-path recovery inside the engine: no Failed or stop event, so the host does not
+        // release the Wi-Fi Direct group (only a user exit does).
+        val t = wireless()
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        t.event(EngineEvent.PING_TIMEOUT, "millis=3000")
+        val out = t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false")
+        assertTrue(out.all { it is AdapterEvent.Retrying })
+    }
+
     @Test fun aLatePingTimeoutDoesNotLabelTheNextLoss() {
         val t = wireless()
         t.event(EngineEvent.PING_TIMEOUT, "millis=3000") // no session is live yet

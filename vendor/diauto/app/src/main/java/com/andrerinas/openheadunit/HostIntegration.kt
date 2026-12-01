@@ -326,6 +326,15 @@ object HostIntegration {
     @JvmStatic
     var experiments: Set<String> = emptySet()
 
+    /**
+     * CarLink: true in a debug or field build. A wireless session then sends the head unit's own
+     * ping to measure the link, with or without the experiment `aa-ping-failfast`. False (a
+     * release) sends no ping unless that experiment is on. Never pings over USB.
+     */
+    @Volatile
+    @JvmStatic
+    var measureLinkPing: Boolean = false
+
     // CarLink: the keys the engine reads from [experiments], the same strings as carlink-core's Perf.
     // Keep them in key order.
     const val EXPERIMENT_PING_FAILFAST = "aa-ping-failfast"

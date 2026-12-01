@@ -2,8 +2,9 @@ package com.andrerinas.openheadunit.aap
 
 /**
  * CarLink: the head unit's own ping to the phone, as BYD's receiver sends it
- * (docs/perf/OFFICIAL_AA_RECEIVER.md #2: interval 1000 ms, timeout 3000 ms), first as a
- * measurement and, behind the experiment `aa-ping-failfast`, as BYD's teardown.
+ * (docs/perf/OFFICIAL_AA_RECEIVER.md #2: interval 1000 ms, timeout 3000 ms), wireless
+ * only, as a measurement in debug and field builds and, behind the experiment `aa-ping-failfast`,
+ * as BYD's teardown.
  *
  * Pure bookkeeping, driven by a timer: [tick] says whether to send a ping now or whether the link
  * is declared dead; [onSent] and [onResponse] match each answer to its request by the timestamp the
@@ -148,6 +149,13 @@ internal class LinkPing(
         const val WINDOW_MS = 5000L
 
         /**
+         * Whether the session sends pings at all: wireless only, and only when the experiment is on
+         * or the host marks a measuring build (debug or field). Never on USB, never in a plain release.
+         */
+        fun pingWanted(wireless: Boolean, measure: Boolean, experiments: Set<String>): Boolean =
+            wireless && (measure || com.andrerinas.openheadunit.HostIntegration.EXPERIMENT_PING_FAILFAST in experiments)
+
+        /**
          * Whether the session ends on a silent ping: the experiment is on and the link is wireless. A
          * USB link does not go quiet the way a Wi-Fi one does, and a silent phone on a cable is a
          * different failure with its own handling.
@@ -157,5 +165,50 @@ internal class LinkPing(
 
         /** The one place interval and timeout are set (BYD's values). */
         val DEFAULT_TIMING = Timing()
+    }
+}
+
+/**
+ * CarLink: one timer step of the ping, free of Android so a test can drive it with a fake clock.
+ * The caller runs [tick] every 250 ms on a thread of its own (never the send thread). [sendPing]
+ * must only queue the message; a write that blocks elsewhere then cannot delay [onTimeout].
+ */
+internal class LinkPingDriver(
+    private val ping: LinkPing,
+    private val clock: () -> Long,
+    private val sendPing: (timestamp: Long) -> Unit,
+    private val log: (String) -> Unit,
+    private val onTimeout: () -> Unit,
+) {
+    private var seq = 0L
+
+    /** One step; false once the link is declared dead and the timer must stop. */
+    fun tick(): Boolean {
+        val now = clock()
+        when (ping.tick(now)) {
+            LinkPing.Action.SEND -> {
+                val ts = ++seq
+                ping.onSent(ts, now)
+                sendPing(ts)
+            }
+            LinkPing.Action.TIMEOUT -> {
+                log(ping.fireLine(now))
+                ping.summary(now, force = true)?.let(log)
+                onTimeout()
+                return false
+            }
+            LinkPing.Action.NONE -> Unit
+        }
+        ping.summary(now)?.let(log)
+        return true
+    }
+
+    fun onResponse(timestamp: Long) {
+        ping.onResponse(timestamp, clock())
+    }
+
+    /** The session ended: the last window goes to the log. */
+    fun close() {
+        ping.summary(clock(), force = true)?.let(log)
     }
 }
