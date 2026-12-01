@@ -288,6 +288,8 @@ class SessionManager(
     private var lastPath: WirelessPath? = null
     private var lastPathPhone: String? = null
     private var lastPathEndedAt = 0L
+    /** When a kept Wi-Fi Direct group was last released: Wi-Fi reads are unreliable for a moment after. */
+    private var lastGroupReleaseAt = -REJOIN_RECHECK_WINDOW_MILLIS
     /** When the current projection's first picture came; a minute of it starts a fresh recovery budget. */
     private var connectedSince: Long? = null
     private var wirelessRecovery: Runnable? = null
@@ -716,6 +718,7 @@ class SessionManager(
     fun releaseKeptGroup(reason: String, phoneAddress: String? = null): Boolean {
         if (running == Engine.ANDROID_AUTO || !adapters.getValue(Engine.ANDROID_AUTO).hasKeptGroup(phoneAddress)) return false
         note("releasing kept Wi-Fi Direct group (reason=$reason)")
+        lastGroupReleaseAt = clock()
         stopEngine(Engine.ANDROID_AUTO)
         return true
     }
@@ -822,6 +825,16 @@ class SessionManager(
     ) {
         val path = paths[index]
         val problems = if (request.selfMode) emptyList() else environment.preflight(request, path)
+        // WifiManager.connectionInfo reads "not joined" for a moment while Wi-Fi settles after a Wi-Fi
+        // Direct group is removed (tablet 2026-12-01: the station never left "Home"): look again first.
+        if (Problem.SAME_WIFI_NOT_JOINED in problems && clock() - lastGroupReleaseAt < REJOIN_RECHECK_WINDOW_MILLIS) {
+            note("Wi-Fi reads as not joined right after the Wi-Fi Direct group went; checking again")
+            _state.value = SessionState.Active(request, path, index + 1, phase, notice)
+            main.postDelayed({
+                if (sessionToken == token) begin(request, paths, index, sessionToken, phase, notice, warm)
+            }, REJOIN_RECHECK_MILLIS)
+            return
+        }
         if (problems.isNotEmpty()) {
             note("${request.engine} blocked on ${where(path, request.selfMode)}: $problems")
             _state.value = SessionState.Blocked(request, problems)
@@ -1282,6 +1295,9 @@ class SessionManager(
         private const val TAG = "CarLink-Session"
 
         /** Longer than CarPlay's configuration switch and Android Auto's accessory switch. */
+        /** After a kept group is released, "not joined" is checked again every 250 ms for this long before it blocks. */
+        const val REJOIN_RECHECK_WINDOW_MILLIS = 4_000L
+        const val REJOIN_RECHECK_MILLIS = 250L
         const val USB_GONE_GRACE_MILLIS = 3_500L
 
         /** How long a phone may stay silent before Home says it is not answering (USB too). */

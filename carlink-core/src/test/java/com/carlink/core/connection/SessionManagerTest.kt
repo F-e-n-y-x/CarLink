@@ -457,6 +457,28 @@ class SessionManagerTest {
         assertEquals("ANDROID_AUTO start WIRELESS SAME_WIFI", starts.last())
     }
 
+    @Test fun aNotJoinedReadRightAfterTheKeptGroupWentIsCheckedAgainNotBlocked() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.disconnect(); idle()
+        paths = listOf(WirelessPath.SAME_WIFI)
+        var reads = 0
+        problems = { _, _ -> if (++reads <= 2) listOf(Problem.SAME_WIFI_NOT_JOINED) else emptyList() }
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue("still starting, not blocked", m.state.value is SessionState.Active)
+        advance(600)
+        assertEquals("ANDROID_AUTO start WIRELESS SAME_WIFI", starts.last())
+        assertTrue(m.state.value is SessionState.Active)
+    }
+
+    @Test fun aNotJoinedReadWithNoRecentReleaseStillBlocksAtOnce() {
+        val m = manager()
+        paths = listOf(WirelessPath.SAME_WIFI)
+        problems = { _, _ -> listOf(Problem.SAME_WIFI_NOT_JOINED) }
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+    }
+
     @Test fun reconnectingOnTheSamePathReusesTheKeptGroupAndKeepsTheNormalDeadlines() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
