@@ -106,6 +106,8 @@ class SessionManagerTest {
         override fun usbPhonePresent(engine: Engine) = usbPresent
         override fun onEngaged(engine: Engine?) { engaged += engine }
         override fun returnHome() { log += "home" }
+        var screenIsOn = true
+        override fun screenOn() = screenIsOn
         override fun log(message: String) { notes += message }
         var warmUps = 0
         var warmUpDone: (() -> Unit)? = null
@@ -1241,5 +1243,33 @@ class SessionManagerTest {
         assertEquals("SELF_MODE", where(null, selfMode = true))
         assertEquals("USB", where(null, selfMode = false))
         assertEquals("HEADUNIT_SERVER", where(WirelessPath.HEADUNIT_SERVER, selfMode = false))
+    }
+
+    @Test fun homeDoesNotStartAPhoneBehindADarkScreen() {
+        env.screenIsOn = false
+        val m = manager()
+        m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        m.onHomeShown(listOf(PhoneOption("AA:BB", "iPhone", PhoneKind.IPHONE, present = true)), "AA:BB"); idle()
+        assertTrue(starts.isEmpty())
+        env.screenIsOn = true
+        m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(1, starts.size)
+    }
+
+    @Test fun theStallClockWaitsWhileTheEngineScreenWaitsForCarLinkAndStartsWhenItOpens() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE))
+        carPlay.emit(AdapterEvent.HostDeferred(true)); idle()
+        advance(120_000)
+        assertTrue("nothing was asked of the phone yet", m.state.value is SessionState.Active)
+        assertTrue(carPlay.recovered.isEmpty())
+        assertEquals(null, (m.state.value as SessionState.Active).notice)
+        assertTrue(notes.none { "has not answered" in it })
+        carPlay.emit(AdapterEvent.HostDeferred(false)); idle()
+        advance(5_000)
+        assertTrue("the clock restarted when the screen opened", notes.none { "has not answered" in it })
+        advance(60_000)
+        assertTrue("the phone is blamed only once the screen had its time", notes.any { "has not answered" in it })
     }
 }
