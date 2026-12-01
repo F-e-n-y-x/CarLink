@@ -43,7 +43,7 @@ object CarPlayWaitingContent {
             override fun disconnect() = session.disconnect()
             override fun retry() = session.retry()
             override fun dismissFailure() { session.dismissFailure(); openHome(context) }
-            override fun navigate(route: Route) = openHome(context)
+            override fun navigate(route: Route) { context.startActivity(homeIntent(context, route)) }
             override fun fix(problem: LinkProblem) = openHome(context)
             override fun openBluetoothSettings() = openHome(context)
             override fun openPhones() = openHome(context)
@@ -90,9 +90,13 @@ object CarPlayWaitingContent {
         }
     }
 
-    /** Fixes and settings live in CarLink's Home; the attempt keeps its state there. */
-    private fun openHome(context: Context) {
-        context.startActivity(Intent(context, HomeActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-    }
+    /**
+     * Fixes and settings live in CarLink's Home; the attempt keeps its state there. Settings opens
+     * Settings itself (as the car tile does; Back returns to Home's progress), not Home's front page.
+     */
+    internal fun homeIntent(context: Context, route: Route = Route.HOME): Intent =
+        (if (route == Route.SETTINGS) HomeActivity.carSettingsIntent(context)
+        else HomeActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+
+    private fun openHome(context: Context) = context.startActivity(homeIntent(context))
 }
