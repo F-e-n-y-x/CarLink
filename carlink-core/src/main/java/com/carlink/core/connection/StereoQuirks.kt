@@ -51,6 +51,14 @@ object StereoQuirks {
         // decoded every CarPlay session in software (vendor/diplay/docs/RELEASE-NOTES-0.2.20.md).
         Profile("spreadtrum-sc7731e", listOf("sc7731e"), "DiPlay 0.2.20 release notes (software HEVC on SC7731E)",
             hevc = false),
+        // Snapdragon SM6125 ("trinket", Adreno 610; BYD DiLink 3 Tang, Android 10): with the TextureView
+        // 12-13 fps of Android Auto reached the screen while the decoder rendered 26-42 fps; the
+        // SurfaceView showed 20-31 fps under the same map panning (#117, 2026-12-01). The token
+        // "trinket" matches any device with this chip, phones and tablets used as a car display
+        // too (Redmi Note 8 class), so this is not a BYD-only profile; like every profile it only
+        // applies under Automatic picture.
+        Profile("qcom-sm6125", listOf("trinket"), "#117 and #120, 2026-12-01 (DiLink 3 Tang)",
+            aaSurfaceView = true),
     )
 
     /** The first profile whose token appears in one of [fields] (Build values), or null. */

@@ -100,13 +100,28 @@ object AaEngineHooks {
         return true
     }
 
+    /**
+     * CarLink: whether Android Auto draws as a turning screen (a region of the panel, scaled up) or
+     * as a car display (the whole panel). A BYD DiLink unit turns and has a 4G modem, so [handheld]
+     * takes it for a tablet and Android Auto drew a 1120x630 region on a 1920x1080 panel (Tang,
+     * 2026-12-01). BYD hardware is a car display here only; CarPlay rotation and the switcher keep
+     * reading [com.carlink.core.detect.HeadUnitDetector.handheld]. The driver's Screen type
+     * ([forcedHandheld], Settings > Display) still wins over the BYD rule.
+     */
+    internal fun turningPicture(handheld: Boolean, forcedHandheld: Boolean?, bydCarDisplay: Boolean): Boolean =
+        forcedHandheld ?: (handheld && !bydCarDisplay)
+
     /** A phone or tablet turns: one landscape stream, and a turn moves Android Auto by margins. Per start (#33). */
     fun refreshScreen(context: Context) {
         val app = context.applicationContext
         val aaPrefs = app.getSharedPreferences(com.andrerinas.openheadunit.utils.Settings.PREFS_NAME, Context.MODE_PRIVATE)
         com.carlink.core.detect.ScreenType.forcedHandheld =
             com.carlink.core.detect.ScreenType.decode(aaPrefs.getString(com.carlink.core.detect.ScreenType.KEY, null))
-        val turning = com.carlink.core.detect.HeadUnitDetector.handheld(app)
+        val turning = turningPicture(
+            com.carlink.core.detect.HeadUnitDetector.handheld(app),
+            com.carlink.core.detect.ScreenType.forcedHandheld,
+            com.carlink.core.settings.VehicleProfile.detect(app) == com.carlink.core.settings.VehicleProfile.BYD_DILINK,
+        )
         HostIntegration.turningScreen = turning
         val chosen = app.getSharedPreferences(com.andrerinas.openheadunit.utils.Settings.PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(AaSessionSettings.SIZE_PERCENT_KEY, 100)

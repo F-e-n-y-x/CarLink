@@ -9,6 +9,7 @@ class StereoQuirksTest {
     @Test fun matchesATokenInAnyBuildFieldIgnoringCase() {
         assertEquals("unisoc-sc9863a", StereoQuirks.match(listOf("sprd", "S9863A1H10", null, null))?.id)
         assertEquals("spreadtrum-sc7731e", StereoQuirks.match(listOf("alps", "sp7731e", "sc7731e_1h10", null))?.id)
+        assertEquals("qcom-sm6125", StereoQuirks.match(listOf("QUALCOMM", "trinket", "qcom", null))?.id)
         assertNull(StereoQuirks.match(listOf("Xiaomi", "pipa", "qcom", "SM8250")))
         assertNull(StereoQuirks.match(listOf(null, null, null, null)))
     }

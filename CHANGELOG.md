@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- BYD head units (DiLink 3) now get Android Auto at the full screen instead of a smaller region, and units with the Snapdragon SM6125 chip draw Android Auto on a SurfaceView, which is smoother there.
 - While an iPhone connects, the Settings button on the connecting screen now opens Settings (Back returns to the connecting progress) instead of Home's front page. The attempt keeps running either way.
 - Failures now say what actually happened. An iPhone that never joined the car's Wi-Fi is no longer blamed for having Wi-Fi off, a Wi-Fi problem on this screen no longer tells you to unlock your phone, and Location, Bluetooth, Wi-Fi, VPN and pairing problems each get their own message and fix. Every failure and blocked screen now has a Back button (and the Back key does the same) that returns to Home without connecting again. Same Wi-Fi on another network names both networks and offers to add the current one.
 - Wired iPhone: when Android's Microphone access (or Camera access) switch in Quick settings is off, Android blocks phones on USB and the Allow dialog came back for ever. Home now says "Microphone access is off" with a button to the privacy settings, and Diagnostics lists it. CarLink also waits for the system's own USB chooser instead of opening over it, so "Always" can be ticked, and the system log no longer fills with USB permission errors.
