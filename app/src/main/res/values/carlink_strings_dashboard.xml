@@ -151,6 +151,10 @@
     <string name="carlink_home_error_wifi_off_body">The picture travels over Wi-Fi. Turn Wi-Fi on here; it doesn’t need to be connected to a network.</string>
     <string name="carlink_home_error_location_off_title">Location is off</string>
     <string name="carlink_home_error_location_off_body">While Location is off, Android hides Wi-Fi names and nearby devices, so the wireless link can’t start. Turn it on, then come back.</string>
+    <string name="carlink_home_error_mic_privacy_title">Microphone access is off</string>
+    <string name="carlink_home_error_mic_privacy_body">Android blocks phones on USB while Microphone access is off. Turn it on in Quick settings, then plug in again.</string>
+    <string name="carlink_home_error_camera_privacy_title">Camera access is off</string>
+    <string name="carlink_home_error_camera_privacy_body">Android blocks this phone on USB while Camera access is off. Turn it on in Quick settings, then plug in again.</string>
     <string name="carlink_home_error_permissions_title">Permissions needed</string>
     <string name="carlink_home_error_permissions_body">CarLink needs Nearby devices, Location and Microphone to connect your phone.</string>
     <string name="carlink_home_error_overlay_title">Allow CarLink to open over other apps</string>

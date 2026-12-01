@@ -543,6 +543,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             Intent(if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_WIFI
                 else android.provider.Settings.ACTION_WIFI_SETTINGS)
         com.carlink.core.core.LinkProblem.LOCATION_OFF -> Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        // Quick settings holds the switch; the privacy screen is its settings home (Android 12+).
+        com.carlink.core.core.LinkProblem.MIC_PRIVACY, com.carlink.core.core.LinkProblem.CAMERA_PRIVACY ->
+            Intent(android.provider.Settings.ACTION_PRIVACY_SETTINGS)
         // Android's hotspot screen has no public action; this one opens it on AOSP and most skins.
         com.carlink.core.core.LinkProblem.CAR_HOTSPOT_OFF -> Intent("android.settings.TETHER_SETTINGS")
         com.carlink.core.core.LinkProblem.OVERLAY -> Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

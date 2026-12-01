@@ -114,6 +114,9 @@
     <string name="carlink_diag_notif_missing">Notifications not allowed</string>
     <string name="carlink_diag_notif_body">CarLink uses a notification to tell you when a phone is ready.</string>
 
+    <string name="carlink_diag_privacy_ok">Microphone and Camera access on</string>
+    <string name="carlink_diag_privacy_off">Microphone or Camera access is off</string>
+    <string name="carlink_diag_privacy_body">Android blocks phones on USB while these Quick settings switches are off. Turn them on, then plug in again.</string>
     <string name="carlink_diag_overlay_ok">Display over other apps allowed</string>
     <string name="carlink_diag_overlay_missing">Display over other apps not allowed</string>
     <string name="carlink_diag_overlay_body">Lets CarLink open CarPlay or Android Auto when a phone connects in the background.</string>

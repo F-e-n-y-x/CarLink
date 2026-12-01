@@ -22,4 +22,12 @@ class UsbPermissionBroadcastTest {
         assertEquals(1, probes)
         assertEquals(false, UsbPermissionBroadcast.canOpen(false) { false })
     }
+
+    @Test
+    fun probesAreThrottledUnlessForced() {
+        assertTrue(UsbPermissionBroadcast.shouldProbe(5_000, -1_000, false))
+        assertEquals(false, UsbPermissionBroadcast.shouldProbe(5_500, 5_000, false))
+        assertTrue(UsbPermissionBroadcast.shouldProbe(5_500, 5_000, true))
+        assertTrue(UsbPermissionBroadcast.shouldProbe(6_000, 5_000, false))
+    }
 }
