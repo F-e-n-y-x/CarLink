@@ -55,7 +55,7 @@ class AaCommandReceiver : BroadcastReceiver() {
             AaProtocol.COMMAND_POKE -> address?.let { handler.poke(it) }
             AaProtocol.COMMAND_RESWITCH_USB -> handler.reswitchStaleAccessory()
             AaProtocol.COMMAND_STOP -> handler.stop(intent.getLongExtra(AaProtocol.EXTRA_TOKEN, 0L),
-                intent.getBooleanExtra(AaProtocol.EXTRA_KEEP_GROUP, false))
+                intent.getBooleanExtra(AaProtocol.EXTRA_KEEP_GROUP, false), intent.getLongExtra(AaProtocol.EXTRA_GRACE_MILLIS, 0L))
             AaProtocol.COMMAND_REPORT -> AaEngineHooks.report(app)
             AaProtocol.COMMAND_VOICE -> com.andrerinas.openheadunit.App.provide(app).commManager.sendToggleVoiceAssistant()
             AaProtocol.COMMAND_SET_SIZE -> AaEngineHooks.setSize(app, intent.getIntExtra(AaProtocol.EXTRA_SIZE_PERCENT, 100))
@@ -73,8 +73,9 @@ class AaCommandReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "CarLink-AA2"
         private val executor = Executors.newSingleThreadExecutor { Thread(it, "carlink-aa2-commands") }
+        private val graceTimer = Executors.newSingleThreadScheduledExecutor { Thread(it, "carlink-aa2-grace").apply { isDaemon = true } }
 
-        private fun handler(app: Context) = AaCommandHandler(
+        private fun handler(app: Context): AaCommandHandler = AaCommandHandler(
             engine = DiAutoEngineAccess(app),
             monitor = AaEngineMonitor.shared,
             emit = { kind, detail -> AaEngineHooks.sendEvent(app, kind, detail) },
@@ -85,6 +86,11 @@ class AaCommandReceiver : BroadcastReceiver() {
                     .apply { if (groupReleased != null) putExtra(AaProtocol.EXTRA_GROUP_RELEASED, groupReleased) })
             },
             report = { AaEngineHooks.report(app) },
+            scheduleRelease = { generation, delayMillis ->
+                graceTimer.schedule(Runnable {
+                    executor.execute { runCatching { handler(app).releaseKeptGroup("grace expired", generation) } }
+                }, delayMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+            },
         )
     }
 }

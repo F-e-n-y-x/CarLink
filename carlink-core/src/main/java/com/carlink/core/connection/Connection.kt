@@ -45,6 +45,18 @@ object Connection {
             override fun onReceive(context: Context, intent: android.content.Intent) {
                 // Wi-Fi's state is a sticky broadcast: registering replays the current one, which is not a change.
                 if (isInitialStickyBroadcast) return
+                // Android Auto's kept Wi-Fi Direct group (grace after Disconnect) goes with its radios and phone.
+                when (intent.action) {
+                    android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED ->
+                        if (intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1) == android.bluetooth.BluetoothAdapter.STATE_TURNING_OFF)
+                            sessions.releaseKeptGroup("Bluetooth off")
+                    android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION ->
+                        if (intent.getIntExtra(android.net.wifi.WifiManager.EXTRA_WIFI_STATE, -1) == android.net.wifi.WifiManager.WIFI_STATE_DISABLING)
+                            sessions.releaseKeptGroup("Wi-Fi off")
+                    android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED ->
+                        androidx.core.content.IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
+                            ?.address?.let { sessions.releaseKeptGroup("phone Bluetooth disconnected", it) }
+                }
                 val turnedOn = when (intent.action) {
                     android.location.LocationManager.MODE_CHANGED_ACTION ->
                         app.getSystemService(android.location.LocationManager::class.java)
@@ -62,6 +74,7 @@ object Connection {
             addAction(android.location.LocationManager.MODE_CHANGED_ACTION)
             addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION)
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         androidx.core.content.ContextCompat.registerReceiver(app, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }

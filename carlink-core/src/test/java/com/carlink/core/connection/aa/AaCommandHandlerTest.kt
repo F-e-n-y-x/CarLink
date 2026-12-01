@@ -110,8 +110,9 @@ class AaCommandHandlerTest {
     private val events = mutableListOf<Pair<String, String?>>()
     private val acks = mutableListOf<Triple<Long, Boolean, Boolean?>>()
     private var reports = 0
+    private val scheduled = mutableListOf<Pair<Long, Long>>()
     private val handler = AaCommandHandler(engine, monitor, { k, d -> events += k to d },
-        { t, s, g -> acks += Triple(t, s, g) }, { reports++ })
+        { t, s, g -> acks += Triple(t, s, g) }, { reports++ }, { g, d -> scheduled += g to d })
 
     private val phone = "aa:bb:cc:dd:ee:ff"
     private fun actions() = engine.started.map { it.first }
@@ -259,6 +260,45 @@ class AaCommandHandlerTest {
         assertEquals(Triple(5L, true, null as Boolean?), acks.single())
         handler.startWireless(phone, VehicleProfile.GENERIC)
         assertFalse("the next start clears it, so a later exit removes the group", engine.keepGroup)
+    }
+
+    @Test fun aDriverDisconnectKeepsTheGroupForTheGraceAndTheTimerRemovesIt() {
+        engine.running = true
+        engine.group = P2pGroupReading(true, "DIRECT-K7-CarLink", true)
+        handler.stop(5L, keepGroup = true, graceMillis = 30_000L)
+        assertEquals(listOf(30_000L), scheduled.map { it.second })
+        assertEquals(0, engine.removals)
+        handler.releaseKeptGroup("grace expired", scheduled.single().first)
+        assertEquals(1, engine.removals)
+        handler.releaseKeptGroup("grace expired", scheduled.single().first)
+        assertEquals("a second firing does nothing", 1, engine.removals)
+    }
+
+    @Test fun theNextWirelessStartWithinTheGraceReusesTheGroupAndCancelsTheTimer() {
+        engine.running = true
+        engine.group = P2pGroupReading(true, "DIRECT-K7-CarLink", true)
+        handler.stop(5L, keepGroup = true, graceMillis = 30_000L)
+        handler.startWireless(phone, VehicleProfile.GENERIC)
+        handler.releaseKeptGroup("grace expired", scheduled.single().first)
+        assertEquals(0, engine.removals)
+    }
+
+    @Test fun aPlainStopDuringTheGraceReleasesTheGroupAtOnce() {
+        engine.running = true
+        engine.group = P2pGroupReading(true, "DIRECT-K7-CarLink", true)
+        handler.stop(5L, keepGroup = true, graceMillis = 30_000L)
+        engine.running = false
+        handler.stop(6L)
+        assertEquals(1, engine.removals)
+        handler.releaseKeptGroup("grace expired", scheduled.single().first)
+        assertEquals("the stale timer is a no-op", 1, engine.removals)
+    }
+
+    @Test fun noGraceIsArmedWhenThereIsNoGroupOfOursToKeep() {
+        engine.running = true
+        engine.group = P2pGroupReading.NONE.copy(name = "DIRECT-zz-Mirror", isOwner = true)
+        handler.stop(5L, keepGroup = true, graceMillis = 30_000L)
+        assertTrue(scheduled.isEmpty())
     }
 
     @Test fun aServiceThatWillNotStopIsReported() {

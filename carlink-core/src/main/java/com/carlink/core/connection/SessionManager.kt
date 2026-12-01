@@ -672,13 +672,25 @@ class SessionManager(
         environment.autoConnectPaused = true
         val wasActive = _state.value.isActive
         markDriverStop(_state.value)
-        stop()
+        stopSession(driver = true)
         // Leave the driver on CarLink's Home, not the system launcher the projection returns to.
         if (wasActive) environment.returnHome()
     }
 
     /** Stops whatever runs and goes idle. */
-    fun stop() {
+    fun stop() = stopSession(driver = false)
+
+    /**
+     * Removes the Wi-Fi Direct group Android Auto kept after a driver Disconnect (Bluetooth or Wi-Fi
+     * off, the phone's Bluetooth gone: [phoneAddress]). The grace timer in ":aa" is the backstop.
+     */
+    fun releaseKeptGroup(reason: String, phoneAddress: String? = null) {
+        if (running == Engine.ANDROID_AUTO || !adapters.getValue(Engine.ANDROID_AUTO).hasKeptGroup(phoneAddress)) return
+        note("releasing kept Wi-Fi Direct group (reason=$reason)")
+        stopEngine(Engine.ANDROID_AUTO)
+    }
+
+    private fun stopSession(driver: Boolean) {
         wirelessRecovery?.let(main::removeCallbacks)
         wirelessRecovery = null
         connectedSince = null
@@ -688,6 +700,7 @@ class SessionManager(
         if (_pendingSwitch.value?.transport != Transport.USB) _pendingSwitch.value = null
         offeredThisSession.clear()
         token++
+        val keepsGroup = driver && attempt?.plan?.let { it.engine == Engine.ANDROID_AUTO && it.transport == Transport.WIRELESS && !it.selfMode } == true
         endAttempt()
         main.removeCallbacks(usbGoneCheck)
         val engine = running
@@ -695,7 +708,7 @@ class SessionManager(
         if (engine != null) {
             running = null
             environment.onEngaged(null)
-            stopEngine(engine)
+            stopEngine(engine, driverGrace = keepsGroup)
         }
         drainAfterStop()
     }
@@ -707,6 +720,10 @@ class SessionManager(
         sessionId++
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
         stop()
+        // CarPlay's Wi-Fi Direct (or a USB phone) would find the radio taken by a kept Android Auto group.
+        if (!(request.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS && !request.selfMode)) {
+            releaseKeptGroup("${request.engine} ${request.transport} start")
+        }
         recoveries.clear()
         everConnected = false
         quickRetries = 0
@@ -1157,16 +1174,19 @@ class SessionManager(
 
     // --- Engine stops --------------------------------------------------------------------------
 
-    private fun stopEngine(engine: Engine, keepWirelessNetwork: Boolean = false) {
+    private fun stopEngine(engine: Engine, keepWirelessNetwork: Boolean = false, driverGrace: Boolean = false) {
         stopping++
         val started = clock()
-        adapters.getValue(engine).stop(keepWirelessNetwork) {
+        val stopped = {
             main.post {
                 stopping--
                 note("$engine stopped in ${clock() - started} ms")
                 drainAfterStop()
             }
+            Unit
         }
+        val adapter = adapters.getValue(engine)
+        if (driverGrace) adapter.stopForDriver(stopped) else adapter.stop(keepWirelessNetwork, stopped)
     }
 
     /** Runs [action] once no engine is stopping and no warm-up runs. */
