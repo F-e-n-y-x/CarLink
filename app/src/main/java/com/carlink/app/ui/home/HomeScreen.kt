@@ -160,6 +160,8 @@ internal interface HomeActions {
     fun openPhones() {}
     fun retry() {}
     fun disconnect() {}
+    /** "Back" on a failure or a blocked start: clears it without connecting again. */
+    fun dismissFailure() {}
     fun returnToProjection() {}
     fun resumeAutoConnect() {}
     fun saveSameWifi(ssid: String, password: String) {}
@@ -228,6 +230,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit) {
             override fun connectNew(kind: PhoneKind) = vm.connectNew(kind)
             override fun retry() = vm.retry()
             override fun disconnect() = vm.disconnect()
+            override fun dismissFailure() = vm.dismissFailure()
             override fun returnToProjection() = vm.returnToProjection()
             override fun resumeAutoConnect() = vm.resumeAutoConnect()
             override fun saveSameWifi(ssid: String, password: String) = vm.saveSameWifi(ssid, password)
@@ -493,7 +496,7 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
         // "Sara's iPhone · Wi-Fi Direct": what runs and how (the panel has the time).
         HomeMode.CONNECTED -> stringResource(R.string.carlink_home_connected_title, engine) to
             listOfNotNull(phoneName, sessionPathLabel(ui)).joinToString(" · ")
-        HomeMode.FAILED -> failureCopy(link)
+        HomeMode.FAILED -> failureCopy(link, ui.network)
     }
 }
 
@@ -520,10 +523,13 @@ internal fun failureCopyRes(problem: LinkProblem?): Pair<Int, Int> = when (probl
     LinkProblem.VPN_CONSENT -> R.string.carlink_home_error_vpn_title to R.string.carlink_home_error_vpn_body
     LinkProblem.PHONE_REFUSED_WIFI -> R.string.carlink_home_error_refused_title to R.string.carlink_home_error_refused_body
     LinkProblem.PHONE_NEVER_REACHED_CAR -> R.string.carlink_home_error_unreached_title to R.string.carlink_home_error_unreached_body
-    LinkProblem.PHONE_WIFI_OFF -> R.string.carlink_home_error_wifi_phone_off_title to R.string.carlink_home_error_wifi_phone_off_body
+    LinkProblem.PHONE_DID_NOT_JOIN -> R.string.carlink_home_error_not_joined_title to R.string.carlink_home_error_not_joined_body
+    LinkProblem.CAR_WIFI_SETUP_FAILED -> R.string.carlink_home_error_car_wifi_title to R.string.carlink_home_error_car_wifi_body
+    LinkProblem.CARPLAY_AUTH_FAILED -> R.string.carlink_home_error_auth_failed_title to R.string.carlink_home_error_auth_failed_body
     LinkProblem.LINK_TOO_WEAK -> R.string.carlink_home_error_weak_title to R.string.carlink_home_error_weak_body
     LinkProblem.PHONE_DID_NOT_ANSWER -> R.string.carlink_home_error_no_answer_title to R.string.carlink_home_error_no_answer_body
     LinkProblem.BLUETOOTH -> R.string.carlink_home_error_bluetooth_title to R.string.carlink_home_error_bluetooth_body
+    LinkProblem.BLUETOOTH_UNUSABLE -> R.string.carlink_home_error_bt_unusable_title to R.string.carlink_home_error_bt_unusable_body
     LinkProblem.USB -> R.string.carlink_home_error_usb_title to R.string.carlink_home_error_usb_body
     LinkProblem.EXTERNAL_BLUETOOTH -> R.string.carlink_home_error_external_bt_title to R.string.carlink_home_error_external_bt_body
     LinkProblem.EXTERNAL_MODULE -> R.string.carlink_home_error_external_module_title to R.string.carlink_home_error_external_module_body
@@ -533,10 +539,22 @@ internal fun failureCopyRes(problem: LinkProblem?): Pair<Int, Int> = when (probl
 }
 
 @Composable
-internal fun failureCopy(link: LinkState): Pair<String, String> {
+internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPreview? = null): Pair<String, String> {
+    if (link.problem == LinkProblem.SAME_WIFI_NOT_JOINED) wifiMismatch(network)?.let { (joined, saved) ->
+        return stringResource(R.string.carlink_home_error_wifi_other_title, isolate(saved)) to
+            stringResource(R.string.carlink_home_error_wifi_other_body, isolate(joined), isolate(saved))
+    }
     val (title, copyBody) = failureCopyRes(link.problem)
     // A screen with no Wi-Fi Direct (#11): the hotspot is the only wireless way, so don't offer Wi-Fi Direct.
-    val body = if (link.problem == LinkProblem.CAR_HOTSPOT_OFF && !wifiDirectHere()) R.string.carlink_home_error_hotspot_off_body_no_direct else copyBody
+    val body = when {
+        link.problem == LinkProblem.CAR_HOTSPOT_OFF && !wifiDirectHere() -> R.string.carlink_home_error_hotspot_off_body_no_direct
+        // Wi-Fi Direct has no password to check.
+        link.problem == LinkProblem.PHONE_REFUSED_WIFI && link.path == WirelessPath.WIFI_DIRECT -> R.string.carlink_home_error_refused_body_direct
+        // The cable has no Bluetooth or Wi-Fi to blame.
+        link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.transport == Transport.USB -> R.string.carlink_home_error_no_answer_body_usb
+        link.problem == LinkProblem.LINK_TOO_WEAK && link.transport == Transport.USB -> R.string.carlink_home_error_weak_body_usb
+        else -> copyBody
+    }
     // Only the pairing-lost title takes an argument (the phone); the others ignore it.
     val phone = link.phoneName ?: stringResource(R.string.carlink_home_error_pairing_lost_phone)
     return stringResource(title, phone) to stringResource(body, link.engine?.let { engineName(it) } ?: "")
@@ -549,13 +567,20 @@ internal fun wifiDirectHere(): Boolean {
 }
 
 /** A failure's buttons. */
-internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, REPAIR, RETRY, DIAGNOSTICS }
+internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, REPAIR, RETRY, DIAGNOSTICS, DISMISS, USE_CURRENT_WIFI }
 
 /**
  * A failure's buttons in order, the first one filled: its fix (if any), then Try again and
  * Diagnostics, which every failure offers (the report QR sits next to them).
  */
-internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean): List<FailureAction> {
+internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
+                            otherWifiKnown: Boolean = false): List<FailureAction> {
+    // On another network whose name is known: set Same Wi-Fi up for it, or leave Same Wi-Fi. Trying again
+    // cannot help before one of the two, so it is not offered.
+    if (problem == LinkProblem.SAME_WIFI_NOT_JOINED && otherWifiKnown) {
+        return listOfNotNull(FailureAction.USE_CURRENT_WIFI, FailureAction.USE_DIRECT.takeIf { wifiDirectHere },
+            FailureAction.ONE_TAP_FIX, FailureAction.DIAGNOSTICS, FailureAction.DISMISS)
+    }
     val fixes = if (oneTapFix(problem) != null) listOfNotNull(FailureAction.ONE_TAP_FIX,
         // Or leave Same Wi-Fi or the hotspot for Wi-Fi Direct.
         FailureAction.USE_DIRECT.takeIf { (problem == LinkProblem.SAME_WIFI_NOT_JOINED || problem == LinkProblem.CAR_HOTSPOT_OFF) && wifiDirectHere })
@@ -565,15 +590,15 @@ internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDire
         LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING -> listOf(FailureAction.ENTER_WIFI, FailureAction.USE_DIRECT)
         LinkProblem.PAIRING_LOST -> listOf(FailureAction.BLUETOOTH_SETTINGS)
         LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> listOf(FailureAction.AA_SETTINGS)
-        LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE -> listOf(FailureAction.CABLE_HELP)
+        LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE, LinkProblem.BLUETOOTH_UNUSABLE -> listOf(FailureAction.CABLE_HELP)
         // Already on Wi-Fi Direct (tablet 2026-10-20): "Use Wi-Fi Direct" would change nothing.
-        LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR ->
+        LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN, LinkProblem.CAR_WIFI_SETUP_FAILED ->
             if (path == WirelessPath.WIFI_DIRECT) emptyList() else listOf(FailureAction.USE_DIRECT)
         else -> emptyList()
     }
     // "Forget and re-pair" for a stuck Bluetooth or handshake step, where the problem has no other fix for it.
     val repair = FailureAction.REPAIR.takeIf { canRepair && (problem == LinkProblem.PAIRING_LOST || (fixes.isEmpty() && oneTapFix(problem) == null)) }
-    return (fixes + FailureAction.RETRY + listOfNotNull(repair) + FailureAction.DIAGNOSTICS).distinct()
+    return (fixes + FailureAction.RETRY + listOfNotNull(repair) + FailureAction.DIAGNOSTICS + FailureAction.DISMISS).distinct()
 }
 
 @Composable

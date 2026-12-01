@@ -133,7 +133,7 @@ object CarPlayEventMapping {
         // DiPlay's named causes (#1058, #1062): pairing and hotspot settings no retry can change.
         when (failure.knownCause) {
             ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED, ConnectionFailureCause.NO_PAIRED_IPHONE,
-            ConnectionFailureCause.IPHONE_NOT_CHOSEN -> return result(FailureReason.BLUETOOTH, hard = true)
+            ConnectionFailureCause.IPHONE_NOT_CHOSEN -> return result(FailureReason.NOT_PAIRED, hard = true)
             ConnectionFailureCause.CAR_HOTSPOT_OFF, ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER,
             ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND,
             // DiPlay 76562fe2f: an open shared Wi-Fi (iPhones never use one) and a screen without Wi-Fi Direct.
@@ -155,7 +155,7 @@ object CarPlayEventMapping {
             // "connects" without reaching a phone. No retry or other Wi-Fi path can change it.
             // On a stereo whose Bluetooth is an external module, that is the reason (and the fix is USB).
             WirelessStartupFailure.BLUETOOTH_UNUSABLE -> return result(
-                if (externalBluetooth) FailureReason.EXTERNAL_BLUETOOTH else FailureReason.BLUETOOTH, hard = true)
+                if (externalBluetooth) FailureReason.EXTERNAL_BLUETOOTH else FailureReason.BLUETOOTH_UNUSABLE, hard = true)
             null -> Unit
         }
         if (HARD_MODULE.any { message.contains(it, ignoreCase = true) }) return result(FailureReason.EXTERNAL_MODULE, hard = true)
@@ -280,7 +280,7 @@ class CarPlaySessionTracker(
                 finish(failed(failure))
             }
             HostState.VpnConsentDenied ->
-                finish(failed(CarPlayFailure(FailureReason.BLOCKED, hard = true, message = "VPN consent denied")))
+                finish(failed(CarPlayFailure(FailureReason.VPN_CONSENT_DENIED, hard = true, message = "VPN consent denied")))
             is HostState.PermissionsDenied ->
                 finish(failed(CarPlayFailure(FailureReason.BLOCKED, hard = true,
                     message = "Permissions denied: ${state.permissions.joinToString()}")))

@@ -418,6 +418,12 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
     }
 
+    /** "Back" on a failure or blocked start: Home's normal screen returns; nothing connects by itself right away. */
+    fun dismissFailure() {
+        session.dismissFailure()
+        _connection.value = readConnection()
+    }
+
     /** CarPlay sound but no picture (iOS 27, DiPlay #249): Direct video output on, then a fresh start. */
     fun turnOnDirectVideo() {
         AirPlayPersistence.saveDirectVideoOutput(app, true)
@@ -603,7 +609,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     fun fix(problem: com.carlink.core.core.LinkProblem) {
         when (problem) {
-            com.carlink.core.core.LinkProblem.PHONE_REFUSED_WIFI, com.carlink.core.core.LinkProblem.PHONE_NEVER_REACHED_CAR -> {
+            com.carlink.core.core.LinkProblem.PHONE_REFUSED_WIFI, com.carlink.core.core.LinkProblem.PHONE_NEVER_REACHED_CAR,
+            com.carlink.core.core.LinkProblem.PHONE_DID_NOT_JOIN, com.carlink.core.core.LinkProblem.CAR_WIFI_SETUP_FAILED -> {
                 updateSettings { it.copy(connectionMethod = com.carlink.core.settings.ConnectionMethod.WIFI_DIRECT) }
                 retry()
             }

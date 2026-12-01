@@ -210,8 +210,8 @@ class CarPlayAdapter internal constructor(
                 "the iPhone took the Wi-Fi details but did not start CarPlay"))
             CarPlayLinkWatch.Verdict.NO_TCP -> listOf(AdapterEvent.Stalled(FailureReason.PHONE_NEVER_REACHED_CAR,
                 "the iPhone joined the car's Wi-Fi but did not open CarPlay"))
-            CarPlayLinkWatch.Verdict.NOT_JOINED -> tracker.fail(FailureReason.PHONE_WIFI_OFF,
-                "the iPhone did not join the car's Wi-Fi: turn its Wi-Fi on in Settings")
+            CarPlayLinkWatch.Verdict.NOT_JOINED -> tracker.fail(FailureReason.PHONE_DID_NOT_JOIN,
+                "the iPhone did not join the car's Wi-Fi (its Wi-Fi may be off, or the join was refused)")
             // Still on Bluetooth: one fresh attempt (a long roam or a Control Center Wi-Fi toggle,
             // which iOS still lets CarPlay rejoin through); gone from both: it left.
             CarPlayLinkWatch.Verdict.PHONE_LEFT -> if (plan?.phoneAddress?.let(hooks::phoneLinked) == true) {

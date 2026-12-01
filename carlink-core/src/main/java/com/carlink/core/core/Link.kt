@@ -72,11 +72,17 @@ enum class LinkProblem {
     // Session failures (connection v2), precise enough to say what to do.
     PHONE_REFUSED_WIFI,
     PHONE_NEVER_REACHED_CAR,
-    /** The iPhone took the Wi-Fi details but never joined: its Wi-Fi is off (Settings). */
-    PHONE_WIFI_OFF,
+    /** The iPhone took the Wi-Fi details but never joined the car's Wi-Fi; the cause is not known. */
+    PHONE_DID_NOT_JOIN,
+    /** This screen could not bring its own Wi-Fi link up (Wi-Fi Direct group, hotspot, stale group). */
+    CAR_WIFI_SETUP_FAILED,
+    /** CarPlay's sign-in (MFi authentication) failed while running; not the pre-flight missing-files check. */
+    CARPLAY_AUTH_FAILED,
     LINK_TOO_WEAK,
     PHONE_DID_NOT_ANSWER,
     BLUETOOTH,
+    /** This unit's own Bluetooth cannot reach phones, and no external module was detected; a cable works. */
+    BLUETOOTH_UNUSABLE,
     USB,
     ENGINE,
     /**

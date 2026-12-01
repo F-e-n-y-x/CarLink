@@ -47,12 +47,15 @@ class AndroidAutoAdapter internal constructor(
     private val removeLeftoverGroup: ((done: () -> Unit) -> Unit)? = null,
     /** The car's battery for EV routing (issue #115); null: never announced. */
     private val ev: com.carlink.core.connection.aa.EvBatteryFeed? = null,
+    /** Whether the screen is on; a start while it is off waits for the screen, not the phone ([AaSessionTracker.onScreen]). */
+    private val screenOn: () -> Boolean = { true },
 ) : EngineAdapter {
 
     /** [vehicleProfile] gates BYD-only engine behaviour per session (DA§12). */
     constructor(context: Context, vehicleProfile: () -> VehicleProfile = { VehicleProfile.GENERIC }) :
         this(context, vehicleProfile, null, null, SystemClock::elapsedRealtime, AaSessionTracker.Limits(), STOP_TIMEOUT_MILLIS,
-            ev = com.carlink.core.connection.aa.EvBatteryFeed(context, { com.carlink.core.settings.UnifiedSettingsStore(context).load() }, vehicleProfile))
+            ev = com.carlink.core.connection.aa.EvBatteryFeed(context, { com.carlink.core.settings.UnifiedSettingsStore(context).load() }, vehicleProfile),
+            screenOn = { context.applicationContext.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false })
 
     override val engine = Engine.ANDROID_AUTO
 
@@ -131,6 +134,7 @@ class AndroidAutoAdapter internal constructor(
             val s = session ?: return
             if (s.tracker.terminal) return
             val now = clock()
+            deliver(s, s.tracker.onScreen(screenOn(), now))
             deliver(s, s.tracker.onTick(now))
             if (s.tracker.terminal) return
             if (s.tracker.shouldRepoke(now)) s.plan.pokeAddress?.let { send(AaProtocol.COMMAND_POKE) { putExtra(AaProtocol.EXTRA_ADDRESS, it) } }
@@ -234,6 +238,7 @@ class AndroidAutoAdapter internal constructor(
         deadPolls = 0
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} phone=${plan.phoneAddress != null} attempt=${plan.attempt} self=${plan.selfMode}")
         deliver(s, tracker.begin(now))
+        deliver(s, tracker.onScreen(screenOn(), now))
         val profile = vehicleProfile().name
         val evExtras = runCatching { ev?.startExtras() }.onFailure { Log.w(TAG, "EV: $it") }.getOrNull() ?: {}
         if (plan.selfMode) send(AaProtocol.COMMAND_START_SELF) { putExtra(AaProtocol.EXTRA_VEHICLE_PROFILE, profile); evExtras() }
