@@ -439,6 +439,22 @@ class SessionManagerTest {
         assertEquals("CARPLAY start WIRELESS WIFI_DIRECT", starts.last())
     }
 
+    @Test fun aSameWifiAndroidAutoStartReleasesAKeptGroupBeforeItsPreflight() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.disconnect(); idle()
+        assertTrue(androidAuto.kept)
+        paths = listOf(WirelessPath.SAME_WIFI)
+        androidAuto.stopsAtOnce = false
+        val keptAtPreflight = mutableListOf<Boolean>()
+        problems = { _, _ -> keptAtPreflight += androidAuto.kept; emptyList() }
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue("the preflight waits for the release", keptAtPreflight.isEmpty())
+        androidAuto.completeStop(); idle()
+        assertEquals(listOf(false), keptAtPreflight)
+        assertEquals("ANDROID_AUTO start WIRELESS SAME_WIFI", starts.last())
+    }
+
     @Test fun bluetoothOffOrTheKeptPhoneGoingReleasesTheKeptGroup() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()

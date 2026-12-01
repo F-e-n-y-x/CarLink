@@ -720,10 +720,6 @@ class SessionManager(
         sessionId++
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
         stop()
-        // CarPlay's Wi-Fi Direct (or a USB phone) would find the radio taken by a kept Android Auto group.
-        if (!(request.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS && !request.selfMode)) {
-            releaseKeptGroup("${request.engine} ${request.transport} start")
-        }
         recoveries.clear()
         everConnected = false
         quickRetries = 0
@@ -744,7 +740,15 @@ class SessionManager(
                 if (it != policy) note("wireless paths $policy re-ordered by this phone's record: $it")
             }
         } else listOf(null)
-        begin(request, paths, index = 0, token, warm = true)
+        // A kept Android Auto group (grace after Disconnect) is released before any start that does not
+        // reuse it, and before the preflight: it hides the joined Wi-Fi (Same Wi-Fi blocked, tablet
+        // 2026-12-01) and CarPlay's Wi-Fi Direct would find the radio taken.
+        if (!(request.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS && !request.selfMode &&
+                paths[0] == WirelessPath.WIFI_DIRECT)) {
+            releaseKeptGroup("${request.engine} ${request.transport} ${paths[0] ?: ""} start")
+        }
+        val startToken = token
+        whenEnginesStopped { if (startToken == token) begin(request, paths, index = 0, startToken, warm = true) }
     }
 
     /**
