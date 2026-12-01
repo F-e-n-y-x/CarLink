@@ -262,14 +262,25 @@ class SessionManagerTest {
         assertEquals(6, starts.size)
     }
 
-    @Test fun carPlayDropIsNotRetriedWithTheExperimentOff() {
+    @Test fun carPlayDropGetsFourRestartsWithTheExperimentOff() {
         val m = manager()
         connectedCarPlay(m)
+        repeat(4) {
+            carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the iPhone left")); idle()
+            assertTrue(m.state.value is SessionState.Active)
+            advance(10_000)
+        }
+        assertEquals(5, starts.size)
         carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the iPhone left")); idle()
         assertTrue(m.state.value is SessionState.Failed)
-        advance(60_000)
-        assertEquals(1, starts.size)
         assertTrue(notes.none { "PERF redial" in it })
+        // A spent budget: the iPhone's Bluetooth reconnect inside the quiet minute waits for Try again.
+        advance(30_000)
+        m.onBluetoothPhone("AA:CC", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(5, starts.size)
+        assertTrue(notes.any { "wireless recovery budget exhausted" in it })
+        m.retry(); idle()
+        assertEquals(6, starts.size)
     }
 
     @Test fun carPlayRedialsUntilTheWindowIsOverThenOffersTryAgain() {
@@ -291,8 +302,11 @@ class SessionManagerTest {
         assertTrue("${starts.size} starts", starts.size in 20..45)
         assertTrue(notes.any { "PERF redial start" in it && "window=300s" in it })
         assertTrue(notes.any { "PERF redial ended" in it && "outcome=gave-up" in it })
-        // The iPhone's own Bluetooth reconnect later still starts a fresh session (the budget guard is Android Auto's).
+        // The budget guard holds for a minute, as for Android Auto; the iPhone's own Bluetooth reconnect after it starts fresh.
         val count = starts.size
+        m.onBluetoothPhone("AA:CC", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(count, starts.size)
+        advance(SessionManager.QUIET_AFTER_FAILURE_MILLIS)
         m.onBluetoothPhone("AA:CC", PhoneKind.IPHONE, "iPhone"); idle()
         assertEquals(count + 1, starts.size)
     }
