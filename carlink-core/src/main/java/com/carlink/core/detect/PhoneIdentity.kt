@@ -9,7 +9,8 @@ data class PhonePeer(val name: String, val model: String, val osVersion: String)
 
 object PhoneIdentity {
     // Bluetooth and AirPlay name an unnamed iPhone "iPhone", then "iPhone (2)" for a second one.
-    private val generic = Regex("(?i)iPhone( \\(\\d+\\))?")
+    // Android Auto's discovery names an unnamed phone "Android".
+    private val generic = Regex("(?i)(iPhone|Android( phone)?)( \\(\\d+\\))?")
 
     fun isGeneric(name: String?): Boolean = name.isNullOrBlank() || generic.matches(name.trim())
 

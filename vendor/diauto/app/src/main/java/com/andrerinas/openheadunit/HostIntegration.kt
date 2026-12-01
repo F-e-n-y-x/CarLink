@@ -179,6 +179,8 @@ object HostIntegration {
          * channel (`QuickReconnectPolicy`). Detail: `result=started|fallback` (fallback: the full re-arm runs).
          */
         QUICK_RECONNECT,
+        /** CarLink: the phone's ServiceDiscoveryRequest named itself. Detail: `name=;brand=` (URL-encoded). */
+        PHONE_INFO,
     }
 
     /**

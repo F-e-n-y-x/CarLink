@@ -20,13 +20,29 @@ class KnownPhones(context: Context) {
     fun kindOf(address: String): PhoneKind? {
         val key = normalize(address)
         prefs.getString(key, null)?.let { stored -> return runCatching { PhoneKind.valueOf(stored) }.getOrNull() }
+        factsOf(key).kind?.takeIf { it.source != FactSource.NAME }?.let { return it.value } // a name guess is not stored as the type
         if (key == carPlayPhone()) return PhoneKind.IPHONE
         return null
     }
 
-    fun remember(address: String, kind: PhoneKind) {
+    fun remember(address: String, kind: PhoneKind, source: FactSource = FactSource.SESSION) {
         if (kind == PhoneKind.UNKNOWN) return
-        prefs.edit().putString(normalize(address), kind.name).apply()
+        learn(address, PhoneFacts(kind = Fact(kind, source)))
+        // A stronger earlier fact (say the iAP2 UUID) keeps its kind over a weaker later claim.
+        factsOf(address).kind?.let { prefs.edit().putString(normalize(address), it.value.name).apply() }
+    }
+
+    /** Everything known about the phone, each field with its source (Diagnostics shows it). */
+    fun factsOf(address: String): PhoneFacts =
+        facts.getString(normalize(address), null)?.let(PhoneFacts::decode) ?: PhoneFacts()
+
+    fun allFacts(): Map<String, PhoneFacts> = facts.all.mapNotNull { (k, v) -> (v as? String)?.let { k to PhoneFacts.decode(it) } }.toMap()
+
+    /** Merges [found] into the phone's facts: a fact beats a guess, a stronger source wins, a generic value never replaces a real one. */
+    fun learn(address: String, found: PhoneFacts) {
+        val key = normalize(address)
+        val merged = factsOf(key).merge(found)
+        if (merged != factsOf(key)) facts.edit().putString(key, merged.encode()).apply()
     }
 
     /** Every phone CarLink knows, by normalized address (stored kinds, then the engines' own choices). */
@@ -43,6 +59,7 @@ class KnownPhones(context: Context) {
         prefs.edit().remove(normalize(address)).apply()
         names.edit().remove(normalize(address)).apply()
         peers.edit().remove(normalize(address)).apply()
+        facts.edit().remove(normalize(address)).apply()
     }
 
     /**
@@ -56,6 +73,7 @@ class KnownPhones(context: Context) {
         if (done.getBoolean(KEY_UNPROVEN_ANDROID, false)) return emptyList()
         val dropped = prefs.all.filter { (address, kind) -> kind == PhoneKind.ANDROID.name && !connectedAsAndroid(address) }.keys.toList()
         prefs.edit().apply { dropped.forEach(::remove) }.apply()
+        facts.edit().apply { dropped.forEach(::remove) }.apply()
         done.edit().putBoolean(KEY_UNPROVEN_ANDROID, true).apply()
         return dropped
     }
@@ -75,6 +93,7 @@ class KnownPhones(context: Context) {
         val stored = names.getString(normalize(address), null)
         if (PhoneIdentity.isGeneric(clean) && !PhoneIdentity.isGeneric(stored)) return // never a generic name over a real one
         if (stored != clean) names.edit().putString(normalize(address), clean).apply()
+        learn(address, PhoneFacts(name = Fact(clean, FactSource.NAME)))
     }
 
     /** What the phone told a CarPlay session about itself (name, model, iOS), for a real name on Home. */
@@ -85,8 +104,10 @@ class KnownPhones(context: Context) {
         if (peer.model.isBlank() && PhoneIdentity.isGeneric(peer.name)) return
         val line = listOf(peer.name, peer.model, peer.osVersion).joinToString("\t") { it.replace('\t', ' ').trim() }
         peers.edit().putString(normalize(address), line).apply()
+        learn(address, PhoneFacts.fromCarPlay(peer))
     }
 
+    private val facts get() = app.getSharedPreferences(FACTS, Context.MODE_PRIVATE)
     private val peers get() = app.getSharedPreferences(PEERS, Context.MODE_PRIVATE)
     private val names get() = app.getSharedPreferences(NAMES, Context.MODE_PRIVATE)
 
@@ -97,6 +118,7 @@ class KnownPhones(context: Context) {
     companion object {
         private const val PREFS = "carlink_known_phones"
         private const val NAMES = "carlink_known_phone_names"
+        private const val FACTS = "carlink_known_phone_facts"
         private const val PEERS = "carlink_known_phone_peers"
         private const val MIGRATIONS = "carlink_known_phones_migrations"
         private const val KEY_UNPROVEN_ANDROID = "unproven_android_dropped"

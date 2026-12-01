@@ -135,7 +135,7 @@ class PhonesRepository(
 
     /** The driver corrected the detected type (Phone detail). */
     fun setKind(address: String, kind: PhoneKind) {
-        knownPhones.remember(address, kind)
+        knownPhones.remember(address, kind, FactSource.DRIVER)
         refresh()
     }
 
@@ -166,14 +166,14 @@ class PhonesRepository(
                     majorClass = runCatching { device.bluetoothClass?.majorDeviceClass }.getOrNull(),
                 )
                 knownPhones.rememberName(address, info.name)
-                val peer = knownPhones.peerOf(address)
+                knownPhones.learn(address, PhoneFacts.fromBluetooth(info.name, info.uuids))
                 val btName = knownPhones.label(address, info.name?.takeIf { it.isNotBlank() }) ?: knownPhones.nameOf(address)
                 PairedPhone(
                     address = address,
                     name = btName ?: address,
                     kind = PhoneClassifier.classifyBluetooth(info, knownPhones.kindOf(address)),
                     connected = address in connected,
-                    detail = peer?.detail(),
+                    detail = knownPhones.factsOf(address).detail(),
                 )
             }
         _phones.value = distinguishSameNames(if (module) listed + modulePhones(listed.map { it.address }.toSet()) else listed)
@@ -193,9 +193,8 @@ class PhonesRepository(
                 kind.engine?.let { paths.lastWorking(it, address) } != null
         }
         .map { (address, kind) ->
-            val peer = knownPhones.peerOf(address)
             PairedPhone(address, knownPhones.nameOf(address) ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
-                kind, connected = false, detail = peer?.detail())
+                kind, connected = false, detail = knownPhones.factsOf(address).detail())
         }
 
     companion object {
