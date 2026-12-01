@@ -24,6 +24,15 @@ class PhoneIdentityTest {
         assertEquals("iPhone", PhoneIdentity.iPhoneName("iPhone", "iPhone99,9"))
     }
 
+    @Test fun labelRoutesGenericNamesThroughThePeer() {
+        val peer = PhonePeer("iPhone (2)", "iPhone13,1", "26.5.2")
+        assertEquals("iPhone 12 mini", PhoneIdentity.label("iPhone (2)", peer))
+        assertEquals("iPhone 12 mini", PhoneIdentity.label(null, peer))
+        assertEquals("Sara's iPhone", PhoneIdentity.label("Sara's iPhone", peer))
+        assertEquals("iPhone (2)", PhoneIdentity.label("iPhone (2)", null))
+        assertEquals("Pixel 8", PhoneIdentity.label("Pixel 8", peer))
+    }
+
     @Test fun detail() {
         assertEquals("iPhone 12 mini · iOS 26.5.2", PhonePeer("iPhone", "iPhone13,1", "26.5.2").detail())
         assertEquals("iPhone 12 mini", PhonePeer("iPhone", "iPhone13,1", "").detail())

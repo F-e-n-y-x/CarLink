@@ -33,6 +33,10 @@ object PhoneIdentity {
 
     fun modelName(identifier: String?): String? = models[identifier?.trim()]
 
+    /** [name] as shown: kept unless generic and a session [peer] gave a better one. */
+    fun label(name: String?, peer: PhonePeer?): String? =
+        if (isGeneric(name) && peer != null) iPhoneName(peer.name, peer.model) else name
+
     /** The driver's own device name if it is not generic, else the model's name, else "iPhone". */
     fun iPhoneName(deviceName: String?, model: String?): String =
         deviceName?.trim()?.takeIf { !isGeneric(it) } ?: modelName(model) ?: "iPhone"

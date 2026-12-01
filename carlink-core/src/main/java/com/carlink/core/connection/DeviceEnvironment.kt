@@ -121,6 +121,8 @@ class DeviceEnvironment(
         lastPhone(app).edit().putString(KEY_LAST_PHONE, phoneAddress).apply()
     }
 
+    override fun phoneLabel(phoneAddress: String, name: String?): String? = knownPhones.label(phoneAddress, name)
+
     override fun usbSerial(attach: android.content.Intent?): String? = runCatching {
         val device = if (android.os.Build.VERSION.SDK_INT >= 33)
             attach?.getParcelableExtra(UsbManager.EXTRA_DEVICE, android.hardware.usb.UsbDevice::class.java)

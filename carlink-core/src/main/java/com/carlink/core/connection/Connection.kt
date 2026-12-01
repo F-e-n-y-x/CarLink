@@ -167,7 +167,7 @@ object Connection {
         // on every Home (issue #18), so only paired phones are candidates there.
         val viaModule = DeviceEnvironment.moduleCarriesBluetooth(app)
         val options = known.all().filterKeys { viaModule || it in bonded }.map { (address, kind) ->
-            PhoneOption(address, bonded[address] ?: known.nameOf(address), kind,
+            PhoneOption(address, known.label(address, bonded[address]) ?: known.nameOf(address), kind,
                 present = address in bonded && BluetoothWarmup.linked(app, address))
         }
         get(app).onHomeShown(options, DeviceEnvironment.lastPhoneAddress(app))

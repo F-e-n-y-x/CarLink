@@ -167,10 +167,10 @@ class PhonesRepository(
                 )
                 knownPhones.rememberName(address, info.name)
                 val peer = knownPhones.peerOf(address)
-                val btName = info.name?.takeIf { it.isNotBlank() } ?: knownPhones.nameOf(address)
+                val btName = knownPhones.label(address, info.name?.takeIf { it.isNotBlank() }) ?: knownPhones.nameOf(address)
                 PairedPhone(
                     address = address,
-                    name = if (peer != null && PhoneIdentity.isGeneric(btName)) PhoneIdentity.iPhoneName(peer.name, peer.model) else btName ?: address,
+                    name = btName ?: address,
                     kind = PhoneClassifier.classifyBluetooth(info, knownPhones.kindOf(address)),
                     connected = address in connected,
                     detail = peer?.detail(),
@@ -194,9 +194,7 @@ class PhonesRepository(
         }
         .map { (address, kind) ->
             val peer = knownPhones.peerOf(address)
-            val name = knownPhones.nameOf(address)
-            PairedPhone(address, if (peer != null && PhoneIdentity.isGeneric(name)) PhoneIdentity.iPhoneName(peer.name, peer.model)
-                else name ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
+            PairedPhone(address, knownPhones.nameOf(address) ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
                 kind, connected = false, detail = peer?.detail())
         }
 
