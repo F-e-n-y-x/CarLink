@@ -436,7 +436,7 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
                 override fun onActivityResumed(activity: Activity) {
                     application.unregisterActivityLifecycleCallbacks(this)
                     if (pendingOpen === this) pendingOpen = null
-                    runCatching { activity.startActivity(host) }
+                    runCatching { activity.startActivity(host, noTransition()) }
                         .onFailure { Log.w("CarLink-CarPlay", "deferred CarPlay open failed: ${it.javaClass.simpleName}") }
                 }
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -448,8 +448,14 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
             }.also { application.registerActivityLifecycleCallbacks(it) }
             return null
         }
-        return runCatching { app.startActivity(host) }.exceptionOrNull()
+        return runCatching { app.startActivity(host, noTransition()) }.exceptionOrNull()
     }
+
+    /**
+     * The host's waiting view is CarLink's Home content (CarPlayWaitingContent), so the start must
+     * not slide or fade between two near-identical screens: the driver would see "a different UI".
+     */
+    private fun noTransition(): Bundle? = android.app.ActivityOptions.makeCustomAnimation(app, 0, 0).toBundle()
 
     // Only the caller's own processes are listed; IMPORTANCE_FOREGROUND is a resumed activity.
     private fun inFront(): Boolean = Build.VERSION.SDK_INT < 29 ||
