@@ -145,6 +145,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val actions = remember(vm) {
         object : SettingsActions {
             override fun update(change: (UnifiedSettings) -> UnifiedSettings) = vm.updateSettings(change)
+            override fun checkCarBattery(done: (com.shilapi.xcertplay.hud.BydAdbAccess.Status?) -> Unit) = vm.checkCarBattery(done)
             override fun setAutoConnectBluetooth(on: Boolean) = vm.setAutoConnectBluetooth(on)
             override fun setAutoConnectUsb(on: Boolean) = vm.setAutoConnectUsb(on)
             override fun setStartOnBoot(on: Boolean) = vm.setStartOnBoot(on)

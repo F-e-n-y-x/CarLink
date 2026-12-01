@@ -45,11 +45,14 @@ class AndroidAutoAdapter internal constructor(
     private val stopTimeoutMillis: Long,
     /** Removes a leftover Wi-Fi Direct group, then calls back on the main thread (tests: at once). */
     private val removeLeftoverGroup: ((done: () -> Unit) -> Unit)? = null,
+    /** The car's battery for EV routing (issue #115); null: never announced. */
+    private val ev: com.carlink.core.connection.aa.EvBatteryFeed? = null,
 ) : EngineAdapter {
 
     /** [vehicleProfile] gates BYD-only engine behaviour per session (DA§12). */
     constructor(context: Context, vehicleProfile: () -> VehicleProfile = { VehicleProfile.GENERIC }) :
-        this(context, vehicleProfile, null, null, SystemClock::elapsedRealtime, AaSessionTracker.Limits(), STOP_TIMEOUT_MILLIS)
+        this(context, vehicleProfile, null, null, SystemClock::elapsedRealtime, AaSessionTracker.Limits(), STOP_TIMEOUT_MILLIS,
+            ev = com.carlink.core.connection.aa.EvBatteryFeed(context, { com.carlink.core.settings.UnifiedSettingsStore(context).load() }, vehicleProfile))
 
     override val engine = Engine.ANDROID_AUTO
 
@@ -217,18 +220,22 @@ class AndroidAutoAdapter internal constructor(
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} phone=${plan.phoneAddress != null} attempt=${plan.attempt} self=${plan.selfMode}")
         deliver(s, tracker.begin(now))
         val profile = vehicleProfile().name
-        if (plan.selfMode) send(AaProtocol.COMMAND_START_SELF) { putExtra(AaProtocol.EXTRA_VEHICLE_PROFILE, profile) }
+        val evExtras = runCatching { ev?.startExtras() }.onFailure { Log.w(TAG, "EV: $it") }.getOrNull() ?: {}
+        if (plan.selfMode) send(AaProtocol.COMMAND_START_SELF) { putExtra(AaProtocol.EXTRA_VEHICLE_PROFILE, profile); evExtras() }
         else when (plan.transport) {
             Transport.WIRELESS -> send(AaProtocol.COMMAND_START_WIRELESS) {
                 putExtra(AaProtocol.EXTRA_ADDRESS, plan.pokeAddress)
                 putExtra(AaProtocol.EXTRA_VEHICLE_PROFILE, profile)
+                evExtras()
             }
             Transport.USB -> send(AaProtocol.COMMAND_START_USB) {
                 putExtra(AaProtocol.EXTRA_ADDRESS, plan.phoneAddress)
                 putExtra(AaProtocol.EXTRA_VEHICLE_PROFILE, profile)
                 plan.usbAttach?.let(::usbDevice)?.let { putExtra(AaProtocol.EXTRA_USB_DEVICE, it) }
+                evExtras()
             }
         }
+        ev?.start { extras -> send(AaProtocol.COMMAND_BATTERY, extras) }
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, TICK_MILLIS)
     }
@@ -256,6 +263,7 @@ class AndroidAutoAdapter internal constructor(
         stopToken = token
         orphanCheck = false
         Log.i(TAG, "stop requested${if (keep) " (keeping Wi-Fi Direct for the restart)" else ""}")
+        ev?.stop() // before the stop: a later battery broadcast would start ":aa" again
         send(AaProtocol.COMMAND_STOP) {
             putExtra(AaProtocol.EXTRA_TOKEN, token)
             putExtra(AaProtocol.EXTRA_KEEP_GROUP, keep)
@@ -265,11 +273,13 @@ class AndroidAutoAdapter internal constructor(
 
     /** Unregisters the receivers (tests, or an adapter that is replaced). */
     fun release() {
+        ev?.stop()
         handler.removeCallbacksAndMessages(null)
         listOf(stateReceiver, eventReceiver, stoppedReceiver).forEach { runCatching { app.unregisterReceiver(it) } }
     }
 
     private fun finishStop(how: String) {
+        ev?.stop()
         handler.removeCallbacks(stopTimeout)
         handler.removeCallbacks(tick)
         stopToken = null

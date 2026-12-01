@@ -44,6 +44,7 @@ object AaEngineHooks {
         HostIntegration.stickyService = false
         HostIntegration.restartOnTaskRemoved = false
         HostIntegration.claimHiddenBottomStrip = false
+        HostIntegration.vehicleEnergy = AaVehicleEnergy // EV routing, issue #115
         refreshScreen(app)
         if (HostIntegration.turningScreen) Thread({ highResDecoder(app) }, "carlink-aa-decoder-probe").start()
         val prefs = app.getSharedPreferences(com.andrerinas.openheadunit.utils.Settings.PREFS_NAME, Context.MODE_PRIVATE)

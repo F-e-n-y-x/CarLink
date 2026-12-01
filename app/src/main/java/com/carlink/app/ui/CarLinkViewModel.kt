@@ -495,13 +495,30 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         val changed = change(_unified.value)
         val next = changed.copy(homeWifi = changed.homeWifi.matchedTo(_network.value?.joinedSsid))
         if (next == _unified.value) return
+        val before = _unified.value
         _unified.value = next
         unifiedStore.save(next)
+        // One switch for both engines (#115): DiPlay's battery setting follows it before the next CarPlay start.
+        if (_vehicle.value.profile == com.carlink.core.settings.VehicleProfile.BYD_DILINK && (before.shareBattery != next.shareBattery || before.chargingPlugs != next.chargingPlugs)) {
+            // Off the main thread: DiPlay's setters commit() to disk.
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                com.carlink.core.connection.CarPlaySettingsPolicy.applyBattery(app, next.shareBattery, next.chargingPlugs)
+            }
+        }
         // Read at each navigation prompt, so it applies to a running CarPlay session at once (#83).
         com.shilapi.xcertplay.media.HostAudio.duckMediaForPrompts = next.duckMusicForDirections
         // Engines read their settings at the start of each session (SessionManager writes them).
         refreshNetwork()
         session.onSettingsChanged()
+    }
+
+    /** Share battery's check: may show the car's ADB approval dialog, then reads the battery once. */
+    fun checkCarBattery(done: (com.shilapi.xcertplay.hud.BydAdbAccess.Status?) -> Unit) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        Thread({
+            val status = runCatching { com.shilapi.xcertplay.hud.BydAdbAccess.check(app, mayAsk = true) }.getOrNull()
+            main.post { done(status) }
+        }, "carlink-battery-check").start()
     }
 
     /** Runtime permissions CarLink asks for in one go (Bluetooth, Wi-Fi, location, microphone, notifications). */
