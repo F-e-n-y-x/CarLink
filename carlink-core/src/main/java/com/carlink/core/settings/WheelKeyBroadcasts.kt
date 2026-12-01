@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import com.andrerinas.openheadunit.HostIntegration
 import com.andrerinas.openheadunit.connection.carkey.CarKeyBroadcastReceiver
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import java.io.Closeable
@@ -24,7 +25,8 @@ object WheelKeyBroadcasts {
     private const val TAG = "CarLink-WheelBroadcast"
 
     /** The receiver's actions without the system media button, which reaches media sessions (Learn's, CarPlay's) on its own. */
-    val ACTIONS: List<String> = CarKeyBroadcastReceiver.ACTIONS.filter { it != android.content.Intent.ACTION_MEDIA_BUTTON }
+    val ACTIONS: List<String>
+        get() = CarKeyBroadcastReceiver.ACTIONS.filter { it != android.content.Intent.ACTION_MEDIA_BUTTON } + HostIntegration.extraKeyActions // the last are this unit's own (CoagentUnit)
 
     /** DiAuto's receiver with its keys handed to [onKey] (press true, release false) instead of the phone. */
     internal fun receiver(onKey: (keyCode: Int, down: Boolean) -> Unit) = object : CarKeyBroadcastReceiver() {

@@ -167,7 +167,7 @@ class NightModeManager(
         if (settings.nightMode == Settings.NightMode.CAR_SIGNAL) {
             if (!isCarSignalObserverRegistered) {
                 context.contentResolver.registerContentObserver(
-                    SystemSettings.System.getUriFor("car_mode"),
+                    SystemSettings.System.getUriFor(com.andrerinas.openheadunit.HostIntegration.carSignalKey), // CarLink
                     false,
                     carSignalObserver
                 )
@@ -228,10 +228,10 @@ class NightModeManager(
                 // Many Chinese aftermarket head units (e.g. OLEDPRO) expose the car's
                 // ILL+ headlight signal as Settings.System.car_mode (0 = day, 1 = night).
                 val carMode = try {
-                    SystemSettings.System.getInt(context.contentResolver, "car_mode")
+                    SystemSettings.System.getInt(context.contentResolver, com.andrerinas.openheadunit.HostIntegration.carSignalKey) // CarLink
                 } catch (_: Exception) { -1 }
                 if (carMode >= 0) {
-                    isNight = carMode != 0
+                    isNight = carMode != com.andrerinas.openheadunit.HostIntegration.carSignalDayValue // CarLink
                     AppLog.d("NightModeManager: CAR_SIGNAL car_mode=$carMode isNight=$isNight")
                 } else {
                     AppLog.w("NightModeManager: CAR_SIGNAL key 'car_mode' not present; keeping previous state")
