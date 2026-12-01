@@ -2,7 +2,7 @@ package com.carlink.core.settings
 
 import android.app.Application
 import com.carlink.core.connection.DevicePreflight
-import com.carlink.core.connection.DevicePreflight.Problem
+import com.carlink.core.connection.Problem
 import com.carlink.core.connection.SessionRequest
 import com.carlink.core.core.Engine
 import com.carlink.core.core.Transport
