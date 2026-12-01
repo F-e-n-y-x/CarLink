@@ -33,7 +33,7 @@ class CarLinkApplication : App() {
         ))
         // Field logging for UI lag and reconnects (PERF ui/stall/net/cpu lines, docs/perf/LEDGER.md B1).
         com.carlink.core.perf.PerfProbe.install(this, engineProcess = isAndroidAutoProcess,
-            keepLogcat = BuildConfig.DEBUG || BuildConfig.FIELD_BUILD)
+            probes = BuildConfig.DEBUG || BuildConfig.FIELD_BUILD)
         if (isAndroidAutoProcess) {
             // Tells the main process's floating switcher when the Android Auto picture is in front.
             com.carlink.app.switcher.ProjectionVisibility.installInEngineProcess(this)

@@ -336,6 +336,6 @@ object HostIntegration {
     var measureLinkPing: Boolean = false
 
     // CarLink: the keys the engine reads from [experiments], the same strings as carlink-core's Perf.
-    // Keep them in key order.
+    // In key order.
     const val EXPERIMENT_PING_FAILFAST = "aa-ping-failfast"
 }
