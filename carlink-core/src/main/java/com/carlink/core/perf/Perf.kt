@@ -16,6 +16,7 @@ object Perf {
     // Experiment keys, one const per experiment (DiAuto reads them from `HostIntegration.experiments`).
     const val CP_AUDIO_LATENCY = "cp-audio-latency"
     const val CP_KEEPALIVE = "cp-keepalive"
+    const val CP_VIDEO_FLUSH = "cp-video-flush"
     // Keep them in key order.
 
     /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). None is built in yet. */
@@ -24,6 +25,8 @@ object Perf {
             "CarPlay: tell the iPhone the output's real delay (derived from the device's audio buffer) instead of 0"),
         PerfExperiment(CP_KEEPALIVE,
             "CarPlay: advertise the low-power UDP keepalive (keepAliveLowPower, stats as body) so the iPhone sends beacons; TCP liveness stays the backstop"),
+        PerfExperiment(CP_VIDEO_FLUSH,
+            "CarPlay: clear a video backlog by flushing the decoder instead of releasing and rebuilding it; falls back to the rebuild if the flush fails"),
         // Keep them in key order.
     )
 

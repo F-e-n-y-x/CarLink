@@ -1045,6 +1045,8 @@ private class VideoDecoder(
     // CarLink: the main screen's PERF trace (docs/perf/LEDGER.md); null for mirrors and the cluster.
     private val trace = if (streamType == MAIN_SCREEN_TYPE && statsLabel == null) CarPlayVideoTrace(HostPerf::emit) else null
     private var perfConfigLogged = false
+    // CarLink (cp-video-flush): clears a backlog with MediaCodec.flush() while the experiment is on.
+    private val flushPolicy = VideoFlushPolicy(streamType == MAIN_SCREEN_TYPE && statsLabel == null && HostPerf.isOn(HostPerf.VIDEO_FLUSH))
     @Volatile private var running = true
     @Volatile private var decoder: MediaCodec? = null
     private var outputSurface: Surface? = surface
@@ -1200,6 +1202,10 @@ private class VideoDecoder(
                     if (outputThread == null) decoder?.let(::drainOutput)
                     stats.logIfDue()?.let(report)
                     trace?.tick() // CarLink
+                    if (flushPolicy.stalled(System.nanoTime())) { // CarLink (cp-video-flush)
+                        flushPolicy.onFailed()
+                        recover("flushed decoder produced no output", CarPlayVideoTrace.Cause.INPUT_STALL)
+                    }
                     if (referenceChain.needsKeyFrame && lastConfig != null && outputSurface != null) requestKeyFrameIfDue()
                 } catch (error: Exception) {
                     onJobFailure(job?.javaClass?.simpleName ?: "drain", error)
@@ -1681,6 +1687,7 @@ private class VideoDecoder(
             }
             codec.queueInputBuffer(index, 0, annexB.size, presentationUs, 0)
             framesInDecoder.incrementAndGet() // CarLink
+            flushPolicy.onFed() // CarLink
             referenceChain.onQueued()
         } else {
             inputSizeOverflowed = true // CarLink: the recreated decoder asks for the full 8 MB from now on
@@ -1703,10 +1710,12 @@ private class VideoDecoder(
         report("recovery: $reason; waiting for keyframe")
         val inDecoder = framesInDecoder.get()
         // Recreate with codec-specific data: flush can discard CSD before the first output.
-        releaseDecoder()
+        // CarLink (cp-video-flush): after a shown frame, a backlog is cleared by flushing instead.
+        val flushed = flushPolicy.canFlush(cause, renderedFrameLogged) && flushDecoder()
+        if (!flushed) releaseDecoder()
         queue.discardCurrentChain()
         referenceChain.reset()
-        trace?.onRecovery(System.nanoTime(), cause, false, queue.takeDiscarded() + inHand, inDecoder) // CarLink
+        trace?.onRecovery(System.nanoTime(), cause, flushed, queue.takeDiscarded() + inHand, inDecoder) // CarLink
         requestKeyFrameIfDue()
     }
 
@@ -1763,6 +1772,7 @@ private class VideoDecoder(
                     codec.releaseOutputBuffer(index, render)
                 }
                 trace?.onOutput(now, if (slot >= 0) queuedArrivalNs[slot] else 0L, shown) // CarLink
+                flushPolicy.onOutput() // CarLink
                 if (shown) {
                     stats.onRendered()
                     liveRendered.incrementAndGet()
@@ -1805,6 +1815,25 @@ private class VideoDecoder(
         failureReports++
         runCatching { report("decoder failed api=${Build.VERSION.SDK_INT} $context " +
             MediaFailureSummary.describe(error)) }
+    }
+
+    /**
+     * CarLink (cp-video-flush): flush the running decoder, keeping its configuration and surface. False when
+     * there is no decoder or the flush threw; the caller then rebuilds, and flushing stays off for the session.
+     * Worker only; [outputLock] orders it against the output thread.
+     */
+    private fun flushDecoder(): Boolean {
+        val ok: Boolean? = synchronized(outputLock) {
+            val codec = decoder ?: return@synchronized null
+            awaitNotDequeuing(codec)
+            try { codec.flush(); true } catch (_: Exception) { false }
+        }
+        if (ok == null) return false // nothing to flush: the caller rebuilds, flushing stays allowed
+        if (!ok) { flushPolicy.onFailed(); return false }
+        backlogRecovery.reset()
+        framesInDecoder.set(0)
+        flushPolicy.onFlushed(System.nanoTime())
+        return true
     }
 
     // Worker only; [outputLock] orders it against the output thread.

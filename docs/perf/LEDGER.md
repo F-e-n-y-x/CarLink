@@ -41,6 +41,7 @@ override beats A/B and the kill switch, never the capability gate.
 |---|---|---|---|---|---|---|
 | `cp-audio-latency` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-keepalive` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
+| `cp-video-flush` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
 
 ### How an experiment reaches Android Auto
@@ -86,6 +87,10 @@ set once per session.
         first. queued = frames dropped from the queue, the one in hand included; in-decoder = frames
         inside the codec)
 
+    PERF cp-video recovery cause=backlog mode=flush lost=9 queued=7 in-decoder=2 back-ms=130
+        (cp-video-flush: mode=flush when the decoder was flushed, mode=rebuild otherwise; compare back-ms
+        and lost between the two arms. A flush that produced nothing shows as a following
+        cause=input-stall mode=rebuild recovery about 1 s later, and flushing stays off for the session)
     PERF cp-audio-latency advertised input-us=40000 output-us=40000
         (cp-audio-latency, each time the iPhone asks /info; the figure is four periods of the device's
         output buffer, 20 to 80 ms, an estimate and not a measurement)
