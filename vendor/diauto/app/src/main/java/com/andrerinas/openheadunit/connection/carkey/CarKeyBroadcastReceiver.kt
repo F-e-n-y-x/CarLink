@@ -16,7 +16,7 @@ import com.andrerinas.openheadunit.utils.AppLog
  * A comprehensive receiver for steering wheel and hardware buttons,
  * covering both standard Android events and proprietary Chinese headunit broadcasts.
  */
-class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
+open class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver { // CarLink: open, so the main process reuses this mapping (settings/WheelKeyBroadcasts)
 
     companion object {
         val ACTIONS = arrayOf(
@@ -46,6 +46,8 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
         )
     }
 
+    protected open val abortsOrderedBroadcast = true // CarLink: false in the main process's copy, which must not stop the stereo's own receivers
+
     private var context: Context? = null
 
     override val isSupported = true
@@ -57,6 +59,7 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
         val filter = IntentFilter().apply {
             priority = 1000
             ACTIONS.forEach { addAction(it) }
+            com.andrerinas.openheadunit.HostIntegration.extraKeyActions.forEach { addAction(it) } // CarLink
         }
 
         ContextCompat.registerReceiver(
@@ -84,8 +87,14 @@ class CarKeyBroadcastReceiver : BroadcastReceiver(), CarKeyReceiver {
         })
 
         // Try to abort broadcast to prevent other apps (like built-in radio) from reacting
-        if (isOrderedBroadcast) {
+        if (isOrderedBroadcast && abortsOrderedBroadcast) { // CarLink: abortsOrderedBroadcast
             abortBroadcast()
+        }
+
+        // CarLink: a broadcast the host translates (Coagent KEY_CHANGED)
+        if (action in com.andrerinas.openheadunit.HostIntegration.extraKeyActions) {
+            com.andrerinas.openheadunit.HostIntegration.extraKey?.invoke(intent)?.let { handleKey(context, it.first, it.second) }
+            return
         }
 
         // 1. Standard / OEM Media Button extraction (already has KeyEvent with proper DOWN/UP)

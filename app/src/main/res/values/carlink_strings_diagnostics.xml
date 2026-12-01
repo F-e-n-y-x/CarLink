@@ -114,6 +114,9 @@
     <string name="carlink_diag_notif_missing">Notifications not allowed</string>
     <string name="carlink_diag_notif_body">CarLink uses a notification to tell you when a phone is ready.</string>
 
+    <string name="carlink_diag_privacy_ok">Microphone and Camera access on</string>
+    <string name="carlink_diag_privacy_off">Microphone or Camera access is off</string>
+    <string name="carlink_diag_privacy_body">Android blocks phones on USB while these Quick settings switches are off. Turn them on, then plug in again.</string>
     <string name="carlink_diag_overlay_ok">Display over other apps allowed</string>
     <string name="carlink_diag_overlay_missing">Display over other apps not allowed</string>
     <string name="carlink_diag_overlay_body">Lets CarLink open CarPlay or Android Auto when a phone connects in the background.</string>
@@ -301,6 +304,7 @@
     <string name="carlink_about_credit_symbols">Icons by Google, Apache License 2.0.</string>
     <!-- Diagnostics › Phones: each known phone's connection record (SessionManager.health). -->
     <string name="carlink_diag_phones">Phones</string>
+    <string name="carlink_diag_detected">Detected</string>
     <string name="carlink_diag_phones_empty_title">No connections yet</string>
     <string name="carlink_diag_phones_empty_body">Each phone’s record appears here after its first connection: how often it connects, how fast, and what went wrong.</string>
     <string name="carlink_diag_phone_attempts">%1$s · %2$d of %3$d connected</string>
@@ -321,7 +325,7 @@
     <string name="carlink_diag_problem_external_module">Stereo Bluetooth module did not answer</string>
     <string name="carlink_diag_problem_refused_wifi">Phone refused the car’s Wi-Fi</string>
     <string name="carlink_diag_problem_unreached">Phone didn’t connect over the car’s Wi-Fi</string>
-    <string name="carlink_diag_problem_wifi_off">iPhone’s Wi-Fi was off</string>
+    <string name="carlink_diag_problem_wifi_off">iPhone didn’t join the car’s Wi-Fi</string>
     <string name="carlink_diag_problem_dropped">Connection dropped</string>
     <string name="carlink_diag_problem_wifi_setup">Car Wi-Fi link didn’t start</string>
     <string name="carlink_diag_problem_usb">USB link failed</string>
@@ -345,4 +349,11 @@
     <string name="carlink_diag_call_test_failed">The microphone could not be opened.</string>
     <string name="carlink_diag_call_test_permission">CarLink needs the microphone permission (Readiness checks above).</string>
     <string name="carlink_diag_call_test_busy">Not during a session: the phone is using the microphone.</string>
+    <!-- Concept E Diagnostics: the passed checks fold into one row. -->
+    <plurals name="carlink_diag_checks_passed">
+        <item quantity="one">%d check passed</item>
+        <item quantity="other">%d checks passed</item>
+    </plurals>
+    <string name="carlink_diag_checks_show">Show</string>
+    <string name="carlink_diag_checks_hide">Hide</string>
 </resources>

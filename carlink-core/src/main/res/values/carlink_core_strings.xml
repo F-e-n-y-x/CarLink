@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="carlink_core_usb_always_hint">Tick \'Always\' for CarLink in the USB dialog, so the iPhone connects without asking.</string>
     <string name="carlink_core_ipad_no_carplay">iPads and iPods can\'t run CarPlay. Plug in an iPhone.</string>
 </resources>

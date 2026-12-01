@@ -136,8 +136,8 @@ internal val CarTypography = Typography(
     bodySmall = style(24.sp, 32.sp),
     labelLarge = style(28.sp, 32.sp, medium = true),
     labelMedium = style(24.sp, 28.sp, medium = true),
-    // Eyebrow: tracked caps on glass chip headers only (≤2 words).
-    labelSmall = style(20.sp, 24.sp, semiBold = true, tracking = 1.6.sp),
+    // Eyebrow: tracked caps on glass chip headers only (≤2 words). At the 24 sp floor, with less tracking.
+    labelSmall = style(24.sp, 28.sp, semiBold = true, tracking = 1.2.sp),
 )
 
 /** The same roles on the Material 3 phone scale, a step larger for a mounted, glanced-at screen. */

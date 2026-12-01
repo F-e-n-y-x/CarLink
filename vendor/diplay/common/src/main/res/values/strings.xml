@@ -599,6 +599,8 @@
     <string name="wheel_speed_for_tunnels_description">With Report location to iPhone on, DiPlay also sends the car\'s wheel speed and gear, so Apple Maps can keep your position moving in tunnels and car parks. Reconnects CarPlay. Needs ADB over network on the head unit.</string>
     <string name="video_while_parked">Video while parked</string>
     <string name="video_while_parked_description">iOS 27: a video you send to CarPlay on the iPhone plays on the car screen while the car is in P. The player closes when you shift out of P; without ADB video stays off and the iPhone plays audio only. Plain HTTPS video (for example from Safari) plays; video protected with FairPlay, such as Apple TV+, needs a licensed receiver and does not play here. Reconnects CarPlay. Needs ADB over network on the head unit.</string>
+    <string name="settings_video_use_iphone_network">Use iPhone network for video traffic (experimental)</string>
+    <string name="settings_video_use_iphone_network_description">Loads streaming video over the iPhone’s internet connection and may use its mobile data. Single-file videos still use the head unit’s connection. Turn this off for streams that do not play this way. Applies to the next video you open.</string>
     <string name="video_off_gear_unreadable">Videos can’t play on the car screen: DiPlay can’t read the gear.</string>
     <string name="video_gear_no_reply">The head unit’s ADB did not answer the gear read.</string>
     <string name="cluster_song">Song on the dashboard</string>
@@ -815,6 +817,20 @@
     <string name="settings_direct_video_output_description">Sends the CarPlay picture straight to the head unit\'s compositor instead of drawing it inside the DiPlay window. Can lower the delay by about one screen refresh. Picture adjustments do not apply. Applies at the next connection.</string>
     <string name="settings_low_latency_decoder">Low-latency decoding (experimental)</string>
     <string name="settings_low_latency_decoder_description">Asks video decoders to output each frame as soon as it is decoded instead of holding the next ones, and shows each decoded frame from a dedicated thread without waiting for the next one to arrive. The low-latency request itself applies to Qualcomm decoders; on other decoders, including Spreadtrum, the toggle still enables the dedicated output thread. Can lower the delay by tens of milliseconds. Turn it off if the picture shows artifacts or freezes. Applies at the next connection.</string>
+    <string name="settings_wifi_channel_scan">Wi-Fi channel scan</string>
+    <string name="settings_wifi_channel_scan_description">Scans 2.4 GHz Wi-Fi and recommends the quietest of channels 1, 6 and 11 for Wi-Fi Direct. Only networks on exactly channels 1, 6 and 11 are counted.</string>
+    <string name="settings_wifi_channel_scan_button">Scan Wi-Fi channels</string>
+    <string name="settings_wifi_channel_scan_scanning">Scanning for Wi-Fi networks…</string>
+    <string name="settings_wifi_channel_scan_empty">No networks found on channels 1, 6 or 11. Only networks on exactly those channels are counted.</string>
+    <string name="settings_wifi_channel_scan_channel">Channel %1$d: %2$d networks, strongest %3$d dBm</string>
+    <string name="settings_wifi_channel_scan_channel_empty">Channel %1$d: no networks</string>
+    <string name="settings_wifi_channel_scan_recommend">Recommended channel: %1$d</string>
+    <string name="settings_wifi_channel_scan_apply">Use channel %1$d</string>
+    <string name="settings_wifi_channel_scan_needs_location">Turn on location and grant precise location permission to scan for Wi-Fi networks.</string>
+    <string name="settings_wifi_channel_scan_failed">The Wi-Fi scan failed. Try again in a moment.</string>
+    <string name="settings_wifi_channel_scan_wifi_off">Turn on the car\'s Wi-Fi to scan for networks.</string>
+    <string name="settings_wifi_channel_scan_band_change">Your current choice is %1$s. Using channel %2$d will switch Wi-Fi Direct to 2.4 GHz.</string>
+    <string name="settings_wifi_channel_scan_session_running">Scanning is unavailable while CarPlay is connected.</string>
     <string name="settings_fps_counter">FPS counter</string>
     <string name="settings_fps_counter_description">Shows a counter in the top-right corner of CarPlay: frames shown per second (green from 50, yellow from 30, red below), frames received from the iPhone per second, and the decode time. A still screen shows few frames because the iPhone sends none.</string>
     <string name="fps_counter_text" translatable="false">%1$d FPS\nRX %2$d · %3$s</string>

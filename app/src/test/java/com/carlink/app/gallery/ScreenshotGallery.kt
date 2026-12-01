@@ -55,16 +55,18 @@ data class GalleryConfig(
 )
 
 /** The low-end head-unit configs render these states (docs/LOW_END_PERFORMANCE.md). */
-private val lowEndEntries = setOf("home/ready-no-phone", "home/failed-same-wifi-password", "home/connecting-carplay-usb",
-    "home/connected-carplay", "home/failed-wifi-off", "home/sheet-phones", "settings/general-lab", "settings/sheet-rendering",
-    "home/connecting-notice-wifi", "setup/permissions", "setup/permissions-recommended", "setup/pair-waiting",
-    "setup/pair-found-iphone", "setup/pair-cable-waiting",
+private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "home/connecting-steps", "home/failed-car-hotspot-off", "home/failed-same-wifi-password", "home/connecting-carplay-usb",
+    "home/connected-carplay", "home/failed-wifi-off", "home/sheet-phones", "settings/general-lab", "settings/root", "settings/display", "settings/display-advanced", "settings/sound-advanced-android-auto",
+    "home/connecting-notice-wifi", "setup/hello", "setup/device-car", "setup/allow", "setup/pair-iphone", "setup/connect-iphone", "setup/done",
+    "setup/pair-cable",
     // A stereo whose Bluetooth is an external module (the user's FYT unit is a 1280×720 cheap head unit).
     "home/failed-external-bluetooth", "home/cable-only-iphone", "diagnostics/stereo-bluetooth-external", "setup/pair-external-bluetooth",
     // Report on GitHub from the stereo itself (Diagnostics, Home's failure state).
-    "diagnostics/idle", "diagnostics/report-confirm", "diagnostics/report-qr", "home/failed-engine",
+    "diagnostics/idle", "diagnostics/report-confirm", "diagnostics/report-qr", "home/failed-engine", "home/failed-iphone-not-joined",
     // Steering-wheel buttons are set up on the stereo itself.
-    "settings/sheet-wheel-keys", "settings/sheet-wheel-keys-learning")
+    "settings/sheet-wheel-keys", "settings/sheet-wheel-keys-learning",
+    // The Car page with and without the BYD-only Battery group (#115).
+    "settings/navigation-battery", "settings/car-brand")
 
 val galleryConfigs = listOf(
     // The user's Redmi Pad Pro: 2560×1600px at 281dpi, about 1460×914dp in landscape (HANDHELD).
@@ -88,6 +90,9 @@ val galleryConfigs = listOf(
     GalleryConfig("headunit-1024x600", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", entries = lowEndEntries),
     GalleryConfig("headunit-1024x600-lite", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", lite = true,
         themes = listOf(ThemeMode.DARK, ThemeMode.LIGHT), entries = lowEndEntries),
+    // An ultrawide 1920×720px head unit: a 2160×810dp car canvas.
+    GalleryConfig("headunit-ultrawide", UiProfile.CAR, "w1920dp-h720dp-land-mdpi", entries = setOf("home/ready-phone",
+        "home/connecting-steps", "home/failed-car-hotspot-off", "home/connected-carplay")),
 )
 
 /**

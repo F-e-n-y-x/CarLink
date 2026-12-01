@@ -71,7 +71,8 @@ interface UpdateDialogActions {
  * (the caller gates it). Tapping the scrim does nothing; Back means "Later" or "Close".
  */
 @Composable
-fun UpdateDialog(state: UpdateState, installedVersion: String, actions: UpdateDialogActions, modifier: Modifier = Modifier) {
+fun UpdateDialog(state: UpdateState, installedVersion: String, actions: UpdateDialogActions, modifier: Modifier = Modifier) =
+    com.carlink.app.ui.flow.FlowMaterial {
     val dimens = CarLinkTokens.dimens
     val scheme = MaterialTheme.colorScheme
     val car = CarLinkTokens.profile == UiProfile.CAR

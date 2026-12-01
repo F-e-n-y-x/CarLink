@@ -25,6 +25,9 @@ class CarPlayLinkWatch {
         PHONE_LEFT,
     }
 
+    /** How long to wait for the join; longer right after a connection-type switch ([SwitchJoinPolicy]). */
+    var notJoinedMillis = NOT_JOINED_MILLIS
+
     private var wifiConfigAt: Long? = null
     private var startAt: Long? = null
     private var associatedAt: Long? = null
@@ -103,7 +106,7 @@ class CarPlayLinkWatch {
                 val joined = associatedAt
                 when {
                     config == null -> null
-                    joined == null -> Verdict.NOT_JOINED.takeIf { now - config >= NOT_JOINED_MILLIS }
+                    joined == null -> Verdict.NOT_JOINED.takeIf { now - config >= notJoinedMillis }
                     // Counted from the join: the first join of a network the iPhone has never seen
                     // took 3.9 s and the start request followed it (Galaxy Tab, 2026-10-27 20:03:21);
                     // counting from the Wi-Fi details cut that attempt 0.5 s after the join.

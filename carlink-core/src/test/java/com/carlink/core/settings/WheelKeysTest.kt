@@ -86,4 +86,21 @@ class WheelKeysTest {
         assertTrue(cp.callKeys)
         assertFalse(CarPlaySettingsPolicy.map(UnifiedSettings(), null, VehicleProfile.GENERIC, true).callKeys)
     }
+
+    @Test fun carLinkControlsNeverReachThePhone() {
+        val keys = mapOf(WheelAction.CARLINK to 300, WheelAction.UP to 19, WheelAction.LEFT to 401)
+        assertFalse(WheelAction.CARLINK.isNavigation)
+        assertEquals(setOf(19, 401), WheelKeys.carPlayKnobKeys(keys))
+        assertEquals(mapOf(401 to KeyEvent.KEYCODE_DPAD_LEFT), WheelKeys.remap(keys))
+        assertEquals(setOf("${KeyEvent.KEYCODE_SOFT_LEFT}-401"), WheelKeys.diAutoKeyCodes(keys))
+        assertFalse(WheelKeys.needsCarPlayCallKeys(keys))
+        assertEquals(keys, WheelKeys.decode(WheelKeys.encode(keys)))
+        // One action per key: learning the same key for Up takes it from CarLink controls.
+        assertEquals(mapOf(WheelAction.UP to 300, WheelAction.LEFT to 401), WheelKeys.assign(keys, WheelAction.UP, 300))
+        // ":aa" learns which key is CarLink's through DiAuto's preferences, written per session.
+        val aa = AaSessionSettings.values(UnifiedSettings(wheelKeys = keys), Transport.USB, null, VehicleProfile.GENERIC, "Car", 160).values
+        assertEquals(300, aa[AaSessionSettings.CONTROLS_KEY])
+        assertEquals(0, AaSessionSettings.values(UnifiedSettings(), Transport.USB, null, VehicleProfile.GENERIC, "Car", 160)
+            .values[AaSessionSettings.CONTROLS_KEY])
+    }
 }

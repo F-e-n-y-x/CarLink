@@ -46,6 +46,7 @@ class WiredStartupTimeline(
             }
         }
         runCatching { sink(line) }
+        if (milestone == Milestone.START_SESSION) runCatching { startSessionListener?.invoke() } // CarLink: the iPhone passed iAP2 identification and authentication
         return line
     }
 
@@ -58,4 +59,9 @@ class WiredStartupTimeline(
     }
 
     private fun millis(nanos: Long) = nanos / 1_000_000L
+
+    companion object {
+        /** CarLink: told when CarPlay StartSession goes out (the wired handshake is over); default null. */
+        @Volatile var startSessionListener: (() -> Unit)? = null
+    }
 }

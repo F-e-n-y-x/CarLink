@@ -37,19 +37,43 @@ object ConnectionLog {
     fun diPlayFiles(context: Context): List<File> =
         File(context.filesDir, "logs").let { listOf(File(it, "previous.log"), File(it, "diplay.log")) }
 
+    /**
+     * The shared file reaches further back than the screen: a long session after a failed try
+     * (stats every 5 s) used to push the try out of the 400 lines, and each DiPlay run is its own
+     * archive (`previous-N.log`, oldest = highest N), so earlier runs were never read at all.
+     */
+    const val EXPORT_LINES_PER_SOURCE = 20_000
+    private const val EXPORT_TAIL_BYTES = 2 * 1024 * 1024L
+    private const val EXPORT_WINDOW_MILLIS = 24 * 60 * 60 * 1000L
+    private val DIPLAY_ARCHIVE = Regex("""previous(?:-(\d+))?\.log""")
+
+    /** Every DiPlay run file written in the last [EXPORT_WINDOW_MILLIS], oldest first, `diplay.log` last. */
+    fun diPlayRuns(context: Context, now: Long = System.currentTimeMillis()): List<File> {
+        val dir = File(context.filesDir, "logs")
+        val archives = dir.listFiles().orEmpty()
+            .mapNotNull { f -> DIPLAY_ARCHIVE.matchEntire(f.name)?.let { f to (it.groupValues[1].toIntOrNull() ?: 1) } }
+            .sortedByDescending { it.second }.map { it.first }
+        return (archives + File(dir, "diplay.log")).filter { it.isFile && it.lastModified() >= now - EXPORT_WINDOW_MILLIS }
+    }
+
     /** A cheap fingerprint of the engine log files, to skip re-reading when nothing changed. */
     fun stamp(context: Context): Long =
         (diAutoFiles(context) + diPlayFiles(context)).fold(17L) { acc, f -> acc * 31 + f.length() * 7 + f.lastModified() }
 
     /** Each engine's recent lines, oldest first: DiAuto, then DiPlay. */
-    fun readEngines(context: Context): List<List<LogLine>> = listOf(
-        parseDiAuto(diAutoFiles(context).flatMap { tail(it) }).takeLast(LINES_PER_SOURCE),
-        diPlayFiles(context).flatMap { file -> parseDiPlay(tail(file), file.lastModified()) }.takeLast(LINES_PER_SOURCE),
+    fun readEngines(
+        context: Context,
+        diPlay: List<File> = diPlayFiles(context),
+        bytes: Long = TAIL_BYTES,
+        keep: Int = LINES_PER_SOURCE,
+    ): List<List<LogLine>> = listOf(
+        parseDiAuto(diAutoFiles(context).flatMap { tail(it, bytes) }).takeLast(keep),
+        diPlay.flatMap { file -> parseDiPlay(tail(file, bytes), file.lastModified()) }.takeLast(keep),
     )
 
     /** CarLink's own events as log lines, oldest first. */
-    fun events(entries: List<EventLog.Entry>): List<LogLine> =
-        entries.takeLast(LINES_PER_SOURCE).map { LogLine(it.timeMillis, LogSource.CARLINK, null, "${it.tag}: ${it.message}") }
+    fun events(entries: List<EventLog.Entry>, keep: Int = LINES_PER_SOURCE): List<LogLine> =
+        entries.takeLast(keep).map { LogLine(it.timeMillis, LogSource.CARLINK, null, "${it.tag}: ${it.message}") }
 
     /** Every source merged, newest first. */
     fun read(context: Context, entries: List<EventLog.Entry> = EventLog.entries.value): List<LogLine> =
@@ -138,11 +162,11 @@ object ConnectionLog {
     }
 
     /** The last [TAIL_BYTES] of a file as lines (the first, likely partial, line dropped). */
-    internal fun tail(file: File): List<String> = runCatching {
+    internal fun tail(file: File, bytes: Long = TAIL_BYTES): List<String> = runCatching {
         if (!file.isFile) return emptyList()
         RandomAccessFile(file, "r").use { raf ->
             val length = raf.length()
-            val start = (length - TAIL_BYTES).coerceAtLeast(0)
+            val start = (length - bytes).coerceAtLeast(0)
             raf.seek(start)
             val bytes = ByteArray((length - start).toInt())
             raf.readFully(bytes)
@@ -186,7 +210,13 @@ object ConnectionLog {
         val stereo = runCatching { ExternalBluetoothProbe.await(context).format() }.getOrElse { "External Bluetooth probe: failed (${it.message})" }
         // Device facts and experiment states, for scripts/perf/analyze.py (docs/perf/LEDGER.md).
         val perf = runCatching { Perf.exportBlock(context) }.getOrElse { "PERF caps failed (${it.javaClass.simpleName})" }
-        return File(dir, "carlink-connection-log-$stamp.txt").apply { writeText(format(read(context), withProbe(header, "$stereo\n\n$perf"))) }
+        return File(dir, "carlink-connection-log-$stamp.txt").apply { writeText(format(readForExport(context), withProbe(header, "$stereo\n\n$perf"))) }
+    }
+
+    /** [read], reaching back through the last day's DiPlay runs and keeping [EXPORT_LINES_PER_SOURCE] per source. */
+    fun readForExport(context: Context, entries: List<EventLog.Entry> = EventLog.entries.value): List<LogLine> {
+        val engines = readEngines(context, diPlayRuns(context), EXPORT_TAIL_BYTES, EXPORT_LINES_PER_SOURCE)
+        return merge(*(engines + listOf(events(withSaved(context, entries), EXPORT_LINES_PER_SOURCE))).toTypedArray())
     }
 
     private fun headerFormat() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)

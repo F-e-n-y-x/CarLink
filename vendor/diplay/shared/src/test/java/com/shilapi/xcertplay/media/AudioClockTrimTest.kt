@@ -142,6 +142,13 @@ class AudioClockTrimTest {
         trim.sample(184_320, nowNs)
         val fast = trim.rateDue(nowNs)!!
         assertTrue("rate $fast", fast > 48_000)
+        // The level the trim held is gone: it measures again, at the rate it learned.
+        cutTheBacklog()
+        assertEquals(listOf((48_000 * (1 + MediaClockTrim.learnedTrim)).roundToInt()), RateTrack.rates)
+    }
+
+    /** The lag guard discards a backlog from the renderer's queue, and the next write tells the trim. */
+    private fun cutTheBacklog() {
         for (packet in 0..9) submit(packet * PACKET_FRAMES)
         // The backlog has been more than 1.5 s behind for 2 s: the next packet, 2 s on, discards it.
         val guard = get("mediaLagGuard")!!
@@ -149,9 +156,56 @@ class AudioClockTrimTest {
             .setLong(guard, System.nanoTime() - 2_000_000_000L)
         submit(96_000)
         assertTrue(reports.toString(), reports.any { it.startsWith("Audio: stale media packet backlog recovered") })
-        // The level the trim held is gone: it measures again, at the rate it learned.
         write(PACKET_FRAMES * 4)
-        assertEquals(listOf((48_000 * (1 + MediaClockTrim.learnedTrim)).roundToInt()), RateTrack.rates)
+    }
+
+    /**
+     * Each write for 3.2 s leaves [frames] queued, 10 ms apart. The shadow track's head never moves and the renderer
+     * reads the system clock, so these samples go to the trim directly, as the renderer's writes would send them.
+     */
+    private fun eachWriteLeaves(trim: MediaClockTrim, frames: Long) {
+        val startNs = System.nanoTime()
+        for (step in 0..320) trim.sample(frames, startNs + step * 10_000_000L)
+    }
+
+    private fun measuredReports() = reports.filter { it.startsWith("Audio: clock trim measured ") }
+
+    @Test fun afterALagGuardCutTheTargetIsTheLevelTheCutLeft() {
+        val trim = slowTrimMeasuredAtTheRefillBurst()
+        val atTheRefillBurst = trim.targetFrames
+        cutTheBacklog()
+        // 150 ms of the 300 ms buffer is left. That is not late music: the cut lowered the level for good (#1177).
+        eachWriteLeaves(trim, 7_200)
+        // Taken as a start after play(), the 7 200 frames missing would be added: about 14 150, still under the 14 400
+        // start threshold, and music would play up to 1.5 % slow after every cut.
+        assertTrue("target ${trim.targetFrames}", trim.targetFrames in 6_000L..7_200L)
+        write(PACKET_FRAMES * 4)
+        // One line for each measurement that ended: the one at the refill burst, then the one after the cut.
+        assertEquals(listOf(MediaClockTrimLines.measured(atTheRefillBurst, 14_400, 0),
+            MediaClockTrimLines.measured(trim.targetFrames, 14_400, 0)), measuredReports())
+    }
+
+    @Test fun lateMusicAfterPlayIsReportedOncePerMeasurement() {
+        val trim = MediaClockTrim(48_000, 14_400, measuresTarget = true)
+        set("clockTrim", trim)
+        write(PACKET_FRAMES * 4)
+        assertEquals(emptyList<String>(), measuredReports())
+        eachWriteLeaves(trim, 7_200)
+        // After play() the same level is late music: the target is the start threshold less the drain between writes.
+        assertTrue("target ${trim.targetFrames}", trim.targetFrames in 13_900L..14_400L)
+        for (again in 0..2) write(PACKET_FRAMES * 4)
+        assertEquals(listOf(MediaClockTrimLines.measured(trim.targetFrames, 14_400, 7_200)), measuredReports())
+    }
+
+    @Test fun aStreamReportsOnlyItsFirstTenMeasurements() {
+        val trim = MediaClockTrim(48_000, 14_400, measuresTarget = true)
+        set("clockTrim", trim)
+        for (measurement in 1..12) {
+            trim.measureAgain()
+            eachWriteLeaves(trim, 14_400)
+            write(PACKET_FRAMES * 4)
+        }
+        assertEquals(10, measuredReports().size)
     }
 
     @Implements(AudioTrack::class)

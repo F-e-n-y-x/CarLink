@@ -128,19 +128,6 @@ data class PhoneUsual(val millis: Long, val path: WirelessPath?)
 internal fun secondsText(millis: Long): String = stringResource(R.string.carlink_seconds_short,
     if (millis < 10_000) String.format(Locale.ROOT, "%.1f", millis / 1000.0).removeSuffix(".0") else (millis / 1000).toString())
 
-/** "Usually connects in 5 s by Wi-Fi Direct". */
-@Composable
-internal fun usualText(usual: PhoneUsual): String = stringResource(R.string.carlink_home_usual, secondsText(usual.millis),
-    usual.path?.let { path ->
-        stringResource(R.string.carlink_home_usual_by_path, stringResource(when (path) {
-            WirelessPath.WIFI_DIRECT -> R.string.carlink_home_path_direct
-            WirelessPath.CAR_HOTSPOT -> R.string.carlink_home_path_hotspot
-            WirelessPath.SAME_WIFI -> R.string.carlink_home_path_same_wifi
-            WirelessPath.HEADUNIT_SERVER -> R.string.carlink_home_path_server
-        }))
-    }
-        ?: stringResource(R.string.carlink_home_usual_by_cable))
-
 /**
  * [phone]'s usual connection from its record, or null until its best path has connected at least
  * [MIN_USUAL_SUCCESSES] times (one fast or slow start says little).

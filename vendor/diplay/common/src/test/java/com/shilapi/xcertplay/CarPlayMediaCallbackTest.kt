@@ -288,6 +288,21 @@ class CarPlayMediaCallbackTest {
         }
     }
 
+    @Test
+    fun hostKeyKeepsItsMediaButtonFromTheIphone() { // CarLink: hostKey
+        val claimed = mutableListOf<Int>()
+        CarPlayHostIntegration.hostKey = { event -> (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE).also { if (it) claimed += event.action } }
+        try {
+            press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            callback.onMediaButtonEvent(button(KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0)))
+            press(KeyEvent.KEYCODE_MEDIA_NEXT)
+        } finally {
+            CarPlayHostIntegration.hostKey = null
+        }
+        assertEquals(listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP), claimed)
+        assertEquals(listOf(CarPlayMediaButton.NEXT), sent)
+    }
+
     private fun button(event: KeyEvent) = Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, event)
 
     @Test

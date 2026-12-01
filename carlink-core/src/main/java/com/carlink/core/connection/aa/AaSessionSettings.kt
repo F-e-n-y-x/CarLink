@@ -118,6 +118,8 @@ object AaSessionSettings {
             // A learned Back button owns Back's entry (one physical key per logical key), so "Back to the phone" adds none then.
             put("key-codes", WheelKeys.diAutoKeyCodes(settings.wheelKeys) +
                 if (settings.androidAutoBack && WheelAction.BACK !in settings.wheelKeys) setOf("$BACK-$BACK") else emptySet())
+            // The learned "CarLink controls" button: ":aa" hands it to CarLink's switcher instead of the phone (0 = none).
+            put(CONTROLS_KEY, settings.wheelKeys[WheelAction.CARLINK] ?: 0)
             // Sound levels as DiAuto's own offsets. Android Auto's speech channel (DiAuto's "assistant")
             // carries the spoken directions as well as the Assistant, and its system channel (DiAuto's
             // "navigation") the prompts' chimes, so both follow the navigation level. Calls are not
@@ -278,6 +280,8 @@ object AaSessionSettings {
     /** DiAuto preferences read by CarLink's hooks in ":aa" (AaEngineHooks): microphone gain in dB, resume music. */
     const val MIC_GAIN_KEY = "carlink-mic-gain-db"
     const val MEDIA_BOOST_KEY = "carlink-media-boost-db"
+    /** The physical key code learned as [WheelAction.CARLINK], read in ":aa" at each key press; 0 when none. */
+    const val CONTROLS_KEY = "carlink-controls-key"
     const val NAVIGATION_BOOST_KEY = "carlink-navigation-boost-db"
     const val RESUME_MUSIC_KEY = "carlink-resume-music"
 

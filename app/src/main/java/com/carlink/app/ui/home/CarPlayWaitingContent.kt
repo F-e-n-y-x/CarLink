@@ -3,7 +3,6 @@ package com.carlink.app.ui.home
 import android.content.Context
 import android.content.Intent
 import android.view.View
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,7 +14,10 @@ import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.PairedPhone
 import com.carlink.app.ui.NetworkPreview
 import com.carlink.core.core.LinkProblem
-import com.carlink.core.detect.BluetoothAvailability
+import com.carlink.core.detect.PhonesRepository
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import com.carlink.core.settings.CarLinkPreferences
 import com.carlink.app.ui.UiPreferences
 import com.carlink.app.ui.ConnectionPrefs
@@ -40,9 +42,13 @@ object CarPlayWaitingContent {
         val actions = object : HomeActions {
             override fun disconnect() = session.disconnect()
             override fun retry() = session.retry()
-            override fun navigate(route: Route) = openHome(context)
+            override fun dismissFailure() { session.dismissFailure(); openHome(context) }
+            override fun navigate(route: Route) { context.startActivity(homeIntent(context, route)) }
             override fun fix(problem: LinkProblem) = openHome(context)
             override fun openBluetoothSettings() = openHome(context)
+            override fun openPhones() = openHome(context)
+            // No report is built here; Home has it.
+            override fun reportProblem() = openHome(context)
             override fun turnOnDirectVideo() {
                 AirPlayPersistence.saveDirectVideoOutput(context, true)
                 session.retry()
@@ -50,34 +56,47 @@ object CarPlayWaitingContent {
         }
         setContent {
             val state by session.state.collectAsStateWithLifecycle()
+            // The real Bluetooth state and phones for the strip and the dock, while the view is shown.
+            val repository = remember { PhonesRepository(context) }
+            DisposableEffect(repository) {
+                repository.start()
+                onDispose { repository.stop() }
+            }
+            val phones by repository.phones.collectAsStateWithLifecycle()
+            val bluetooth by repository.availability.collectAsStateWithLifecycle()
             val profile = UiProfileDetector.detect(context, preferences.uiProfileMode)
             CarLinkTheme(profile, preferences.themeMode, preferences.interfaceScale,
                 com.carlink.app.ui.theme.RenderingPolicy.lite(context, preferences.renderingMode)) {
                 val link = state.toLinkState(AirPlayPersistence.loadDirectVideoOutput(context))
-                // The session's own phone and path, so the status row matches Home's.
+                // The session's own phone: the paired one, or (USB has no Bluetooth address) one named by the session.
                 val active = state as? SessionState.Active
-                // USB sessions have no Bluetooth address; their phone still has a name.
                 val phone = active?.request?.let { request ->
-                    val name = request.phoneName ?: return@let null
-                    PairedPhone(request.phoneAddress ?: "", name, PhoneKind.IPHONE, connected = request.phoneAddress != null)
-                } ?: active?.request?.phoneAddress?.let { PairedPhone(it, "iPhone", PhoneKind.IPHONE, connected = true) }
+                    phones.firstOrNull { it.address.equals(request.phoneAddress, ignoreCase = true) }
+                        ?: PairedPhone(request.phoneAddress ?: "", request.phoneName ?: "iPhone", PhoneKind.IPHONE,
+                            connected = request.phoneAddress != null)
+                }
                 HomeContent(
                     HomeUi(
-                        home = HomeState(link, listOfNotNull(phone), BluetoothAvailability.READY, phone, null),
+                        home = HomeState(link, phones, bluetooth, phone, null),
                         connection = ConnectionPrefs(connectionPrefs.autoConnectUsb, connectionPrefs.autoConnectBluetooth,
                             connectionPrefs.startOnBoot, connectionPrefs.autoConnectPaused),
                         network = active?.path?.let { NetworkPreview(path = it, ssid = null) },
                         permissionsNeeded = false,
                     ),
                     actions,
+                    ownSheets = false,
                 )
             }
         }
     }
 
-    /** Fixes and settings live in CarLink's Home; the attempt keeps its state there. */
-    private fun openHome(context: Context) {
-        context.startActivity(Intent(context, HomeActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-    }
+    /**
+     * Fixes and settings live in CarLink's Home; the attempt keeps its state there. Settings opens
+     * Settings itself (as the car tile does; Back returns to Home's progress), not Home's front page.
+     */
+    internal fun homeIntent(context: Context, route: Route = Route.HOME): Intent =
+        (if (route == Route.SETTINGS) HomeActivity.carSettingsIntent(context)
+        else HomeActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+
+    private fun openHome(context: Context) = context.startActivity(homeIntent(context))
 }

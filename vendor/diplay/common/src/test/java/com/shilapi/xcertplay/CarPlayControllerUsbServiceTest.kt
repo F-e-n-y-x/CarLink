@@ -36,7 +36,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], manifest = Config.NONE)
+@Config(sdk = [28], manifest = Config.NONE, shadows = [NoOpenUsbManagerShadow::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CarPlayControllerUsbServiceTest {
     private val controllers = mutableListOf<CarPlayController>()
@@ -469,4 +469,11 @@ class CarPlayControllerUsbServiceTest {
             super.unregisterReceiver(receiver)
         }
     }
+}
+
+// CarLink: IphoneUsbHost.canOpen probes openDevice; Robolectric's default opens anything, a missing grant does not.
+@org.robolectric.annotation.Implements(UsbManager::class)
+class NoOpenUsbManagerShadow : org.robolectric.shadows.ShadowUsbManager() {
+    @org.robolectric.annotation.Implementation
+    override fun openDevice(device: UsbDevice): android.hardware.usb.UsbDeviceConnection? = null
 }

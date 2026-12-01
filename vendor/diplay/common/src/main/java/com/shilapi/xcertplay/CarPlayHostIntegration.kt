@@ -67,6 +67,11 @@ object CarPlayHostIntegration {
         get() = com.shilapi.xcertplay.media.HostPerf.log
         set(value) { com.shilapi.xcertplay.media.HostPerf.log = value }
 
+    /** CarLink: a key the host keeps (its own controls button); true consumes it, so CarPlay never gets it. Null for standalone DiPlay. */
+    @Volatile
+    @JvmStatic
+    var hostKey: ((android.view.KeyEvent) -> Boolean)? = null
+
     /** [event] with its key code replaced per [keyRemap], or [event] itself. */
     internal fun remapKey(event: android.view.KeyEvent): android.view.KeyEvent {
         val code = keyRemap[event.keyCode] ?: return event
