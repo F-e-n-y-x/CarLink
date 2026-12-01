@@ -99,7 +99,20 @@ class AndroidAutoAdapter internal constructor(
         val detail = intent.getStringExtra(AaProtocol.EXTRA_DETAIL)
         Log.i(TAG, "engine event $kind${detail?.let { " ($it)" } ?: ""}")
         val s = session ?: return@receiver
+        if (kind == "PHONE_INFO") return@receiver learnPhone(s.plan, detail)
         deliver(s, s.tracker.onEvent(kind, detail, clock()))
+    }
+
+    /**
+     * The phone's own name and brand from Android Auto's service discovery, stored as session facts.
+     * Keyed by its Bluetooth address, or by its USB serial ("usb:<serial>") on a cable when readable.
+     */
+    private fun learnPhone(plan: SessionPlan, detail: String?) {
+        val d = AaProtocol.parseDetail(detail).mapValues { runCatching { java.net.URLDecoder.decode(it.value, "UTF-8") }.getOrDefault(it.value) }
+        val key = plan.phoneAddress ?: plan.pokeAddress
+            ?: plan.usbAttach?.let(::usbDevice)?.let { runCatching { it.serialNumber }.getOrNull() }?.takeIf { it.isNotBlank() }?.let { "usb:$it" }
+        Log.i(TAG, "phone says name=${d["name"]} brand=${d["brand"]} (stored under ${if (key == null) "nothing: no address or serial" else "its id"})")
+        key?.let { com.carlink.core.detect.KnownPhones(app).learn(it, com.carlink.core.detect.PhoneFacts.fromAndroidAuto(d["name"], d["brand"])) }
     }
 
     private val stoppedReceiver = receiver { intent ->

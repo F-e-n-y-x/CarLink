@@ -9,12 +9,17 @@ data class PhonePeer(val name: String, val model: String, val osVersion: String)
 
 object PhoneIdentity {
     // Bluetooth and AirPlay name an unnamed iPhone "iPhone", then "iPhone (2)" for a second one.
-    private val generic = Regex("(?i)iPhone( \\(\\d+\\))?")
+    // Android Auto's discovery names an unnamed phone "Android".
+    private val generic = Regex("(?i)(iPhone|Android( phone)?)( \\(\\d+\\))?")
 
     fun isGeneric(name: String?): Boolean = name.isNullOrBlank() || generic.matches(name.trim())
 
-    // shortcut: iPhone 11 to 17 only; an unlisted model falls back to "iPhone", extend with each new release.
+    // shortcut: iPhone 7 to 17 only; an unlisted model falls back to "iPhone", extend with each new release.
     private val models = mapOf(
+        "iPhone9,1" to "iPhone 7", "iPhone9,3" to "iPhone 7", "iPhone9,2" to "iPhone 7 Plus", "iPhone9,4" to "iPhone 7 Plus",
+        "iPhone10,1" to "iPhone 8", "iPhone10,4" to "iPhone 8", "iPhone10,2" to "iPhone 8 Plus", "iPhone10,5" to "iPhone 8 Plus",
+        "iPhone10,3" to "iPhone X", "iPhone10,6" to "iPhone X",
+        "iPhone11,2" to "iPhone XS", "iPhone11,4" to "iPhone XS Max", "iPhone11,6" to "iPhone XS Max", "iPhone11,8" to "iPhone XR",
         "iPhone12,1" to "iPhone 11", "iPhone12,3" to "iPhone 11 Pro", "iPhone12,5" to "iPhone 11 Pro Max",
         "iPhone12,8" to "iPhone SE (2nd gen)",
         "iPhone13,1" to "iPhone 12 mini", "iPhone13,2" to "iPhone 12", "iPhone13,3" to "iPhone 12 Pro",

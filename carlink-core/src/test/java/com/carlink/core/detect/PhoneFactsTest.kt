@@ -1,0 +1,112 @@
+package com.carlink.core.detect
+
+import android.app.Application
+import com.carlink.core.core.PhoneKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29], application = Application::class)
+class PhoneFactsTest {
+    private val iap2 = setOf(PhoneClassifier.IAP2_BLUETOOTH_UUID)
+    private val aa = setOf(PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID)
+    private val session = PhonePeer("Ayush's iPhone", "iPhone13,1", "26.5.2")
+
+    @Test fun aFactBeatsANameGuess() {
+        val guess = PhoneFacts.fromBluetooth("My iPhone", emptySet())
+        assertEquals(FactSource.NAME, guess.kind!!.source)
+        val fact = guess.merge(PhoneFacts.fromBluetooth("My iPhone", iap2))
+        assertEquals(Fact(PhoneKind.IPHONE, FactSource.BLUETOOTH_UUID), fact.kind)
+        assertEquals("Apple", fact.maker!!.value)
+    }
+
+    @Test fun aWeakerSourceNeverOverwritesAStrongerOne() {
+        val strong = PhoneFacts().merge(PhoneFacts.fromCarPlay(session))
+        val merged = strong.merge(PhoneFacts.fromBluetooth("iPhone", iap2)).merge(PhoneFacts(kind = Fact(PhoneKind.ANDROID, FactSource.DRIVER)))
+        assertEquals(Fact(PhoneKind.IPHONE, FactSource.SESSION), merged.kind)
+        assertEquals("iPhone 12 mini", merged.modelLabel())
+    }
+
+    @Test fun aStrongerSourceOverwritesAWeakerOne() {
+        val driver = PhoneFacts(kind = Fact(PhoneKind.ANDROID, FactSource.DRIVER))
+        assertEquals(PhoneKind.IPHONE, driver.merge(PhoneFacts.fromBluetooth(null, iap2)).kind!!.value)
+        assertEquals(PhoneKind.ANDROID, PhoneFacts.fromBluetooth("iPhone", emptySet()).merge(driver).kind!!.value)
+    }
+
+    @Test fun aGenericValueNeverReplacesARealOne() {
+        val real = PhoneFacts.fromCarPlay(session)
+        val merged = real.merge(PhoneFacts(name = Fact("iPhone (2)", FactSource.SESSION), model = Fact("iPhone", FactSource.SESSION)))
+            .merge(PhoneFacts.fromAndroidAuto("Android", "not_reported").copy(kind = null))
+        assertEquals("Ayush's iPhone", merged.name!!.value)
+        assertEquals("iPhone13,1", merged.model!!.value)
+    }
+
+    @Test fun unknownKindIsNeverStored() {
+        assertNull(PhoneFacts().merge(PhoneFacts(kind = Fact(PhoneKind.UNKNOWN, FactSource.SESSION))).kind)
+        assertNull(PhoneFacts.fromBluetooth("Pixel", emptySet()).kind)
+    }
+
+    @Test fun androidAutoGivesTheKindAndWhateverTheModelSays() {
+        val f = PhoneFacts.fromBluetooth("Pixel", aa).merge(PhoneFacts.fromAndroidAuto("Ayush's S25 Ultra", "Galaxy S25 Ultra"))
+        assertEquals(Fact(PhoneKind.ANDROID, FactSource.SESSION), f.kind)
+        assertEquals("Galaxy S25 Ultra", f.modelLabel())
+        assertEquals("Galaxy S25 Ultra", f.detail())
+    }
+
+    @Test fun usbIdsGiveMakerAndKindButAccessoryModeNamesNoMaker() {
+        val iphone = PhoneFacts.fromUsb(PhoneClassifier.UsbDeviceInfo(0x05AC, 0x12A8, emptyList(), "iPhone"), "Apple Inc.")
+        assertEquals(Fact(PhoneKind.IPHONE, FactSource.USB), iphone.kind)
+        assertNull(iphone.model)
+        val samsung = PhoneFacts.fromUsb(PhoneClassifier.UsbDeviceInfo(0x04E8, 0x6860,
+            listOf(PhoneClassifier.UsbInterfaceInfo(0xFF, 0x42, 0x01)), "SM-S938B"), null)
+        assertEquals("Samsung", samsung.maker!!.value)
+        assertEquals("SM-S938B", samsung.model!!.value)
+        val aoa = PhoneFacts.fromUsb(PhoneClassifier.UsbDeviceInfo(0x18D1, 0x2D01, emptyList(), "Android Accessory"), null)
+        assertEquals(PhoneKind.ANDROID, aoa.kind!!.value)
+        assertNull(aoa.maker) // Google's id is every phone's id in accessory mode
+        assertNull(aoa.model)
+    }
+
+    @Test fun encodeDecodeRoundTrips() {
+        val f = PhoneFacts.fromCarPlay(session)
+        assertEquals(f, PhoneFacts.decode(f.encode()))
+    }
+
+    @Test fun knownPhonesKeepsTheStrongestFacts() {
+        val phones = KnownPhones(RuntimeEnvironment.getApplication())
+        val a = "AA:BB:CC:DD:EE:01"
+        phones.rememberName(a, "iPhone")
+        phones.learn(a, PhoneFacts.fromBluetooth("iPhone", iap2))
+        phones.rememberPeer(a, session)
+        phones.rememberName(a, "iPhone (2)")
+        phones.remember(a, PhoneKind.ANDROID, FactSource.DRIVER) // a wrong tap does not beat the phone's own word
+        val facts = phones.factsOf(a)
+        assertEquals("Ayush's iPhone", facts.name!!.value)
+        assertEquals("iPhone 12 mini · iOS 26.5.2", facts.detail())
+        assertEquals(PhoneKind.IPHONE, phones.kindOf(a))
+    }
+
+    @Test fun olderIPhonesHaveNames() {
+        assertEquals("iPhone 8 Plus", PhoneIdentity.modelName("iPhone10,2"))
+        assertEquals("iPhone 8", PhoneIdentity.modelName("iPhone10,4"))
+        assertEquals("iPhone X", PhoneIdentity.modelName("iPhone10,6"))
+        assertEquals("iPhone XR", PhoneIdentity.modelName("iPhone11,8"))
+        assertEquals("iPhone SE (2nd gen)", PhoneIdentity.modelName("iPhone12,8"))
+        assertEquals("iPhone SE (3rd gen)", PhoneIdentity.modelName("iPhone14,6"))
+    }
+
+    @Test fun aWiredPhoneIsKnownByItsBluetoothIdWithoutBluetooth() { // iPhone 12 mini over USB, tablet Bluetooth off
+        val phones = KnownPhones(RuntimeEnvironment.getApplication())
+        phones.rememberPeer("a8:4a:28:1e:fa:43", PhonePeer("iPhone (2)", "iPhone13,1", "26.5.2"))
+        val facts = phones.factsOf("A8:4A:28:1E:FA:43")
+        assertEquals(PhoneKind.IPHONE, facts.kind!!.value)
+        assertEquals("iPhone 12 mini · iOS 26.5.2", facts.detail())
+        assertEquals("iPhone 12 mini", phones.nameOf("A8:4A:28:1E:FA:43"))
+        assertEquals(setOf("A8:4A:28:1E:FA:43"), phones.allFacts().keys)
+    }
+}

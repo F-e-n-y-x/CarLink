@@ -304,6 +304,7 @@
     <string name="carlink_about_credit_symbols">Icons by Google, Apache License 2.0.</string>
     <!-- Diagnostics › Phones: each known phone's connection record (SessionManager.health). -->
     <string name="carlink_diag_phones">Phones</string>
+    <string name="carlink_diag_detected">Detected</string>
     <string name="carlink_diag_phones_empty_title">No connections yet</string>
     <string name="carlink_diag_phones_empty_body">Each phone’s record appears here after its first connection: how often it connects, how fast, and what went wrong.</string>
     <string name="carlink_diag_phone_attempts">%1$s · %2$d of %3$d connected</string>

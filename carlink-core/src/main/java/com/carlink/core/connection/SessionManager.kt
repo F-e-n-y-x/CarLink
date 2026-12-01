@@ -741,9 +741,13 @@ class SessionManager(
     /** The running session's phone told us its real name (CarPlay SETUP): show it from now on, in this same session. */
     fun onPhoneIdentified(address: String) = main.post {
         val s = _state.value as? SessionState.Active ?: return@post
-        if (s.request.phoneAddress?.equals(address, ignoreCase = true) != true) return@post
-        val name = labelled(address, s.request.phoneName)
-        if (name != s.request.phoneName) _state.value = s.copy(request = s.request.copy(phoneName = name))
+        val r = s.request
+        // A cable session has no Bluetooth address of its own: the CarPlay phone's deviceId is its Bluetooth MAC.
+        val usbCarPlay = r.phoneAddress == null && r.engine == Engine.CARPLAY && r.transport == Transport.USB
+        if (!usbCarPlay && r.phoneAddress?.equals(address, ignoreCase = true) != true) return@post
+        if (usbCarPlay) environment.rememberPhone(address, PhoneKind.IPHONE, null) // listed and "last used" from now on
+        val name = labelled(address, r.phoneName)
+        if (name != r.phoneName) _state.value = s.copy(request = r.copy(phoneName = name))
     }
 
     private fun labelled(address: String?, name: String?): String? = address?.let { environment.phoneLabel(it, name) } ?: name

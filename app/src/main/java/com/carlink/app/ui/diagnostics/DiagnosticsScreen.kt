@@ -129,6 +129,8 @@ internal data class DiagnosticsUi(
     val log: List<LogLine>?,
     /** Each known phone's connection record, most recently used first. */
     val health: List<com.carlink.core.connection.PhoneHealth> = emptyList(),
+    /** This device and each known phone, with the facts detected and where each came from. */
+    val detected: List<DetectedDevice> = emptyList(),
 )
 
 internal interface DiagnosticsActions {
@@ -230,7 +232,10 @@ fun DiagnosticsScreen(vm: CarLinkViewModel, onBack: () -> Unit, openSettings: (S
             override fun back() = onBack()
         }
     }
-    DiagnosticsContent(DiagnosticsUi(home.link, home.connectedSince, attemptStartedAt, checks, log, health), actions)
+    val detected by produceState<List<DetectedDevice>>(emptyList(), health, home.phones, resumes) {
+        value = withContext(Dispatchers.Default) { detectedDevices(context) }
+    }
+    DiagnosticsContent(DiagnosticsUi(home.link, home.connectedSince, attemptStartedAt, checks, log, health, detected), actions)
 }
 
 /**
@@ -283,6 +288,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                     if (checksFirst) ChecksCard(ui.checks, actions, initialPassedOpen)
                     SessionCard(ui)
                     PhonesHealthCard(ui.health)
+                    DetectionCard(ui.detected)
                     if (!checksFirst) ChecksCard(ui.checks, actions, initialPassedOpen)
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
                 }
@@ -300,9 +306,9 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                 ) {
                     Summary(ui.checks, actions::reportProblem)
                     if (compact || checksFirst) {
-                        ChecksCard(ui.checks, actions, initialPassedOpen); SessionCard(ui); PhonesHealthCard(ui.health)
+                        ChecksCard(ui.checks, actions, initialPassedOpen); SessionCard(ui); PhonesHealthCard(ui.health); DetectionCard(ui.detected)
                     } else {
-                        SessionCard(ui); PhonesHealthCard(ui.health); ChecksCard(ui.checks, actions, initialPassedOpen)
+                        SessionCard(ui); PhonesHealthCard(ui.health); DetectionCard(ui.detected); ChecksCard(ui.checks, actions, initialPassedOpen)
                     }
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
                     LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, Modifier.fillMaxWidth().height(logHeight))
@@ -786,4 +792,14 @@ private fun DiagnosticsPhonePreview() {
     CarLinkTheme(profile = UiProfile.HANDHELD) {
         DiagnosticsContent(DiagnosticsUi(LinkState.Idle, null, null, previewChecks, emptyList()), PreviewActions)
     }
+}
+
+/** This device, then every phone CarLink holds facts about ([com.carlink.core.detect.KnownPhones.allFacts]). */
+private fun detectedDevices(context: android.content.Context): List<DetectedDevice> {
+    val host = com.carlink.core.detect.HostFacts.read(context)
+    val phones = com.carlink.core.detect.KnownPhones(context).allFacts().map { (address, facts) ->
+        DetectedDevice(facts.name?.value ?: facts.modelLabel() ?: address, facts.lines() + "Id: " + address)
+    }
+    return listOf(DetectedDevice("This device: ${host.kind.name.lowercase().replace('_', ' ')} (${host.confidence.name.lowercase()} confidence)",
+        host.evidence)) + phones
 }

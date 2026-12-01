@@ -303,6 +303,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         phonesRepository.start()
+        // A session reports its phone (name, model, Bluetooth id) while it runs: list it without waiting for a Bluetooth broadcast.
+        viewModelScope.launch { session.state.collect { phonesRepository.refresh() } }
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(app, usbReceiver, android.content.IntentFilter().apply {
                 addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED)
