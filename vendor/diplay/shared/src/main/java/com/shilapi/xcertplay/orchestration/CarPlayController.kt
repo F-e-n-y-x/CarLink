@@ -2508,7 +2508,7 @@ class CarPlayController(
      */
     private fun awaitDefaultGrantThenRequest(device: UsbDevice, waitedMs: Long) {
         if (closed) return
-        if (iphoneHost.hasPermission(device) || waitedMs >= DEFAULT_GRANT_WAIT_MS) {
+        if (iphoneHost.canOpen(device) || waitedMs >= DEFAULT_GRANT_WAIT_MS) { // CarLink
             doRequestIphonePermission(device)
             return
         }
@@ -2573,7 +2573,7 @@ class CarPlayController(
                 if (closed || phase != grantPhase || permissionPollGeneration != grantGeneration) return@post
                 // A stale grant must not clear the same key owned by a newer reconnect generation.
                 pendingUsbAdbGrants.remove(key)
-                if (requireUsbManager().hasPermission(device)) {
+                if (iphoneHost.canOpen(device)) { // CarLink
                     onIphonePermission(IphoneUsbHost.PermissionResult.Granted(device))
                 } else {
                     doRequestIphonePermission(device, allowAdbFallback = false)
@@ -2654,7 +2654,7 @@ class CarPlayController(
         val check = object : Runnable {
             override fun run() {
                 if (closed || generation != permissionPollGeneration) return
-                if (requireUsbManager().hasPermission(device)) {
+                if (iphoneHost.canOpen(device)) { // CarLink
                     onIphonePermission(IphoneUsbHost.PermissionResult.Granted(device))
                     return
                 }
