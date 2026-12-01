@@ -263,6 +263,9 @@ class SessionManager(
     /** Each known phone's connection health (success rate, time to picture, last problems). */
     val health: StateFlow<List<PhoneHealth>> get() = profiles.health
 
+    /** An engine found projecting at start-up and left running; the next start or stop takes it down first. */
+    private var keptOrphan: Engine? = null
+
     /** Increases with every new session or stop; events from older sessions are ignored. */
     private var token = 0
     /** The request that already tried to switch the car hotspot on: once per start, not per re-check. */
@@ -375,6 +378,7 @@ class SessionManager(
                 main.post {
                     if (projecting) {
                         note("kept a running ${adapter.engine} session after a restart of this process")
+                        keptOrphan = adapter.engine
                         stopping--; drainAfterStop()
                     } else if (!adapter.hasSession()) {
                         // Only the engine's process was alive (e.g. prewarmed): nothing to stop.
@@ -735,14 +739,17 @@ class SessionManager(
         token++
         val keepsGroup = driver && attempt?.plan?.let { it.engine == Engine.ANDROID_AUTO && it.transport == Transport.WIRELESS && !it.selfMode } == true
         attempt?.let { lastPath = it.plan.path; lastPathPhone = it.request.phoneAddress; lastPathEndedAt = clock() }
+        val groupUp = attempt?.plan?.path == WirelessPath.WIFI_DIRECT
         endAttempt()
         main.removeCallbacks(usbGoneCheck)
         val engine = running
         _state.value = SessionState.Idle
+        keptOrphan?.takeIf { it != engine }?.let { stopEngine(it) } // else the adapter refuses the next start
+        keptOrphan = null
         if (engine != null) {
             running = null
             environment.onEngaged(null)
-            stopEngine(engine, driverGrace = keepsGroup)
+            stopEngine(engine, driverGrace = keepsGroup, groupUp = groupUp)
         }
         drainAfterStop()
     }
@@ -837,6 +844,7 @@ class SessionManager(
         }
         if (problems.isNotEmpty()) {
             note("${request.engine} blocked on ${where(path, request.selfMode)}: $problems")
+            if (running == null) environment.onEngaged(null) // a path switch that ended here left the engine engaged
             _state.value = SessionState.Blocked(request, problems)
             // The hotspot was the only thing missing: switch it on and start again (once per start).
             if (problems == listOf(Problem.CAR_HOTSPOT_OFF) && hotspotTriedFor !== request) {
@@ -980,7 +988,8 @@ class SessionManager(
                 // Stopping re-enumerates a phone still on USB; that attach is not a new plug-in, by
                 // the driver's stop or the engine's own end alike (else: restart loop).
                 markDriverStop(current)
-                stop()
+                // The driver's exit from the car (Back, exit menu) is a Disconnect: same kept group, same speed on reconnect.
+                if (event.byUser) stopSession(driver = true) else stop()
             }
             is AdapterEvent.Failed -> {
                 profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
@@ -1185,7 +1194,7 @@ class SessionManager(
         // The same Wi-Fi Direct attempt again, with the network not in doubt: Android Auto keeps its
         // group (open-headunit NativeGroupKeepPolicy), so the phone rejoins the network it just used.
         stopEngine(a.plan.engine, keepWirelessNetwork = index == a.index && !networkSuspect &&
-            a.plan.path == WirelessPath.WIFI_DIRECT)
+            a.plan.path == WirelessPath.WIFI_DIRECT, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
         begin(a.request, a.paths, index, token, phase, notice)
     }
 
@@ -1200,7 +1209,7 @@ class SessionManager(
         endAttempt()
         running = null
         environment.onEngaged(null)
-        stopEngine(a.plan.engine)
+        stopEngine(a.plan.engine, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
         _state.value = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage)
     }
 
@@ -1261,7 +1270,9 @@ class SessionManager(
 
     // --- Engine stops --------------------------------------------------------------------------
 
-    private fun stopEngine(engine: Engine, keepWirelessNetwork: Boolean = false, driverGrace: Boolean = false) {
+    private fun stopEngine(engine: Engine, keepWirelessNetwork: Boolean = false, driverGrace: Boolean = false, groupUp: Boolean = false) {
+        // A Wi-Fi Direct group going down makes Wi-Fi reads unreliable for a moment (a Same Wi-Fi preflight right after).
+        if (groupUp && !keepWirelessNetwork && !driverGrace) lastGroupReleaseAt = clock()
         stopping++
         val started = clock()
         val stopped = {
