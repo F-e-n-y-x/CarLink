@@ -8,6 +8,7 @@ import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.math.BigInteger
+import com.shilapi.xcertplay.media.HostPerf
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -588,6 +589,7 @@ class AirPlaySession(
             if (!closed.get()) Log.e(TAG, "airplay $closeReason", error)
         } finally {
             debugLog("airplay control closing reason=$closeReason activeStreams=$activeStreams")
+            keepAliveStats?.let { HostPerf.emit(it.end(System.nanoTime(), closeReason)) } // CarLink (cp-keepalive)
             close()
         }
     }
@@ -756,8 +758,14 @@ class AirPlaySession(
             "timingPort" to openTiming(peerTimingPort),
             "eventPort" to openEvent(),
         )
-        if (dict["keepAliveLowPower"] == true || dict["keepAliveLowPower"] == 1L) {
+        val keepAliveRequested = dict["keepAliveLowPower"] == true || dict["keepAliveLowPower"] == 1L
+        if (keepAliveRequested) {
             response["keepAlivePort"] = openKeepAlive()
+        }
+        // CarLink (cp-keepalive): what the iPhone did with the advertised keepalive.
+        if (HostPerf.isOn(HostPerf.KEEPALIVE)) {
+            HostPerf.emit("PERF cp-keepalive on requested=$keepAliveRequested port=${keepAliveSocket?.localPort ?: 0} " +
+                "low-power=true stats-body=true tcp-liveness=idle10s/3s/x3")
         }
         val features = setupEnabledFeatures(config, dict["features"] as? List<*>)
         val videoPlaybackEnabled = VideoInCar.FEATURE in features
@@ -909,14 +917,27 @@ class AirPlaySession(
 
     private fun runKeepAlive(socket: DatagramSocket) {
         val buffer = ByteArray(512)
+        // CarLink (cp-keepalive): beacons are counted, never acted on; TCP liveness stays the backstop.
+        val perf = HostPerf.isOn(HostPerf.KEEPALIVE)
+        val stats = KeepAliveStats(System.nanoTime()).also { if (perf) keepAliveStats = it }
+        if (perf) runCatching { socket.soTimeout = 1000 }
+        val packet = DatagramPacket(buffer, buffer.size)
         while (!closed.get()) {
             try {
-                socket.receive(DatagramPacket(buffer, buffer.size))
+                packet.length = buffer.size
+                socket.receive(packet)
+                if (perf) stats.onBeacon(System.nanoTime(), packet.length)
+            } catch (_: java.net.SocketTimeoutException) {
+                // Only with the experiment on: a quiet second still advances the window.
             } catch (_: Exception) {
-                if (closed.get()) return
+                if (closed.get() || socket.isClosed) return
             }
+            if (perf) stats.window(System.nanoTime())?.let { HostPerf.emit(it) }
         }
     }
+
+    // CarLink (cp-keepalive): the session's beacon counts, read when the control connection ends.
+    @Volatile private var keepAliveStats: KeepAliveStats? = null
 
     private fun openEvent(): Int {
         val server = ServerSocket(0, 50, mediaBindAddress) // CarLink: #93

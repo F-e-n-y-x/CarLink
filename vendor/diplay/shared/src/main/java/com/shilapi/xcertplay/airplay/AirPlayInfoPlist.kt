@@ -28,7 +28,14 @@ object AirPlayInfoPlist {
     fun features(config: AirPlayConfig): Long =
         if (config.disableAudioOutput) CARPLAY_FEATURES_NO_AUDIO else CARPLAY_FEATURES
 
-    fun build(config: AirPlayConfig): Map<String, Any?> {
+    /**
+     * [keepAlive] (CarLink, experiment `cp-keepalive`): advertise the low-power keepalive, so the iPhone sends
+     * UDP beacons to the keepalive port; false is upstream.
+     */
+    fun build(
+        config: AirPlayConfig,
+        keepAlive: Boolean = com.shilapi.xcertplay.media.HostPerf.isOn(com.shilapi.xcertplay.media.HostPerf.KEEPALIVE), // CarLink
+    ): Map<String, Any?> {
         val displays = arrayListOf<Any?>(
             displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID, config.declareAutomaticAppearance),
         )
@@ -46,8 +53,8 @@ object AirPlayInfoPlist {
             "bluetoothIDs" to listOf(config.btMac),
             "name" to config.deviceName,
             "rightHandDrive" to config.rightHandDrive,
-            "keepAliveLowPower" to false,
-            "keepAliveSendStatsAsBody" to false,
+            "keepAliveLowPower" to keepAlive, // CarLink: upstream false
+            "keepAliveSendStatsAsBody" to keepAlive, // CarLink: upstream false
             "modes" to modes(),
         )
         if (!config.disableAudioOutput) {

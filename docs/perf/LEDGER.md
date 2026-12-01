@@ -39,6 +39,7 @@ override beats A/B and the kill switch, never the capability gate.
 
 | Name | Gate | Status | DiLink 3 | DiLink 5 | low-end | modern |
 |---|---|---|---|---|---|---|
+| `cp-keepalive` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
 
 ### How an experiment reaches Android Auto
@@ -83,6 +84,16 @@ set once per session.
         (one per recovery, written when the picture returns; back-ms=-1 when another recovery came
         first. queued = frames dropped from the queue, the one in hand included; in-decoder = frames
         inside the codec)
+
+    PERF cp-keepalive on requested=true port=49160 low-power=true stats-body=true tcp-liveness=idle10s/3s/x3
+        (cp-keepalive, once per session at the iPhone's SETUP; requested=false when the iPhone did not ask
+        for the keepalive port although it was advertised)
+    PERF cp-keepalive window 5.0s beacons=3 bytes=120 gap-max=2500
+        (every 5 s while the session is up; gap-max = longest ms between beacons, the first counted from
+        the session's start, a gap still open at the window's end included)
+    PERF cp-keepalive end reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no
+        (when the control connection ends; tcp-liveness=fired when TCP keepalive or the user timeout
+        ended it, so beacons=0 with a long session means the iPhone never sent any)
 
 <!-- A section for each experiment's log lines goes here, in key order: one above this line, the
      next below it. -->
