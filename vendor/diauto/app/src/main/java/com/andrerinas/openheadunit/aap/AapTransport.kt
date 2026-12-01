@@ -119,6 +119,8 @@ class AapTransport(
     private var linkPingThread: HandlerThread? = null
     private var linkPingHandler: Handler? = null
     private val linkPingLock = Any()
+    /** CarLink: set by [closeLinkPing], cleared by [startHandshake]: a discovery that races quit() starts no timer. */
+    private var linkPingClosed = false
     private val linkPingTick = object : Runnable {
         override fun run() {
             val driver = linkPing ?: return
@@ -132,7 +134,7 @@ class AapTransport(
     }
 
     private fun startLinkPingLocked() {
-        if (linkPing != null) return
+        if (linkPing != null || linkPingClosed) return
         val host = com.andrerinas.openheadunit.HostIntegration
         if (!LinkPing.pingWanted(isWireless, host.measureLinkPing, host.experiments)) return
         val failFast = LinkPing.failFastWanted(isWireless, host.experiments)
@@ -168,6 +170,7 @@ class AapTransport(
     private fun closeLinkPing() {
         val driver: LinkPingDriver?
         synchronized(linkPingLock) {
+            linkPingClosed = true
             driver = linkPing
             linkPing = null
             linkPingHandler?.removeCallbacks(linkPingTick)
@@ -645,6 +648,7 @@ class AapTransport(
         AppLog.i("Start Aap transport handshake for $connection")
         this.connection = connection
         wasUserExit = false
+        synchronized(linkPingLock) { linkPingClosed = false } // CarLink: this session may ping again
         synchronized(quitLock) { peerRequestedClose = false } // CarLink (open-headunit d9dabc8e)
         // This object outlives a session and is re-armed for the next one, so a stamp left by the
         // previous phone would read as a live link for the first seconds of this one.
