@@ -189,6 +189,9 @@ with the file; the rest are seeds from the loop prompt, not yet checked.
 Build one with `-Pcarlink.field=<label>` on the release task (the APK's version gets
 `-field-<label>`, and `BuildConfig.FIELD_BUILD` turns per-session A/B on). Copy it to
 `dist/field/` (not committed).
+The probes (`PERF ui/stall/net/cpu/frame`, the logcat file) run only in debug and field builds; a release
+build keeps just the experiment registry and the `PERF exp` line. A field build never checks for or
+installs updates (`Updates.isSupported`); a driver leaves it by installing the normal release.
 
 ### Pending field tests
 
@@ -255,10 +258,10 @@ Next: B11 critical path (the `:aa` cold start costs about 3 s of a debug cold st
 - Evidence: `FrameTrace` (`PERF frame window` / `PERF frame miss`, commit 42de19da) over ~3 min of
   map panning at home: link delay 1-5 s, link silent ~20 %, car decode+display 70-80 ms; phone
   ~45 fps, shown ~20, ~20 frames/s thrown away. Qualcomm decoder low-latency key: no change.
-- BYD's official receiver compared line by line: `docs/perf/OFFICIAL_AA_RECEIVER.md` (flow control
+- BYD's official receiver compared: `docs/perf/OFFICIAL_AA_RECEIVER.md` (flow control
   acked after decode, no frame drops, 5 GHz SoftAP, head-unit ping with a 3 s timeout, ping echo).
 - Change: none in this branch. The comparison and what was tried on the car are in that file.
-- Same comparison for CarPlay (BYD's `com.byd.carplay.ui` plus Apple's stack in `carplayserv`):
+- Same comparison for CarPlay (BYD's app plus Apple's stack):
   `docs/perf/OFFICIAL_CARPLAY_RECEIVER.md`. No CarPlay measurement on the Tang yet.
 
 <!-- An experiment's own iteration entry goes above this line, the next one below it. -->
