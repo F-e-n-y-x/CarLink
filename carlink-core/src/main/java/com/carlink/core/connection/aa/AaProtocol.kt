@@ -21,6 +21,8 @@ internal object AaProtocol {
     const val EXTRA_COMMAND = "command"
     /** Correlates a stop with its acknowledgement. */
     const val EXTRA_TOKEN = "token"
+    /** The ":aa" stop epoch a self-sent command (the USB permission reply) was issued under; a later stop makes it stale. */
+    const val EXTRA_EPOCH = "epoch"
     const val EXTRA_ADDRESS = "address"
     const val EXTRA_USB_DEVICE = "usb_device"
     /** [com.carlink.core.settings.VehicleProfile] name; gates BYD-only engine behaviour. */

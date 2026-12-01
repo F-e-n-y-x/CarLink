@@ -438,4 +438,42 @@ class AaCommandHandlerTest {
         handler.startWireless(phone, VehicleProfile.GENERIC)
         assertEquals("a wireless start arms wireless again", false, engine.usbOnly)
     }
+
+    private var stopAsked = false
+    private val stoppable = AaCommandHandler(engine, monitor, { k, d -> events += k to d },
+        { t, s, g -> acks += Triple(t, s, g) }, { reports++ }, { g, d -> scheduled += g to d }, cancelled = { stopAsked })
+
+    @Test fun aStartIssuedBeforeAStopStartsNothingAndRefusesNothing() {
+        stopAsked = true
+        stoppable.startWireless(phone, VehicleProfile.GENERIC)
+        stoppable.startUsb(device(), phone, VehicleProfile.GENERIC)
+        assertEquals(emptyList<String>(), actions())
+        assertEquals(0, engine.switched)
+        assertTrue("the stopping main process is not told the start was refused", events.none { it.first == AaProtocol.KIND_START_REFUSED })
+    }
+
+    @Test fun aPermissionAnsweredAfterAStopSwitchesNothing() {
+        stopAsked = true
+        stoppable.onUsbPermission(device(), granted = true)
+        stoppable.onUsbPermission(device(), granted = false)
+        assertEquals(0, engine.switched)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test fun aStopTheStartWasWaitingOnEndsItsWaits() {
+        engine.accessory = true
+        engine.permission = false
+        stopAsked = false
+        val before = engine.now()
+        // The stale-accessory wait would run 3 s twice with nobody answering; a stop ends it at once.
+        stopAsked = true
+        stoppable.startUsb(device(), null, VehicleProfile.GENERIC)
+        assertTrue("no waiting once a stop was asked for", engine.now() - before < 1_000)
+    }
+
+    @Test fun theStopEpochCountsEveryStopAsked() {
+        val epoch = monitor.stopEpoch
+        assertEquals(epoch + 1, monitor.noteStopRequested())
+        assertEquals(epoch + 1, monitor.stopEpoch)
+    }
 }

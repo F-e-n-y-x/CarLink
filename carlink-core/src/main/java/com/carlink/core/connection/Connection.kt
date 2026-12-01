@@ -98,6 +98,7 @@ object Connection {
                 }
                 val started = android.os.SystemClock.uptimeMillis()
                 runCatching { com.carlink.core.engine.AndroidAutoSettings.read(app, listOf("wifi-connection-mode")) }
+                    .onFailure { com.carlink.core.diagnostics.EventLog.add("CarLink", "Android Auto engine warm-up failed: ${it.javaClass.simpleName}: ${it.message}") }
                 val took = android.os.SystemClock.uptimeMillis() - started
                 if (took > 300) com.carlink.core.diagnostics.EventLog.add("CarLink", "Android Auto engine process warmed in $took ms")
             } finally {
@@ -165,6 +166,7 @@ object Connection {
         if (com.carlink.core.detect.ExternalBluetoothProbe.settled()) return then()
         Thread({
             runCatching { com.carlink.core.detect.ExternalBluetoothProbe.await(app) }
+                .onFailure { com.carlink.core.diagnostics.EventLog.add("CarLink", "stereo Bluetooth probe failed (${it.javaClass.simpleName}: ${it.message}); deciding without it") }
             android.os.Handler(android.os.Looper.getMainLooper()).post(then)
         }, "carlink-home-probe").start()
     }

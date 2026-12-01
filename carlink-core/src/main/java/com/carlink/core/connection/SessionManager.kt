@@ -864,8 +864,18 @@ class SessionManager(
         running = request.engine
         environment.onEngaged(request.engine)
         main.removeCallbacks(usbGoneCheck)
-        whenEnginesStopped {
+        var releasedKept = false
+        lateinit var restart: () -> Unit
+        fun startWhenFree() = whenEnginesStopped {
             if (sessionToken != token) return@whenEnginesStopped
+            // Nothing is stopping, yet the engine still holds a session: one kept after this process restarted
+            // (init) that this manager never adopted. Starting over it threw in the adapter; stop it first, once.
+            if (!releasedKept && adapters.getValue(plan.engine).hasSession()) {
+                releasedKept = true
+                note("stopping the ${plan.engine} session kept from before this process restarted")
+                stopEngine(plan.engine)
+                return@whenEnginesStopped Unit.also { restart.invoke() }
+            }
             worker.execute {
                 runCatching { applySettings(plan) }.onFailure { Log.w(TAG, "could not apply settings", it) }
                 main.post {
@@ -884,6 +894,8 @@ class SessionManager(
                 }
             }
         }
+        restart = { startWhenFree() }
+        startWhenFree()
     }
 
     private fun onEvent(a: Attempt, event: AdapterEvent) {

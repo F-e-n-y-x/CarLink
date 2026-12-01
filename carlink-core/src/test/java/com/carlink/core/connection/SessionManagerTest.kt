@@ -790,6 +790,14 @@ class SessionManagerTest {
         assertEquals(listOf("ANDROID_AUTO stop"), log)
     }
 
+    @Test fun aSessionKeptAcrossARestartIsStoppedBeforeANewOneStartsOverIt() {
+        val m = manager()
+        idle()
+        androidAuto.session = true // kept after this process restarted; the manager never adopted it
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(listOf("ANDROID_AUTO stop", "ANDROID_AUTO start WIRELESS WIFI_DIRECT"), log.takeLast(2))
+    }
+
     @Test fun theDriverExitingPausesAutomaticStarts() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
