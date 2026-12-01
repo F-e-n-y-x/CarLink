@@ -13,6 +13,9 @@ PERF exp none
 2026-11-30 10:00:05.100  CL -  ANDROID_AUTO connected on Wi-Fi Direct in 5012 ms #s1
 2026-11-30 10:00:06.000  AA I  PERF video interval_ms n=60 p50=16 p95=20 p99=33 max=40 s=1
 2026-11-30 10:00:07.000  AA I  PERF video interval_ms n=60 p50=17 p95=22 p99=35 max=90 s=1
+2026-11-30 10:00:07.200  AA I  PERF ping window 5.0s sent=5 answered=4 unanswered=1 rtt p50=12 p95=80 max=95 ms gap-max=2100 ms would-timeout=0 fired=0
+2026-11-30 10:00:12.200  AA I  PERF ping window 5.0s sent=5 answered=5 unanswered=0 rtt p50=10 p95=20 max=30 ms gap-max=1010 ms would-timeout=0 fired=0
+2026-11-30 10:00:12.900  AA I  PERF ping failfast fired gap=4011ms last-rtt=12ms sent=40 answered=39 timeout=3000ms
 2026-11-30 10:01:00.000  CL -  ANDROID_AUTO stopped in 640 ms #s1
 2026-11-30 10:02:00.000  CL -  start CARPLAY USB known=true #s2
 2026-11-30 10:02:01.000  CL -  CARPLAY retrying at SESSION (attempt 2, TIMEOUT: no answer) #s2

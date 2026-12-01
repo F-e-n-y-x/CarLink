@@ -131,6 +131,27 @@ class AaSessionTrackerTest {
             timedOut.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false"))
     }
 
+    @Test fun aPingTimeoutRecoversOnTheSamePathAndTheFlagDoesNotLeak() {
+        val t = wireless()
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        t.event(EngineEvent.PING_TIMEOUT, "millis=3000")
+        assertEquals(listOf(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK, "no ping answer for 3-4 s")),
+            t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false"))
+        // The next session ends for another reason: the detail must not carry over.
+        t.event(EngineEvent.BT_CHANNEL_ACCEPTED)
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        val again = t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false").single() as AdapterEvent.Retrying
+        assertEquals(null, again.detail)
+    }
+
+    @Test fun aLatePingTimeoutDoesNotLabelTheNextLoss() {
+        val t = wireless()
+        t.event(EngineEvent.PING_TIMEOUT, "millis=3000") // no session is live yet
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        val r = t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false").single() as AdapterEvent.Retrying
+        assertEquals(null, r.detail)
+    }
+
     @Test fun aSessionWithoutVideoThatDropsIsAWeakLink() {
         val t = wireless()
         t.state(P.CONNECTION_HANDSHAKE_COMPLETE)

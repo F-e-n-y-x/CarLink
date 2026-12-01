@@ -144,6 +144,8 @@ object HostIntegration {
         STARVATION_ADVICE,
         /** A Wi-Fi AAP session received nothing for the read timeout. Detail: `millis=`. */
         LINK_READ_TIMEOUT,
+        /** CarLink: experiment aa-ping-failfast: the phone answered no ping for the timeout. Detail: `millis=`. */
+        PING_TIMEOUT,
         /** Wireless bring-up refused by the boot-loop guard. */
         BOOT_LOOP_PAUSE,
         /** An external Bluetooth module makes the native route impossible. Detail: `evidence=`. */
@@ -326,4 +328,5 @@ object HostIntegration {
 
     // CarLink: the keys the engine reads from [experiments], the same strings as carlink-core's Perf.
     // Keep them in key order.
+    const val EXPERIMENT_PING_FAILFAST = "aa-ping-failfast"
 }

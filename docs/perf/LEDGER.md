@@ -40,6 +40,7 @@ override beats A/B and the kill switch, never the capability gate.
 | Name | Gate | Status | DiLink 3 | DiLink 5 | low-end | modern |
 |---|---|---|---|---|---|---|
 | *(every other experiment, in key order)* | | | | | | |
+| `aa-ping-failfast` | wireless only (checked in the engine) | ships as an experiment, default off | Tang, S24, Wi-Fi Direct: with the phone's Wi-Fi off it fired at gap=4011 ms, picture back about 11 s after the drop (7.1 s after restart); 0 false teardowns in 60 s healthy runs; `would-timeout` is the check before default-on | no data | no data | no data |
 
 ### How an experiment reaches Android Auto
 
@@ -62,6 +63,27 @@ process): the symptom counters are in the PERF summaries and the analyser reads 
 
 <!-- A section for each experiment's log lines goes here, in key order: one above this line, the
      next below it. -->
+
+### Android Auto ping lines (`:aa`, `PERF` prefix)
+
+Written by `AapTransport` through `AppLog.i("PERF ...")`; the analyser sums the counters per session
+(`gap` takes its worst value, and a trailing `ms` on a value is read).
+
+    PERF ping on interval=1000ms timeout=3000ms failfast=off|on                   (once per session)
+    PERF ping window 5.0s sent=5 answered=5 unanswered=0 rtt p50=12 p95=80 max=95 ms gap-max=1010 ms would-timeout=0 fired=0
+        (always on: the head unit pings the phone every 1 s and matches the echoed timestamp;
+        would-timeout counts 3 s of silence after the first answer, fired counts actual teardowns)
+    PERF ping failfast fired gap=4011ms last-rtt=12ms sent=40 answered=39 timeout=3000ms
+
+The measuring pings are always on in this branch. A log from before it has no ping lines and a run
+with it is not a clean baseline for ping-free behaviour.
+
+`aa-ping-failfast` (wireless only): after the first ping answer, a silence ends the session as a
+lost link (`EngineEvent.PING_TIMEOUT`, then the ordinary `SESSION_ENDED` recovery on the same path,
+shown as "no ping answer for 3-4 s"). A timeout that arrives when no session is live is ignored.
+Interval and timeout are `LinkPing.DEFAULT_TIMING`. The 3 s count from the oldest unanswered ping,
+which went out up to one interval after the last answer, so the real silence before the teardown is
+about 3.0 to 4.25 s (`gap=` in the fired line); BYD's behaviour, kept.
 
 ## Backlog
 
@@ -162,3 +184,25 @@ Next: B11 critical path (the `:aa` cold start costs about 3 s of a debug cold st
   `docs/perf/OFFICIAL_CARPLAY_RECEIVER.md`. No CarPlay measurement on the Tang yet.
 
 <!-- An experiment's own iteration entry goes above this line, the next one below it. -->
+
+### Iteration 4 — 2026-12-01 — DiLink 3 Tang: end a wireless session on a silent ping
+Area: connect, recovery
+Classes: BYD DiLink 3 Tang (SM6125, Android 10), Samsung S24 over Wi-Fi Direct
+Hypothesis: upstream notices a dead Wi-Fi link only when the 10 s socket read times out; BYD's
+receiver pings the phone every second and tears the session down after 3 s of silence, so the
+host can rebuild the link several seconds sooner.
+Evidence before: `docs/perf/OFFICIAL_AA_RECEIVER.md` (head unit ping, interval 1 s, timeout 3 s)
+and iteration 1 (reconnects every 1-3 minutes with `AapRead: WiFi read timeout`).
+Change: `LinkPing` pings the phone once a second (always, as a measurement); with experiment
+`aa-ping-failfast` and a wireless session whose phone has answered once, a silence ends the session
+(`EngineEvent.PING_TIMEOUT`, recovery on the same path).
+Verification: L1 ✓ (`dev.sh test`, `dev.sh build`), L3 ✓ on the Tang with the experiment on:
+- the phone's Wi-Fi switched off: it fired at `gap=4011ms`; the picture was back about 11 s after
+  the drop (7.1 s after the restart began);
+- 0 false teardowns in 60 s runs with a healthy link.
+Result: the dead link is noticed within 3-4 s instead of the read timeout. One car, one phone, a
+handful of runs: `would-timeout`, counted also while the experiment is off, stays the check for
+false teardowns before default-on. The kill switch is not wired.
+Decision: ships as an experiment, default off.
+Next: a field build that alternates the arms on the Tang and one other car; read `would-timeout`
+and `fired` per session.
