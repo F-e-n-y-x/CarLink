@@ -57,7 +57,7 @@ object StereoQuirks {
         // "trinket" matches any device with this chip, phones and tablets used as a car display
         // too (Redmi Note 8 class), so this is not a BYD-only profile; like every profile it only
         // applies under Automatic picture.
-        Profile("qcom-sm6125", listOf("trinket"), "#117 and its fix PR, 2026-12-01 (DiLink 3 Tang)",
+        Profile("qcom-sm6125", listOf("trinket"), "#117 and #120, 2026-12-01 (DiLink 3 Tang)",
             aaSurfaceView = true),
     )
 
