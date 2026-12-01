@@ -31,6 +31,7 @@ is what the in-app update popup shows.
 - On a stereo with its own Bluetooth module, Home's Ready screen without a known phone now has an Add a new phone button: it opens the phones list, which offers to connect a new iPhone or Android phone through the module. Before, it showed only text.
 - Every failure on Home now offers the same buttons: its fix (where there is one), Try again and Diagnostics, next to the report's QR code. Before, some failures showed only the fix, others no Try again or no Diagnostics.
 - Home's "Turn on Bluetooth" now asks Android to turn Bluetooth on (one tap in the system dialog) instead of opening the Bluetooth settings page; the settings page opens only where that dialog is missing.
+- BYD: **Settings › Car › Share battery with the phone** (#115). Apple Maps in CarPlay warns at a low charge and offers chargers, and Google Maps in Android Auto treats the car as electric: charge on arrival, charging stops with charging time, and updates while driving. Choose the car model (or let CarLink learn the battery size) and the charging plugs. Off by default.
 - Steering-wheel buttons (Settings › Car) can now be learned for Left and Right (a navigation knob's turns), Up, Down, Select, Back and Home, for CarPlay and Android Auto (#106). Learn Back by pressing the car's Back button on the Back row: it no longer cancels there.
 - Updated the CarPlay engine (DiPlay, 2026-11-29): wireless CarPlay no longer drops after about 50 seconds
   while its screen is hidden, as long as the iPhone is still sending sound or picture; music that goes

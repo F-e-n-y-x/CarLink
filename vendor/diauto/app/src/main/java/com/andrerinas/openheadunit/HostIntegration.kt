@@ -271,4 +271,29 @@ object HostIntegration {
     @Volatile
     @JvmStatic
     var onPhonePlaying: ((Boolean) -> Unit)? = null
+
+    /**
+     * CarLink: the car as an electric vehicle for the phone's EV routing (issue #115). Asked once per
+     * session at service discovery; null (standalone) or a null [VehicleEnergy.discovery] announces
+     * nothing.
+     */
+    @Volatile
+    @JvmStatic
+    var vehicleEnergy: VehicleEnergy? = null
+
+    /** CarLink: see [vehicleEnergy]. */
+    interface VehicleEnergy {
+        /** What to announce in this session's service discovery, or null for no EV. */
+        fun discovery(): EvDiscovery?
+        /**
+         * The phone started sensor [type] (23 energy model, 6 fuel): send its first value now. [send]
+         * goes on this session's transport (false once it ended or the sensor is not started); keep
+         * it for later values of this session. [sensorBatch] is an encoded `SensorBatch`, so the host
+         * needs no protobuf runtime.
+         */
+        fun onSensorStarted(type: Int, send: (type: Int, sensorBatch: ByteArray) -> Boolean)
+    }
+
+    /** CarLink: Android Auto's FuelType and EvConnectorType wire numbers, and the sensors to announce. */
+    class EvDiscovery(val sensorTypes: IntArray, val fuelTypes: IntArray, val connectorTypes: IntArray)
 }

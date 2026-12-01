@@ -420,6 +420,15 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
     GalleryEntry("settings", "navigation") {
         SettingsContent(settingsPreviewUi(), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.NAVIGATION)
     },
+    // #115: Share battery on, with its car model and plugs (BYD only), scrolled to the Battery group.
+    GalleryEntry("settings", "navigation-battery") {
+        SettingsContent(settingsPreviewUi(shareBattery = true), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.NAVIGATION,
+            initialItem = 3)
+    },
+    GalleryEntry("settings", "sheet-ev-model", opensWindow = true) {
+        SettingsContent(settingsPreviewUi(shareBattery = true), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.NAVIGATION,
+            initialSheet = SheetKey.of(EssentialSheet.EV_MODEL))
+    },
     GalleryEntry("settings", "sheet-connection-method", opensWindow = true) {
         SettingsContent(settingsPreviewUi(), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.CONNECTION,
             initialSheet = SheetKey.of(EssentialSheet.CONNECTION_METHOD))

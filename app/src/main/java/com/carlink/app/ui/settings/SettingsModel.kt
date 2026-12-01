@@ -72,6 +72,8 @@ data class SettingsUi(
 interface SettingsActions {
     /** Changes the unified settings; both engines receive them. */
     fun update(change: (UnifiedSettings) -> UnifiedSettings) {}
+    /** Share battery's check: ADB approval (the car may ask) and one battery reading; [done] on the main thread. */
+    fun checkCarBattery(done: (com.shilapi.xcertplay.hud.BydAdbAccess.Status?) -> Unit) {}
     fun setAutoConnectBluetooth(on: Boolean) {}
     fun setAutoConnectUsb(on: Boolean) {}
     fun setStartOnBoot(on: Boolean) {}
@@ -178,6 +180,8 @@ internal enum class EssentialSheet {
     LEVELS,
     /** Back up and restore. */
     BACKUP,
+    /** Share battery's car model (BYD, #115). */
+    EV_MODEL,
 }
 
 internal object SheetKey {

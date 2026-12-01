@@ -293,7 +293,76 @@ private fun LazyListScope.carPage(ui: SettingsUi, actions: SettingsActions, open
             }
         }
     }
+    if (ui.isByd) item("battery") { BatteryGroup(ui, actions, openSheet) }
 }
+
+/** Share battery (issue #115): CarPlay's battery and Android Auto's EV routing in Google Maps, BYD only. */
+@Composable
+private fun BatteryGroup(ui: SettingsUi, actions: SettingsActions, openSheet: (String) -> Unit) {
+    val u = ui.unified
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SettingsGroup(stringResource(R.string.carlink_settings_group_battery)) {
+        SwitchRow(stringResource(R.string.carlink_settings_share_battery), u.shareBattery,
+            { on -> actions.update { it.copy(shareBattery = on) } }, description = stringResource(R.string.carlink_settings_share_battery_detail))
+        if (u.shareBattery) {
+            GroupDivider()
+            var check by rememberSaveable { mutableStateOf<String?>(null) }
+            val checking = stringResource(R.string.carlink_settings_battery_checking)
+            val texts = batteryCheckTexts()
+            ChoiceRow(stringResource(R.string.carlink_settings_battery_check), check ?: stringResource(R.string.carlink_settings_battery_check_tap),
+                {
+                    if (check != checking) {
+                        check = checking
+                        actions.checkCarBattery { status -> check = texts(status) }
+                    }
+                },
+                description = stringResource(R.string.carlink_settings_battery_check_detail))
+            GroupDivider()
+            val pack = com.carlink.core.connection.aa.evCapacityText(context, u.evModel)
+            ChoiceRow(stringResource(R.string.carlink_settings_ev_model),
+                if (u.evModel == com.carlink.core.ev.EvCarModel.AUTOMATIC) {
+                    pack?.let { stringResource(R.string.carlink_settings_ev_model_learned, it) }
+                        ?: stringResource(R.string.carlink_settings_ev_model_automatic)
+                } else u.evModel.label,
+                { openSheet(SheetKey.of(EssentialSheet.EV_MODEL)) },
+                description = stringResource(if (u.evModel == com.carlink.core.ev.EvCarModel.AUTOMATIC && pack == null) {
+                    R.string.carlink_settings_ev_model_unknown_detail
+                } else R.string.carlink_settings_ev_model_detail))
+            GroupDivider()
+            SegmentedRow(stringResource(R.string.carlink_settings_charging_plugs),
+                com.carlink.core.ev.EvPlugs.entries.map { it to chargingPlugsLabel(it) }, u.chargingPlugs,
+                { plugs -> actions.update { it.copy(chargingPlugs = plugs) } }, description = stringResource(R.string.carlink_settings_charging_plugs_detail))
+        }
+    }
+}
+
+/** The battery check's result as the row's value. */
+@Composable
+private fun batteryCheckTexts(): (com.shilapi.xcertplay.hud.BydAdbAccess.Status?) -> String {
+    val ready = stringResource(R.string.carlink_settings_battery_ready)
+    val noReading = stringResource(R.string.carlink_settings_battery_no_reading)
+    val approve = stringResource(R.string.carlink_settings_battery_approve)
+    val adbOff = stringResource(R.string.carlink_settings_battery_adb_off)
+    val pairing = stringResource(R.string.carlink_settings_battery_pairing)
+    val failed = stringResource(R.string.carlink_settings_battery_failed)
+    return { status ->
+        when (status?.state) {
+            null -> failed
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.READY ->
+                status.batteryPercent?.let { ready.format(java.util.Locale.ROOT, kotlin.math.round(it).toInt()) } ?: noReading
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.NOT_APPROVED -> approve
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.ADB_OFF -> adbOff
+            com.shilapi.xcertplay.hud.BydAdbAccess.State.PAIRING_ONLY -> pairing
+        }
+    }
+}
+
+@Composable
+private fun chargingPlugsLabel(plugs: com.carlink.core.ev.EvPlugs): String = stringResource(when (plugs) {
+    com.carlink.core.ev.EvPlugs.CCS2_TYPE2 -> R.string.carlink_settings_plugs_ccs2
+    com.carlink.core.ev.EvPlugs.GB_T -> R.string.carlink_settings_plugs_gbt
+    com.carlink.core.ev.EvPlugs.CCS1_J1772 -> R.string.carlink_settings_plugs_ccs1
+})
 
 private fun LazyListScope.generalPage(ui: SettingsUi, actions: SettingsActions, openSheet: (String) -> Unit) {
     val d = ui.display

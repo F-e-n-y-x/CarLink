@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -170,6 +171,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val actions = remember(vm) {
         object : SettingsActions {
             override fun update(change: (UnifiedSettings) -> UnifiedSettings) = vm.updateSettings(change)
+            override fun checkCarBattery(done: (com.shilapi.xcertplay.hud.BydAdbAccess.Status?) -> Unit) = vm.checkCarBattery(done)
             override fun setAutoConnectBluetooth(on: Boolean) = vm.setAutoConnectBluetooth(on)
             override fun setAutoConnectUsb(on: Boolean) = vm.setAutoConnectUsb(on)
             override fun setStartOnBoot(on: Boolean) = vm.setStartOnBoot(on)
@@ -320,6 +322,8 @@ fun SettingsContent(
     startCategory: SettingsCategory? = null,
     initialSheet: String? = null,
     initialAdvanced: Engine? = null,
+    /** The start page's first visible list item (the gallery shows groups below the fold). */
+    initialItem: Int = 0,
 ) = FlowMaterial {
     var selected by rememberSaveable(startCategory) { mutableStateOf(startCategory?.onScreen) }
     var sheet by rememberSaveable { mutableStateOf(initialSheet) }
@@ -334,7 +338,7 @@ fun SettingsContent(
         val shownEngine = if (engine in engines) engine else engines.firstOrNull()
         SettingsPane(category, advanced, ui, actions, modifier, openSheet = { sheet = it }, openAdvanced = { advanced = true },
             closeAdvanced = { advanced = false }, engines = engines, engine = shownEngine, onEngine = { engine = it },
-            backToList = backToList)
+            backToList = backToList, initialItem = if (category == startCategory?.onScreen) initialItem else 0)
     }
     Box(Modifier.fillMaxSize().background(flowColors.bg)) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -449,12 +453,14 @@ private fun SettingsPane(
     engines: List<Engine>, engine: Engine?, onEngine: (Engine) -> Unit,
     /** Narrow windows: the way back to the category list (touch-only screens have no other). */
     backToList: (() -> Unit)?,
+    initialItem: Int = 0,
 ) {
     val c = flowColors
     val s = flowSizes
     // Room for the focus ring around rows: the list clips at its edges.
     LazyColumn(
         modifier.focusRestorer().focusGroup(),
+        state = rememberLazyListState(initialItem),
         contentPadding = PaddingValues(start = s.margin * 0.6f, end = s.endMargin, top = s.gap, bottom = s.gap * 2),
     ) {
         item("title") {

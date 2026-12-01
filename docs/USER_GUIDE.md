@@ -130,6 +130,24 @@ on the DiLink extras the engines were written for: head-up display, instrument c
 steering-wheel keys. The picker shows what CarLink detected about the screen (for example "Detected:
 Generic"); until you choose, **Other / Generic** applies.
 
+## Share battery (BYD)
+
+On a BYD, **Settings › Car › Share battery with the phone** tells the phone the car's charge.
+In CarPlay, Apple Maps warns when the charge is low and offers chargers on the way (it does not show
+the battery %). Google Maps in Android Auto treats the car as electric: it shows the charge on
+arrival, suggests charging stops with charging time, and updates the plan while you drive. Google
+Maps receives the battery level and the car model's data (weight, battery size, charging speed).
+It is off by default.
+
+- Tap **Battery reading** once: the car may ask to allow CarLink; choose Allow.
+- **Car model** sets the battery size and how much energy the car uses. With **Automatic**, CarLink
+  learns the battery size from the car, and Android Auto shows the car as electric from the
+  connection after it has read a charge of 50 % or more. Cars that report only a percentage need a
+  chosen model.
+- **Charging plugs** decides which chargers the maps suggest (CCS2 and Type 2 in Europe).
+- The model's figures are estimates from published data, and the outside temperature is not read
+  yet, so in winter the predicted charge on arrival is too high.
+
 ## Steering-wheel buttons
 
 **Settings › Car › Steering-wheel buttons** lets a button on the steering wheel do one of six

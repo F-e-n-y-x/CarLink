@@ -64,7 +64,9 @@ private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "ho
     // Report on GitHub from the stereo itself (Diagnostics, Home's failure state).
     "diagnostics/idle", "diagnostics/report-confirm", "diagnostics/report-qr", "home/failed-engine",
     // Steering-wheel buttons are set up on the stereo itself.
-    "settings/sheet-wheel-keys", "settings/sheet-wheel-keys-learning")
+    "settings/sheet-wheel-keys", "settings/sheet-wheel-keys-learning",
+    // The Car page with and without the BYD-only Battery group (#115).
+    "settings/navigation-battery", "settings/car-brand")
 
 val galleryConfigs = listOf(
     // The user's Redmi Pad Pro: 2560×1600px at 281dpi, about 1460×914dp in landscape (HANDHELD).

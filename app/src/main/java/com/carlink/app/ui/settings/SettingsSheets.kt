@@ -179,6 +179,15 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             stringResource(R.string.carlink_settings_mic_gain_sheet_body), true,
             AudioLevels.MIC_DB.map { Preset(it, levelLabel(it)) }, u.micGainDb,
             onSelect = { db -> select { it.copy(micGainDb = db) } }, onDismiss = onDismiss)
+        EssentialSheet.EV_MODEL -> ChoiceSheet(
+            stringResource(R.string.carlink_settings_ev_model), stringResource(R.string.carlink_settings_ev_model_sheet_body), true,
+            com.carlink.core.ev.EvCarModel.entries.map { m ->
+                if (m == com.carlink.core.ev.EvCarModel.AUTOMATIC) {
+                    Preset(m, stringResource(R.string.carlink_settings_ev_model_automatic), stringResource(R.string.carlink_settings_ev_model_automatic_detail))
+                } else Preset(m, m.label)
+            },
+            u.evModel, onSelect = { m -> select { it.copy(evModel = m) } }, onDismiss = onDismiss,
+        )
         // Media, directions and calls in one sheet, each a step louder or quieter (calls: CarPlay only).
         EssentialSheet.LEVELS -> SettingsSheet(onDismiss) {
             SheetTitle(stringResource(R.string.carlink_settings_levels), stringResource(R.string.carlink_settings_level_sheet_body), true)
