@@ -228,6 +228,25 @@ class CarPlayAdapterTest {
         assertEquals(FailureReason.LINK_TOO_WEAK, (events.last() as AdapterEvent.Stalled).reason)
     }
 
+    private fun droppedTwiceThenGone(a: CarPlayAdapter) {
+        a.start(directPlan) { events += it }; idle()
+        hooks.clients!!(1, 1); hooks.host(HostState.FirstFrame); idle()
+        hooks.clients!!(0, 0); idle(); advance(500)
+        hooks.clients!!(1, 1); idle(); advance(1_000)
+        hooks.clients!!(0, 0); idle()
+        advance(2_600)
+    }
+
+    @Test fun anIphoneThatDroppedOutBeforeAndIsNowGoneIsAWeakLinkWithTheExperiment() {
+        droppedTwiceThenGone(CarPlayAdapter(hooks, perfOn = { it == com.carlink.core.perf.Perf.CP_SIGNAL_AWARE_DROP }))
+        assertEquals(FailureReason.LINK_TOO_WEAK, (events.last() as AdapterEvent.Stalled).reason)
+    }
+
+    @Test fun theSameDropIsTheDriverLeavingWithTheExperimentOff() {
+        droppedTwiceThenGone(adapter)
+        assertEquals(AdapterEvent.Ended(byUser = false), events.last())
+    }
+
     @Test fun otherPathsAreNotWatched() {
         adapter.start(wirelessPlan) { events += it }; idle()
         assertEquals(null, hooks.clients)

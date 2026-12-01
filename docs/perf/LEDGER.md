@@ -39,6 +39,8 @@ override beats A/B and the kill switch, never the capability gate.
 
 | Name | Gate | Status | DiLink 3 | DiLink 5 | low-end | modern |
 |---|---|---|---|---|---|---|
+| `cp-reconnect-long` | none | ships as an experiment, default off; not run on a device | no data | no data | no data | no data |
+| `cp-signal-aware-drop` | none | ships as an experiment, default off; not run on a device | no data | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
 
 ### How an experiment reaches Android Auto
@@ -59,6 +61,49 @@ the previous set.
 The engine reads `HostIntegration.experiments` once per session and caches it. The kill switch is
 not wired yet and could not see symptoms counted in `:aa` anyway (the registry lives in the main
 process): the symptom counters are in the PERF summaries and the analyser reads them from the log.
+
+### `cp-reconnect-long` and `cp-signal-aware-drop` (wireless CarPlay, main process)
+
+Both are decided by `SessionManager.start` like every experiment and read from
+`Perf.experiments.current` (`SessionManager`, `CarPlayAdapter`). No engine code changed, so there is
+no `VENDOR_CHANGES.md` row. The lines are one-off decisions written to `carlink.log` (the
+`SessionManager` ones end `#s<n>`), not a 5 s summary: there is nothing to count between events.
+`analyze.py` prints them under their session.
+
+`cp-reconnect-long` (control: a dropped link gets no automatic retry, the driver taps Try again; the
+`SessionManager` restart budget of 4 x 10 s is Android Auto's only). Treatment: after a CarPlay
+session that showed a picture ends in a recoverable failure (link too weak, iPhone silent, Bluetooth,
+Wi-Fi setup, never reached the car), the same request restarts after a 5 s pause, 15 s once the drop
+is 2 min old, until 5 min after the first failure (`CarPlayRedial`). BYD's receiver re-dials
+Bluetooth every 3 s for up to 600 s; CarLink's attempts are whole sessions of 10 to 20 s, so a 3 s
+pause would only add churn. Home says "Retrying: the iPhone dropped; trying again for up to N more
+minutes". It ends on Disconnect, a USB phone, a new request (another phone, Try again), the screen
+going off (`ACTION_SCREEN_OFF`; CarLink knows no ACC-off signal, only FYT/Joying ACC on) and when the
+window is over, after which the iPhone's own Bluetooth reconnect starts a fresh session as before.
+Another phone's Bluetooth is offered as "Switch to", never started. DiPlay's own retry loop, once
+spent, reports a failure (control: "the driver left", session ended).
+
+    PERF redial start reason=<FailureReason> pause=5000ms slow-pause=15000ms slow-after=120s window=300s #s<n>
+        (once per drop window: the failure that started it and the policy)
+    PERF redial attempt n=<k> since=<s>s #s<n>             (each restart: attempt number, time since the window began)
+    PERF redial ended attempts=<k> window=<s>s outcome=gave-up|screen-off #s<n>
+
+What to read in a field log: attempts per window, and whether the session after `redial attempt`
+reached `CARPLAY connected` (a window that ends `gave-up` after 20+ attempts with no picture cost
+Bluetooth pages for nothing). Not yet a kill-switch symptom.
+
+`cp-signal-aware-drop` (control: when the iPhone has been out of the Wi-Fi Direct group for 2 s,
+Bluetooth still linked means "weak link, restart", otherwise "the driver left, end the session").
+Treatment: `CarPlayDropJudge` also counts Wi-Fi drop-outs earlier in the session that came back; one
+or more, with Bluetooth gone, is still a weak link. A Wi-Fi signal reading is NOT used: a normal app
+on Android 10 cannot read a Wi-Fi Direct or hotspot client's RSSI (`WifiP2pGroup` clients carry no
+signal; `WifiManager.getRssi` is the app's own station link; Bluetooth RSSI exists only while
+scanning). The judge takes `rssiDbm` (BYD's line: <= -77 dBm is poor) so a reader checked on a head
+unit can feed it later; the line prints `rssi=n/a` until then.
+
+    PERF drop verdict=weak|left arm=on|off bt=<bool> dropouts=<n> rssi=n/a why=<text>
+        (once per departure, in both arms: `verdict` is what the arm decided; `why` is the judge's
+        reading, so a control log shows where the treatment would have differed)
 
 <!-- A section for each experiment's log lines goes here, in key order: one above this line, the
      next below it. -->

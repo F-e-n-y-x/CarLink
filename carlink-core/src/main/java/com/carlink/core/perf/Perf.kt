@@ -16,9 +16,17 @@ object Perf {
     // Experiment keys, one const per experiment (DiAuto reads them from `HostIntegration.experiments`).
     // Keep them in key order.
 
-    /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). None is built in yet. */
+    /** Wireless CarPlay keeps re-dialling the iPhone for 5 minutes after a drop it did not cause. */
+    const val CP_RECONNECT_LONG = "cp-reconnect-long"
+
+    /** An iPhone that left the car's Wi-Fi is judged weak-signal or driver-left from the link evidence. */
+    const val CP_SIGNAL_AWARE_DROP = "cp-signal-aware-drop"
+
+    /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). */
     val EXPERIMENTS: List<PerfExperiment> = listOf(
         // Keep them in key order.
+        PerfExperiment(CP_RECONNECT_LONG, "wireless CarPlay re-dials the iPhone for up to 5 min after a drop"),
+        PerfExperiment(CP_SIGNAL_AWARE_DROP, "an iPhone leaving the car's Wi-Fi: weak signal or driver left, from link evidence"),
     )
 
     private const val PREFS = "carlink_perf"

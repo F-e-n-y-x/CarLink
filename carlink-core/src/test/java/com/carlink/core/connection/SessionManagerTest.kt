@@ -130,11 +130,20 @@ class SessionManagerTest {
     private var profiles = ConnectionProfiles()
 
     private var perfDecisions = 0
-    private fun manager() = SessionManager(
+    private fun manager(perfOn: (String) -> Boolean = { false }) = SessionManager(
         mapOf(Engine.CARPLAY to carPlay, Engine.ANDROID_AUTO to androidAuto), env,
         applySettings = { applied += it }, worker = { it.run() }, profiles = profiles,
-        startPerfSession = { perfDecisions++ },
+        startPerfSession = { perfDecisions++ }, perfOn = perfOn,
     )
+
+    private fun redialManager() = manager { it == com.carlink.core.perf.Perf.CP_RECONNECT_LONG }
+
+    /** A CarPlay session that showed its picture, on Wi-Fi Direct only. */
+    private fun connectedCarPlay(m: SessionManager) {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        m.connect("AA:CC", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+    }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
     private fun advance(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
@@ -242,6 +251,130 @@ class SessionManagerTest {
         androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
         advance(10_000)
         assertEquals(6, starts.size)
+    }
+
+    @Test fun carPlayDropIsNotRetriedWithTheExperimentOff() {
+        val m = manager()
+        connectedCarPlay(m)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the iPhone left")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        advance(60_000)
+        assertEquals(1, starts.size)
+        assertTrue(notes.none { "PERF redial" in it })
+    }
+
+    @Test fun carPlayRedialsUntilTheWindowIsOverThenOffersTryAgain() {
+        val m = redialManager()
+        connectedCarPlay(m)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the iPhone left")); idle()
+        val phase = (m.state.value as SessionState.Active).phase as SessionState.Phase.Retrying
+        assertTrue(phase.detail!!, "trying again for up to 5 more minutes" in phase.detail!!)
+        var waited = 0L
+        var guard = 0
+        while (m.state.value is SessionState.Active && guard++ < 200) {
+            val before = starts.size
+            while (starts.size == before && waited <= CarPlayRedial.WINDOW_MILLIS) { advance(1_000); waited += 1_000 }
+            if (starts.size == before) break
+            carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "the iPhone did not answer over Bluetooth")); idle()
+        }
+        assertTrue(m.state.value.toString(), m.state.value is SessionState.Failed)
+        assertTrue("the window caps the wait: $waited ms", waited <= CarPlayRedial.WINDOW_MILLIS)
+        assertTrue("${starts.size} starts", starts.size in 20..45)
+        assertTrue(notes.any { "PERF redial start" in it && "window=300s" in it })
+        assertTrue(notes.any { "PERF redial ended" in it && "outcome=gave-up" in it })
+        // The iPhone's own Bluetooth reconnect later still starts a fresh session (the budget guard is Android Auto's).
+        val count = starts.size
+        m.onBluetoothPhone("AA:CC", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(count + 1, starts.size)
+    }
+
+    @Test fun carPlayRedialPausesLongerAfterTwoMinutes() {
+        val m = redialManager()
+        connectedCarPlay(m)
+        var elapsed = 0L
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        while (elapsed < CarPlayRedial.SLOW_AFTER_MILLIS) {
+            advance(CarPlayRedial.PAUSE_MILLIS); elapsed += CarPlayRedial.PAUSE_MILLIS
+            carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        }
+        val before = starts.size
+        advance(CarPlayRedial.PAUSE_MILLIS)
+        assertEquals(before, starts.size)
+        advance(CarPlayRedial.SLOW_PAUSE_MILLIS - CarPlayRedial.PAUSE_MILLIS)
+        assertEquals(before + 1, starts.size)
+    }
+
+    @Test fun disconnectEndsACarPlayRedialAndPausesAutomaticStarts() {
+        val m = redialManager()
+        connectedCarPlay(m)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        m.disconnect(); idle()
+        advance(600_000)
+        assertEquals(1, starts.size)
+        assertTrue(env.autoConnectPaused)
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun aNewRequestEndsACarPlayRedial() {
+        val m = redialManager()
+        connectedCarPlay(m)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        advance(60_000)
+        assertEquals(listOf("CARPLAY start WIRELESS WIFI_DIRECT", "ANDROID_AUTO start WIRELESS WIFI_DIRECT"), starts)
+    }
+
+    @Test fun anotherPhoneIsOfferedNotStartedDuringACarPlayRedial() {
+        val m = redialManager()
+        connectedCarPlay(m)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        m.onBluetoothPhone("AA:DD", PhoneKind.IPHONE, "Other"); idle()
+        assertEquals("AA:DD", m.pendingSwitch.value?.phoneAddress)
+        assertEquals(1, starts.size)
+    }
+
+    @Test fun screenOffEndsACarPlayRedialButNotAProjection() {
+        val m = redialManager()
+        connectedCarPlay(m)
+        m.onScreenOff(); idle()
+        assertTrue("a projecting session stays", m.state.value is SessionState.Active)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        m.onScreenOff(); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+        assertFalse("the driver did not pause anything", env.autoConnectPaused)
+        advance(60_000)
+        assertEquals(1, starts.size)
+        assertTrue(notes.any { "outcome=screen-off" in it })
+    }
+
+    @Test fun carPlayRedialSkipsFailuresNoRetryCanFix() {
+        val m = redialManager()
+        connectedCarPlay(m)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.AUTHENTICATION, "unavailable")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        advance(60_000)
+        assertEquals(1, starts.size)
+    }
+
+    @Test fun aCarPlayDropBeforeAnyPictureIsNotRedialled() {
+        val m = redialManager()
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        m.connect("AA:CC", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+    }
+
+    @Test fun carPlayRedialLeavesAndroidAutoRecoveryAlone() {
+        val m = redialManager()
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        repeat(4) {
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+            advance(10_000)
+        }
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
     }
 
     @Test fun noEndlessRetryBeforeTheFirstPictureOrAfterExplicitEnd() {

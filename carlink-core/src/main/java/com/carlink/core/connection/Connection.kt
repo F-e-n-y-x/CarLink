@@ -216,7 +216,7 @@ object Connection {
         )
         val environment = DeviceEnvironment(app) { request, path -> enginePreflight(app, unified.load(), request, path) }
         com.carlink.core.detect.PairingLoss.watch(app)
-        return SessionManager(
+        val manager = SessionManager(
             adapters = adapters,
             environment = environment,
             applySettings = { plan -> applySession(app, plan) },
@@ -225,6 +225,13 @@ object Connection {
             profiles = ConnectionProfiles.sharedPreferences(app),
             startPerfSession = { Perf.experiments?.startSession { Perf.facts(app) } },
         )
+        // A stereo sleeping at ignition off ends a CarPlay re-dial (cp-reconnect-long); runtime-only broadcast.
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(app, object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: android.content.Intent) = manager.onScreenOff()
+            }, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+        return manager
     }
 
     /** Settings with the car's own hotspot filled in where the firmware lets CarLink read it. */

@@ -32,7 +32,7 @@ def parse(path):
     caps, build, experiments_state = [], {}, []
     sessions = defaultdict(lambda: {
         "engine": None, "transport": None, "path": None, "connected_ms": None, "stopped_ms": None,
-        "retries": [], "stalls": 0, "warmup_ms": None, "timing": {}, "exp": None, "perf": defaultdict(list),
+        "retries": [], "stalls": 0, "warmup_ms": None, "timing": {}, "exp": None, "perf": defaultdict(list), "events": [],
     })
     current = 0
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -76,6 +76,9 @@ def parse(path):
                 stream, rest = x.group(1), x.group(2)
                 if stream == "exp" and rest.startswith("session="):
                     s["exp"] = rest.split(" ", 1)[1] if " " in rest else ""
+                elif stream in ("redial", "drop"):
+                    # One-off decision lines (cp-reconnect-long, cp-signal-aware-drop), kept as written.
+                    s["events"].append(f"{stream} {rest}")
                 elif stream not in ("exp", "caps", "build"):
                     metric = rest.split(" ", 1)[0]
                     s["perf"][f"{stream}.{metric}"].append(dict(KV.findall(rest)))
@@ -158,6 +161,8 @@ def main():
             print("    " + s["exp"])
         for milestone, ms in s["timing"].items():
             print(f"    {milestone} +{ms} ms")
+        for event in s["events"]:
+            print(f"    PERF {event}")
         for metric, v in s["perf"].items():
             print(f"    PERF {metric} " + " ".join(f"{k}={x}" for k, x in v.items()))
     if connected:

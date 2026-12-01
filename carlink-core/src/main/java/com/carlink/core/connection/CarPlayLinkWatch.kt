@@ -36,11 +36,15 @@ class CarPlayLinkWatch {
     private var reported = false
     private var startedAgain = false
 
+    /** Times the iPhone left the group and came back while the picture was up (a link at its range's edge). */
+    var dropouts = 0
+        private set
+
     /** A new bring-up (DiPlay restarts inside the session, or a new attempt): forget everything. */
     fun reset() {
         wifiConfigAt = null; startAt = null; associatedAt = null; leasedAt = null
         tcp = false; connected = false; hadClient = false; goneSince = null; reported = false
-        startedAgain = false
+        startedAgain = false; dropouts = 0
     }
 
     fun onMilestone(phase: Phase, now: Long) {
@@ -63,6 +67,7 @@ class CarPlayLinkWatch {
     fun onClients(clients: Int, leased: Int, now: Long) {
         if (clients > 0) {
             hadClient = true
+            if (connected && goneSince != null) dropouts++
             if (associatedAt == null) associatedAt = now
             goneSince = null
         } else if (hadClient && goneSince == null) goneSince = now
