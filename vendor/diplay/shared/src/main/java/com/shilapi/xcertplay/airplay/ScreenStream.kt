@@ -48,6 +48,7 @@ class ScreenStream(
         this.listener = listener
         val bound = ServerSocket()
         bound.reuseAddress = true
+        com.shilapi.xcertplay.network.ScreenSocketTuning.tune(bound) // CarLink (cp-screen-socket)
         bound.bind(InetSocketAddress(bindAddress, 0))
         server = bound
         thread = Thread({ accept(bound) }, "airplay-screen").apply { isDaemon = true; start() }
@@ -65,6 +66,7 @@ class ScreenStream(
         try {
             val accepted = bound.acceptFrom(expectedPeer) { onDiagnostic("Video: rejected sender outside the control session") }
             socket = accepted
+            com.shilapi.xcertplay.network.ScreenSocketTuning.tune(accepted) // CarLink (cp-screen-socket)
             run(accepted)
         } catch (error: Exception) {
             if (!closed.get()) listener.onClosed(error)

@@ -41,6 +41,7 @@ override beats A/B and the kill switch, never the capability gate.
 |---|---|---|---|---|---|---|
 | `cp-audio-latency` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-keepalive` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
+| `cp-screen-socket` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-video-flush` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
 | `cp-video-output-thread` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
@@ -95,6 +96,11 @@ set once per session.
     PERF cp-video config output-thread=true flush=false hard-age-ms=1500 soft-age-ms=250 queue-frames=60
         (once per session at the first video input, main screen: whether the dedicated output thread runs,
         whether cp-video-flush is allowed, and the backlog bounds in force; the arm is output-thread=)
+    PERF cp-screen-socket accepted rcvbuf-before=212992 rcvbuf=425984 requested=0 nodelay=true tos=128
+        (cp-screen-socket, also a `listen` line before bind; rcvbuf is what the kernel reports, which on
+        Linux is double the value asked for; requested=0 means the system's buffer was already large
+        enough and was left alone; nodelay and tos are read back after being set, tos=0 or -1 means refused.
+        The effect is read from the cp-video window's gap-* and link-delay-* figures, not from a line of its own)
     PERF cp-audio-latency advertised input-us=40000 output-us=40000
         (cp-audio-latency, each time the iPhone asks /info; the figure is four periods of the device's
         output buffer, 20 to 80 ms, an estimate and not a measurement)
