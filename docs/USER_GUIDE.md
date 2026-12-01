@@ -12,8 +12,8 @@ on your phone. The steps, and how to check the download, are in the
 SDK's build-tools:
 
 ```sh
-sha256sum -c CarLink-X.Y.Z.apk.sha256          # prints "CarLink-X.Y.Z.apk: OK"
-apksigner verify --print-certs CarLink-X.Y.Z.apk
+sha256sum -c CarLink-X.Y.Z-arm64-v8a.apk.sha256    # prints "CarLink-X.Y.Z-arm64-v8a.apk: OK"
+apksigner verify --print-certs CarLink-X.Y.Z-arm64-v8a.apk
 ```
 
 `apksigner` must show exactly one signer, with
@@ -107,8 +107,10 @@ public API (with CarLink's version in the user agent).
 - **Native settings.** Every screen is CarLink's own, never an engine's settings app. Settings
   shared by both engines (picture, interface size, day/night, driving side, sound routing,
   location, connection method) are one setting written into each engine before each session.
-  **Show advanced** adds every engine-only option inside its category; **Lab** (seven taps on the
-  version) holds experimental and debug options.
+  Each category ends in **Advanced**, every engine-only option with a CarPlay | Android Auto tab;
+  **Display › Resolution, frame rate and video** holds the picture settings (resolution, 60 fps,
+  HEVC, interface width). **Lab** (seven taps on the version in About) adds experimental and
+  debug options at the end of each Advanced view.
 - **A floating switcher** over CarPlay and Android Auto: a small bubble that opens a panel to
   switch to another paired phone or open CarLink's Home.
 - **Diagnostics.** Device checks with one-tap fixes, the live session, and a connection log
@@ -130,7 +132,7 @@ Generic"); until you choose, **Other / Generic** applies.
 
 ## Share battery (BYD)
 
-On a BYD, **Settings › Navigation › Share battery with the phone** tells the phone the car's charge.
+On a BYD, **Settings › Car › Share battery with the phone** tells the phone the car's charge.
 In CarPlay, Apple Maps warns when the charge is low and offers chargers on the way (it does not show
 the battery %). Google Maps in Android Auto treats the car as electric: it shows the charge on
 arrival, suggests charging stops with charging time, and updates the plan while you drive. Google

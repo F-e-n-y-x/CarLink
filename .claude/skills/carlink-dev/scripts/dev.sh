@@ -30,7 +30,7 @@ done
 ADB="$HOME/android-sdk/platform-tools/adb"
 APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 PKG="com.carlink.app.hudtest"
-RELEASE_APK="$ROOT/app/build/outputs/apk/release/app-release.apk"
+RELEASE_APK="$ROOT/app/build/outputs/apk/release/app-universal-release.apk" # next to app-<abi>-release.apk
 RELEASE_PKG="com.carlink.app"
 SHOTS="/tmp/carlink-shots"
 export ANDROID_HOME="$HOME/android-sdk"
@@ -76,7 +76,11 @@ case "$cmd" in
             ANDROID_KEY_ALIAS=androiddebugkey ANDROID_KEY_PASSWORD=android)
     fi
     # Lint vital is skipped: this is a test build, and it doubles the build time.
-    env "${auth[@]}" "${sign[@]}" "${GRADLE_LOCK[@]}" ./gradlew --no-daemon -q :app:assembleRelease -x lintVitalAnalyzeRelease ${CARLINK_GRADLE_ARGS:-}
+    # The universal APK and one per ABI, as released (scripts/release.sh).
+    rm -f "$ROOT"/app/build/outputs/apk/release/*.apk
+    env "${auth[@]}" "${sign[@]}" "${GRADLE_LOCK[@]}" ./gradlew --no-daemon -q :app:assembleRelease -x lintVitalAnalyzeRelease \
+      -Pcarlink.abiSplits=true ${CARLINK_GRADLE_ARGS:-}
+    ls -l "$ROOT"/app/build/outputs/apk/release/*.apk | awk '{print $5, $9}'
     echo "built release $RELEASE_APK"
     ;;
   install-release)

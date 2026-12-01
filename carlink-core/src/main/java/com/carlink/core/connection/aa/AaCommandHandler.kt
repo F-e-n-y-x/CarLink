@@ -16,6 +16,17 @@ internal class AaEngineMonitor {
         private set
     @Volatile var p2pOwnedByOther = false
         private set
+    /** Survives [reset]: a stop resets the monitor and arms the grace in the same breath. */
+    val keptGroup = KeptGroupGrace()
+
+    /**
+     * Counts the stops asked for. [AaCommandReceiver] bumps it the moment a stop arrives, ahead of the
+     * command queue, so a start, poke or USB permission answer issued before it can tell it is stale
+     * (a start waiting minutes behind it, or a late "Allow", otherwise ran after the stop).
+     */
+    private val stopEpochCounter = java.util.concurrent.atomic.AtomicLong()
+    val stopEpoch: Long get() = stopEpochCounter.get()
+    fun noteStopRequested(): Long = stopEpochCounter.incrementAndGet()
 
     fun onEngineEvent(kind: String) {
         if (kind == EngineEvent.P2P_OWNED_BY_OTHER.name) p2pOwnedByOther = true
@@ -51,6 +62,10 @@ internal class AaCommandHandler(
     private val ack: (token: Long, serviceStopped: Boolean, groupReleased: Boolean?) -> Unit,
     /** Sends the current CommManager state to the main process. */
     private val report: () -> Unit,
+    /** Calls [releaseKeptGroup] with this generation after the delay, on the command thread. */
+    private val scheduleRelease: (generation: Long, delayMillis: Long) -> Unit = { _, _ -> },
+    /** True once a stop was asked for after the command this handler runs was issued: waits end and nothing more starts. */
+    private val cancelled: () -> Boolean = { false },
 ) {
     /**
      * Wireless start (DA§11.2): host flags and poke targets for this session, then
@@ -59,6 +74,7 @@ internal class AaCommandHandler(
      */
     fun startWireless(address: String?, profile: VehicleProfile) {
         engine.setKeepGroupOnStop(false)
+        if (monitor.keptGroup.cancel()) Log.i(TAG, "reusing kept group") // the engine adopts it
         engine.setUsbOnlySession(false)
         engine.setClaimHiddenBottomStrip(profile == VehicleProfile.BYD_DILINK)
         // Exactly the chosen phone (DA§10.5, §10.7): an empty list pokes every bonded device, and a
@@ -181,6 +197,7 @@ internal class AaCommandHandler(
         // and the system grants access itself. Check again on the settled device before asking:
         // asking anyway showed the permission dialog on every plug (S25, 2026-10-20).
         val settled = settle(current)
+        if (cancelled()) return
         if (engine.hasUsbPermission(settled)) switchToAccessory(settled) else engine.requestUsbPermission(settled)
     }
 
@@ -241,6 +258,7 @@ internal class AaCommandHandler(
     }
 
     private fun switchAfterReset() {
+        if (cancelled()) return
         waitUntil(RESET_RETURN_MILLIS) { engine.plainAndroidPhone() != null }
         // A phone that left the bus is still re-enumerating: wait for it instead of giving up
         // (open-headunit 1acf3792 waits 5 s for the detach, then 10 s for the return).
@@ -248,6 +266,7 @@ internal class AaCommandHandler(
             waitUntil(REATTACH_MILLIS) { engine.plainAndroidPhone() != null || engine.accessoryDevice() != null }
         }
         val phone = engine.plainAndroidPhone() ?: engine.accessoryDevice()
+        if (cancelled()) return
         if (phone == null) {
             Log.w(TAG, "the phone did not come back after the USB reset")
             return
@@ -258,6 +277,7 @@ internal class AaCommandHandler(
 
     /** The answer to [AaEngineAccess.requestUsbPermission]. */
     fun onUsbPermission(device: UsbDevice?, granted: Boolean) {
+        if (cancelled()) { Log.i(TAG, "USB permission answered after a stop; ignored"); return }
         when {
             device == null -> emit(AaProtocol.KIND_USB_DEVICE_MISSING, null)
             granted -> switchToAccessory(engine.currentDevice(device) ?: device)
@@ -269,6 +289,7 @@ internal class AaCommandHandler(
     private var switchedHere = false
 
     private fun switchToAccessory(device: UsbDevice) {
+        if (cancelled()) { Log.i(TAG, "a stop was asked for; not switching the phone to accessory mode"); return }
         switchedHere = true
         if (engine.isAccessory(device)) {
             start(AapService.ACTION_CHECK_USB)
@@ -300,14 +321,17 @@ internal class AaCommandHandler(
      * finds the network (name, passphrase and BSSID) it just used. The flag holds until the next start,
      * because the engine's teardown calls WifiDirectManager.stop() more than once, asynchronously.
      */
-    fun stop(token: Long, keepGroup: Boolean = false) {
+    fun stop(token: Long, keepGroup: Boolean = false, graceMillis: Long = 0L) {
         engine.setKeepGroupOnStop(keepGroup)
+        // A plain stop ends a running grace: the group goes below.
+        if (!keepGroup && monitor.keptGroup.cancel()) Log.i(TAG, "releasing kept group (reason=stop)")
         val wasRunning = engine.isServiceRunning()
         val serviceStopped = !wasRunning || stopService()
         // AapService.onDestroy → WifiDirectManager.stop() removes the group asynchronously; give
         // it its own time first, then remove a group that is still ours. A kept group reads as
         // "could not tell" (null), never as released.
         val groupReleased = if (keepGroup) null else releaseAndroidAutoGroup(waitForEngine = wasRunning)
+        if (keepGroup && graceMillis > 0) armGrace(graceMillis)
         engine.resetStaticBssid()
         engine.setClaimHiddenBottomStrip(false)
         engine.setUsbOnlySession(false)
@@ -317,6 +341,29 @@ internal class AaCommandHandler(
         report()
     }
 
+    /** Keeps the group for [millis] after a driver Disconnect, unless there is none of ours to keep. */
+    private fun armGrace(millis: Long) {
+        val reading = engine.currentGroup()
+        if (reading.known && !LeftoverGroupPolicy.isAndroidAutoGroup(reading.name, reading.isOwner, engine.keptGroupName(), engine.recordedGroupName())) {
+            Log.i(TAG, "no Wi-Fi Direct group of ours to keep after Disconnect")
+            return
+        }
+        Log.i(TAG, "keeping Wi-Fi Direct group for ${millis / 1000} s after Disconnect")
+        scheduleRelease(monitor.keptGroup.arm(), millis)
+    }
+
+    /**
+     * Removes the group kept after a Disconnect when the grace ran out ([generation] is the timer's
+     * arm; a newer arm, a start or a stop since makes it a no-op). Every other cause (CarPlay or USB
+     * start, Bluetooth or Wi-Fi off) reaches here as a plain [stop], which ends the grace itself.
+     */
+    fun releaseKeptGroup(reason: String, generation: Long) {
+        if (!monitor.keptGroup.expire(generation)) return
+        Log.i(TAG, "releasing kept group (reason=$reason)")
+        engine.setKeepGroupOnStop(false)
+        releaseAndroidAutoGroup(waitForEngine = false)
+    }
+
     /**
      * Starts AapService. A new one starts only with CarLink in front: Android gives a foreground
      * service while-in-use only when it starts while the app is visible, and without it the
@@ -324,6 +371,10 @@ internal class AaCommandHandler(
      * apps targeting 37). A running service keeps what it got at its start.
      */
     private fun start(action: String?, mac: String? = null): Boolean {
+        if (cancelled()) {
+            Log.i(TAG, "a stop was asked for; not starting AapService ($action)")
+            return true // not a refusal: the main process is stopping this session anyway
+        }
         if (!engine.isServiceRunning() && !engine.inFront()) {
             engine.bringToFront()
             val inFront = waitUntil(FRONT_MILLIS) { engine.inFront() }
@@ -378,7 +429,7 @@ internal class AaCommandHandler(
     private fun waitUntil(timeoutMillis: Long, condition: () -> Boolean): Boolean {
         val end = engine.now() + timeoutMillis
         while (!condition()) {
-            if (engine.now() >= end) return false
+            if (engine.now() >= end || cancelled()) return false
             engine.sleep(POLL_MILLIS)
         }
         return true

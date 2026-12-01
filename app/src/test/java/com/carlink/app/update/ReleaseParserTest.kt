@@ -50,6 +50,59 @@ class ReleaseParserTest {
         assertEquals(ParsedRelease.Reason.MALFORMED_TAG, (ReleaseParser.parse("{}") as ParsedRelease.Unusable).reason)
     }
 
+    /** release_ok.json (universal pair) plus per-ABI assets: [apks] with a checksum, [apkOnly] without one. */
+    private fun withAbiAssets(apks: List<String>, apkOnly: List<String> = emptyList(), base: String = fixture("release_ok.json")): String {
+        fun asset(name: String, size: Long) =
+            """{"name": "$name", "size": $size, "browser_download_url": "https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/$name"}"""
+        val extra = (apks + apkOnly).map { asset("CarLink-1.1.0-$it.apk", 1_000L + it.length) } +
+            apks.map { asset("CarLink-1.1.0-$it.apk.sha256", 83) }
+        return base.replace("\"assets\": [", "\"assets\": [" + extra.joinToString(",") + ",")
+    }
+
+    private fun picked(json: String, vararg abis: String) =
+        (ReleaseParser.parse(json, abis.toList()) as ParsedRelease.Usable).release
+
+    @Test fun takesTheApkForThePrimaryAbi() {
+        val all = withAbiAssets(listOf("arm64-v8a", "armeabi-v7a", "x86"))
+        val arm64 = picked(all, "arm64-v8a", "armeabi-v7a", "armeabi")
+        assertEquals("https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/CarLink-1.1.0-arm64-v8a.apk", arm64.apkUrl)
+        assertEquals("https://github.com/F-e-n-y-x/CarLink/releases/download/v1.1.0/CarLink-1.1.0-arm64-v8a.apk.sha256", arm64.checksumUrl)
+        assertEquals(1_009L, arm64.apkSize) // the chosen asset's size, not the universal one's
+        assertTrue(picked(all, "armeabi-v7a", "armeabi").apkUrl.endsWith("/CarLink-1.1.0-armeabi-v7a.apk"))
+        assertTrue(picked(all, "x86", "armeabi-v7a").apkUrl.endsWith("/CarLink-1.1.0-x86.apk"))
+        // An x86_64 unit has no x86_64 APK: the universal one (it may run arm64 translated), not x86.
+        assertTrue(picked(all, "x86_64", "x86", "arm64-v8a").apkUrl.endsWith("/CarLink-1.1.0.apk"))
+    }
+
+    @Test fun fallsBackToTheUniversalApk() {
+        val all = withAbiAssets(listOf("arm64-v8a", "armeabi-v7a", "x86"))
+        // No matching ABI, no ABI list (the default), or a release from before per-ABI APKs.
+        for (release in listOf(picked(all, "armeabi", "mips"), picked(all), picked(fixture("release_ok.json"), "arm64-v8a"))) {
+            assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0.apk"))
+            assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
+            assertEquals(48_234_567L, release.apkSize)
+        }
+    }
+
+    @Test fun aPrimaryAbiApkWithoutItsOwnChecksumFallsBackToTheUniversalPair() {
+        // Never the arm64 APK with the universal checksum (it could only fail verification), and
+        // never a step down to 32-bit armeabi-v7a.
+        val json = withAbiAssets(apks = listOf("armeabi-v7a"), apkOnly = listOf("arm64-v8a"))
+        val release = picked(json, "arm64-v8a", "armeabi-v7a")
+        assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0.apk"))
+        assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
+    }
+
+    @Test fun testVersionsPickTheAbiApkToo() {
+        val list = "[" + withAbiAssets(listOf("arm64-v8a")).replace("1.1.0", "1.2.0").replace("\"prerelease\": false", "\"prerelease\": true") +
+            "," + fixture("release_ok.json") + "]"
+        val release = (ReleaseParser.newest(list, listOf("arm64-v8a")) as ParsedRelease.Usable).release
+        assertEquals(AppVersion(1, 2, 0), release.version)
+        assertTrue(release.apkUrl.endsWith("/CarLink-1.2.0-arm64-v8a.apk"))
+        val source = GitHubReleaseSource(FakeHttp(HttpText(200, withAbiAssets(listOf("x86")))), AppVersion(1, 0, 0), listOf("x86"))
+        assertTrue((source.latest() as CheckOutcome.Newer).release.apkUrl.endsWith("/CarLink-1.1.0-x86.apk"))
+    }
+
     @Test fun parsesChecksumFiles() {
         val hex = "a".repeat(64)
         assertEquals(hex, ReleaseParser.parseChecksum(hex))
@@ -61,13 +114,17 @@ class ReleaseParserTest {
 
     @Test fun releaseNotesBecomePlainText() {
         val notes = ReleaseNotes.plain((ReleaseParser.parse(fixture("release_ok.json")) as ParsedRelease.Usable).release.notes)
-        assertEquals("What's new\n\n• Faster wireless CarPlay\n• Fixed Android Auto audio\n\nSee the changelog.", notes)
+        // The dialog has its own "What's new" label, so a leading heading saying the same is dropped.
+        assertEquals("• Faster wireless CarPlay\n• Fixed Android Auto audio\n\nSee the changelog.", notes)
+        assertEquals("• Faster", ReleaseNotes.plain("\n### What’s New\n- Faster"))
+        assertEquals("What's new: faster", ReleaseNotes.plain("What's new: faster"))
+        assertEquals("Fixes\n\n• What's new", ReleaseNotes.plain("## Fixes\n\n- What's new"))
         assertTrue(ReleaseNotes.plain("x".repeat(5000)).endsWith("…"))
     }
 
     @Test fun popupStopsAtTheMoreMarker() {
         val body = "## What's new\r\n\r\n- Faster CarPlay\r\n\r\n<!-- more -->\r\n\r\n## Install\r\n![shot](x.webp)"
-        assertEquals("What's new\n\n• Faster CarPlay", ReleaseNotes.plain(body))
+        assertEquals("• Faster CarPlay", ReleaseNotes.plain(body))
         // An indented marker counts; text that merely mentions it does not cut.
         assertEquals("a", ReleaseNotes.plain("a\n  <!-- more -->  \nb"))
         assertEquals("a <!-- more --> b", ReleaseNotes.plain("a <!-- more --> b"))

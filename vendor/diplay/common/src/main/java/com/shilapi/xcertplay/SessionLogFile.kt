@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay
 
+import com.shilapi.xcertplay.orchestration.ConnectionDiagnosticLines
 import java.io.Closeable
 import java.io.File
 
@@ -44,9 +45,12 @@ internal class SessionLogFile(val file: File) : Closeable {
     /**
      * Like [appendNow], but also after [close]: teardown evidence that arrives once the CarPlay screen is gone
      * (a scan pause released, a link handed back after a delay) still lands in this file, so the next report shows it.
+     * The five-second wired link stats line is the exception: a session that outlives its screen repeats it, so
+     * after [close] it is skipped and does not count against [MAX_LATE_LINES].
      */
     fun appendAfterClose(line: String) = synchronized(lock) {
         if (!closed) return@synchronized write(line)
+        if (ConnectionDiagnosticLines.isNcmLinkStats(line)) return@synchronized
         // A newer screen may already own this path: append only, never rotate or truncate here, and keep it short.
         if (lateLines >= MAX_LATE_LINES) return@synchronized
         val safe = DiagnosticRedactor.redact(line) ?: return@synchronized

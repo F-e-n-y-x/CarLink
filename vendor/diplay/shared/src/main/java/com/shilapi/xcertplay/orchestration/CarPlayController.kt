@@ -35,6 +35,9 @@ import com.shilapi.xcertplay.airplay.AirPlaySession
 import com.shilapi.xcertplay.airplay.AirPlaySessionListener
 import com.shilapi.xcertplay.airplay.PairingStore
 import com.shilapi.xcertplay.airplay.VideoInCar
+import com.shilapi.xcertplay.airplay.VideoResourceFile
+import com.shilapi.xcertplay.airplay.VideoResourceStore
+import com.shilapi.xcertplay.airplay.spoolVideoResource
 import com.shilapi.xcertplay.airplay.VideoPlaybackDelivery
 import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.hud.CarMusicLinkDrop
@@ -83,6 +86,7 @@ import com.shilapi.xcertplay.transport.Iap2UsbSession
 import com.shilapi.xcertplay.transport.Iap2WiredCarPlayEndpoint
 import com.shilapi.xcertplay.transport.Iap2WiredControlClient
 import com.shilapi.xcertplay.transport.Iap2WiredControlTerminal
+import com.shilapi.xcertplay.transport.Iap2DebugProbe
 import com.shilapi.xcertplay.transport.Iap2WirelessCarPlayEndpoint
 import com.shilapi.xcertplay.transport.Iap2WirelessControlClient
 import com.shilapi.xcertplay.transport.Iap2WirelessControlTerminal
@@ -509,6 +513,7 @@ class CarPlayController(
                 "AirPlay device info name=${info.name} deviceId=${info.deviceId} " +
                     "wifiMac=${info.wifiMac} model=${info.model}",
             )
+            onPeerInfo?.invoke(info.name, info.deviceId, info.model, info.osVersion) // CarLink
             uiListener?.onDeviceInfo(session, info)
         }
 
@@ -527,7 +532,31 @@ class CarPlayController(
         }
 
         override fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) {
-            if (activeSession === session) videoListener?.onVideoMessage(streamId, message)
+            val receiver = videoListener
+            if (activeSession !== session || receiver == null) return
+            if (message["type"] == "unhandledURL") {
+                val response = message["response"] as? Map<*, *>
+                val id = (response?.get("FCUP_Response_RequestID") as? Number)?.toLong()
+                if (id == null || !receiver.claimVideoResourceResponse(streamId, id)) {
+                    debugLog("video resource response dropped stream=$streamId request=$id reason=not_pending")
+                    return
+                }
+            }
+            val next = spoolVideoResource(message) { VideoResourceStore.shared(appContext.cacheDir) }
+            if (next["type"] == "unhandledURL") {
+                val response = next["response"] as? Map<*, *>
+                val data = response?.get("FCUP_Response_Data")
+                val bytes = when (data) { is ByteArray -> data.size.toLong(); is VideoResourceFile -> data.length; else -> 0L }
+                debugLog("video resource response stream=$streamId request=${response?.get("FCUP_Response_RequestID")} status=${response?.get("FCUP_Response_StatusCode")} bytes=$bytes storage=${if (data is VideoResourceFile) "file" else "memory"}")
+            }
+            receiver.onVideoMessage(streamId, next)
+        }
+
+        override fun allowsLargeVideoResources(session: AirPlaySession): Boolean =
+            activeSession === session && videoListener?.usesIphoneNetworkForVideo() == true
+
+        override fun onVideoResourceRejected(session: AirPlaySession, streamId: Long, reason: String, bodyBytes: Int) {
+            if (activeSession === session) videoListener?.onVideoResourceRejected(streamId, reason, bodyBytes)
         }
 
         override fun onVideoPlaybackUiRequested(session: AirPlaySession) {
@@ -1880,17 +1909,22 @@ class CarPlayController(
             val endpointAddresses = WirelessAddressFamilyPlan.endpointAddresses(publishedHost, servedAddresses) // CarLink: upstream PR #1071, minus link-local IPv6 next to IPv4 (#1344)
                 .map { hostAddressText(it) }
                 .distinct()
+            // CarLink: debug-only probe of what an iPhone accepts on a WPA3-only network (docs/VENDOR_CHANGES.md)
+            val probe = if (hotspotInfo.backend == WirelessHotspotBackend.EXISTING_WIFI) {
+                Iap2DebugProbe.read(appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+            } else Iap2DebugProbe.NONE
             val endpoint = Iap2WirelessCarPlayEndpoint(
                 ssid = hotspotInfo.ssid,
                 passphrase = hotspotInfo.passphrase,
-                channel = hotspotInfo.channel,
+                channel = probe.channel ?: hotspotInfo.channel,
                 security = hotspotInfo.security,
                 ipAddresses = endpointAddresses,
                 airPlayPort = listenerPort,
                 deviceIdentifier = deviceIdentifier,
                 publicKey = identity.publicKeyHex,
                 sourceVersion = airPlayConfig.sourceVersion,
-                accessPointBssid = hotspotInfo.accessPointBssid,
+                accessPointBssid = if (probe.omitBssid) null else hotspotInfo.accessPointBssid, // CarLink
+                securityOverride = probe.security, // CarLink
             )
             wirelessRuntimeIdentification = runtimeIdentification
             wirelessAirPlayEndpoint = endpoint
@@ -2182,6 +2216,13 @@ class CarPlayController(
             }
 
             // Passed on explicitly: without these the car's video player never opened over Wi-Fi.
+            override fun allowsLargeVideoResources(session: AirPlaySession): Boolean =
+                !isStaleWirelessRun(generation) && sessionListener.allowsLargeVideoResources(session)
+
+            override fun onVideoResourceRejected(session: AirPlaySession, streamId: Long, reason: String, bodyBytes: Int) {
+                if (!isStaleWirelessRun(generation)) sessionListener.onVideoResourceRejected(session, streamId, reason, bodyBytes)
+            }
+
             override fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) =
                 sessionListener.onRemoteControlMessage(session, streamId, message)
 
@@ -2473,7 +2514,9 @@ class CarPlayController(
      */
     private fun awaitDefaultGrantThenRequest(device: UsbDevice, waitedMs: Long) {
         if (closed) return
-        if (iphoneHost.hasPermission(device) || waitedMs >= DEFAULT_GRANT_WAIT_MS) {
+        val granted = iphoneHost.canOpen(device) // CarLink
+        if (granted || waitedMs >= DEFAULT_GRANT_WAIT_MS) { // CarLink
+            debugLog("wired iPhone USB access: ${if (granted) "already granted (default for CarLink)" else "not granted after $waitedMs ms, asking"}") // CarLink
             doRequestIphonePermission(device)
             return
         }
@@ -2538,7 +2581,7 @@ class CarPlayController(
                 if (closed || phase != grantPhase || permissionPollGeneration != grantGeneration) return@post
                 // A stale grant must not clear the same key owned by a newer reconnect generation.
                 pendingUsbAdbGrants.remove(key)
-                if (requireUsbManager().hasPermission(device)) {
+                if (iphoneHost.canOpen(device, force = true)) { // CarLink
                     onIphonePermission(IphoneUsbHost.PermissionResult.Granted(device))
                 } else {
                     doRequestIphonePermission(device, allowAdbFallback = false)
@@ -2619,7 +2662,7 @@ class CarPlayController(
         val check = object : Runnable {
             override fun run() {
                 if (closed || generation != permissionPollGeneration) return
-                if (requireUsbManager().hasPermission(device)) {
+                if (iphoneHost.canOpen(device)) { // CarLink
                     onIphonePermission(IphoneUsbHost.PermissionResult.Granted(device))
                     return
                 }
@@ -3973,6 +4016,10 @@ class CarPlayController(
         @Volatile
         @JvmStatic
         var onPhonePlaying: ((Boolean?) -> Unit)? = null
+        /** CarLink: the iPhone's name, deviceId (its Bluetooth address), model and iOS version from the AirPlay SETUP. */
+        @Volatile
+        @JvmStatic
+        var onPeerInfo: ((name: String, deviceId: String, model: String, osVersion: String) -> Unit)? = null
         /** CarLink: how long Bonjour waits for the group's IPv6 link-local before starting without it. */
         private const val BONJOUR_LINK_LOCAL_WAIT_MILLIS = 600L
 

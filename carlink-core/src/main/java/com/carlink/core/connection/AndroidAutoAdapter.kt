@@ -47,12 +47,15 @@ class AndroidAutoAdapter internal constructor(
     private val removeLeftoverGroup: ((done: () -> Unit) -> Unit)? = null,
     /** The car's battery for EV routing (issue #115); null: never announced. */
     private val ev: com.carlink.core.connection.aa.EvBatteryFeed? = null,
+    /** Whether the screen is on; a start while it is off waits for the screen, not the phone ([AaSessionTracker.onScreen]). */
+    private val screenOn: () -> Boolean = { true },
 ) : EngineAdapter {
 
     /** [vehicleProfile] gates BYD-only engine behaviour per session (DA§12). */
     constructor(context: Context, vehicleProfile: () -> VehicleProfile = { VehicleProfile.GENERIC }) :
         this(context, vehicleProfile, null, null, SystemClock::elapsedRealtime, AaSessionTracker.Limits(), STOP_TIMEOUT_MILLIS,
-            ev = com.carlink.core.connection.aa.EvBatteryFeed(context, { com.carlink.core.settings.UnifiedSettingsStore(context).load() }, vehicleProfile))
+            ev = com.carlink.core.connection.aa.EvBatteryFeed(context, { com.carlink.core.settings.UnifiedSettingsStore(context).load() }, vehicleProfile),
+            screenOn = { context.applicationContext.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false })
 
     override val engine = Engine.ANDROID_AUTO
 
@@ -71,6 +74,8 @@ class AndroidAutoAdapter internal constructor(
     private var stopToken: Long? = null
     /** The last stop left Android Auto's group up for a restart that has not started yet. */
     private var groupKept = false
+    /** The phone whose group is kept for the grace after a driver Disconnect. */
+    private var keptFor: String? = null
     private var releaseAfterStop = false
     private val stopCallbacks = mutableListOf<() -> Unit>()
     private var deadPolls = 0
@@ -97,7 +102,20 @@ class AndroidAutoAdapter internal constructor(
         val detail = intent.getStringExtra(AaProtocol.EXTRA_DETAIL)
         Log.i(TAG, "engine event $kind${detail?.let { " ($it)" } ?: ""}")
         val s = session ?: return@receiver
+        if (kind == "PHONE_INFO") return@receiver learnPhone(s.plan, detail)
         deliver(s, s.tracker.onEvent(kind, detail, clock()))
+    }
+
+    /**
+     * The phone's own name and brand from Android Auto's service discovery, stored as session facts.
+     * Keyed by its Bluetooth address, or by its USB serial ("usb:<serial>") on a cable when readable.
+     */
+    private fun learnPhone(plan: SessionPlan, detail: String?) {
+        val d = AaProtocol.parseDetail(detail).mapValues { runCatching { java.net.URLDecoder.decode(it.value, "UTF-8") }.getOrDefault(it.value) }
+        val key = plan.phoneAddress ?: plan.pokeAddress
+            ?: plan.usbAttach?.let(::usbDevice)?.let { runCatching { it.serialNumber }.getOrNull() }?.takeIf { it.isNotBlank() }?.let { "usb:$it" }
+        Log.i(TAG, "phone says name=${d["name"]} brand=${d["brand"]} (stored under ${if (key == null) "nothing: no address or serial" else "its id"})")
+        key?.let { com.carlink.core.detect.KnownPhones(app).learn(it, com.carlink.core.detect.PhoneFacts.fromAndroidAuto(d["name"], d["brand"])) }
     }
 
     private val stoppedReceiver = receiver { intent ->
@@ -116,6 +134,7 @@ class AndroidAutoAdapter internal constructor(
             val s = session ?: return
             if (s.tracker.terminal) return
             val now = clock()
+            deliver(s, s.tracker.onScreen(screenOn(), now))
             deliver(s, s.tracker.onTick(now))
             if (s.tracker.terminal) return
             if (s.tracker.shouldRepoke(now)) s.plan.pokeAddress?.let { send(AaProtocol.COMMAND_POKE) { putExtra(AaProtocol.EXTRA_ADDRESS, it) } }
@@ -219,6 +238,7 @@ class AndroidAutoAdapter internal constructor(
         deadPolls = 0
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} phone=${plan.phoneAddress != null} attempt=${plan.attempt} self=${plan.selfMode}")
         deliver(s, tracker.begin(now))
+        deliver(s, tracker.onScreen(screenOn(), now))
         val profile = vehicleProfile().name
         val evExtras = runCatching { ev?.startExtras() }.onFailure { Log.w(TAG, "EV: $it") }.getOrNull() ?: {}
         if (plan.selfMode) send(AaProtocol.COMMAND_START_SELF) { putExtra(AaProtocol.EXTRA_VEHICLE_PROFILE, profile); evExtras() }
@@ -242,13 +262,22 @@ class AndroidAutoAdapter internal constructor(
 
     override fun stop(onStopped: () -> Unit) = stop(false, onStopped)
 
-    override fun stop(keepWirelessNetwork: Boolean, onStopped: () -> Unit) {
+    override fun stop(keepWirelessNetwork: Boolean, onStopped: () -> Unit) = stop(keepWirelessNetwork, false, onStopped)
+
+    override fun stopForDriver(onStopped: () -> Unit) = stop(true, true, onStopped)
+
+    override fun hasKeptGroup(phoneAddress: String?) =
+        groupKept && (phoneAddress == null || keptFor.equals(phoneAddress, ignoreCase = true))
+
+    private fun stop(keepWirelessNetwork: Boolean, grace: Boolean, onStopped: () -> Unit) {
         // A group kept for a restart that never started (the driver stopped in between) still needs this stop.
         if (!sessionOpen && !groupKept) {
             handler.post { onStopped() }
             return
         }
-        val keep = keepWirelessNetwork && sessionOpen && session?.plan?.transport == Transport.WIRELESS
+        val keep = keepWirelessNetwork && sessionOpen && session?.plan?.transport == Transport.WIRELESS &&
+            session?.plan?.selfMode != true
+        val graceMillis = if (keep && grace) GROUP_GRACE_MILLIS else 0L
         session?.tracker?.close()
         handler.removeCallbacks(tick)
         stopCallbacks += onStopped
@@ -259,14 +288,17 @@ class AndroidAutoAdapter internal constructor(
         }
         sessionOpen = true
         groupKept = keep
+        keptFor = if (graceMillis > 0) session?.plan?.phoneAddress else null
         val token = nextToken.incrementAndGet()
         stopToken = token
         orphanCheck = false
-        Log.i(TAG, "stop requested${if (keep) " (keeping Wi-Fi Direct for the restart)" else ""}")
+        Log.i(TAG, "stop requested${if (graceMillis > 0) " (keeping Wi-Fi Direct group for ${graceMillis / 1000} s after Disconnect)"
+            else if (keep) " (keeping Wi-Fi Direct for the restart)" else ""}")
         ev?.stop() // before the stop: a later battery broadcast would start ":aa" again
         send(AaProtocol.COMMAND_STOP) {
             putExtra(AaProtocol.EXTRA_TOKEN, token)
             putExtra(AaProtocol.EXTRA_KEEP_GROUP, keep)
+            putExtra(AaProtocol.EXTRA_GRACE_MILLIS, graceMillis)
         }
         handler.postDelayed(stopTimeout, stopTimeoutMillis)
     }
@@ -331,6 +363,8 @@ class AndroidAutoAdapter internal constructor(
     internal companion object {
         private const val TAG = "CarLink-AAAdapter"
         const val TICK_MILLIS = 1_000L
+        /** How long Android Auto's Wi-Fi Direct group stays up after a driver Disconnect. */
+        const val GROUP_GRACE_MILLIS = 30_000L
         /** Covers AapService's stop (6 s), the group release wait (4 s) and the removal in ":aa". */
         const val STOP_TIMEOUT_MILLIS = 20_000L
         const val PROCESS_GRACE_MILLIS = 5_000L

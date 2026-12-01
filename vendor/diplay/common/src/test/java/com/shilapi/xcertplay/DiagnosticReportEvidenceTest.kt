@@ -16,12 +16,14 @@ import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
+import org.mockito.stubbing.Answer
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -71,6 +73,7 @@ class DiagnosticReportEvidenceTest {
             "Dashboard song: clusterSong=true clusterSongGate=false clusterSongOnChange=true; " +
                 "since app start: gate=off adbAccess="))
         assertTrue(lines[2], lines[2].contains(" lastWrite="))
+        assertTrue(lines[3], lines[3].startsWith("Startup iPhone question: ask_which_iphone=false; since app start: last="))
         lines.forEach(::assertKept)
     }
 
@@ -113,7 +116,7 @@ class DiagnosticReportEvidenceTest {
         } finally { folder.deleteRecursively() }
     }
 
-    @Test fun aQueuedVideoReachesTheReportWithItsDomainButNotItsUrl() {
+    @Test fun queuedVideoReportOmitsTheUrlAndAppIdentifier() {
         val lines = CopyOnWriteArrayList<String>()
         ReflectionHelpers.setField(CarPlayVideo, "diagnostic", { line: String -> lines += line })
         val url = "https://rr3---sn-abc.googlevideo.com/videoplayback?expire=1&signature=SECRET&ip=203.0.113.9"
@@ -131,16 +134,16 @@ class DiagnosticReportEvidenceTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(listOf(
-            "Video: queue item app=com.example.Video scheme=https host=googlevideo.com mediaType=streaming",
+            "Video: queue item scheme=https host=googlevideo.com mediaType=streaming",
             "Video: queue item this player cannot play mediaType=file",
-            "Video: queue item app=com.example.Video scheme=myapp mediaType=streaming",
+            "Video: queue item scheme=myapp mediaType=streaming",
             "Video: iPhone unhandledURL answer request=3 keys=[type,kind,response] " +
                 "responseKeys=[FCUP_Response_RequestID,FCUP_Response_StatusCode]",
         ), lines)
         for (line in lines) {
             assertKept(line)
             assertFalse(line, listOf("videoplayback", "SECRET", "signature", "203.0.113.9", "sdcard", "rr3", "sn-abc",
-                "u83Kq2ZpLx0aTnQw7Rv", "master").any(line::contains))
+                "u83Kq2ZpLx0aTnQw7Rv", "master", "com.example.Video").any(line::contains))
         }
     }
 
@@ -200,7 +203,7 @@ class DiagnosticReportEvidenceTest {
         CarPlayVideo.noteIphoneLoaded("myapp", 200, 4, redirect = false)
         CarPlayVideo.onVideoMessage(7L, mapOf("type" to "stop"))
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf("Video: queue item app=none scheme=myapp mediaType=streaming",
+        assertEquals(listOf("Video: queue item scheme=myapp mediaType=streaming",
             "Video: iPhone loaded myapp URL status=200 bytes=4 redirect=false"), lines)
     }
 
@@ -235,6 +238,30 @@ class DiagnosticReportEvidenceTest {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             CarPlayBackgroundSession.clear()
         }
+    }
+
+    // A reply the iPhone never got explains a player that looks stuck, so both lines belong in the report, not only in logcat.
+    @Test fun aReplyThatCannotBeSentReachesTheReport() {
+        val lines = CopyOnWriteArrayList<String>()
+        ReflectionHelpers.setField(CarPlayVideo, "diagnostic", { line: String -> lines += line })
+        val sender = ReflectionHelpers.getField<ExecutorService>(CarPlayVideo, "sender")
+        val closed = mock(CarPlayController::class.java) // no session: sendVideoMessage answers false
+        val failing = mock(CarPlayController::class.java, Answer<Any?> { throw IllegalStateException("closed") })
+        try {
+            for (controller in listOf(closed, failing)) {
+                ReflectionHelpers.setField(CarPlayVideo, "controller", controller)
+                CarPlayVideo.onVideoMessage(7L, mapOf("type" to "seek", "kind" to "request", "messageID" to 1L))
+                shadowOf(Looper.getMainLooper()).idle()
+                sender.submit {}.get(5, TimeUnit.SECONDS)
+            }
+        } finally {
+            ReflectionHelpers.setField(CarPlayVideo, "controller", null)
+        }
+        assertEquals(
+            listOf("Video: reply seek not sent", "Video: reply seek failed: IllegalStateException", "Video: reply seek not sent"),
+            lines.filter { it.startsWith("Video: reply ") },
+        )
+        lines.forEach(::assertKept)
     }
 
     @Test fun videoErrorsEncryptionAndLoadsKeepCodesAndNamesOnly() {

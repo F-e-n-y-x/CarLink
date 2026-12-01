@@ -35,6 +35,7 @@ class SettingsTranslationsTest {
         "values-it" to "(sperimentale)",
         "values-ja" to "（実験的機能）",
         "values-ko" to "(실험 기능)",
+        "values-pt-rBR" to "(experimental)",
         "values-ru" to "(экспериментально)",
         "values-tr" to "(deneysel)",
         "values-uk" to "(експериментально)",

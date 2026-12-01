@@ -17,7 +17,7 @@
     <string name="open_diplay_settings_hint">During CarPlay, swipe down with %1$d fingers to open the CarPlay menu.</string>
     <string name="carplay_settings">CarPlay menu</string>
     <string name="side_panel_full_screen">Full screen</string>
-    <string name="setup_error_auth">CarPlay authentication files are missing from this build. Settings › Diagnostics explains what is needed.</string>
+    <string name="setup_error_auth">CarPlay authentication files are missing from this build. CarLink’s Diagnostics (Settings, at the foot of the rail) explains what is needed.</string>
     <!-- DiPlay: dashboard map and the accessibility service shown in system settings -->
     <string name="cluster_waiting_for_map">CarLink · waiting for the CarPlay map</string>
     <string name="wheel_key_service_label">CarLink wheel keys</string>

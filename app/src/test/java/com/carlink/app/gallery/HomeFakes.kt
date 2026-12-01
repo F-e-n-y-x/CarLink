@@ -40,9 +40,19 @@ internal object HomeFakes {
         connectedSince: Long? = null,
         permissionsNeeded: Boolean = false,
         stereo: com.carlink.core.detect.StereoBluetooth? = null,
-    ) = HomeUi(HomeState(link, phones, bluetooth, defaultPhone, connectedSince), prefs, network, permissionsNeeded, stereo = stereo)
+        attemptStartedAt: Long? = null,
+    ) = HomeUi(HomeState(link, phones, bluetooth, defaultPhone, connectedSince), prefs, network, permissionsNeeded, stereo = stereo,
+        // A failure's report is built on Home at once; the gallery shows it ready.
+        report = if (link.stage == LinkStage.FAILED) com.carlink.app.ui.diagnostics.previewIssueReport(0) else null,
+        lastPaths = mapOf(iphone.address to WirelessPath.WIFI_DIRECT), lastUsed = iphone.address,
+        attemptStartedAt = attemptStartedAt)
 
     fun failed(problem: LinkProblem, engine: Engine = Engine.CARPLAY, transport: Transport = Transport.WIRELESS) =
         LinkState(LinkStage.FAILED, engine, transport, if (engine == Engine.CARPLAY) iphone.name else pixel.name,
-            problem = problem, detail = "Failed")
+            problem = problem, detail = "Failed", path = if (transport == Transport.WIRELESS) WirelessPath.CAR_HOTSPOT else null)
+
+    /** A wireless CarPlay attempt on [step], with the finished steps' times (core's SessionState.Active.stageMillis). */
+    fun connecting(step: Int, path: WirelessPath = WirelessPath.WIFI_DIRECT, notice: com.carlink.core.core.LinkNotice? = null) =
+        LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, step, 4, notice = notice, path = path,
+            stepMillis = mapOf(1 to 800L, 2 to 1_400L, 3 to 2_100L).filterKeys { it < step })
 }

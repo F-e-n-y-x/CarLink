@@ -599,6 +599,7 @@ class CommManager(
      *                 a user's log readable.
      */
     fun sendKey(keyCode: Int, isPress: Boolean, downTime: Long? = null, source: String = "unknown") {
+        if (com.andrerinas.openheadunit.HostIntegration.hostKey?.invoke(KeyEvent(if (isPress) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode)) == true) return // CarLink: the host's own key, from every delivery path
         if (_connectionState.value !is ConnectionState.TransportStarted) {
             return
         }
@@ -990,7 +991,11 @@ class CommManager(
 
     fun destroy() {
         doDisconnect()
-        _scope.cancel()
+        // CarLink: cancel the work in flight, not the scope. This manager lives in AppComponent for the
+        // whole ":aa" process, which outlives AapService (stopped after every CarLink session); a
+        // cancelled scope dropped every later launch, so disconnect() and link-loss teardown never
+        // ran doDisconnect again (no ByeBye, the phone's socket left open).
+        _scope.coroutineContext.cancelChildren()
     }
 
     companion object {

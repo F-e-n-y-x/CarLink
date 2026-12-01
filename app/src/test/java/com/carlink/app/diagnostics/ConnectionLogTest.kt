@@ -100,6 +100,18 @@ class ConnectionLogTest {
         assertTrue(text.indexOf("aa first") < text.indexOf("aa second"))
     }
 
+    @Test fun theSharedLogKeepsEarlierDiPlayRunsPastALongSession() {
+        val logs = File(context.filesDir, "logs").apply { mkdirs() }
+        logs.resolve("previous-3.log").writeText("DiPlay log started 2026-11-29 10:15:00.000\n10:15:30.000  oldest run\n")
+        logs.resolve("previous.log").writeText("DiPlay log started 2026-11-29 10:28:00.000\n10:28:30.000  failed run\n")
+        logs.resolve("diplay.log").writeText("DiPlay log started 2026-11-29 10:37:00.000\n" +
+            (0 until ConnectionLog.LINES_PER_SOURCE + 100).joinToString("\n") { "10:%02d:%02d.000  stats $it".format(37 + it / 60, it % 60) } + "\n")
+
+        val text = ConnectionLog.export(context, "header").readText()
+        assertTrue(text.indexOf("oldest run") in 0 until text.indexOf("failed run"))
+        assertTrue(text.indexOf("failed run") < text.indexOf("stats 0"))
+    }
+
     @Test fun theSharedLogCarriesTheStereoBluetoothBlockAfterTheHeader() {
         val file = ConnectionLog.export(context, "CarLink connection log")
         val text = file.readText()

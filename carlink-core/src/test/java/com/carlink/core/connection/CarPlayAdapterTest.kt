@@ -206,7 +206,7 @@ class CarPlayAdapterTest {
         hooks.milestones!!(WirelessStartupTimeline.Phase.WIFI_CONFIG)
         hooks.milestones!!(WirelessStartupTimeline.Phase.START_SESSION); idle()
         advance(9_600)
-        assertEquals(FailureReason.PHONE_WIFI_OFF, (events.last() as AdapterEvent.Failed).reason)
+        assertEquals(FailureReason.PHONE_DID_NOT_JOIN, (events.last() as AdapterEvent.Failed).reason)
         assertFalse(hooks.wifiHeld)
         assertEquals(null, hooks.clients)
     }

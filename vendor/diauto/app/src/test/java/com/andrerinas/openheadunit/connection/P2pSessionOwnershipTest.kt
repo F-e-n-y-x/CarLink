@@ -56,4 +56,16 @@ class P2pSessionOwnershipTest {
         state.observeCreatedGroup(true, "DIRECT-system")
         assertTrue(state.owns(true, "DIRECT-system"))
     }
+
+    @Test fun `a group formed after stop is orphaned unless a newer session or the host keeps it`() {
+        val state = P2pSessionOwnership()
+        state.start()
+        val gen = state.generation
+        state.stop()
+        assertFalse(state.created(gen))
+        assertTrue(state.orphansLateGroup(keepOnStop = false))
+        assertFalse(state.orphansLateGroup(keepOnStop = true))
+        state.start() // the next session already asked for the radio: its own create handles it
+        assertFalse(state.orphansLateGroup(keepOnStop = false))
+    }
 }

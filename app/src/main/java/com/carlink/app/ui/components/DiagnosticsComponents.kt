@@ -174,7 +174,7 @@ fun CarSheet(
     /** False when [content] scrolls itself (e.g. a LazyColumn with weight(1f)). */
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = com.carlink.app.ui.flow.FlowMaterial {
     val density = LocalDensity.current
     val layout = CarLinkTokens.layout
     val dimens = CarLinkTokens.dimens

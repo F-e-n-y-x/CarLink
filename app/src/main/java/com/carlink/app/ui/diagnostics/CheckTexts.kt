@@ -72,6 +72,8 @@ fun checkText(result: CheckResult): CheckText {
             else CheckText(s(R.string.carlink_diag_mic_missing), s(R.string.carlink_diag_mic_body))
         CheckId.NOTIFICATIONS_PERMISSION -> if (ok) CheckText(s(R.string.carlink_diag_notif_ok))
             else CheckText(s(R.string.carlink_diag_notif_missing), s(R.string.carlink_diag_notif_body))
+        CheckId.SENSOR_PRIVACY -> if (ok) CheckText(s(R.string.carlink_diag_privacy_ok))
+            else CheckText(s(R.string.carlink_diag_privacy_off), s(R.string.carlink_diag_privacy_body))
         CheckId.OVERLAY -> if (ok) CheckText(s(R.string.carlink_diag_overlay_ok))
             else CheckText(s(R.string.carlink_diag_overlay_missing), s(R.string.carlink_diag_overlay_body))
         CheckId.BATTERY_OPTIMIZATION -> if (ok) CheckText(s(R.string.carlink_diag_battery_ok))

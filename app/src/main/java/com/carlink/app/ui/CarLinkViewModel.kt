@@ -194,7 +194,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Saved Wi-Fi and hotspot passwords, which the issue report removes wherever they appear. */
-    fun savedSecrets(): List<String> = _unified.value.let { listOf(it.carHotspot.password, it.homeWifi.password) } +
+    fun savedSecrets(): List<String> = _unified.value.let { listOf(it.carHotspot.password) + com.carlink.core.settings.SameWifiNetworks.all(it).map { w -> w.password } } +
         listOfNotNull(runCatching { WifiEnvironmentReader.read(app, _unified.value).systemHotspot?.password }.getOrNull())
 
     private val _connectedSince = MutableStateFlow<Long?>(null)
@@ -252,6 +252,40 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** The setup was finished or skipped; it is not shown at launch again (Settings can re-run it). */
     fun finishSetup() { uiPreferences.setupDone = true }
 
+    /** The wizard ended (not Home's "Pair a phone"): what it skipped becomes Home's "Finish setup" card. */
+    fun endSetupWizard() { uiPreferences.finishCard = true; refreshFinishCount() }
+
+    /** The finish-up list was left: the card goes away even with items still open. */
+    fun dismissFinishCard() { uiPreferences.finishCard = false; refreshFinishCount() }
+
+    /** What the setup's device step saved, or null. */
+    fun deviceType(): String? = uiPreferences.deviceType
+    fun setDeviceType(type: String) { uiPreferences.deviceType = type }
+
+    private val _finishCount = MutableStateFlow(0)
+    /** How many skipped or refused items Home's "Finish setup" card counts; 0 hides the card. */
+    val finishCount: StateFlow<Int> = _finishCount.asStateFlow()
+
+    private fun refreshFinishCount() {
+        _finishCount.value = if (!uiPreferences.finishCard) 0
+            else com.carlink.app.ui.setup.SetupPermissions.deferred(com.carlink.app.ui.setup.SetupPermissions.read(app)).size
+    }
+
+    /**
+     * The size the driver picks on the first picture: saved, and applied to the running session when it can
+     * take it live (the switcher's rules: CarPlay up to the width it started with, Android Auto on a turning screen).
+     */
+    fun setInterfaceSizeLive(size: com.carlink.core.settings.InterfaceSize) {
+        updateSettings { it.copy(interfaceSize = size) }
+        when (link.value.engine) {
+            Engine.CARPLAY -> com.carlink.core.connection.CarPlaySettingsPolicy.widthMm(size)
+                ?.let { com.shilapi.xcertplay.CarPlayHostIntegration.setInterfaceSizeLive(it) }
+            Engine.ANDROID_AUTO -> com.carlink.core.connection.aa.AaLiveSize.request(app,
+                com.carlink.core.connection.aa.AaSessionSettings.sizePercent(size)) { }
+            null -> Unit
+        }
+    }
+
     private val _display = MutableStateFlow(readDisplay())
     val display: StateFlow<DisplayPrefs> = _display.asStateFlow()
 
@@ -303,6 +337,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         phonesRepository.start()
+        // A session reports its phone (name, model, Bluetooth id) while it runs: list it without waiting for a Bluetooth broadcast.
+        viewModelScope.launch { session.state.collect { phonesRepository.refresh() } }
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(app, usbReceiver, android.content.IntentFilter().apply {
                 addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED)
@@ -318,7 +354,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             link.collect { state ->
                 when (state.stage) {
-                    LinkStage.CONNECTED -> if (_connectedSince.value == null) _connectedSince.value = SystemClock.elapsedRealtime()
+                    // Core's time of the picture (uptime), so a Home opened mid-session shows the real duration.
+                    LinkStage.CONNECTED -> _connectedSince.value = state.connectedAt
+                        ?.let { it + SystemClock.elapsedRealtime() - SystemClock.uptimeMillis() }
+                        ?: _connectedSince.value ?: SystemClock.elapsedRealtime()
                     LinkStage.WAITING, LinkStage.CONNECTING ->
                         if (_attemptStartedAt.value == null) _attemptStartedAt.value = SystemClock.elapsedRealtime()
                     LinkStage.IDLE, LinkStage.FAILED -> {
@@ -379,6 +418,12 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
     }
 
+    /** "Back" on a failure or blocked start: Home's normal screen returns; nothing connects by itself right away. */
+    fun dismissFailure() {
+        session.dismissFailure()
+        _connection.value = readConnection()
+    }
+
     /** CarPlay sound but no picture (iOS 27, DiPlay #249): Direct video output on, then a fresh start. */
     fun turnOnDirectVideo() {
         AirPlayPersistence.saveDirectVideoOutput(app, true)
@@ -391,6 +436,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      * driver leaves that Settings visit: Back from it returns to the projection.
      */
     val settingsFromCar = MutableStateFlow(false)
+
+    /** The screen in front (CarLinkApp writes it): an update offer waits off Setup, Settings and Diagnostics. */
+    val route = MutableStateFlow(Route.HOME)
 
     /** Bring the running engine's projection back to the front. */
     fun returnToProjection() {
@@ -410,6 +458,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
         phonesRepository.refresh()
         _permissionsNeeded.value = missingPermissions().isNotEmpty()
+        refreshFinishCount()
         refreshNetwork()
         val method = _unified.value.connectionMethod
         if (method == ConnectionMethod.CAR_HOTSPOT ||
@@ -430,15 +479,15 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             path = path,
             ssid = if (path == WirelessPath.SAME_WIFI) wifi.joinedSsid else null,
             joinedSsid = wifi.joinedSsid,
-            savedSameWifi = settings.homeWifi.ssid,
+            savedSameWifi = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid).ssid,
             savedHotspot = effective.carHotspot.ssid,
             method = settings.connectionMethod,
         )
     }
 
-    /** Remembers the car's current Wi-Fi so wireless CarPlay can use it (Same Wi-Fi). */
+    /** Saves a Same Wi-Fi network next to the others (a network of the same name is replaced); wireless CarPlay and Android Auto use the one the car has joined. */
     fun saveSameWifi(ssid: String, password: String) =
-        updateSettings { it.copy(homeWifi = com.carlink.core.settings.WifiDetails(ssid, password)) }
+        updateSettings { com.carlink.core.settings.SameWifiNetworks.add(it, com.carlink.core.settings.WifiDetails(ssid, password)) }
 
     private var carHotspotImported = false
 
@@ -493,7 +542,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     fun updateSettings(change: (UnifiedSettings) -> UnifiedSettings) {
         val changed = change(_unified.value)
-        val next = changed.copy(homeWifi = changed.homeWifi.matchedTo(_network.value?.joinedSsid))
+        val joined = _network.value?.joinedSsid
+        val next = changed.copy(homeWifi = changed.homeWifi.matchedTo(joined), moreWifis = changed.moreWifis.map { it.matchedTo(joined) })
         if (next == _unified.value) return
         val before = _unified.value
         _unified.value = next
@@ -521,9 +571,11 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         }, "carlink-battery-check").start()
     }
 
-    /** Runtime permissions CarLink asks for in one go (Bluetooth, Wi-Fi, location, microphone, notifications). */
-    // The setup's list: it adds the CarPlay host's own, e.g. Local network on Android 17 (#38).
-    fun missingPermissions(): List<String> = com.carlink.app.ui.setup.SetupPermissions.runtimePermissions()
+    /**
+     * Runtime permissions a wireless session cannot start without (Bluetooth, Wi-Fi, location, Local network on
+     * Android 17): Home's Allow state. Microphone and notifications are asked later and never block.
+     */
+    fun missingPermissions(): List<String> = com.carlink.app.ui.setup.SetupPermissions.connectionPermissions()
         .filter { app.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
 
     /**
@@ -537,6 +589,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             Intent(if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_WIFI
                 else android.provider.Settings.ACTION_WIFI_SETTINGS)
         com.carlink.core.core.LinkProblem.LOCATION_OFF -> Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        // Quick settings holds the switch; the privacy screen is its settings home (Android 12+).
+        com.carlink.core.core.LinkProblem.MIC_PRIVACY, com.carlink.core.core.LinkProblem.CAMERA_PRIVACY ->
+            Intent(android.provider.Settings.ACTION_PRIVACY_SETTINGS)
         // Android's hotspot screen has no public action; this one opens it on AOSP and most skins.
         com.carlink.core.core.LinkProblem.CAR_HOTSPOT_OFF -> Intent("android.settings.TETHER_SETTINGS")
         com.carlink.core.core.LinkProblem.OVERLAY -> Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -554,12 +609,15 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     fun fix(problem: com.carlink.core.core.LinkProblem) {
         when (problem) {
-            com.carlink.core.core.LinkProblem.PHONE_REFUSED_WIFI, com.carlink.core.core.LinkProblem.PHONE_NEVER_REACHED_CAR -> {
+            com.carlink.core.core.LinkProblem.PHONE_REFUSED_WIFI, com.carlink.core.core.LinkProblem.PHONE_NEVER_REACHED_CAR,
+            com.carlink.core.core.LinkProblem.PHONE_DID_NOT_JOIN, com.carlink.core.core.LinkProblem.CAR_WIFI_SETUP_FAILED -> {
                 updateSettings { it.copy(connectionMethod = com.carlink.core.settings.ConnectionMethod.WIFI_DIRECT) }
                 retry()
             }
             else -> fixIntent(problem)?.let { intent ->
                 runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
+                    // No "turn on Bluetooth" dialog on this skin: its Bluetooth settings page has the switch.
+                    if (problem == com.carlink.core.core.LinkProblem.BLUETOOTH_OFF) openBluetoothSettings()
                     // No hotspot screen on this skin: the wireless settings hold it everywhere.
                     if (problem == com.carlink.core.core.LinkProblem.CAR_HOTSPOT_OFF) runCatching {
                         app.startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -703,6 +761,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     fun openAppSettings() = start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         android.net.Uri.fromParts("package", app.packageName, null)))
+
+    /** Android's info screen of another app (disable or force-stop a vendor projection app). */
+    fun openAppDetails(packageName: String) = start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        android.net.Uri.fromParts("package", packageName, null)))
 
     private fun start(intent: Intent) {
         runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

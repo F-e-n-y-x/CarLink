@@ -15,9 +15,21 @@ published exactly as `scripts/release.sh` produces it.
   only number you change.
 - `versionCode` is computed from it: `major * 10000 + minor * 100 + patch` (1.0.0 → 10000,
   1.2.3 → 10203). Minor and patch must stay below 100; the build fails otherwise.
-- The Git tag and GitHub release are `vX.Y.Z`; the assets are `CarLink-X.Y.Z.apk` and
-  `CarLink-X.Y.Z.apk.sha256`. The app ignores releases with other tags or asset names and drafts,
-  and offers pre-releases only to copies with "Get test versions" on (see "Test versions").
+- The Git tag and GitHub release are `vX.Y.Z`; the assets are the universal `CarLink-X.Y.Z.apk`
+  (all ABIs) and one APK per ABI, `CarLink-X.Y.Z-arm64-v8a.apk`, `-armeabi-v7a.apk` and
+  `-x86.apk`, each with its `.sha256`. The app ignores releases with other tags or asset names and
+  drafts, and offers pre-releases only to copies with "Get test versions" on (see "Test
+  versions"). **The universal `CarLink-X.Y.Z.apk` must always be published:** copies up to 1.0.18
+  look for that name only, and newer copies fall back to it.
+- All four APKs have the same versionCode (an ABI split changes only the native libraries), so
+  any of them updates any older CarLink, and one can replace another of the same version when
+  installed by hand. The in-app updater downloads the APK for the device's primary ABI
+  (`Build.SUPPORTED_ABIS[0]`) when it has both an APK and a `.sha256` asset, else the universal
+  one (`ReleaseParser`). It never steps down to a later ABI: an x86_64 unit, which may run the
+  universal APK as translated arm64, and an arm64 unit missing its asset keep the universal APK.
+- Native libraries are stored compressed (`useLegacyPackaging`), so Android extracts them at
+  install: smaller download, slower install, and the installed app takes the extracted libraries'
+  space in addition to the APK.
 - `CHANGELOG.md` gets a `## [X.Y.Z] - YYYY-MM-DD` section, written for drivers. Its text becomes
   the release notes that the update popup shows (unless you pass `--notes-file`).
 
@@ -25,8 +37,8 @@ published exactly as `scripts/release.sh` produces it.
 
 The GitHub release page is the changelog text, then a line that is exactly `<!-- more -->`,
 then `scripts/release-notes-footer.md` with its placeholders filled in (`{{TAG}}`, `{{APK}}`,
-`{{SIZE}}`, `{{SHA256}}`, `{{CERT}}`): screenshots, download and install steps, the checksum
-and signing certificate, the CarPlay notice, and source and license. `scripts/release.sh`
+`{{DOWNLOADS}}` (the table of APKs with sizes and checksums), `{{CERT}}`): screenshots, download
+and install steps, the checksums and signing certificate, the CarPlay notice, and source and license. `scripts/release.sh`
 refuses to publish a page that still contains a `{{placeholder}}`.
 
 - **The in-app popup shows only the text above `<!-- more -->`** (`ReleaseInfo.MORE_MARKER`), so
@@ -81,12 +93,15 @@ Never commit any of these files. `.gitignore` blocks `*.jks`, `*.keystore`, `*.p
    3. `~/.carlink-private/offline-mfi/identity.pk8` exists (`DIPLAY_AUTH_ASSETS_DIR` is set to
       `~/.carlink-private`, so the APK carries CarPlay's identity);
    4. `dev.sh test` passes (resource collisions and all unit-test suites);
-   5. `:app:assembleRelease` builds (R8 and lint vital);
-   6. `apksigner verify --print-certs` shows exactly one signer, the pinned certificate; the APK
-      contains `assets/offline-mfi/`; it is not debuggable; and its package, versionCode and
-      versionName are right;
-   7. it copies the APK to `dist/CarLink-1.0.0.apk` and writes `dist/CarLink-1.0.0.apk.sha256`.
-3. Install `dist/CarLink-1.0.0.apk` on the test tablet and check CarPlay and Android Auto over
+   5. `:app:assembleRelease -Pcarlink.abiSplits=true` builds (R8 and lint vital) the universal
+      APK and one per ABI;
+   6. for every APK, `apksigner verify --print-certs` shows exactly one signer, the pinned
+      certificate; the APK contains `assets/offline-mfi/`; it is not debuggable; its package,
+      versionCode and versionName are right; and it carries native libraries for exactly its
+      ABI (the universal one for all three);
+   7. it copies the APKs to `dist/` (`CarLink-1.0.0.apk`, `CarLink-1.0.0-arm64-v8a.apk`, …) and
+      writes a `.sha256` next to each.
+3. Install `dist/CarLink-1.0.0.apk` (and the per-ABI APK for the tablet) on the test tablet and check CarPlay and Android Auto over
    USB and wirelessly (the `carlink-device` skill). The release package `com.carlink.app` installs
    next to the debug build; stop or uninstall one of them for a clean test.
 4. Publish:
@@ -99,14 +114,14 @@ Never commit any of these files. `.gitignore` blocks `*.jks`, `*.keystore`, `*.p
    This repeats every check and the build, then also requires that `main` equals `origin/main`
    (the release's source must be public under the AGPL), that the tag does not exist yet, and
    that `gh` is logged in. It then creates the annotated tag `v1.0.0`, pushes it, and runs
-   `gh release create v1.0.0 dist/CarLink-1.0.0.apk dist/CarLink-1.0.0.apk.sha256 --title
+   `gh release create v1.0.0 <the eight files in dist/> --title
    "CarLink 1.0.0" --notes-file … --latest` (a full release, not a pre-release, marked latest),
    with the notes followed by `<!-- more -->` and the footer (see "The release page").
    Installed copies see it within six hours.
 
 ## Test versions (pre-releases)
 
-A test version is an ordinary release (same `vX.Y.Z` tag, same two assets, same key and checks)
+A test version is an ordinary release (same `vX.Y.Z` tag, same assets, same key and checks)
 that GitHub marks as a pre-release. Only copies with Settings › About › **Get test versions** on
 see it: they read `GET /repos/F-e-n-y-x/CarLink/releases?per_page=20` instead of
 `releases/latest` and take the highest usable version, pre-release or not
@@ -130,7 +145,7 @@ All checks (branch `main` equal to `origin/main`, the changelog section, tests, 
 A rehearsal on another branch: `CARLINK_RELEASE_ALLOW_BRANCH=1 scripts/release.sh 1.0.0`. It runs
 every check except the branch and refuses `--publish`.
 
-If publishing fails after the tag was pushed, finish the release in GitHub's web page with the two
+If publishing fails after the tag was pushed, finish the release in GitHub's web page with the eight
 files from `dist/`, or delete the tag (`git push origin :refs/tags/v1.0.0` and `git tag -d v1.0.0`)
 and run the script again. Never replace the assets of a published release: copies that already
 downloaded it would see a checksum mismatch. Publish a new patch version instead.

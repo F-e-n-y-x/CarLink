@@ -10,8 +10,9 @@ enum class RenderingMode { AUTO, FULL, LITE }
 
 /**
  * Lite rendering (docs/LOW_END_PERFORMANCE.md): the same layout and colours drawn with solid
- * fills. It drops the Atmosphere's key light, state glow, floor and grain, the dial's bloom and
- * lit core gradient, and the glass and button sheens, and steps the connecting animations at a
+ * fills. It drops the Atmosphere's key light, state glow and grain (Home's Concept E is flat
+ * already; lite only drops the halo of its line's active stop), and the glass and button sheens,
+ * and steps the connecting animations at a
  * few frames per second instead of every vsync. Nothing moves or changes size.
  */
 val LocalLiteRendering = staticCompositionLocalOf { false }
