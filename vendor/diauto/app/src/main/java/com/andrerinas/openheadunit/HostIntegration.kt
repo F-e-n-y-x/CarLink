@@ -32,6 +32,16 @@ object HostIntegration {
     /** CarLink's short-lived wheel learning window. True consumes the media event. */
     @Volatile var onLearnMediaButton: ((android.view.KeyEvent) -> Boolean)? = null // CarLink
 
+    /** CarLink: wheel-key broadcast actions the host adds to [com.andrerinas.openheadunit.connection.carkey.CarKeyBroadcastReceiver]'s list (none by default). */
+    @Volatile var extraKeyActions: List<String> = emptyList() // CarLink
+
+    /** CarLink: translates an [extraKeyActions] broadcast into a key code and press (true) or release; null when it carries none. */
+    @Volatile var extraKey: ((android.content.Intent) -> Pair<Int, Boolean>?)? = null // CarLink
+
+    /** CarLink: the Settings.System key of the car's headlight signal and the value that means day (default `car_mode`, 0). */
+    @Volatile var carSignalKey: String = "car_mode" // CarLink
+    @Volatile var carSignalDayValue: Int = 0 // CarLink
+
     /** CarLink: a key the host keeps (its own controls button); true consumes it, so the phone never gets it. */
     @Volatile var hostKey: ((android.view.KeyEvent) -> Boolean)? = null // CarLink
 
