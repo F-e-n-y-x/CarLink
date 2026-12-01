@@ -204,6 +204,9 @@ class SessionManager(
          */
         fun rememberPhone(phoneAddress: String, kind: PhoneKind?, name: String? = null)
 
+        /** The name to show for a phone: a generic "iPhone (2)" becomes its model once a session told us (PhoneIdentity). */
+        fun phoneLabel(phoneAddress: String, name: String?): String? = name
+
         /** The USB serial of the phone in [attach] (readable while CarLink has USB permission for it); null when unknown. */
         fun usbSerial(attach: Intent?): String? = null
 
@@ -486,7 +489,7 @@ class SessionManager(
                     address !in offeredThisSession) {
                     offeredThisSession += address
                     note("Bluetooth $engine phone while a ${current.engine} session runs; offering a switch")
-                    _pendingSwitch.value = SessionRequest(engine, Transport.WIRELESS, address, phoneName)
+                    _pendingSwitch.value = SessionRequest(engine, Transport.WIRELESS, address, labelled(address, phoneName))
                 }
             }
             else -> {
@@ -496,7 +499,7 @@ class SessionManager(
                 if (decision is PhoneChoice.Decision.Ask) {
                     note("Bluetooth $engine phone while a phone of the other kind is connected too; asking the driver")
                     _pendingChoice.value = decision.phones
-                } else start(SessionRequest(engine, Transport.WIRELESS, address, phoneName))
+                } else start(SessionRequest(engine, Transport.WIRELESS, address, labelled(address, phoneName)))
             }
         }
     }
@@ -521,7 +524,7 @@ class SessionManager(
             stop()
         }
         note("$engine blocked: this screen's Bluetooth pairing with the phone was lost")
-        _state.value = SessionState.Blocked(SessionRequest(engine, Transport.WIRELESS, address, phoneName), listOf(Problem.PAIRING_LOST))
+        _state.value = SessionState.Blocked(SessionRequest(engine, Transport.WIRELESS, address, labelled(address, phoneName)), listOf(Problem.PAIRING_LOST))
     }
 
     /**
@@ -546,7 +549,7 @@ class SessionManager(
             else -> {
                 lastHomeAutoStart = now
                 note("Home shown: connecting the last phone ($engine)")
-                start(SessionRequest(engine, Transport.WIRELESS, address, phoneName))
+                start(SessionRequest(engine, Transport.WIRELESS, address, labelled(address, phoneName)))
             }
         }
     }
@@ -621,7 +624,7 @@ class SessionManager(
         // The kind came from Home's list, which may be an old guess; saving it made the guess stick
         // (an iPhone on a module stereo started as Android Auto on every tap, 2026-11-08). The
         // driver's own type pick is saved by PhonesRepository.setKind; a connection saves proof.
-        address?.let { environment.rememberPhone(it, null, phoneName) }
+        address?.let { environment.rememberPhone(it, null, labelled(it, phoneName)) }
         // The same phone asked again (a second tap, Home's automatic start racing the tap): restarting
         // threw away an attempt 2 s from connected and paid a 6 s Bluetooth warm-up (tablet, 2026-10-20).
         val current = (_state.value as? SessionState.Active)?.request
@@ -629,7 +632,7 @@ class SessionManager(
             current.phoneAddress.equals(address, ignoreCase = true)) {
             return note("$engine already running for this phone; not restarting")
         }
-        start(SessionRequest(engine, transport, address, phoneName))
+        start(SessionRequest(engine, transport, address, labelled(address, phoneName)))
     }
 
     /**
@@ -710,6 +713,16 @@ class SessionManager(
     }
 
     // --- Sessions ------------------------------------------------------------------------------
+
+    /** The running session's phone told us its real name (CarPlay SETUP): show it from now on, in this same session. */
+    fun onPhoneIdentified(address: String) = main.post {
+        val s = _state.value as? SessionState.Active ?: return@post
+        if (s.request.phoneAddress?.equals(address, ignoreCase = true) != true) return@post
+        val name = labelled(address, s.request.phoneName)
+        if (name != s.request.phoneName) _state.value = s.copy(request = s.request.copy(phoneName = name))
+    }
+
+    private fun labelled(address: String?, name: String?): String? = address?.let { environment.phoneLabel(it, name) } ?: name
 
     private fun start(request: SessionRequest) {
         _pendingChoice.value = null // a phone is starting: an open "Which phone?" is answered

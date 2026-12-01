@@ -64,11 +64,17 @@ class KnownPhones(context: Context) {
      * The phone's name as last seen (Android's paired list, a session, or the stereo's Bluetooth
      * module), so Home can list it where Android's own Bluetooth cannot (an external module).
      */
-    fun nameOf(address: String): String? = names.getString(normalize(address), null)
+    fun nameOf(address: String): String? = label(address, names.getString(normalize(address), null))
+
+    /** The one place a phone's name for the UI is decided: a generic "iPhone (2)" becomes the session's real name or model. */
+    fun label(address: String, name: String?): String? =
+        PhoneIdentity.label(name, peerOf(address))
 
     fun rememberName(address: String, name: String?) {
         val clean = name?.trim()?.takeIf { it.isNotEmpty() && !it.equals(address, ignoreCase = true) } ?: return
-        if (nameOf(address) != clean) names.edit().putString(normalize(address), clean).apply()
+        val stored = names.getString(normalize(address), null)
+        if (PhoneIdentity.isGeneric(clean) && !PhoneIdentity.isGeneric(stored)) return // never a generic name over a real one
+        if (stored != clean) names.edit().putString(normalize(address), clean).apply()
     }
 
     /** What the phone told a CarPlay session about itself (name, model, iOS), for a real name on Home. */
