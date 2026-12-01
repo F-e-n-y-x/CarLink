@@ -34,7 +34,7 @@ internal class KeepAliveStats(private val startNs: Long) {
         if (span < WINDOW_NS) return null
         // A gap still open at the end of the window counts too.
         val gapMs = maxOf(gapMaxNs, nowNs - lastOrStart()) / 1_000_000
-        val line = "PERF cp-keepalive window %.1fs beacons=%d bytes=%d gap-max=%d".format(
+        val line = "PERF cp-keepalive window %.1fs beacons=%d bytes=%d gap-max=%d".format(java.util.Locale.ROOT, 
             span / 1e9, beacons, bytes, gapMs)
         windowStartNs = nowNs
         beacons = 0; bytes = 0; gapMaxNs = 0
@@ -42,9 +42,9 @@ internal class KeepAliveStats(private val startNs: Long) {
     }
 
     /** The line for the end of the session; [reason] is the control connection's close reason. */
-    fun end(nowNs: Long, reason: String): String =
-        "PERF cp-keepalive end reason=%s beacons=%d since-last-ms=%d tcp-liveness=%s".format(
-            reason.replace(Regex("[\\s=]+"), "_").take(60), total, sinceLastMs(nowNs),
+    fun end(nowNs: Long, reason: String, asked: Boolean = true): String =
+        "PERF cp-keepalive end asked=%b reason=%s beacons=%d since-last-ms=%d tcp-liveness=%s".format(java.util.Locale.ROOT, 
+            asked, reason.replace(Regex("[\\s=]+"), "_").take(60), total, sinceLastMs(nowNs),
             if (tcpLivenessFired(reason)) "fired" else "no")
 
     companion object {

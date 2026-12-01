@@ -125,12 +125,12 @@ internal class CarPlayVideoTrace(
         val link = LongArray(linkCount) { linkUs[it] - linkMin }.also { it.sort() }
         val gaps = gapsUs.copyOf(gapCount).also { it.sort() }
         val latency = latencyUs.copyOf(latencyCount).also { it.sort() }
-        return "PERF cp-video window %.1fs rx=%d decoded=%d shown=%d rx-avg=%.1f shown-avg=%.1f kbps-avg=%d ".format(
+        return "PERF cp-video window %.1fs rx=%d decoded=%d shown=%d rx-avg=%.1f shown-avg=%.1f kbps-avg=%d ".format(java.util.Locale.ROOT, 
             seconds, received, decoded, shown, received / seconds, shown / seconds, (bytes * 8 / 1000 / seconds).toLong()) +
-            "gap-p50=%d gap-p95=%d gap-max=%d phone-gap-max=%d link-delay-p95=%d link-delay-max=%d ".format(
+            "gap-p50=%d gap-p95=%d gap-max=%d phone-gap-max=%d link-delay-p95=%d link-delay-max=%d ".format(java.util.Locale.ROOT, 
                 ms(pct(gaps, 50)), ms(pct(gaps, 95)), ms(pct(gaps, 100)), phoneGapMaxNs / 1_000_000,
                 ms(pctL(link, 95)), ms(pctL(link, 100))) +
-            "latency-p50=%d latency-p95=%d latency-max=%d input-wait-max=%d input-stalls=%d recoveries=%d flushes=%d lost=%d back-ms-max=%d".format(
+            "latency-p50=%d latency-p95=%d latency-max=%d input-wait-max=%d input-stalls=%d recoveries=%d flushes=%d lost=%d back-ms-max=%d".format(java.util.Locale.ROOT, 
                 ms(pct(latency, 50)), ms(pct(latency, 95)), ms(pct(latency, 100)), inputWaitMaxNs / 1_000_000,
                 inputWaits, recoveries, flushes, lost, backMsMax)
     }

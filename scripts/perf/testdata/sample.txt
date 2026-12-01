@@ -20,9 +20,10 @@ PERF exp none
 2026-11-30 10:02:03.600  CL -  PERF cp-screen-socket accepted rcvbuf-before=212992 rcvbuf=425984 requested=0 nodelay=true tos=128 #s2
 2026-11-30 10:02:03.700  CL -  PERF cp-video config output-thread=true flush=false hard-age-ms=1500 soft-age-ms=250 queue-frames=60 #s2
 2026-11-30 10:02:03.800  CL -  PERF cp-video recovery cause=backlog mode=rebuild lost=12 queued=10 in-decoder=2 back-ms=130 #s2
+2026-11-30 10:02:03.810  CL -  PERF cp-video recovery cause=backlog mode=flush lost=12 queued=10 in-decoder=2 back-ms=-1 #s2
 2026-11-30 10:02:03.800  CL -  PERF cp-audio-latency advertised input-us=40000 output-us=40000 #s2
 2026-11-30 10:02:03.900  CL -  PERF cp-keepalive window 5.0s beacons=3 bytes=120 gap-max=2500 #s2
-2026-11-30 10:02:03.950  CL -  PERF cp-keepalive end reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no #s2
+2026-11-30 10:02:03.950  CL -  PERF cp-keepalive end asked=true reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no #s2
 2026-11-30 10:02:04.000  CP I  WIRED_TIMING first-frame plug+3400ms session+3000ms
 2026-11-30 10:02:04.100  CL -  CARPLAY connected on USB in 3412 ms #s2
 2026-11-30 10:03:00.000  CL -  start CARPLAY WIRELESS known=true #s3

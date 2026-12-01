@@ -53,10 +53,15 @@ class KeepAliveStatsTest {
     @Test fun endLineSaysWhetherTcpLivenessEndedTheSession() {
         val stats = KeepAliveStats(0)
         stats.onBeacon(ms(1_000), 40)
-        assertEquals("PERF cp-keepalive end reason=control_I/O_failed:_Connection_timed_out beacons=1 since-last-ms=19000 tcp-liveness=fired",
+        assertEquals("PERF cp-keepalive end asked=true reason=control_I/O_failed:_Connection_timed_out beacons=1 since-last-ms=19000 tcp-liveness=fired",
             stats.end(ms(20_000), "control I/O failed: Connection timed out"))
         assertTrue(stats.end(ms(20_000), "peer EOF").endsWith("tcp-liveness=no"))
         assertFalse(KeepAliveStats.tcpLivenessFired("session closed"))
         assertTrue(KeepAliveStats.tcpLivenessFired("failed: ETIMEDOUT (Connection timed out)"))
+    }
+
+    @Test fun endLineSaysWhenTheIphoneNeverAskedForTheKeepalive() {
+        assertEquals("PERF cp-keepalive end asked=false reason=peer_EOF beacons=0 since-last-ms=3000 tcp-liveness=no",
+            KeepAliveStats(0).end(ms(3_000), "peer EOF", asked = false))
     }
 }

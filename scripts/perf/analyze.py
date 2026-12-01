@@ -81,7 +81,15 @@ def parse(path):
                     s["events"].append(f"{stream} {rest}")
                 elif stream not in ("exp", "caps", "build"):
                     metric = rest.split(" ", 1)[0]
-                    s["perf"][f"{stream}.{metric}"].append(dict(KV.findall(rest)))
+                    fields = dict(KV.findall(rest))
+                    name = f"{stream}.{metric}"
+                    if name == "cp-video.recovery":
+                        # Flush and rebuild recoveries are compared, so they are summed apart; -1 means
+                        # another recovery came before the picture returned, not a time.
+                        name += "." + fields.get("mode", "unknown")
+                        if fields.get("back-ms") == "-1":
+                            del fields["back-ms"]
+                    s["perf"][name].append(fields)
     return caps, build, experiments_state, sessions
 
 

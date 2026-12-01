@@ -21,10 +21,10 @@ class VideoFlushPolicyTest {
 
     @Test fun aFlushThatProducesNothingIsGivenUpAndStaysOff() {
         val p = VideoFlushPolicy(true)
-        p.onFlushed(0)
-        repeat(3) { p.onFed() }
+        p.onFlushed()
+        repeat(3) { p.onFed(0) }
         assertFalse(p.stalled(ms(2_000))) // too few frames to judge
-        p.onFed()
+        p.onFed(0)
         assertFalse(p.stalled(ms(999)))
         assertTrue(p.stalled(ms(1_000)))
         p.onFailed()
@@ -34,10 +34,21 @@ class VideoFlushPolicyTest {
 
     @Test fun anOutputClearsTheWatch() {
         val p = VideoFlushPolicy(true)
-        p.onFlushed(0)
-        repeat(10) { p.onFed() }
+        p.onFlushed()
+        repeat(10) { p.onFed(0) }
         p.onOutput()
         assertFalse(p.stalled(ms(5_000)))
+        assertTrue(p.canFlush(Cause.BACKLOG, true))
+    }
+
+    @Test fun aKeyframeWaitAfterTheFlushIsNotAFailure() {
+        val p = VideoFlushPolicy(true)
+        p.onFlushed() // at t=0; the next IDR comes 900 ms later
+        repeat(4) { p.onFed(ms(900)) }
+        // The first output follows 200 ms after the first frame fed, at t=1100: not stalled.
+        assertFalse(p.stalled(ms(1_099)))
+        p.onOutput()
+        assertFalse(p.stalled(ms(1_100)))
         assertTrue(p.canFlush(Cause.BACKLOG, true))
     }
 }

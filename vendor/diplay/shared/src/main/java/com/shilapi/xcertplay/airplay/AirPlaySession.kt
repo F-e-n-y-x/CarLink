@@ -589,7 +589,10 @@ class AirPlaySession(
             if (!closed.get()) Log.e(TAG, "airplay $closeReason", error)
         } finally {
             debugLog("airplay control closing reason=$closeReason activeStreams=$activeStreams")
-            keepAliveStats?.let { HostPerf.emit(it.end(System.nanoTime(), closeReason)) } // CarLink (cp-keepalive)
+            if (HostPerf.isOn(HostPerf.KEEPALIVE)) { // CarLink (cp-keepalive): also when the iPhone never asked
+                val stats = keepAliveStats ?: KeepAliveStats(System.nanoTime())
+                HostPerf.emit(stats.end(System.nanoTime(), closeReason, keepAliveAsked))
+            }
             close()
         }
     }
@@ -759,6 +762,7 @@ class AirPlaySession(
             "eventPort" to openEvent(),
         )
         val keepAliveRequested = dict["keepAliveLowPower"] == true || dict["keepAliveLowPower"] == 1L
+        keepAliveAsked = keepAliveRequested // CarLink (cp-keepalive)
         if (keepAliveRequested) {
             response["keepAlivePort"] = openKeepAlive()
         }
@@ -938,6 +942,7 @@ class AirPlaySession(
 
     // CarLink (cp-keepalive): the session's beacon counts, read when the control connection ends.
     @Volatile private var keepAliveStats: KeepAliveStats? = null
+    @Volatile private var keepAliveAsked = false
 
     private fun openEvent(): Int {
         val server = ServerSocket(0, 50, mediaBindAddress) // CarLink: #93

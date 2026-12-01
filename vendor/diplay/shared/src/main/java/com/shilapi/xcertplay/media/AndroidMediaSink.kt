@@ -1248,7 +1248,7 @@ private class VideoDecoder(
             dropOperatingRate("codec failed before its first frame")
         }
         releaseDecoder()
-        queue.discardCurrentChain()
+        queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
         referenceChain.reset()
         requestKeyFrameIfDue()
     }
@@ -1345,7 +1345,7 @@ private class VideoDecoder(
             if (configured != null) { used = attempt; break }
         }
         if (configured == null) {
-            queue.discardCurrentChain()
+            queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
             report("decoder configuration failed mime=$mime size=${width}x$height")
         }
         if (nextOperatingRate(requestedRate, used) != requestedRate) dropOperatingRate("refused at configure")
@@ -1601,7 +1601,7 @@ private class VideoDecoder(
         outputSurface = surface
         if (surface == null) {
             releaseDecoder()
-            queue.discardCurrentChain()
+            queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
             Log.i(TAG, "video decoder detached from surface")
             return
         }
@@ -1616,7 +1616,7 @@ private class VideoDecoder(
             }
         }
         releaseDecoder()
-        queue.discardCurrentChain()
+        queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
         referenceChain.reset()
         lastConfig?.let(::configureDecoder)
     }
@@ -1636,7 +1636,7 @@ private class VideoDecoder(
         if (referenceChain.needsKeyFrame && VideoRecoveryFrameAge.isObsolete(
                 System.nanoTime(), receivedNs, queue.backlogAfterCurrent(),
             )) {
-            queue.discardCurrentChain()
+            queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
             backlogRecovery.reset()
             requestKeyFrameIfDue()
             return
@@ -1694,7 +1694,7 @@ private class VideoDecoder(
             }
             codec.queueInputBuffer(index, 0, annexB.size, presentationUs, 0)
             framesInDecoder.incrementAndGet() // CarLink
-            flushPolicy.onFed() // CarLink
+            flushPolicy.onFed(System.nanoTime()) // CarLink
             referenceChain.onQueued()
         } else {
             inputSizeOverflowed = true // CarLink: the recreated decoder asks for the full 8 MB from now on
@@ -1839,7 +1839,7 @@ private class VideoDecoder(
         if (!ok) { flushPolicy.onFailed(); return false }
         backlogRecovery.reset()
         framesInDecoder.set(0)
-        flushPolicy.onFlushed(System.nanoTime())
+        flushPolicy.onFlushed()
         return true
     }
 

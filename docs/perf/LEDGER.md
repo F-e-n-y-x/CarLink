@@ -112,7 +112,7 @@ set once per session.
     PERF cp-keepalive window 5.0s beacons=3 bytes=120 gap-max=2500
         (every 5 s while the session is up; gap-max = longest ms between beacons, the first counted from
         the session's start, a gap still open at the window's end included)
-    PERF cp-keepalive end reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no
+    PERF cp-keepalive end asked=true reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no
         (when the control connection ends; tcp-liveness=fired when TCP keepalive or the user timeout
         ended it, so beacons=0 with a long session means the iPhone never sent any)
 
