@@ -99,6 +99,8 @@ data class SessionPlan(
     val attempt: Int = 1,
     /** Android Auto on this screen ([SessionRequest.selfMode]). */
     val selfMode: Boolean = false,
+    /** Right after a connection-type switch: the join deadline [SwitchJoinPolicy] allows (the phone first leaves its old network); 0 = none. */
+    val joinGraceMillis: Long = 0,
 )
 
 /** What an engine reports during a session. */
