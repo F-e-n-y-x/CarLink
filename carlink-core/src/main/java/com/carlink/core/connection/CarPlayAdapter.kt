@@ -122,6 +122,8 @@ class CarPlayAdapter internal constructor(
         if (plan.transport == Transport.WIRELESS) hooks.holdWifi(true)
         if (plan.transport == Transport.WIRELESS && plan.path == WirelessPath.WIFI_DIRECT) {
             linkWatch.reset()
+            // The watch's own 9 s ended joins the manager's switch window had promised 25 s (2026-12-02 #s22).
+            linkWatch.notJoinedMillis = maxOf(CarPlayLinkWatch.NOT_JOINED_MILLIS, plan.joinGraceMillis)
             watching = true
             hooks.watchClients(clientsListener)
             startAgainWanted.set(false)

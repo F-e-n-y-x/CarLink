@@ -926,7 +926,7 @@ class SessionManager(
                     if (switch.switchedFrom != null) {
                         note("switching from ${switch.switchedFrom}: allowing at least ${SwitchJoinPolicy.FLOOR_MILLIS / 1000} s for the phone to move networks")
                     }
-                    adapters.getValue(plan.engine).start(plan) { event -> main.post { onEvent(a, event) } }
+                    adapters.getValue(plan.engine).start(if (switch.switchedFrom != null) plan.copy(joinGraceMillis = switch.deadlineMillis) else plan) { event -> main.post { onEvent(a, event) } }
                     armWatchdog()
                 }
             }

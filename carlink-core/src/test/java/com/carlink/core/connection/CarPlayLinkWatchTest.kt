@@ -49,6 +49,13 @@ class CarPlayLinkWatchTest {
         assertEquals(Verdict.NOT_JOINED, w.verdict(10_000))
     }
 
+    @Test fun aSwitchWindowDelaysTheNotJoinedVerdict() { // 2026-12-02 #s22: 25 s promised, failed at 9 s
+        w.notJoinedMillis = 25_000
+        w.onMilestone(Phase.WIFI_CONFIG, 1_000)
+        assertNull(w.verdict(25_999))
+        assertEquals(Verdict.NOT_JOINED, w.verdict(26_000))
+    }
+
     @Test fun aRunningSessionsIphoneThatLeavesIsReportedAfterTheGrace() { // #s6 02:47:02
         w.onMilestone(Phase.TCP_ACCEPTED, 3_000); w.onClients(1, 1, 2_500); w.onConnected()
         w.onClients(0, 0, 60_000)
