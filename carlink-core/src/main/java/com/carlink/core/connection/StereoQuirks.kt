@@ -53,8 +53,11 @@ object StereoQuirks {
             hevc = false),
         // Snapdragon SM6125 ("trinket", Adreno 610; BYD DiLink 3 Tang, Android 10): with the TextureView
         // 12-13 fps of Android Auto reached the screen while the decoder rendered 26-42 fps; the
-        // SurfaceView showed 20-31 fps under the same map panning (docs/perf/LEDGER.md, 2026-12-01).
-        Profile("qcom-sm6125", listOf("trinket"), "docs/perf/LEDGER.md 2026-12-01 (DiLink 3 Tang)",
+        // SurfaceView showed 20-31 fps under the same map panning (#117, 2026-12-01). The token
+        // "trinket" matches any device with this chip, phones and tablets used as a car display
+        // too (Redmi Note 8 class), so this is not a BYD-only profile; like every profile it only
+        // applies under Automatic picture.
+        Profile("qcom-sm6125", listOf("trinket"), "#117 and its fix PR, 2026-12-01 (DiLink 3 Tang)",
             aaSurfaceView = true),
     )
 

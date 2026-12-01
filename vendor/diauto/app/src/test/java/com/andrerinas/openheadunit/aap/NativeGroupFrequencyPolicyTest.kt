@@ -29,4 +29,10 @@ class NativeGroupFrequencyPolicyTest {
         assertEquals(true, NativeGroupFrequencyPolicy.keepsLiveGroup(2437, 0, true))
         assertEquals(true, NativeGroupFrequencyPolicy.keepsLiveGroup(0, 2437, false))
     }
+
+    // CarLink: a radio without 5 GHz can only make a 2.4 GHz group, so that group is kept.
+    @Test fun keepsA24GroupWhenTheRadioHasNo5GHz() {
+        assertEquals(true, NativeGroupFrequencyPolicy.keepsLiveGroup(2437, 0, false, band5Supported = false))
+        assertEquals(false, NativeGroupFrequencyPolicy.keepsLiveGroup(2437, 0, false, band5Supported = true))
+    }
 }

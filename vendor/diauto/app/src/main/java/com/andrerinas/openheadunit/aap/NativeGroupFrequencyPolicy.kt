@@ -15,11 +15,12 @@ object NativeGroupFrequencyPolicy {
      * CarLink: whether a kept group may be read as it stands. Not when the car's own network now
      * wants another channel ([preferred] > 0), nor when the group sits on 2.4 GHz: wireless Android
      * Auto closes a 2.4 GHz link 3 s after it opens (S24, DiLink 3 Tang, 2026-12-01).
-     * 0 = frequency unknown: keep it.
+     * 0 = frequency unknown: keep it. A radio without 5 GHz ([band5Supported] false) can only make
+     * a 2.4 GHz group, so there it is kept: remaking it on every start would only repeat the create.
      */
-    fun keepsLiveGroup(liveFrequency: Int, preferred: Int, force24: Boolean): Boolean = when {
+    fun keepsLiveGroup(liveFrequency: Int, preferred: Int, force24: Boolean, band5Supported: Boolean = true): Boolean = when {
         liveFrequency <= 0 -> true
         preferred > 0 -> liveFrequency == preferred
-        else -> force24 || liveFrequency !in 2400..2500
+        else -> force24 || !band5Supported || liveFrequency !in 2400..2500
     }
 }

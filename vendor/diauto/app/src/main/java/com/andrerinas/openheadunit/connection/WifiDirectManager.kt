@@ -1364,12 +1364,14 @@ class WifiDirectManager(private val context: Context) : WifiP2pManager.Connectio
     private fun keptGroupOnWantedChannel(group: android.net.wifi.p2p.WifiP2pGroup): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
         val force24 = App.provide(context).settings.debugForceP2pBand24
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
         val preferred = try {
-            val info = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo
+            // connectionInfo is deprecated but used on purpose: it needs no permission here.
+            val info = wifi.connectionInfo
             NativeGroupFrequencyPolicy.preferredFrequency(info?.frequency ?: 0,
                 info?.supplicantState == android.net.wifi.SupplicantState.COMPLETED, force24, 0, 0)
         } catch (e: Exception) { 0 }
-        val keep = NativeGroupFrequencyPolicy.keepsLiveGroup(group.frequency, preferred, force24)
+        val keep = NativeGroupFrequencyPolicy.keepsLiveGroup(group.frequency, preferred, force24, runCatching { wifi.is5GHzBandSupported }.getOrDefault(true))
         if (!keep) AppLog.i("WifiDirectManager: the kept group is on ${group.frequency} MHz, the car's network wants ${if (preferred > 0) "$preferred MHz" else "5 GHz"}; making it again under the same name.")
         return keep
     }

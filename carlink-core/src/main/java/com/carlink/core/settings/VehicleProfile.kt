@@ -25,6 +25,13 @@ enum class VehicleProfile {
          */
         fun detect(context: Context): VehicleProfile =
             if (runCatching { BydOutputSettings.available(context) }.getOrDefault(false) ||
-                Build.FINGERPRINT.orEmpty().startsWith("BYD-AUTO/")) BYD_DILINK else GENERIC
+                bydBuild(Build.MODEL, Build.FINGERPRINT)) BYD_DILINK else GENERIC
+
+        /**
+         * Build fields that name BYD although manufacturer and brand do not: a DiLink 3 Tang reports
+         * manufacturer QUALCOMM and brand qti, with the model "BYD AUTO" and a "BYD-AUTO/" fingerprint.
+         */
+        internal fun bydBuild(model: String?, fingerprint: String?): Boolean =
+            "byd" in model.orEmpty().lowercase(java.util.Locale.ROOT) || fingerprint.orEmpty().startsWith("BYD-AUTO/")
     }
 }
