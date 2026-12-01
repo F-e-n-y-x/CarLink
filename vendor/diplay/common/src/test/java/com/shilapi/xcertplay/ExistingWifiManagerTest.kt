@@ -16,6 +16,7 @@ import com.shilapi.xcertplay.network.WirelessHotspotInfo
 import com.shilapi.xcertplay.network.WirelessStartupException
 import com.shilapi.xcertplay.network.WirelessStartupFailure
 import com.shilapi.xcertplay.orchestration.ConnectionFailureCause
+import com.shilapi.xcertplay.network.existingWifiIap2Security
 import com.shilapi.xcertplay.transport.Iap2WirelessSecurity
 import java.io.IOException
 import java.net.Inet6Address
@@ -162,6 +163,19 @@ class ExistingWifiManagerTest {
         doReturn(caps).`when`(connectivity).getNetworkCapabilities(network)
         manager().use { assertEquals(Iap2WirelessSecurity.WPA_WPA2, start(it).security) }
         assertTrue(diagnostics.single { it.contains("Existing Wi-Fi attached") }.contains("security=PSK"))
+    }
+
+    // CarLink: the iPhone was always told WPA2, so on a WPA3 router it left its network and never came back.
+    @Test fun saeIsSentAsWpa3AndEverythingElseAsWpa2() {
+        assertEquals(Iap2WirelessSecurity.WPA3_TRANSITION, existingWifiIap2Security(WifiInfo.SECURITY_TYPE_SAE))
+        for (type in listOf(WifiInfo.SECURITY_TYPE_PSK, WifiInfo.SECURITY_TYPE_UNKNOWN)) {
+            assertEquals(Iap2WirelessSecurity.WPA_WPA2, existingWifiIap2Security(type))
+        }
+    }
+
+    @Test @Config(sdk = [33]) fun anObservedSaeNetworkIsReportedAsWpa3() {
+        `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_SAE)
+        manager().use { assertEquals(Iap2WirelessSecurity.WPA3_TRANSITION, start(it).security) }
     }
 
     // #1232: an iPhone told to use an open network never opens the AirPlay connection, while the same
