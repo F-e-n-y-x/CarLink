@@ -261,10 +261,6 @@ object CarPlaySettingsPolicy {
     }
 
     /**
-     * Writes [values] into DiPlay's preferences and the process-wide host hooks, before the host
-     * opens. Call off the main thread: some of DiPlay's setters commit synchronously.
-     */
-    /**
      * Share battery for CarPlay: one CarLink switch serves both engines, so it overwrites a choice
      * made in DiPlay before. Also called when the driver changes the switch, so it holds before the
      * next CarPlay start.
@@ -275,6 +271,10 @@ object CarPlaySettingsPolicy {
         if (BydOutputSettings.chargingConnectors(context) != connectors) BydOutputSettings.setChargingConnectors(context, connectors)
     }
 
+    /**
+     * Writes [values] into DiPlay's preferences and the process-wide host hooks, before the host
+     * opens. Call off the main thread: some of DiPlay's setters commit synchronously.
+     */
     fun apply(context: Context, values: CarPlayEngineSettings) {
         values.wirelessMode?.let { AirPlayPersistence.saveWirelessHotspotMode(context, it) }
         values.displayScalePercent?.let { AirPlayPersistence.saveDisplayScalePercent(context, it) }

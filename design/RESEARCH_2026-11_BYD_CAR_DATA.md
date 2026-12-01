@@ -3,7 +3,9 @@
 > **Status: current.** Research behind EV routing (`design/EV_ROUTING_ANDROID_AUTO.md`): the car
 > models, then what CarLink can read from a BYD DiLink head unit (outside temperature, state of
 > health, battery capacity, speed, gear, parking brake). Sources read on 2026-11-30, read-only;
-> nothing was run against a car. byd-trip-stats is BSL-licensed: facts only, no code copied.
+> Part 4 records the check on a BYD Tang EV (DiLink 3.0, CAN) on 2026-12-01: the table below lists
+> the CAN-FD IDs, the CAN IDs that worked are in Part 4. byd-trip-stats is BSL-licensed: facts only,
+> no code copied.
 
 What CarLink uses from this, and what still needs a real car:
 
