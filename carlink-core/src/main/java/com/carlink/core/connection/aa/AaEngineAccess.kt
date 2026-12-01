@@ -199,6 +199,7 @@ internal class DiAutoEngineAccess(context: Context) : AaEngineAccess {
         // it, Android grants access on its own as it dispatches the attach, a moment later; asking
         // at once raised the system prompt on every wired start (seen on the tablet, 2026-10-09).
         // The wait counts from the attach and follows a phone that re-enumerates (UsbAttachTimes).
+        val epoch = AaEngineMonitor.shared.stopEpoch
         Thread({
             val target = UsbAttachTimes.awaitDefaultGrant(device, ::currentDevice, { it.deviceName },
                 { usb.hasPermission(it) }, UsbAttachTimes::attachedAt,
@@ -206,6 +207,12 @@ internal class DiAutoEngineAccess(context: Context) : AaEngineAccess {
             val reply = Intent(AaProtocol.ACTION_COMMAND).setClass(app, AaCommandReceiver::class.java)
                 .putExtra(AaProtocol.EXTRA_COMMAND, AaProtocol.COMMAND_USB_PERMISSION)
                 .putExtra(AaProtocol.EXTRA_USB_DEVICE, target)
+                .putExtra(AaProtocol.EXTRA_EPOCH, epoch)
+            // A stop since the request (this thread waits up to seconds): no dialog for a session that is over.
+            if (AaEngineMonitor.shared.stopEpoch != epoch) {
+                Log.i(TAG, "USB permission not asked: a stop came first")
+                return@Thread
+            }
             if (usb.hasPermission(target)) {
                 app.sendBroadcast(Intent(reply).putExtra(UsbManager.EXTRA_PERMISSION_GRANTED, true))
             } else {
