@@ -32,10 +32,15 @@ class CarLinkApplication : App() {
             host = HomeLauncher,
             waitingView = CarPlayWaitingContent::create,
         ))
+        // Field logging for UI lag and reconnects (PERF ui/stall/net/cpu lines, docs/perf/LEDGER.md B1).
+        com.carlink.core.perf.PerfProbe.install(this, engineProcess = isAndroidAutoProcess,
+            probes = BuildConfig.DEBUG || BuildConfig.FIELD_BUILD)
         if (isAndroidAutoProcess) {
             // Tells the main process's floating switcher when the Android Auto picture is in front.
             com.carlink.app.switcher.ProjectionVisibility.installInEngineProcess(this)
         } else {
+            // Performance experiments and the device facts for the Diagnostics export (docs/perf/).
+            com.carlink.core.perf.Perf.install(this, BuildConfig.FIELD_BUILD, BuildConfig.VERSION_CODE)
             // Settings > Display > Screen type reaches detection before any session (CarPlay's turning canvas).
             com.carlink.app.ui.applyScreenType(com.carlink.app.ui.UiPreferences(this).uiProfileMode)
             // The floating switcher over CarPlay / Android Auto (and the USB switch prompt).

@@ -266,6 +266,27 @@ object HostIntegration {
     @JvmStatic
     var automaticDensityDpi: ((deviceDpi: Int, visibleWidthPx: Int, visibleHeightPx: Int) -> Int)? = null
 
+    /**
+     * CarLink: follows each video frame from the phone to the screen (PERF frame lines). Called on
+     * the read, feed and render threads; null = off.
+     */
+    interface VideoTrace {
+        /** A video message arrived; [phoneUs] is the phone's frame time when it carries one, else -1. */
+        fun onMessage(nowNs: Long, flags: Int, bytes: Int, phoneUs: Long)
+        /** A whole frame went to the decoder's input queue, stamped [arrivalNs]. */
+        fun onFrameComplete(arrivalNs: Long)
+        /** The frame stamped [arrivalNs] entered the codec as [ptsUs]. */
+        fun onQueued(arrivalNs: Long, ptsUs: Long)
+        /** [count] decoded frames were released without being shown. */
+        fun onSkipped(count: Int)
+        /** The codec reports the frame [ptsUs] on screen at [systemNs]. */
+        fun onRendered(ptsUs: Long, systemNs: Long)
+    }
+
+    @Volatile
+    @JvmStatic
+    var videoTrace: VideoTrace? = null
+
     /** CarLink: scales each microphone read (16-bit PCM, in place) before it is sent to the phone. */
     @Volatile
     @JvmStatic
@@ -308,4 +329,16 @@ object HostIntegration {
 
     /** CarLink: Android Auto's FuelType and EvConnectorType wire numbers, and the sensors to announce. */
     class EvDiscovery(val sensorTypes: IntArray, val fuelTypes: IntArray, val connectorTypes: IntArray)
+
+    /**
+     * CarLink: the performance experiments switched on for this session (keys listed in
+     * docs/perf/LEDGER.md). Set by the host before a session starts; the
+     * engine reads it once per session and keeps standalone behaviour for every key it is not given.
+     */
+    @Volatile
+    @JvmStatic
+    var experiments: Set<String> = emptySet()
+
+    // CarLink: the keys the engine reads from [experiments], the same strings as carlink-core's Perf.
+    // Experiment keys go here, in key order.
 }

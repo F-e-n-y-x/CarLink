@@ -138,9 +138,11 @@ class SessionManagerTest {
     private val notes = mutableListOf<String>()
     private var profiles = ConnectionProfiles()
 
+    private var perfDecisions = 0
     private fun manager() = SessionManager(
         mapOf(Engine.CARPLAY to carPlay, Engine.ANDROID_AUTO to androidAuto), env,
         applySettings = { applied += it }, worker = { it.run() }, profiles = profiles,
+        startPerfSession = { perfDecisions++ },
     )
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -148,6 +150,19 @@ class SessionManagerTest {
     private val starts get() = log.filter { "start" in it }
 
     // --- Basic flow ---------------------------------------------------------------------------
+
+    @Test fun theExperimentArmIsDecidedOncePerConnectionRequest() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(1, perfDecisions)
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "stream timeout")); idle()
+        advance(10_000)
+        assertEquals("a recovery of the same request keeps the arm", 1, perfDecisions)
+        m.retry(); idle()
+        assertEquals("a new request decides again", 2, perfDecisions)
+    }
 
     @Test fun wirelessRecoveryRetriesFourTimesThenOffersTryAgain() {
         paths = listOf(WirelessPath.WIFI_DIRECT)

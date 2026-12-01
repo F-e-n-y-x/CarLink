@@ -67,6 +67,12 @@ android {
         versionName = "1.0.18"
         versionCode = carLinkVersionCode(versionName!!)
         buildConfigField("String", "DIPLAY_VERSION_NAME", "\"$diPlayVersionName\"")
+        // Field builds for the performance loop (docs/perf/LEDGER.md): `-Pcarlink.field=<label>`
+        // adds "-field-<label>" to the version and alternates experiment variants per session.
+        val fieldLabel = providers.gradleProperty("carlink.field").orNull?.takeIf { it.isNotBlank() }
+        require(fieldLabel == null || Regex("[A-Za-z0-9.]+").matches(fieldLabel)) { "carlink.field must be letters, digits or dots" }
+        if (fieldLabel != null) versionNameSuffix = "-field-$fieldLabel"
+        buildConfigField("boolean", "FIELD_BUILD", (fieldLabel != null).toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The Android Auto engine library ships two distribution flavors; CarLink uses github.

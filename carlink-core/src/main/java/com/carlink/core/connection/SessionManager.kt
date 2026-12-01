@@ -169,6 +169,8 @@ class SessionManager(
     private val profiles: ConnectionProfiles = ConnectionProfiles(),
     /** Monotonic time for phase durations and deadlines. */
     private val clock: () -> Long = SystemClock::uptimeMillis,
+    /** Decides the performance experiments for a new connection request (docs/perf/LEDGER.md); once per request. */
+    private val startPerfSession: () -> Unit = {},
 ) {
     /** Everything [SessionManager] reads from the device and the stored preferences. */
     interface Environment {
@@ -799,6 +801,10 @@ class SessionManager(
 
     private fun labelled(address: String?, name: String?): String? = address?.let { environment.phoneLabel(it, name) } ?: name
 
+    private fun decidePerfExperiments() {
+        runCatching { startPerfSession() }.onFailure { Log.w(TAG, "could not decide the perf experiments", it) }
+    }
+
     private fun start(request: SessionRequest) {
         _pendingChoice.value = null // a phone is starting: an open "Which phone?" is answered
         sessionId++
@@ -818,6 +824,9 @@ class SessionManager(
             environment.recheckStereo(request.engine) { main.post { if (blockedToken == token) onStereoProbe() } }
             return
         }
+        // CarLink perf: the experiments (and the A/B arm) are decided here, once per connection
+        // request, and kept across retries, recoveries and path fall-backs of that request.
+        decidePerfExperiments()
         val paths = if (request.transport == Transport.WIRELESS && !request.selfMode) {
             val policy = environment.wirelessPaths(request)
             profiles.rankPaths(request, policy).also {
