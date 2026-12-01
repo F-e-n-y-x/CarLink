@@ -128,6 +128,11 @@ class IphoneUsbHost(
                 return PermissionRequest.AdbRequired(device)
             }
         }
+        // CarLink: the pre-check said no; log it against a fresh device object to tell a stale UsbDevice from a real miss.
+        runCatching {
+            val fresh = usbManager.deviceList[device.deviceName]
+            onDiagnostic("USB permission pre-check false device=${device.deviceName} freshHasPermission=${fresh?.let(usbManager::hasPermission)}")
+        }
         usbManager.requestPermission(device, permissionPendingIntent())
         return PermissionRequest.Requested(
             device,
@@ -156,7 +161,18 @@ class IphoneUsbHost(
 
     /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerPermissionReceiver(onResult: (PermissionResult) -> Unit): Closeable =
-        registerReceiver(IntentFilter(permissionAction), guarded = true) { parsePermissionResult(it)?.let(onResult) }
+        registerReceiver(IntentFilter(permissionAction), guarded = true) {
+            // CarLink: log what the result broadcast carried, to tell a dropped extra from a stale hasPermission.
+            runCatching {
+                val device = it.usbDevice()
+                onDiagnostic(
+                    "USB permission result broadcast granted=${it.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)} " +
+                        "hasExtras=${it.extras?.keySet()} device=${device?.deviceName} " +
+                        "hasPermissionNow=${device?.let(::hasPermission)}",
+                )
+            }
+            parsePermissionResult(it)?.let(onResult)
+        }
 
     /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerAttachReceiver(onAttached: (UsbDevice) -> Unit): Closeable =
@@ -381,7 +397,7 @@ class IphoneUsbHost(
             appContext,
             0,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            UsbPermissionBroadcast.pendingIntentFlags(Build.VERSION.SDK_INT), // CarLink: mutable, see there
         )
     }
 

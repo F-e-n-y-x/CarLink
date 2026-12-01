@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.transport
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
@@ -21,4 +22,12 @@ internal object UsbPermissionBroadcast {
             context.registerReceiver(receiver, filter, senderPermission(context), null)
         }
     }
+
+    /**
+     * CarLink: the USB permission result PendingIntent must be mutable. The system adds EXTRA_DEVICE and
+     * EXTRA_PERMISSION_GRANTED to it; an immutable one arrives without them, the receiver drops the result and
+     * the engine waits forever (Galaxy Tab S9, Android 16, target 37).
+     */
+    fun pendingIntentFlags(sdk: Int): Int =
+        PendingIntent.FLAG_UPDATE_CURRENT or if (sdk >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
 }
