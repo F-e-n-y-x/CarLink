@@ -90,4 +90,23 @@ class PhoneFactsTest {
         assertEquals("iPhone 12 mini · iOS 26.5.2", facts.detail())
         assertEquals(PhoneKind.IPHONE, phones.kindOf(a))
     }
+
+    @Test fun olderIPhonesHaveNames() {
+        assertEquals("iPhone 8 Plus", PhoneIdentity.modelName("iPhone10,2"))
+        assertEquals("iPhone 8", PhoneIdentity.modelName("iPhone10,4"))
+        assertEquals("iPhone X", PhoneIdentity.modelName("iPhone10,6"))
+        assertEquals("iPhone XR", PhoneIdentity.modelName("iPhone11,8"))
+        assertEquals("iPhone SE (2nd gen)", PhoneIdentity.modelName("iPhone12,8"))
+        assertEquals("iPhone SE (3rd gen)", PhoneIdentity.modelName("iPhone14,6"))
+    }
+
+    @Test fun aWiredPhoneIsKnownByItsBluetoothIdWithoutBluetooth() { // iPhone 12 mini over USB, tablet Bluetooth off
+        val phones = KnownPhones(RuntimeEnvironment.getApplication())
+        phones.rememberPeer("a8:4a:28:1e:fa:43", PhonePeer("iPhone (2)", "iPhone13,1", "26.5.2"))
+        val facts = phones.factsOf("A8:4A:28:1E:FA:43")
+        assertEquals(PhoneKind.IPHONE, facts.kind!!.value)
+        assertEquals("iPhone 12 mini · iOS 26.5.2", facts.detail())
+        assertEquals("iPhone 12 mini", phones.nameOf("A8:4A:28:1E:FA:43"))
+        assertEquals(setOf("A8:4A:28:1E:FA:43"), phones.allFacts().keys)
+    }
 }
