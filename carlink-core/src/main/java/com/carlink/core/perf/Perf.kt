@@ -14,11 +14,11 @@ import com.carlink.core.diagnostics.EventLog
  */
 object Perf {
     // Experiment keys, one const per experiment (DiAuto reads them from `HostIntegration.experiments`).
-    // Keep them in key order.
+    // Experiment keys go here, in key order; the first comes with #122/#123.
 
     /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). None is built in yet. */
     val EXPERIMENTS: List<PerfExperiment> = listOf(
-        // Keep them in key order.
+        // Experiments go here, in key order.
     )
 
     private const val PREFS = "carlink_perf"
