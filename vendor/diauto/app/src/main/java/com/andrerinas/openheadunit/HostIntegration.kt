@@ -325,5 +325,6 @@ object HostIntegration {
     var experiments: Set<String> = emptySet()
 
     // CarLink: the keys the engine reads from [experiments], the same strings as carlink-core's Perf.
+    const val EXPERIMENT_ACK_AFTER_DECODE = "aa-ack-after-decode"
     // Keep them in key order.
 }

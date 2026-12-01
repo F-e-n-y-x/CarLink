@@ -102,10 +102,59 @@ class AapTransport(
     private var clusterFocusPending = false
     private var mainVideoStreaming = false
     private val releaseClusterFocusRunnable = Runnable { releaseClusterFocus() }
+
+    /**
+     * CarLink (experiment `aa-ack-after-decode`): the books of main-screen video acks, or null for
+     * upstream's ack on receipt. Created per session in [startHandshake] from
+     * `HostIntegration.experiments`, closed in [quit]. The valve below runs on the send thread so a
+     * decoder that died, which is when nothing else would pay, still gets its credits paid.
+     */
+    @Volatile internal var videoAcks: VideoAckLedger? = null
+    private val videoAckTick = object : Runnable {
+        override fun run() {
+            val ledger = videoAcks ?: return
+            val now = SystemClock.elapsedRealtime()
+            ledger.expire(now)
+            ledger.summary(now)?.let { AppLog.i("PERF $it") }
+            sendHandler?.postDelayed(this, VIDEO_ACK_TICK_MS)
+        }
+    }
+
+    /** The video config went out with [window] unacked messages: the session's actual ack mode, once. */
+    internal fun logAckMode(window: Int) {
+        if (videoAcks == null) return
+        AppLog.i("PERF flow ack-after-decode on window=%d valve=%dms queue=%d shown=every-frame keyframe-on-drop=kept",
+            window, VideoAckLedger.DEFAULT_TIMEOUT_MS, videoDecoder.feedQueueCapacity)
+    }
+
+    private fun openVideoAcks() {
+        videoAcks = null
+        videoDecoder.ackLedger = null
+        if (com.andrerinas.openheadunit.HostIntegration.EXPERIMENT_ACK_AFTER_DECODE !in com.andrerinas.openheadunit.HostIntegration.experiments) return
+        val ledger = VideoAckLedger(
+            send = { sendMediaAck(Channel.ID_VID) },
+            log = { AppLog.i("PERF $it") },
+        )
+        videoAcks = ledger
+        videoDecoder.ackLedger = ledger
+        sendHandler?.postDelayed(videoAckTick, VIDEO_ACK_TICK_MS)
+    }
+
+    private fun closeVideoAcks() {
+        sendHandler?.removeCallbacks(videoAckTick)
+        val ledger = videoAcks ?: return
+        videoAcks = null
+        videoDecoder.ackLedger = null
+        ledger.summary(SystemClock.elapsedRealtime(), force = true)?.let { AppLog.i("PERF $it") }
+        ledger.close()
+    }
     private var sendThread: HandlerThread? = null
     private var pollThread: HandlerThread? = null
     private val micRecorder: MicRecorder = MicRecorder(settings.micSampleRate, context)
     private val sessionIds = SparseIntArray(4)
+    // CarLink: the video acks are sent from the decoder's threads while the reader may still be
+    // inserting session ids; a SparseIntArray is not safe for that, so video's id has its own cell.
+    @Volatile private var videoSessionId = 0
     private val startedSensors = HashSet<Int>(4)
     private val droppedSensorEvents = HashMap<Int, Int>(4)
     private var lastSensorDropLogMs = 0L
@@ -516,6 +565,7 @@ class AapTransport(
         sendHandler?.removeCallbacks(focusCycleGainRunnable)
         sendHandler?.removeCallbacks(unrepairedCheckRunnable)
         sendHandler?.removeCallbacks(releaseClusterFocusRunnable)
+        closeVideoAcks() // CarLink
         pollThread?.quit()
         sendThread?.quit()
         aapAudio.releaseAllFocus()
@@ -581,6 +631,7 @@ class AapTransport(
         sendThread!!.start()
         sendHandler = Handler(sendThread!!.looper, sendHandlerCallback)
         sendHandler?.post { LegacyOptimizer.setHighPriority() }
+        openVideoAcks() // CarLink
 
         pollThread = HandlerThread("AapTransport:Handler::Poll", Process.THREAD_PRIORITY_AUDIO)
         pollThread!!.start()
@@ -888,11 +939,12 @@ class AapTransport(
     }
 
     internal fun sendMediaAck(channel: Int) {
-        send(MediaAck(channel, sessionIds.get(channel)))
+        send(MediaAck(channel, if (channel == Channel.ID_VID) videoSessionId else sessionIds.get(channel)))
     }
 
     internal fun setSessionId(channel: Int, sessionId: Int) {
         sessionIds.put(channel, sessionId)
+        if (channel == Channel.ID_VID) videoSessionId = sessionId // CarLink
     }
 
     /** Whether the phone has started a media session on [channel] in this connection. */
@@ -951,5 +1003,7 @@ class AapTransport(
         private const val SENSOR_DROP_LOG_INTERVAL_MS = 30_000L
         // How long main-screen video must have been arriving before the dashboard is given focus.
         private const val CLUSTER_FOCUS_DELAY_MS = 1_500L
+        /** CarLink: how often the ack safety valve and the PERF summary are checked. */
+        private const val VIDEO_ACK_TICK_MS = 250L
     }
 }
