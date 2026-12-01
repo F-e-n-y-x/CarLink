@@ -47,6 +47,7 @@ class AaCommandReceiver : BroadcastReceiver() {
         if (command.startsWith("start")) {
             AaEngineHooks.refreshScreen(app)
             AaEngineHooks.refreshStream(app)
+            AaEngineHooks.refreshExperiments(app)
         }
         when (command) {
             AaProtocol.COMMAND_START_WIRELESS -> handler.startWireless(address, profile)

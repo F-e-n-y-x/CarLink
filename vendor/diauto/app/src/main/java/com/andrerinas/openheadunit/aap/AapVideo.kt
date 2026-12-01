@@ -238,6 +238,12 @@ internal class AapVideo(
             if (fault == VideoFaultInjector.Effect.DROP) return true
         }
         val hideStartCode = fault == VideoFaultInjector.Effect.HIDE_START_CODE
+        com.andrerinas.openheadunit.HostIntegration.videoTrace?.let { trace -> // CarLink: frame trace
+            val stamped = len >= 10 && VideoFragmentAssembler.typeAllows(flags, message.type, VideoFragmentAssembler.OFFSET_TIMESTAMP_INDICATION) // CarLink
+            var phoneUs = -1L // CarLink
+            if (stamped) { phoneUs = 0L; for (i in 2 until 10) phoneUs = (phoneUs shl 8) or (buf[i].toLong() and 0xFF) } // CarLink
+            trace.onMessage(System.nanoTime(), flags, len, phoneUs) // CarLink
+        } // CarLink
 
         val decision = assembler.onMessage(
             flags = flags,

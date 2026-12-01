@@ -876,6 +876,7 @@ class VideoDecoder(
         // a few milliseconds, so timestamps taken there would give a dozen frames near-identical
         // values and flatten the cadence the codec sees.
         frame.arrivalNanos = System.nanoTime()
+        com.andrerinas.openheadunit.HostIntegration.videoTrace?.onFrameComplete(frame.arrivalNanos) // CarLink: frame trace
 
         if (!frameQueue.offer(frame)) {
             // The codec has not taken a frame for as long as this queue holds. Drop the one that
@@ -1445,6 +1446,10 @@ class VideoDecoder(
                 )
                 try {
                     codec?.configure(format, mSurface, null, 0)
+                    if (Build.VERSION.SDK_INT >= 23 && com.andrerinas.openheadunit.HostIntegration.videoTrace != null) runCatching { // CarLink: frame trace
+                        codec?.setOnFrameRenderedListener({ _, ptsUs, systemNs -> com.andrerinas.openheadunit.HostIntegration.videoTrace?.onRendered(ptsUs, systemNs) }, // CarLink
+                            android.os.Handler(android.os.Looper.getMainLooper())) // CarLink
+                    } // CarLink
                     try { codec?.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT) } catch (e: Exception) {}
                     codec?.start()
                     started = true
@@ -1717,6 +1722,7 @@ class VideoDecoder(
             val pts = ((if (arrivalNanos > 0L) arrivalNanos else System.nanoTime()) - startTime) / 1000
 
             currentCodec.queueInputBuffer(inputIndex, 0, inputBuffer.limit(), pts, flags)
+            com.andrerinas.openheadunit.HostIntegration.videoTrace?.onQueued(arrivalNanos, pts) // CarLink: frame trace
             if (isKeyframe) {
                 // Fed, not yet repaired. The picture counts as repaired at the output side, where
                 // a keyframe that arrived holed is told apart from one that decodes.
@@ -1823,6 +1829,7 @@ class VideoDecoder(
             if (target == null) {
                 codec.releaseOutputBuffer(index, false)
                 framesSkippedAtRender++
+                com.andrerinas.openheadunit.HostIntegration.videoTrace?.onSkipped(1) // CarLink: frame trace
                 return false
             }
             codec.releaseOutputBuffer(index, target)
@@ -1881,6 +1888,7 @@ class VideoDecoder(
                         currentCodec.releaseOutputBuffer(readyIndices[i], false)
                     }
                     framesSkippedAtRender += firstToRender
+                    if (firstToRender > 0) com.andrerinas.openheadunit.HostIntegration.videoTrace?.onSkipped(firstToRender) // CarLink: frame trace
                     for (i in firstToRender until readyCount - 1) {
                         if (releaseFrame(currentCodec, readyIndices[i])) alsoRendered++
                     }

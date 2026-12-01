@@ -43,6 +43,18 @@ class AaSessionSettingsTest {
         assertEquals(false, values(transport = Transport.USB, path = null).values["auto-connect-last-session"])
     }
 
+    @Test fun theSessionsExperimentsReachTheEngineAndNeverLinger() {
+        val none = values().values
+        assertEquals(emptySet<String>(), none[AaSessionSettings.PERF_ON_KEY])
+        assertEquals("session=0 exp=none", none[AaSessionSettings.PERF_TOKEN_KEY])
+        val session = com.carlink.core.perf.PerfSession(7, listOf(
+            com.carlink.core.perf.PerfDecision("aa-example-on", com.carlink.core.perf.PerfVariant.TREATMENT, "ab"),
+            com.carlink.core.perf.PerfDecision("aa-example-gated", com.carlink.core.perf.PerfVariant.CONTROL, "gated: API 28 < 29")))
+        val v = AaSessionSettings.values(base, Transport.USB, null, VehicleProfile.GENERIC, "My Car", 320, perf = session).values
+        assertEquals(setOf("aa-example-on"), v[AaSessionSettings.PERF_ON_KEY])
+        assertEquals("session=7 exp=aa-example-on=on(ab),aa-example-gated=off(gated: API 28 < 29)", v[AaSessionSettings.PERF_TOKEN_KEY])
+    }
+
     @Test fun automaticDayNightFollowsTheStereoLightsWhereItReportsThem() {
         fun night(dayNight: com.carlink.core.settings.DayNight, lights: Boolean) = AaSessionSettings.values(
             base.copy(dayNight = dayNight), Transport.USB, null, VehicleProfile.GENERIC, "My Car", 320, stereoLights = lights,
