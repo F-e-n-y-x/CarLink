@@ -275,6 +275,10 @@ class SessionManager(
     private var quickRetries = 0
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
     private var wirelessRecoveryCount = 0
+    /** The wireless path the last session ran on, its phone and when it ended ([SwitchJoinPolicy]). In memory only: a switch is minutes apart. */
+    private var lastPath: WirelessPath? = null
+    private var lastPathPhone: String? = null
+    private var lastPathEndedAt = 0L
     /** When the current projection's first picture came; a minute of it starts a fresh recovery budget. */
     private var connectedSince: Long? = null
     private var wirelessRecovery: Runnable? = null
@@ -302,6 +306,8 @@ class SessionManager(
         val index: Int,
         val id: Int,
         now: Long,
+        /** The path this phone used just before, when the driver switched type ([SwitchJoinPolicy]). */
+        val switchedFrom: WirelessPath? = null,
     ) {
         /** Adapter start (or the last loss of the picture): the whole-attempt deadline counts from here. */
         var startedAt = now
@@ -702,6 +708,7 @@ class SessionManager(
         offeredThisSession.clear()
         token++
         val keepsGroup = driver && attempt?.plan?.let { it.engine == Engine.ANDROID_AUTO && it.transport == Transport.WIRELESS && !it.selfMode } == true
+        attempt?.let { lastPath = it.plan.path; lastPathPhone = it.request.phoneAddress; lastPathEndedAt = clock() }
         endAttempt()
         main.removeCallbacks(usbGoneCheck)
         val engine = running
@@ -813,9 +820,15 @@ class SessionManager(
                 runCatching { applySettings(plan) }.onFailure { Log.w(TAG, "could not apply settings", it) }
                 main.post {
                     if (sessionToken != token) return@post
-                    val a = Attempt(request, plan, paths, index, ++nextAttemptId, clock())
+                    val now = clock()
+                    val previous = lastPath.takeIf { lastPathPhone == request.phoneAddress }
+                    val switch = SwitchJoinPolicy.decide(previous, now - lastPathEndedAt, path, 0)
+                    val a = Attempt(request, plan, paths, index, ++nextAttemptId, now, switch.switchedFrom)
                     attempt = a
-                    note("${plan.engine} starting on ${where(path, plan.selfMode)} (attempt ${plan.attempt})")
+                    note("${plan.engine} starting on ${where(path, plan.selfMode)} (attempt ${plan.attempt}, previous path ${previous ?: "none"})")
+                    if (switch.switchedFrom != null) {
+                        note("switching from ${switch.switchedFrom}: allowing at least ${SwitchJoinPolicy.FLOOR_MILLIS / 1000} s for the phone to move networks")
+                    }
                     adapters.getValue(plan.engine).start(plan) { event -> main.post { onEvent(a, event) } }
                     armWatchdog()
                 }
@@ -957,7 +970,11 @@ class SessionManager(
     // --- Stall watchdog ------------------------------------------------------------------------
 
     private fun stageDeadline(a: Attempt): Long {
-        val usual = profiles.deadline(a.request, a.plan.path, a.stage)
+        var usual = profiles.deadline(a.request, a.plan.path, a.stage)
+        // Right after a connection-type switch the phone needs time to leave its old network.
+        if (a.stage == ProgressStage.JOINING_WIFI && a.switchedFrom != null) {
+            usual = maxOf(usual, SwitchJoinPolicy.decide(a.switchedFrom, 0, a.plan.path, usual).deadlineMillis)
+        }
         return moduleWait(a)?.let { maxOf(usual, it) } ?: usual
     }
 
