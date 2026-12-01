@@ -210,9 +210,7 @@ object ConnectionLog {
         val stereo = runCatching { ExternalBluetoothProbe.await(context).format() }.getOrElse { "External Bluetooth probe: failed (${it.message})" }
         // Device facts and experiment states, for scripts/perf/analyze.py (docs/perf/LEDGER.md).
         val perf = runCatching { Perf.exportBlock(context) }.getOrElse { "PERF caps failed (${it.javaClass.simpleName})" }
-        return File(dir, "carlink-connection-log-$stamp.txt").apply { writeText(format(readForExport(context), withProbe(header, "$stereo
-
-$perf"))) }
+        return File(dir, "carlink-connection-log-$stamp.txt").apply { writeText(format(readForExport(context), withProbe(header, "$stereo\n\n$perf"))) }
     }
 
     /** [read], reaching back through the last day's DiPlay runs and keeping [EXPORT_LINES_PER_SOURCE] per source. */
