@@ -136,11 +136,7 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             u.carHotspot, suggestion = null, onSave = { w -> actions.saveCarHotspot(w); onDismiss() }, onDismiss = onDismiss,
             readFromCar = actions::readCarHotspot,
         )
-        EssentialSheet.SAME_WIFI -> WifiSheet(
-            stringResource(R.string.carlink_settings_same_wifi), stringResource(R.string.carlink_settings_same_wifi_sheet_body),
-            u.homeWifi, suggestion = ui.joinedWifi, onSave = { w -> select { it.copy(homeWifi = w) } }, onDismiss = onDismiss,
-            savedPassword = actions::readSavedWifiPassword,
-        )
+        EssentialSheet.SAME_WIFI -> SameWifiSheet(u, ui.joinedWifi, actions, onDismiss)
         EssentialSheet.PICTURE -> ChoiceSheet(
             stringResource(R.string.carlink_settings_picture), stringResource(R.string.carlink_settings_picture_detail), true,
             listOf(
@@ -499,6 +495,35 @@ private fun <T> PresetTile(preset: Preset<T>, selected: Boolean, onClick: () -> 
 }
 
 // ---- Wi-Fi details ----------------------------------------------------------------------------
+
+/** The saved Same Wi-Fi networks (the one the car is on now ticked); a tap edits one, Add prefills the current network. */
+@Composable
+private fun SameWifiSheet(u: com.carlink.core.settings.UnifiedSettings, joined: String?, actions: SettingsActions, onDismiss: () -> Unit) {
+    val saved = com.carlink.core.settings.SameWifiNetworks.all(u)
+    // null: the list; else the network being edited ("" = a new one, prefilled with the current name).
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val title = stringResource(R.string.carlink_settings_same_wifi)
+    val body = stringResource(R.string.carlink_settings_same_wifi_sheet_body)
+    val old = editing
+    if (old == null) {
+        val now = joined?.let { com.carlink.core.settings.SameWifiNetworks.pick(u, it) }?.takeIf { it.ssid == joined }?.ssid
+        val options = saved.map { w ->
+            Preset<String?>(w.ssid, w.ssid, stringResource(if (w.ssid == now) R.string.carlink_settings_wifi_connected_now else R.string.carlink_settings_wifi_saved),
+                R.drawable.carlink_ic_wifi)
+        } + Preset<String?>(null, stringResource(R.string.carlink_settings_wifi_add), null, R.drawable.carlink_ic_add)
+        ChoiceSheet(title, body, true, options, now, onSelect = { editing = it ?: "" }, onDismiss = onDismiss)
+        return
+    }
+    val initial = saved.firstOrNull { it.ssid == old } ?: WifiDetails(ssid = if (old.isEmpty()) joined.orEmpty() else old)
+    WifiSheet(title, body, initial, suggestion = joined, onSave = { w ->
+        actions.update { s ->
+            // Forget (empty details) only removes; a rename removes the old name; the same name replaces in place.
+            val base = if (old.isNotEmpty() && w.ssid != old) com.carlink.core.settings.SameWifiNetworks.remove(s, old) else s
+            com.carlink.core.settings.SameWifiNetworks.add(base, w)
+        }
+        editing = null
+    }, onDismiss = { editing = null }, savedPassword = actions::readSavedWifiPassword)
+}
 
 /** Name and password of a Wi-Fi network, checked with [WifiDetails.isValid] before saving. */
 @Composable

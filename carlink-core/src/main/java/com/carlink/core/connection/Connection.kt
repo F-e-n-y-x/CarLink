@@ -242,7 +242,9 @@ object Connection {
 
     /** Settings with the car's own hotspot filled in where the firmware lets CarLink read it. */
     fun effectiveSettings(settings: UnifiedSettings, wifi: WifiEnvironment): UnifiedSettings =
-        if (!settings.carHotspot.isValid() && wifi.systemHotspot != null) settings.copy(carHotspot = wifi.systemHotspot) else settings
+        com.carlink.core.settings.SameWifiNetworks.forJoined(settings, wifi.joinedSsid).let {
+            if (!it.carHotspot.isValid() && wifi.systemHotspot != null) it.copy(carHotspot = wifi.systemHotspot) else it
+        }
 
     /** Writes the session's settings into its engine (worker thread; IPC to ":aa" for Android Auto). */
     private fun applySession(app: Context, plan: SessionPlan) {

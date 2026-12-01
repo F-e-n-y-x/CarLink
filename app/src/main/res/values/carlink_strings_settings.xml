@@ -81,6 +81,9 @@
     <string name="carlink_settings_same_wifi_wired">Over a wired network (Ethernet)</string>
     <string name="carlink_settings_same_wifi_wired_detail">CarPlay only. This screen is on the router by cable (a USB Ethernet adapter); the iPhone still joins the Wi-Fi above.</string>
     <string name="carlink_settings_same_wifi_sheet_body">The car must already be on this Wi-Fi. CarLink tells your iPhone to join it over Bluetooth.</string>
+    <string name="carlink_settings_wifi_connected_now">Connected now</string>
+    <string name="carlink_settings_wifi_saved">Saved</string>
+    <string name="carlink_settings_wifi_add">Add network</string>
     <string name="carlink_settings_wifi_name">Network name</string>
     <string name="carlink_settings_wifi_password">Password</string>
     <string name="carlink_settings_wifi_name_error">Enter a name of up to 32 characters</string>

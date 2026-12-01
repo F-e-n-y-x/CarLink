@@ -70,7 +70,7 @@ object DevicePreflight {
             // Android hides SSIDs/BSSIDs and P2P details with the Location switch off (DA§10.8).
             if (!facts.locationOn && !wired) add(Problem.LOCATION_OFF)
             when (path) {
-                WirelessPath.SAME_WIFI -> if (!wired) sameWifi(settings.homeWifi, wifi, facts)?.let(::add)
+                WirelessPath.SAME_WIFI -> if (!wired) sameWifi(com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid), wifi, facts)?.let(::add)
                 WirelessPath.CAR_HOTSPOT -> when {
                     wifi.carHotspotOn == false -> add(Problem.CAR_HOTSPOT_OFF)
                     !WirelessPolicy.hotspotUsable(settings, wifi) -> add(Problem.CAR_HOTSPOT_DETAILS)
