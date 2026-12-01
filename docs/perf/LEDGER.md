@@ -42,6 +42,7 @@ override beats A/B and the kill switch, never the capability gate.
 | `cp-audio-latency` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-keepalive` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
 | `cp-video-flush` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
+| `cp-video-output-thread` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
 
 ### How an experiment reaches Android Auto
@@ -91,6 +92,9 @@ set once per session.
         (cp-video-flush: mode=flush when the decoder was flushed, mode=rebuild otherwise; compare back-ms
         and lost between the two arms. A flush that produced nothing shows as a following
         cause=input-stall mode=rebuild recovery about 1 s later, and flushing stays off for the session)
+    PERF cp-video config output-thread=true flush=false hard-age-ms=1500 soft-age-ms=250 queue-frames=60
+        (once per session at the first video input, main screen: whether the dedicated output thread runs,
+        whether cp-video-flush is allowed, and the backlog bounds in force; the arm is output-thread=)
     PERF cp-audio-latency advertised input-us=40000 output-us=40000
         (cp-audio-latency, each time the iPhone asks /info; the figure is four periods of the device's
         output buffer, 20 to 80 ms, an estimate and not a measurement)

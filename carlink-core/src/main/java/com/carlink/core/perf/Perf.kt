@@ -17,6 +17,7 @@ object Perf {
     const val CP_AUDIO_LATENCY = "cp-audio-latency"
     const val CP_KEEPALIVE = "cp-keepalive"
     const val CP_VIDEO_FLUSH = "cp-video-flush"
+    const val CP_VIDEO_OUTPUT_THREAD = "cp-video-output-thread"
     // Keep them in key order.
 
     /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). None is built in yet. */
@@ -27,6 +28,8 @@ object Perf {
             "CarPlay: advertise the low-power UDP keepalive (keepAliveLowPower, stats as body) so the iPhone sends beacons; TCP liveness stays the backstop"),
         PerfExperiment(CP_VIDEO_FLUSH,
             "CarPlay: clear a video backlog by flushing the decoder instead of releasing and rebuilding it; falls back to the rebuild if the flush fails"),
+        PerfExperiment(CP_VIDEO_OUTPUT_THREAD,
+            "CarPlay: decoded frames are released on a dedicated output thread, without the vendor decoder keys of the experimental low-latency decoder"),
         // Keep them in key order.
     )
 

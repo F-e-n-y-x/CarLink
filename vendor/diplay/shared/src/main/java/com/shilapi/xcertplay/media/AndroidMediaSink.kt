@@ -788,7 +788,9 @@ class AndroidMediaSink(
         pacingDelayNanos = if (type == MAIN_SCREEN_TYPE && statsLabel == null) videoPacingDelayMillis * 1_000_000L else 0L,
         operatingRate = videoOperatingRate(type, statsLabel, mainVideoFrameRate),
         vendorLowLatency = vendorLowLatencyDecoder,
-        dedicatedOutputThread = vendorLowLatencyDecoder,
+        // CarLink (cp-video-output-thread): the thread alone, without the vendor decoder keys vendorLowLatencyDecoder adds.
+        dedicatedOutputThread = vendorLowLatencyDecoder ||
+            (type == MAIN_SCREEN_TYPE && statsLabel == null && HostPerf.isOn(HostPerf.VIDEO_OUTPUT_THREAD)),
         framesAtOnce = type == MAIN_SCREEN_TYPE && statsLabel == null && videoPacingDelayMillis > 0,
         // Keep the experimental MTK mode on the main CarPlay picture only. Mirrors and the
         // cluster have separate timing and must retain their established decoder configuration.
@@ -1641,6 +1643,11 @@ private class VideoDecoder(
         }
         if (!submittedFrameLogged) {
             submittedFrameLogged = true
+            if (trace != null && !perfConfigLogged) { // CarLink: what this session's decoder runs with
+                perfConfigLogged = true
+                HostPerf.emit("PERF cp-video config output-thread=${outputThread != null} flush=${flushPolicy.canFlush(CarPlayVideoTrace.Cause.BACKLOG, true)} " +
+                    "hard-age-ms=1500 soft-age-ms=250 queue-frames=60")
+            }
             Log.i(
                 TAG,
                 "video decoder first input avcc=${nalus.size} annexB=${annexB.size}",

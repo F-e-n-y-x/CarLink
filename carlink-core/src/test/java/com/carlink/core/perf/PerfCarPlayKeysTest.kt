@@ -11,11 +11,12 @@ class PerfCarPlayKeysTest {
         assertEquals(HostPerf.KEEPALIVE, Perf.CP_KEEPALIVE)
         assertEquals(HostPerf.AUDIO_LATENCY, Perf.CP_AUDIO_LATENCY)
         assertEquals(HostPerf.VIDEO_FLUSH, Perf.CP_VIDEO_FLUSH)
+        assertEquals(HostPerf.VIDEO_OUTPUT_THREAD, Perf.CP_VIDEO_OUTPUT_THREAD)
     }
 
     @Test fun everyCarPlayKeyIsRegisteredOffByDefault() {
         val keys = Perf.EXPERIMENTS.map { it.key }
-        assertTrue(keys.containsAll(listOf(Perf.CP_AUDIO_LATENCY, Perf.CP_KEEPALIVE, Perf.CP_VIDEO_FLUSH)))
+        assertTrue(keys.containsAll(listOf(Perf.CP_AUDIO_LATENCY, Perf.CP_KEEPALIVE, Perf.CP_VIDEO_FLUSH, Perf.CP_VIDEO_OUTPUT_THREAD)))
         assertTrue(Perf.EXPERIMENTS.none { it.defaultOn })
         assertEquals(keys.sorted(), keys)
     }
