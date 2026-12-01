@@ -194,7 +194,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Saved Wi-Fi and hotspot passwords, which the issue report removes wherever they appear. */
-    fun savedSecrets(): List<String> = _unified.value.let { listOf(it.carHotspot.password, it.homeWifi.password) } +
+    fun savedSecrets(): List<String> = _unified.value.let { listOf(it.carHotspot.password) + com.carlink.core.settings.SameWifiNetworks.all(it).map { w -> w.password } } +
         listOfNotNull(runCatching { WifiEnvironmentReader.read(app, _unified.value).systemHotspot?.password }.getOrNull())
 
     private val _connectedSince = MutableStateFlow<Long?>(null)
@@ -438,15 +438,15 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             path = path,
             ssid = if (path == WirelessPath.SAME_WIFI) wifi.joinedSsid else null,
             joinedSsid = wifi.joinedSsid,
-            savedSameWifi = settings.homeWifi.ssid,
+            savedSameWifi = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid).ssid,
             savedHotspot = effective.carHotspot.ssid,
             method = settings.connectionMethod,
         )
     }
 
-    /** Remembers the car's current Wi-Fi so wireless CarPlay can use it (Same Wi-Fi). */
+    /** Saves a Same Wi-Fi network next to the others (a network of the same name is replaced); wireless CarPlay and Android Auto use the one the car has joined. */
     fun saveSameWifi(ssid: String, password: String) =
-        updateSettings { it.copy(homeWifi = com.carlink.core.settings.WifiDetails(ssid, password)) }
+        updateSettings { com.carlink.core.settings.SameWifiNetworks.add(it, com.carlink.core.settings.WifiDetails(ssid, password)) }
 
     private var carHotspotImported = false
 
@@ -501,7 +501,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     fun updateSettings(change: (UnifiedSettings) -> UnifiedSettings) {
         val changed = change(_unified.value)
-        val next = changed.copy(homeWifi = changed.homeWifi.matchedTo(_network.value?.joinedSsid))
+        val joined = _network.value?.joinedSsid
+        val next = changed.copy(homeWifi = changed.homeWifi.matchedTo(joined), moreWifis = changed.moreWifis.map { it.matchedTo(joined) })
         if (next == _unified.value) return
         val before = _unified.value
         _unified.value = next

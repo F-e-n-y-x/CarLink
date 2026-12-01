@@ -212,7 +212,7 @@ object CarPlayPreflight {
             iphoneAddress = plan.phoneAddress ?: CarPlayHostIntegration.selectedPhoneAddress(app),
             wifiOn = runCatching { app.getSystemService(WifiManager::class.java)?.isWifiEnabled == true }.getOrDefault(false),
             locationOn = locationOn,
-            homeWifi = settings.homeWifi,
+            homeWifi = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi?.joinedSsid),
             carHotspot = settings.carHotspot,
             joinedNetworks = wifi?.joinedNetworks ?: 0,
             joinedSsid = wifi?.joinedSsid,

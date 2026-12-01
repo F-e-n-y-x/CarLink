@@ -123,7 +123,7 @@ private fun LazyListScope.connectionPage(ui: SettingsUi, actions: SettingsAction
             if (SettingsVisibility.sameWifiDetails(method)) {
                 GroupDivider()
                 ChoiceRow(stringResource(R.string.carlink_settings_same_wifi),
-                    ui.unified.homeWifi.ssid.ifEmpty { stringResource(R.string.carlink_settings_not_set) },
+                    com.carlink.core.settings.SameWifiNetworks.all(ui.unified).joinToString(", ") { it.ssid }.ifEmpty { stringResource(R.string.carlink_settings_not_set) },
                     { openSheet(SheetKey.of(EssentialSheet.SAME_WIFI)) }, description = stringResource(R.string.carlink_settings_same_wifi_detail))
             }
             // Only where the probe found an external Bluetooth module: keep it across restarts (Home's chooser).
