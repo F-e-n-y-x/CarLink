@@ -182,8 +182,25 @@ enum class FailureReason(val pathRelated: Boolean) {
      * reach the module: no daemon, the serial port refused, or the stereo's own Car Link app holds it.
      */
     EXTERNAL_MODULE(false),
-    /** CarPlay: the iPhone took the Wi-Fi details but never joined: its Wi-Fi is off in Settings. */
+    /** Legacy name kept for stored history: no longer reported (nothing proves the iPhone's Wi-Fi was off). Reads as [PHONE_DID_NOT_JOIN]. */
     PHONE_WIFI_OFF(false),
+    /**
+     * CarPlay: the iPhone took the Wi-Fi details but never joined the car's Wi-Fi. Its Wi-Fi being
+     * off is one cause, an association the car refused is another; the signal cannot tell them apart.
+     */
+    PHONE_DID_NOT_JOIN(false),
+    /** CarPlay: the chosen iPhone (or any iPhone) is not paired with this screen's Bluetooth. */
+    NOT_PAIRED(false),
+    /** CarPlay over USB: the driver declined Android's VPN consent for the wired link. */
+    VPN_CONSENT_DENIED(false),
+    /** Android Auto: Location is off, so Wi-Fi Direct's address is hidden. */
+    LOCATION_OFF(false),
+    /** CarPlay: this unit's own Android Bluetooth cannot reach phones (no adapter or socket manager); a cable works. */
+    BLUETOOTH_UNUSABLE(false),
+    /** Android Auto: Wi-Fi is off on this screen. */
+    WIFI_OFF(false),
+    /** Android Auto: Bluetooth is off on this screen. */
+    BLUETOOTH_OFF(false),
     /** The phone never answered within the engine's time budget. */
     PHONE_DID_NOT_ANSWER(false),
     /** USB permission denied, interface claim failed, accessory switch failed. */

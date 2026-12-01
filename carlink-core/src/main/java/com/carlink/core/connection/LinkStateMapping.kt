@@ -21,7 +21,7 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
         problem = problems.first().toLinkProblem())
     // The step it failed on, so Home can name it (0 = unknown).
     is SessionState.Failed -> LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
-        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = detail, problem = reason.toLinkProblem(), path = path)
+        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path)
     is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
         stepMillis = stageMillis.mapKeys { stepOf(it.key) },
         connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
@@ -29,7 +29,7 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
 
 private fun SessionState.Active.activeLinkState(): LinkState = when (val p = phase) {
     SessionState.Phase.Starting -> LinkState(LinkStage.WAITING, request.engine, request.shownTransport, request.phoneName, 1, STEPS,
-        detail = notice?.message)
+        detail = EngineWording.clean(notice?.message))
     is SessionState.Phase.Progress -> {
         val silent = p.stage == ProgressStage.PHONE_NOT_ANSWERING
         LinkState(
@@ -136,15 +136,21 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.PHONE_REFUSED_WIFI -> LinkProblem.PHONE_REFUSED_WIFI
     FailureReason.PHONE_NEVER_REACHED_CAR -> LinkProblem.PHONE_NEVER_REACHED_CAR
     FailureReason.LINK_TOO_WEAK -> LinkProblem.LINK_TOO_WEAK
-    FailureReason.WIFI_SETUP_FAILED -> LinkProblem.ENGINE
+    FailureReason.WIFI_SETUP_FAILED -> LinkProblem.CAR_WIFI_SETUP_FAILED
     FailureReason.BLUETOOTH -> LinkProblem.BLUETOOTH
     FailureReason.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH
     FailureReason.EXTERNAL_MODULE -> LinkProblem.EXTERNAL_MODULE
     FailureReason.PHONE_DID_NOT_ANSWER -> LinkProblem.PHONE_DID_NOT_ANSWER
-    FailureReason.PHONE_WIFI_OFF -> LinkProblem.PHONE_WIFI_OFF
+    FailureReason.PHONE_WIFI_OFF, FailureReason.PHONE_DID_NOT_JOIN -> LinkProblem.PHONE_DID_NOT_JOIN
     FailureReason.USB -> LinkProblem.USB
     FailureReason.BLOCKED -> LinkProblem.PERMISSIONS
-    FailureReason.AUTHENTICATION -> LinkProblem.CARPLAY_AUTH_MISSING
+    FailureReason.AUTHENTICATION -> LinkProblem.CARPLAY_AUTH_FAILED
+    FailureReason.NOT_PAIRED -> LinkProblem.PHONE_NOT_PAIRED
+    FailureReason.VPN_CONSENT_DENIED -> LinkProblem.VPN_CONSENT
+    FailureReason.LOCATION_OFF -> LinkProblem.LOCATION_OFF
+    FailureReason.BLUETOOTH_OFF -> LinkProblem.BLUETOOTH_OFF
+    FailureReason.WIFI_OFF -> LinkProblem.WIFI_OFF
+    FailureReason.BLUETOOTH_UNUSABLE -> LinkProblem.BLUETOOTH_UNUSABLE
     FailureReason.HEAD_UNIT_SERVER_OFF -> LinkProblem.HEAD_UNIT_SERVER_OFF
     FailureReason.HEAD_UNIT_SERVER_STUCK -> LinkProblem.HEAD_UNIT_SERVER_STUCK
     FailureReason.ENGINE -> LinkProblem.ENGINE

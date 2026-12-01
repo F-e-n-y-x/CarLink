@@ -851,6 +851,27 @@ class SessionManagerTest {
         assertTrue(m.state.value is SessionState.Blocked)
     }
 
+    @Test fun dismissingAFailureGoesIdleAndHomeDoesNotRestartItAtOnce() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_JOIN)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        m.dismissFailure(); idle()
+        assertTrue(m.state.value is SessionState.Idle)
+        m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals("cooldown holds the automatic start", 1, starts.size)
+        advance(SessionManager.HOME_AUTO_START_COOLDOWN_MILLIS + 1)
+        m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals("a later Home start is normal again", 2, starts.size)
+    }
+
+    @Test fun dismissDoesNothingWhileASessionRuns() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        m.dismissFailure(); idle()
+        assertTrue(m.state.value is SessionState.Active)
+    }
+
     @Test fun homeShownConnectsTheLastPhoneOnceAndRespectsThePause() {
         val m = manager()
         m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()

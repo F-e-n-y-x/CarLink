@@ -697,6 +697,19 @@ class SessionManager(
         start(s.request)
     }
 
+    /**
+     * The driver closed a failure or a blocked start ("Back"): Home shows its normal screen again.
+     * Unlike [retry] it starts nothing, and it stamps the end time so Home coming back to the front
+     * does not start the last phone at once ([HOME_AUTO_START_COOLDOWN_MILLIS]). No driver pause.
+     */
+    fun dismissFailure() {
+        val s = _state.value
+        if (s !is SessionState.Failed && !(s is SessionState.Blocked && !s.turningOnHotspot)) return
+        note("driver dismissed the ${s.javaClass.simpleName.lowercase()} screen")
+        lastSessionEndedAt = SystemClock.uptimeMillis()
+        stop()
+    }
+
     /** The driver cancelled or disconnected: stop, and pause automatic starts until they connect. */
     fun disconnect() {
         note("driver disconnect")
@@ -1349,7 +1362,13 @@ fun FailureReason.retryText(engine: Engine): String {
     return when (this) {
         FailureReason.PHONE_REFUSED_WIFI -> "the $phone refused the car's Wi-Fi"
         FailureReason.PHONE_NEVER_REACHED_CAR -> "the $phone did not connect over the car's Wi-Fi"
-        FailureReason.PHONE_WIFI_OFF -> "the $phone's Wi-Fi is off"
+        FailureReason.PHONE_WIFI_OFF, FailureReason.PHONE_DID_NOT_JOIN -> "the $phone did not join the car's Wi-Fi"
+        FailureReason.NOT_PAIRED -> "the $phone is not paired with this screen"
+        FailureReason.VPN_CONSENT_DENIED -> "the wired CarPlay link was not allowed"
+        FailureReason.LOCATION_OFF -> "Location is off"
+        FailureReason.BLUETOOTH_OFF -> "Bluetooth is off"
+        FailureReason.WIFI_OFF -> "Wi-Fi is off"
+        FailureReason.BLUETOOTH_UNUSABLE -> "this unit's Bluetooth cannot reach phones"
         FailureReason.LINK_TOO_WEAK -> "the connection dropped"
         FailureReason.WIFI_SETUP_FAILED -> "the car's Wi-Fi link could not be set up"
         FailureReason.BLUETOOTH -> "the $phone did not answer over Bluetooth"

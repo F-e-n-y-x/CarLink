@@ -149,9 +149,28 @@ class AaSessionTrackerTest {
     }
 
     @Test fun wifiOffAndLocationOffAreBlocked() {
-        assertEquals(FailureReason.BLOCKED, wireless().event(EngineEvent.WIFI_OFF).failure().reason)
-        assertEquals(FailureReason.BLOCKED, wireless().event(EngineEvent.BSSID_UNRESOLVED, "location=off").failure().reason)
-        assertEquals(FailureReason.BLOCKED, wireless().event(EngineEvent.BLUETOOTH_UNAVAILABLE, "cause=off").failure().reason)
+        assertEquals(FailureReason.WIFI_OFF, wireless().event(EngineEvent.WIFI_OFF).failure().reason)
+        assertEquals(FailureReason.LOCATION_OFF, wireless().event(EngineEvent.BSSID_UNRESOLVED, "location=off").failure().reason)
+        assertEquals(FailureReason.BLUETOOTH_OFF, wireless().event(EngineEvent.BLUETOOTH_UNAVAILABLE, "cause=off").failure().reason)
+        assertEquals(FailureReason.BLOCKED, wireless().event(EngineEvent.BLUETOOTH_UNAVAILABLE, "cause=permission").failure().reason)
+    }
+
+    @Test fun aScreenThatIsOffIsNotThePhoneNotAnswering() {
+        val t = wireless()
+        assertEquals(listOf(AdapterEvent.HostDeferred(true)), t.onScreen(false, now))
+        assertEquals(emptyList<AdapterEvent>(), t.onScreen(false, now))
+        // Far past the answer deadline: no blame while the screen is off.
+        assertEquals(emptyList<AdapterEvent>(), t.after(limits.acceptTimeoutMillis * 3))
+        assertEquals(listOf(AdapterEvent.HostDeferred(false)), t.onScreen(true, now))
+        // The phone's clocks start at the wake.
+        assertEquals(emptyList<AdapterEvent>(), t.after(limits.acceptHintMillis - 1))
+        assertTrue(t.after(limits.acceptTimeoutMillis).any { it is AdapterEvent.Failed })
+    }
+
+    @Test fun theScreenGoingOffLaterDoesNotTouchALiveSession() {
+        val t = wireless()
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        assertEquals(emptyList<AdapterEvent>(), t.onScreen(false, now))
     }
 
     @Test fun p2pOwnedElsewhereIsAWifiSetupFailureAnotherPathCanAvoid() {
