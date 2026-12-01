@@ -30,8 +30,10 @@ enum class VehicleProfile {
         /**
          * Build fields that name BYD although manufacturer and brand do not: a DiLink 3 Tang reports
          * manufacturer QUALCOMM and brand qti, with the model "BYD AUTO" and a "BYD-AUTO/" fingerprint.
+         * The model must be exactly "BYD AUTO": an aftermarket unit with "BYD" somewhere in its model
+         * would otherwise get the BYD brand, the bottom strip claim, BYD navigation and the battery feed.
          */
         internal fun bydBuild(model: String?, fingerprint: String?): Boolean =
-            "byd" in model.orEmpty().lowercase(java.util.Locale.ROOT) || fingerprint.orEmpty().startsWith("BYD-AUTO/")
+            model?.trim().equals("BYD AUTO", ignoreCase = true) || fingerprint.orEmpty().startsWith("BYD-AUTO/")
     }
 }

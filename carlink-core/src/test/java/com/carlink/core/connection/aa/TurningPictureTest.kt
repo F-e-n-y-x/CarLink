@@ -21,6 +21,7 @@ class TurningPictureTest {
         assertTrue(VehicleProfile.bydBuild("BYD AUTO", "qti/x/y"))
         assertTrue(VehicleProfile.bydBuild("DiLink", "BYD-AUTO/DiLink/x"))
         assertFalse(VehicleProfile.bydBuild("Redmi Pad", "Xiaomi/x"))
+        assertFalse(VehicleProfile.bydBuild("BYD Seal 10.1 Android stereo", "alps/x/y"))
         assertFalse(VehicleProfile.bydBuild(null, null))
     }
 }
