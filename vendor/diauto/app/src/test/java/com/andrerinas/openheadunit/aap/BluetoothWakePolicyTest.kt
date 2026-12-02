@@ -7,6 +7,18 @@ import org.junit.Test
 
 class BluetoothWakePolicyTest {
 
+    @Test
+    fun `CarLink wakes only when both Bluetooth links are confirmed absent`() {
+        for (handsFree in BluetoothWakePolicy.HandsFreeLink.values()) {
+            for (target in BluetoothWakePolicy.TargetLink.values()) {
+                val expected = handsFree == BluetoothWakePolicy.HandsFreeLink.ABSENT &&
+                    target == BluetoothWakePolicy.TargetLink.ABSENT
+                assertEquals("$handsFree / $target", expected,
+                    BluetoothWakePolicy.mayWakeWithoutTakingBluetoothLink(handsFree, target))
+            }
+        }
+    }
+
     // --- the targets themselves, pinned ---
 
     @Test

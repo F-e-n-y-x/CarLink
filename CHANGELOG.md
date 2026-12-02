@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Native wireless Android Auto leaves existing Bluetooth links alone when starting, to avoid losing calls and steering-wheel media controls on head units that need both links.
 - Android Auto can establish or restore the car's Bluetooth hands-free link after a successful wake poke, including on first connect. This requires a head unit that exposes the hands-free client methods to the app, as on the Android 9 CS75 Plus 2023.
 - While an iPhone connects, the Settings button on the connecting screen now opens Settings (Back returns to the connecting progress) instead of Home's front page. The attempt keeps running either way.
 - Failures now say what actually happened. An iPhone that never joined the car's Wi-Fi is no longer blamed for having Wi-Fi off, a Wi-Fi problem on this screen no longer tells you to unlock your phone, and Location, Bluetooth, Wi-Fi, VPN and pairing problems each get their own message and fix. Every failure and blocked screen now has a Back button (and the Back key does the same) that returns to Home without connecting again. Same Wi-Fi on another network names both networks and offers to add the current one.

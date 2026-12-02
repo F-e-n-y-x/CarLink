@@ -45,6 +45,10 @@ class Settings(private val context: Context) {
             prefs.edit().putStringSet("network-addresses", addrs).apply()
         }
 
+    /** CarLink: preserve existing Bluetooth links on native wireless sessions. */
+    val carlinkPreserveBluetoothLinks: Boolean
+        get() = prefs.getBoolean(com.andrerinas.openheadunit.aap.BluetoothWakePolicy.PRESERVE_BLUETOOTH_LINKS_KEY, false)
+
     var bluetoothAddress: String
         get() = prefs.getString("bt-address", "")!!
         set(value) = prefs.edit().putString("bt-address", value).apply()
