@@ -32,6 +32,19 @@ object HostIntegration {
     /** CarLink's short-lived wheel learning window. True consumes the media event. */
     @Volatile var onLearnMediaButton: ((android.view.KeyEvent) -> Boolean)? = null // CarLink
 
+    /** CarLink: wheel-key broadcast actions the host adds to [com.andrerinas.openheadunit.connection.carkey.CarKeyBroadcastReceiver]'s list (none by default). */
+    @Volatile var extraKeyActions: List<String> = emptyList() // CarLink
+
+    /** CarLink: translates an [extraKeyActions] broadcast into a key code and press (true) or release; null when it carries none. */
+    @Volatile var extraKey: ((android.content.Intent) -> Pair<Int, Boolean>?)? = null // CarLink
+
+    /** CarLink: the Settings.System key of the car's headlight signal and the value that means day (default `car_mode`, 0). */
+    @Volatile var carSignalKey: String = "car_mode" // CarLink
+    @Volatile var carSignalDayValue: Int = 0 // CarLink
+
+    /** CarLink: a key the host keeps (its own controls button); true consumes it, so the phone never gets it. */
+    @Volatile var hostKey: ((android.view.KeyEvent) -> Boolean)? = null // CarLink
+
     /**
      * Sees every engine toast first; returns true when the host handled it (showed its own status
      * or chose to drop it). [forced] marks toasts the engine shows even with toasts turned off.
@@ -176,6 +189,8 @@ object HostIntegration {
          * channel (`QuickReconnectPolicy`). Detail: `result=started|fallback` (fallback: the full re-arm runs).
          */
         QUICK_RECONNECT,
+        /** CarLink: the phone's ServiceDiscoveryRequest named itself. Detail: `name=;brand=` (URL-encoded). */
+        PHONE_INFO,
     }
 
     /**
@@ -251,6 +266,27 @@ object HostIntegration {
     @JvmStatic
     var automaticDensityDpi: ((deviceDpi: Int, visibleWidthPx: Int, visibleHeightPx: Int) -> Int)? = null
 
+    /**
+     * CarLink: follows each video frame from the phone to the screen (PERF frame lines). Called on
+     * the read, feed and render threads; null = off.
+     */
+    interface VideoTrace {
+        /** A video message arrived; [phoneUs] is the phone's frame time when it carries one, else -1. */
+        fun onMessage(nowNs: Long, flags: Int, bytes: Int, phoneUs: Long)
+        /** A whole frame went to the decoder's input queue, stamped [arrivalNs]. */
+        fun onFrameComplete(arrivalNs: Long)
+        /** The frame stamped [arrivalNs] entered the codec as [ptsUs]. */
+        fun onQueued(arrivalNs: Long, ptsUs: Long)
+        /** [count] decoded frames were released without being shown. */
+        fun onSkipped(count: Int)
+        /** The codec reports the frame [ptsUs] on screen at [systemNs]. */
+        fun onRendered(ptsUs: Long, systemNs: Long)
+    }
+
+    @Volatile
+    @JvmStatic
+    var videoTrace: VideoTrace? = null
+
     /** CarLink: scales each microphone read (16-bit PCM, in place) before it is sent to the phone. */
     @Volatile
     @JvmStatic
@@ -293,4 +329,16 @@ object HostIntegration {
 
     /** CarLink: Android Auto's FuelType and EvConnectorType wire numbers, and the sensors to announce. */
     class EvDiscovery(val sensorTypes: IntArray, val fuelTypes: IntArray, val connectorTypes: IntArray)
+
+    /**
+     * CarLink: the performance experiments switched on for this session (keys listed in
+     * docs/perf/LEDGER.md). Set by the host before a session starts; the
+     * engine reads it once per session and keeps standalone behaviour for every key it is not given.
+     */
+    @Volatile
+    @JvmStatic
+    var experiments: Set<String> = emptySet()
+
+    // CarLink: the keys the engine reads from [experiments], the same strings as carlink-core's Perf.
+    // Experiment keys go here, in key order.
 }

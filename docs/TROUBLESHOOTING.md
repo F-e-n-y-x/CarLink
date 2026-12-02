@@ -34,7 +34,7 @@ add wireless for your stereo, tap **Report on GitHub** in Diagnostics (or **Shar
 of module it is. Details: [design/EXTERNAL_BLUETOOTH.md](../design/EXTERNAL_BLUETOOTH.md).
 
 **Trying wireless Android Auto through the stereo's module (experimental).** Settings ›
-Connection › **Show advanced** › **Wireless through the stereo's Bluetooth module (experimental)**
+Connection › **Advanced** › **Wireless through the stereo's Bluetooth module (experimental)**
 (shown only on such stereos) lets Android Auto talk to the phone through the stereo's own module
 instead. It is off by default and not yet tested on a real stereo. On an FYT stereo, first disable
 the stereo's own **Car Link** app (`com.syu.carlink`) in Android Settings › Apps; CarLink does not
@@ -108,7 +108,7 @@ CarPlay screen but never send a frame
 ([DiPlay #249](https://github.com/shihabal3amri/DiPlay/issues/249),
 [#975](https://github.com/shihabal3amri/DiPlay/issues/975)). When this happens CarLink shows
 **"Sound but no picture? Turn on Direct video output"**: tap **Turn on and reconnect**. The same
-switch is **Settings › Display › Direct video output** (with **Show advanced**) and applies at the
+switch is **Settings › Display › Resolution, frame rate and video › Direct video output** and applies at the
 next connection. It fixed the picture for some drivers but not all, since the iPhone itself sends
 nothing: if it stays black, try a USB cable, and on the iPhone forget this car in **Settings ›
 General › CarPlay** and connect again. Please report it with the iOS version.
@@ -130,10 +130,10 @@ which hands the stereo a finished video stream, CarLink does all of CarPlay on t
 (decrypting the picture, decoding the sound, drawing the picture), so a weak stereo runs out of
 breath sooner. With **Picture = Automatic** (the default) CarLink already picks the light path on
 such a unit: H.264, the panel's size at 30 fps (at most about 1600×900), and **Direct video
-output**. Try, one at a time, reconnecting after each (Direct video output and Resolution need
-**Show advanced**):
+output**. Try, one at a time, reconnecting after each (Direct video output and Resolution are in
+**Settings › Display › Resolution, frame rate and video**, CarPlay tab):
 
-1. **Settings › Display › Direct video output**: on. It sends the picture straight to the screen
+1. **Direct video output**: on. It sends the picture straight to the screen
    instead of drawing it a second time. If the picture shows artifacts or freezes, turn it off.
 2. **Settings › Display › Picture**: **Light** (75 % of the screen, 30 fps), or **Resolution** 75 %
    or 50 %. Fewer pixels per frame to decrypt and decode.
@@ -142,7 +142,7 @@ output**. Try, one at a time, reconnecting after each (Direct video output and R
 
 Changing Resolution, Frame rate or Direct video output sets Picture to **Custom**; choose
 **Automatic** again to go back. If it still lags, reproduce it and tap **Report on GitHub** in
-**Settings › General › Diagnostics** right after: the log has the stereo's decoder, GPU and
+**Diagnostics** (at the foot of the Settings rail) right after: the log has the stereo's decoder, GPU and
 processor, and the picture CarLink asked for.
 
 **CarPlay stopped working after an iOS update.** Possible, and not something CarLink can promise
@@ -176,7 +176,7 @@ to the front (the app opens, the screen wakes), at most once a minute. After **D
 **Cancel**, automatic starts pause until you connect again or for 10 minutes.
 
 **CarLink does not open when I start the car (head unit).** Turn on **Settings › Connection ›
-Start with the car**. CarLink then opens when the stereo boots and when it wakes from sleep at
+Start when the car turns on**. CarLink then opens when the stereo boots and when it wakes from sleep at
 ignition (FYT, GLSX, MediaTek and Microntek/MTCD units that send an "ACC on" signal instead of
 rebooting). Some stereo firmware stops every app that is not on its own list when the ignition
 goes off, so nothing of CarLink is left to wake. The reliable fix is to make CarLink the stereo's
@@ -229,8 +229,7 @@ itself.
 ## Reporting a problem
 
 **From the stereo, in one step: Report on GitHub.** Reproduce the problem, then tap **Report on
-GitHub** on Home (it is there when Home says it couldn't connect) or in **Settings › General ›
-Diagnostics**, next to Share log. A sheet shows what goes into the report; **Open GitHub** opens
+GitHub** on Home (it is there when Home says it couldn't connect) or at the top of **Diagnostics** (at the foot of the Settings rail). A sheet shows what goes into the report; **Open GitHub** opens
 the stereo's browser on a new bug report with everything filled in:
 
 - the title (for example "Android Auto · wireless · couldn't connect: Your phone didn't answer");
@@ -251,7 +250,7 @@ the file from **Share log**.
 
 **By hand:**
 
-1. Reproduce it, then open **Settings › General › Diagnostics** and tap **Share log**. The log
+1. Reproduce it, then open **Diagnostics** (at the foot of the Settings rail) and tap **Share log**. The log
    merges CarPlay, Android Auto and CarLink's own decisions, with addresses hidden.
 2. [Open a bug report](https://github.com/F-e-n-y-x/CarLink/issues/new/choose) with: the screen
    (head unit or tablet model) and its Android version, the phone and its iOS or Android version,

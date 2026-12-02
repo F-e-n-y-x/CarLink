@@ -11,6 +11,9 @@ import android.view.KeyEvent
  * The navigation actions (LEFT to HOME) move CarPlay's focus through its knob HID (a turn per press,
  * select, back, home) and go to Android Auto as keys; [autoKeyCode] differs where Android Auto has a
  * better key: its rotary turn (SOFT_LEFT/RIGHT, a scroll step) for a knob's left and right.
+ *
+ * [CARLINK] is CarLink's own: it opens and closes the floating switcher's panel over the projection
+ * and never reaches the phone (no standard key; left out of every engine mapping below).
  */
 enum class WheelAction(val standardKeyCode: Int, val autoKeyCode: Int = standardKeyCode) {
     VOICE(KeyEvent.KEYCODE_VOICE_ASSIST),
@@ -26,10 +29,14 @@ enum class WheelAction(val standardKeyCode: Int, val autoKeyCode: Int = standard
     SELECT(KeyEvent.KEYCODE_DPAD_CENTER),
     BACK(KeyEvent.KEYCODE_BACK),
     HOME(KeyEvent.KEYCODE_HOME),
+    CARLINK(KeyEvent.KEYCODE_UNKNOWN),
     ;
 
     /** Moves focus, selects, goes back or home, rather than a media, call or voice key. */
-    val isNavigation: Boolean get() = ordinal >= LEFT.ordinal
+    val isNavigation: Boolean get() = ordinal in LEFT.ordinal..HOME.ordinal
+
+    /** A key for the phone (CarPlay or Android Auto); [CARLINK] stays with CarLink. */
+    val forPhone: Boolean get() = this != CARLINK
 }
 
 /**
@@ -58,14 +65,14 @@ object WheelKeys {
 
     /** Physical key code → the standard key code, for the CarPlay screen. A key that already is its action's key is left out. */
     fun remap(keys: Map<WheelAction, Int>): Map<Int, Int> =
-        keys.entries.filter { it.value != it.key.standardKeyCode }.associate { it.value to it.key.standardKeyCode }
+        keys.entries.filter { it.key.forPhone && it.value != it.key.standardKeyCode }.associate { it.value to it.key.standardKeyCode }
 
     /**
      * DiAuto's `key-codes` set (Settings.keyCodes): "logical-physical", applied by CommManager.sendKey to every route.
      * Back is always listed, even as "4-4": that is what makes the projection send Back to the phone (ProjectionKeyPolicy).
      */
     fun diAutoKeyCodes(keys: Map<WheelAction, Int>): Set<String> =
-        keys.filter { (action, physical) -> physical != action.autoKeyCode || action == WheelAction.BACK }
+        keys.filter { (action, physical) -> action.forPhone && (physical != action.autoKeyCode || action == WheelAction.BACK) }
             .map { (action, physical) -> "${action.autoKeyCode}-$physical" }.toSet()
 
     /** The learned keys CarPlay's knob handles (DiPlay's `CarPlayHostIntegration.knobKeys`), also on a touchscreen. */

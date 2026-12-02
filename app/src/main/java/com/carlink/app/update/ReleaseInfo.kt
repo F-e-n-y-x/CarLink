@@ -13,8 +13,10 @@ object ReleaseRepo {
     const val DOWNLOAD_PREFIX = "https://github.com/$OWNER_REPO/releases/download/"
     const val ACCEPT = "application/vnd.github+json"
 
-    fun apkName(version: AppVersion) = "CarLink-$version.apk"
-    fun checksumName(version: AppVersion) = "${apkName(version)}.sha256"
+    /** The universal APK (every ABI; the only name 1.0.x copies know), or the one for [abi]. */
+    fun apkName(version: AppVersion, abi: String? = null) =
+        if (abi == null) "CarLink-$version.apk" else "CarLink-$version-$abi.apk"
+    fun checksumName(version: AppVersion, abi: String? = null) = "${apkName(version, abi)}.sha256"
 }
 
 /** A published release that carries an installable APK and its checksum. */
@@ -43,13 +45,17 @@ sealed interface ParsedRelease {
  * pre-releases; they are rejected here as well. A release is usable only when its tag is
  * `vX.Y.Z` and it has the assets `CarLink-X.Y.Z.apk` and `CarLink-X.Y.Z.apk.sha256`, both
  * served from this repository's release downloads.
+ *
+ * [abis] is the device's `Build.SUPPORTED_ABIS`, preferred first: when the primary ABI has both
+ * an APK and its checksum (`CarLink-X.Y.Z-<abi>.apk[.sha256]`), they are taken instead of the
+ * universal pair (smaller download); releases up to 1.0.18 have only the universal pair.
  */
 object ReleaseParser {
-    fun parse(json: String): ParsedRelease {
+    fun parse(json: String, abis: List<String> = emptyList()): ParsedRelease {
         val release = try { JSONObject(json) } catch (_: JSONException) {
             return ParsedRelease.Unusable(ParsedRelease.Reason.NOT_JSON)
         }
-        return parse(release, allowPrerelease = false)
+        return parse(release, allowPrerelease = false, abis)
     }
 
     /**
@@ -57,34 +63,34 @@ object ReleaseParser {
      * JSON array), pre-releases included; drafts never. A pre-release uses the same `vX.Y.Z` tag and
      * assets as a release, so it is verified exactly the same way. [ParsedRelease.Unusable] when none is.
      */
-    fun newest(json: String): ParsedRelease {
+    fun newest(json: String, abis: List<String> = emptyList()): ParsedRelease {
         val list = try { JSONArray(json) } catch (_: JSONException) {
             return ParsedRelease.Unusable(ParsedRelease.Reason.NOT_JSON)
         }
-        val parsed = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.map { parse(it, allowPrerelease = true) }
+        val parsed = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.map { parse(it, allowPrerelease = true, abis) }
         return parsed.filterIsInstance<ParsedRelease.Usable>().maxByOrNull { it.release.version }
             ?: parsed.firstOrNull() ?: ParsedRelease.Unusable(ParsedRelease.Reason.NO_APK)
     }
 
-    private fun parse(release: JSONObject, allowPrerelease: Boolean): ParsedRelease {
+    private fun parse(release: JSONObject, allowPrerelease: Boolean, abis: List<String>): ParsedRelease {
         if (release.optBoolean("draft")) return ParsedRelease.Unusable(ParsedRelease.Reason.DRAFT)
         if (!allowPrerelease && release.optBoolean("prerelease")) return ParsedRelease.Unusable(ParsedRelease.Reason.PRERELEASE)
         val tag = release.optString("tag_name")
         val version = AppVersion.parseTag(tag) ?: return ParsedRelease.Unusable(ParsedRelease.Reason.MALFORMED_TAG)
         val assets = release.optJSONArray("assets")
-        var apk: Pair<String, Long>? = null
-        var checksum: String? = null
+        val found = HashMap<String, Pair<String, Long>>() // asset name -> (url, size)
         for (i in 0 until (assets?.length() ?: 0)) {
             val asset = assets!!.optJSONObject(i) ?: continue
             val url = asset.optString("browser_download_url")
             if (!url.startsWith(ReleaseRepo.DOWNLOAD_PREFIX)) continue
-            when (asset.optString("name")) {
-                ReleaseRepo.apkName(version) -> apk = url to asset.optLong("size", 0L)
-                ReleaseRepo.checksumName(version) -> checksum = url
-            }
+            found[asset.optString("name")] = url to asset.optLong("size", 0L)
         }
-        if (apk == null) return ParsedRelease.Unusable(ParsedRelease.Reason.NO_APK)
-        if (checksum == null) return ParsedRelease.Unusable(ParsedRelease.Reason.NO_CHECKSUM)
+        // Only the primary ABI: a later one could move an x86_64 unit off translated arm64, or an
+        // arm64 unit to 32-bit. Its APK only with its own checksum, never the universal one's.
+        val abi = abis.firstOrNull()?.takeIf { ReleaseRepo.apkName(version, it) in found && ReleaseRepo.checksumName(version, it) in found }
+        val apk = found[ReleaseRepo.apkName(version, abi)] ?: return ParsedRelease.Unusable(ParsedRelease.Reason.NO_APK)
+        val checksum = found[ReleaseRepo.checksumName(version, abi)]?.first
+            ?: return ParsedRelease.Unusable(ParsedRelease.Reason.NO_CHECKSUM)
         return ParsedRelease.Usable(ReleaseInfo(
             tag = tag.trim(),
             version = version,
@@ -107,15 +113,20 @@ object ReleaseParser {
 /**
  * Release notes as plain text for the update dialog: Markdown marks removed, lists as bullets.
  * Only the part before a line that is exactly [MORE_MARKER] is shown, so the release page can
- * carry install steps, screenshots and checksums below it.
+ * carry install steps, screenshots and checksums below it. A leading "What's new" heading is
+ * dropped: the dialog already labels the notes with it.
  */
 object ReleaseNotes {
     const val MORE_MARKER = "<!-- more -->"
+    private val LEADING_HEADING = Regex("""^\s{0,3}#{1,6}\s+What['’]s new\s*$""", RegexOption.IGNORE_CASE)
 
     fun plain(markdown: String, maxChars: Int = 4_000): String {
         val all = markdown.replace("\r\n", "\n").lines()
         val cut = all.indexOfFirst { it.trim() == MORE_MARKER }
-        val lines = (if (cut < 0) all else all.take(cut)).map { raw ->
+        val kept = (if (cut < 0) all else all.take(cut)).toMutableList()
+        val first = kept.indexOfFirst { it.isNotBlank() }
+        if (first >= 0 && LEADING_HEADING.matches(kept[first])) kept.removeAt(first)
+        val lines = kept.map { raw ->
             var line = raw.trimEnd()
             line = line.replace(Regex("""^\s{0,3}#{1,6}\s+"""), "")
             line = line.replace(Regex("""^(\s*)[-*+]\s+"""), "$1• ")

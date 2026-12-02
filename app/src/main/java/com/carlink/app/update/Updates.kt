@@ -1,6 +1,7 @@
 package com.carlink.app.update
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.carlink.app.BuildConfig
 import com.carlink.app.ui.UiPreferences
@@ -23,10 +24,11 @@ object Updates {
 
     /**
      * Only the official release updates itself: a release build of [RELEASE_PACKAGE] signed with
-     * the release key. A build signed with another key could not install the update anyway.
+     * the release key. A build signed with another key could not install the update anyway. A field
+     * build (`-Pcarlink.field`, docs/perf/LEDGER.md) is a test build and never updates itself.
      */
     fun isSupported(context: Context): Boolean =
-        !BuildConfig.DEBUG && context.packageName == RELEASE_PACKAGE &&
+        !BuildConfig.DEBUG && !BuildConfig.FIELD_BUILD && context.packageName == RELEASE_PACKAGE &&
             AndroidApkInspector.ownSigners(context) == setOf(ReleaseKey.normalized)
 
     private fun create(app: Context): UpdateController {
@@ -38,7 +40,7 @@ object Updates {
         return UpdateController(
             scope = MainScope(),
             io = Dispatchers.IO,
-            source = GitHubReleaseSource(http, current) { prefs.testVersions },
+            source = GitHubReleaseSource(http, current, Build.SUPPORTED_ABIS.toList()) { prefs.testVersions },
             http = http,
             verifier = UpdateVerifier(JavaSha256, AndroidApkInspector(app), app.packageName, BuildConfig.VERSION_CODE.toLong()),
             installer = PackageInstallerUpdater(app),

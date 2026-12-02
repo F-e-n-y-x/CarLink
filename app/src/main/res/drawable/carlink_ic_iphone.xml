@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for CarLink: an iPhone outline with its pill-shaped island (not Apple's logo). The floating
+     switcher's button shows it during CarPlay sessions (ui/switcher switcherIcon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/colorControlNormal">
+    <path
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="2"
+        android:pathData="M10,3H14A3.5,3.5 0,0 1,17.5 6.5V17.5A3.5,3.5 0,0 1,14 21H10A3.5,3.5 0,0 1,6.5 17.5V6.5A3.5,3.5 0,0 1,10 3Z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M10.9,5.6H13.1A0.8,0.8 0,0 1,13.1 7.2H10.9A0.8,0.8 0,0 1,10.9 5.6Z" />
+</vector>

@@ -31,6 +31,7 @@ class NcmUsbBridge internal constructor(
     private val onDiagnostic: (String) -> Unit = {},
     private val onLinkEvent: (NcmLinkEvent) -> Unit = {}, // CarLink
     private val isDeviceAlive: () -> Boolean = { usbDeviceResponds(connection) }, // CarLink
+    nanoTime: () -> Long = System::nanoTime,
 ) : Closeable {
     private val descriptorMac = descriptorHostMac?.copyOf()
     val hostMac: ByteArray? get() = descriptorMac?.copyOf()
@@ -53,7 +54,10 @@ class NcmUsbBridge internal constructor(
     // A full-speed link uses 64-byte packets; the short-packet pad follows the real packet size.
     private val usbPacketSize = inEndpoint.maxPacketSize.takeIf { it > 0 } ?: USB_PACKET_SIZE
     private val resyncTimes = ArrayDeque<Long>()
-    private var resyncCount = 0
+    // The reader thread writes these totals; close() reads them for the session's report line.
+    @Volatile private var resyncCount = 0
+    @Volatile private var resyncSkippedTotal = 0L
+    @Volatile private var bulkInBytes = 0L
     private var resyncReason: String? = null
     private var resyncSkipped = 0
     private val readBuffer = ByteArray(READ_CHUNK_BYTES)
@@ -78,6 +82,12 @@ class NcmUsbBridge internal constructor(
     private var statusDisabled = statusEndpoint == null
     private var emptyStatusCompletions = 0
     private val nullReaps = UsbTransientFailureBudget() // CarLink
+    private val linkStats = NcmLinkStats(onDiagnostic, nanoTime)
+
+    /** A report line from the tunnel pumps that run on this bridge; never throws into the caller. */
+    internal fun diagnostic(line: String) {
+        runCatching { onDiagnostic(line) }
+    }
 
     // CarLink: bulk-out is owned by one writer thread fed from a bounded queue (see NcmOutbound.kt).
     private val outLock = Object()
@@ -158,8 +168,8 @@ class NcmUsbBridge internal constructor(
     // CarLink
     private fun runWriter() = try {
         // CarLink: every wired byte (video, audio, touch acks) funnels through the NCM threads;
-        // at default priority a busy little core delayed them behind the stereo's own services.
-        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+        // the writer runs at the audio priority upstream gives the tunnel pumps that feed it (#1396).
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
         writeLoop()
     } catch (_: InterruptedException) {
         // close() or the owner interrupted the writer; nothing else to do.
@@ -172,12 +182,16 @@ class NcmUsbBridge internal constructor(
                 if (!writerRunning.get()) return
                 outbound.peek()!! to pacing.attemptTimeoutMillis(writeTimeoutMillis)
             }
+            val writeStarted = linkStats.now()
             val transferred = try {
                 connection.bulkTransfer(outEndpoint, block, block.size, timeout)
             } catch (error: RuntimeException) {
                 if (writerRunning.get()) failSession("NCM write failed", error)
                 return
             }
+            // CarLink: upstream's #1396 counters, per NTB attempt; a refused attempt counts as dropped
+            // even when the queue keeps the block for another try.
+            linkStats.wrote(block.size, writeStarted, delivered = transferred == block.size)
             if (!writerRunning.get()) return
             if (transferred > 0 && transferred != block.size) {
                 failSession("NCM write transferred $transferred of ${block.size} bytes")
@@ -322,6 +336,7 @@ class NcmUsbBridge internal constructor(
         runCatching { statusToClose?.close() } // CarLink
         val answered = directAdvertisements.get()
         if (answered > 0) runCatching { onDiagnostic("NCM directly answered USB neighbor solicitations=$answered") }
+        runCatching { onDiagnostic(resyncTotals(resyncCount, resyncSkippedTotal, bulkInBytes)) }
     }
 
     /**
@@ -414,6 +429,7 @@ class NcmUsbBridge internal constructor(
         val skipped = next ?: (bufferedSize - (NTH16_LENGTH - 1)).coerceAtLeast(0)
         discard(skipped)
         resyncSkipped += skipped
+        resyncSkippedTotal += skipped
         return next != null
     }
 
@@ -465,6 +481,7 @@ class NcmUsbBridge internal constructor(
         val frame = frames.removeFirst()
         queuedBytes -= frame.size
         traffic.received(frame)
+        linkStats.frameRead()
         return frame
     }
 
@@ -558,6 +575,8 @@ class NcmUsbBridge internal constructor(
             readQueued = false
             val transferred = directReadBuffer.position()
             if (transferred <= 0) return null
+            bulkInBytes += transferred
+            linkStats.read(transferred)
             directReadBuffer.flip()
             directReadBuffer.get(readBuffer, 0, transferred)
             rearmRead() // CarLink
@@ -630,6 +649,14 @@ class NcmUsbBridge internal constructor(
         private const val MAX_QUEUED_FRAMES = 256
         private const val MAX_QUEUED_BYTES = 1 shl 20
         private const val NANOS_PER_MILLISECOND = 1_000_000L
+
+        /**
+         * The line [close] writes once per bridge, so one wired connection: every bulk-IN resync,
+         * the bytes they skipped and all bytes read, where the per-resync lines show only the first
+         * [LOGGED_RESYNCS] and every 50th (#1378, #1338). A bridge with no resync still writes it.
+         */
+        fun resyncTotals(resyncs: Int, skippedBytes: Long, inBytes: Long): String =
+            "NCM bulk-in resync totals resyncs=$resyncs skippedBytes=$skippedBytes inBytes=$inBytes"
 
         /**
          * Retries a USB setup call that a vendor kernel can lose to its own cdc_ncm driver, which may

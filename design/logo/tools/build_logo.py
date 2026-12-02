@@ -22,10 +22,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 # Preview-only wordmark font, referenced relative to design/logo/{concepts,previews}/.
 FONT_URL = "../../../app/src/main/res/font/carlink_inter_semibold.ttf"
 
-# Graphite and Ion tokens (design/RESEARCH_PREMIUM_UX.md section 6.1)
-DARK = dict(bg="#0C1016", primary="#EEF2F6", accent="#5BD6F0", text="#EEF2F6", sub="#A9B3C0")
-DAY = dict(bg="#E8EBEF", primary="#0D1117", accent="#006A7E", text="#0D1117", sub="#46505C")
-ICON_BG = "#0C1016"
+# Flow Pro tokens (Concept E, 2026-11-30): near-black ink, warm white, one blue accent
+DARK = dict(bg="#0D0D0E", primary="#F2F2F0", accent="#3E6AE1", text="#F2F2F0", sub="#9C9C97")
+DAY = dict(bg="#F4F4F2", primary="#121213", accent="#2F5BD3", text="#121213", sub="#5E5E5A")
+ICON_BG = "#0D0D0E"
 
 
 def P(x, y):

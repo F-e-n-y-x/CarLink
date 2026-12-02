@@ -44,6 +44,8 @@ internal class AudioFocusCoordinator(
     private val enabled: Boolean,
     private val muteMediaOnTransientLoss: Boolean = true,
     private val report: (String) -> Unit = {},
+    /** A change Android sent to this coordinator's own music request, outside its monitor; not external changes. */
+    private val onMediaFocusChange: (Int) -> Unit = {},
 ) {
     private data class Entry(val channel: AudioChannel, val attributes: AudioAttributes, var appliedVolume: Float = FULL_VOLUME)
 
@@ -55,10 +57,16 @@ internal class AudioFocusCoordinator(
     private var promptDucked = false // CarLink: the iPhone's duckAudio, a second reason next to focus loss
     private var closed = false
     private var focusGeneration = 0L
+    private var listenerGeneration = focusGeneration
     private var currentListener = listenerFor(focusGeneration)
     internal val listener: AudioManager.OnAudioFocusChangeListener get() = currentListener
 
     private fun listenerFor(generation: Long) = AudioManager.OnAudioFocusChangeListener { change ->
+        if (applyFocusChange(generation, change) == AudioChannel.MEDIA) runCatching { onMediaFocusChange(change) }
+    }
+
+    /** The channel of the request [change] was applied to, or null when it was dropped. */
+    private fun applyFocusChange(generation: Long, change: Int): AudioChannel? =
         synchronized(this) {
             // Android may have queued callbacks before a request was abandoned or replaced.
             if (generation != focusGeneration || request == null || active.isEmpty()) {
@@ -70,7 +78,7 @@ internal class AudioFocusCoordinator(
                         " stale=${generation != focusGeneration} noRequest=${request == null}" +
                         " activeTracks=${active.size}")
                 }
-                return@synchronized
+                return@synchronized null
             }
             runCatching { report("Audio: focus change=$change activeTracks=${active.size}") }
             when (change) {
@@ -86,8 +94,8 @@ internal class AudioFocusCoordinator(
                 // Keep CarPlay audio running on permanent loss. Some head units
                 // do not send a later gain callback after taking focus back.
             }
+            requestedChannel
         }
-    }
 
     @Synchronized
     fun acquire(track: AudioTrack, channel: AudioChannel, attributes: AudioAttributes) {
@@ -127,9 +135,9 @@ internal class AudioFocusCoordinator(
         applyMediaVolume(rebuilt, entry)
     }
 
+    /** A change to the media-key session's request; the sink passes it to its renderers itself. */
     fun onExternalFocusChange(change: Int) {
-        val current = synchronized(this) { currentListener }
-        current.onAudioFocusChange(change)
+        applyFocusChange(synchronized(this) { listenerGeneration }, change)
     }
 
     @Synchronized
@@ -160,6 +168,7 @@ internal class AudioFocusCoordinator(
             AudioChannel.ASSISTANT -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
             AudioChannel.NAVIGATION -> return
         }
+        listenerGeneration = focusGeneration
         currentListener = listenerFor(focusGeneration)
         val next = AudioFocusRequestCompat(gain, primary.attributes, currentListener, Handler(Looper.getMainLooper()))
         request = next
@@ -267,6 +276,7 @@ class AndroidMediaSink(
         audioFocusEnabled,
         audioFocusAutoYield,
         onAudioDiagnostic,
+        onMediaFocusChange = ::onMediaFocusChange,
     )
 
     private val navigationPromptFocus = NavigationPromptFocus(
@@ -288,6 +298,12 @@ class AndroidMediaSink(
     /** The media-key session may own Android's current focus request for this same sink. */
     fun onMediaAudioFocusChanged(change: Int) {
         audioFocusCoordinator.onExternalFocusChange(change)
+        onMediaFocusChange(change)
+    }
+
+    /** DiPlay's music focus changed, through the media-key session or the sink's own request; any thread. */
+    private fun onMediaFocusChange(change: Int) {
+        audioRenderers.values.forEach { it.onMediaFocusChanged(change) }
     }
 
     private val screenStateLock = Any()
@@ -1106,7 +1122,7 @@ private class VideoDecoder(
     }
 
     fun submit(nalus: ByteArray, senderNanos: Long = 0L, arrivalNanos: Long = 0L) {
-        stats.onReceived(nalus.size)
+        stats.onReceived(nalus.size, senderNanos, arrivalNanos)
         liveReceived.incrementAndGet()
         // Pacing runs on the worker, in queue order: callbacks of a replaced stream may still deliver here.
         queue.offer(VideoJob.Frame(nalus, senderNanos = senderNanos, arrivalNanos = arrivalNanos))
@@ -1998,6 +2014,7 @@ private class AudioRenderer(
     private var headAtPlaybackStart = 0
     private var droppedAtLastTrim = 0
     private var discardedAtLastTrim = 0
+    private var trimMeasuredReportCount = 0
     private var clockTrim: MediaClockTrim? = null
     /** Called when this call's track is routed to the earpiece; the sink moves the call to the loudspeaker. */
     @Volatile var onRoutedToEarpiece: (() -> Unit)? = null
@@ -2012,6 +2029,12 @@ private class AudioRenderer(
     /** Set once, when [trackStall] asks for a new track; writes stop until the worker has built it. */
     @Volatile private var rebuildPending = false
     private var awaitingRebuiltTrack = false
+    /**
+     * Music only; see [MediaFocusRestart]. It exists before the track, so a gain between "Audio: starting" and the
+     * track is kept. The channel is the one createTrack() maps: both depend only on what this renderer was built with.
+     */
+    private val focusRestart =
+        if (!speakerphoneCall && mappedSelection().channel == AudioChannel.MEDIA) MediaFocusRestart() else null
     /** Reads Android's music volume for the report; a property like [callBufferMillis]. */
     var readMusicVolume: () -> MusicVolume? = { null }
     private var musicVolume: MusicVolume? = null
@@ -2144,6 +2167,7 @@ private class AudioRenderer(
                 diagnosticStage = "decoder-output"
                 codec?.let(::drainCodec)
                 recoverStalledTrack()
+                restartRefusedStart()
                 reportMediaStart()
                 diagnosticStage = "buffer-maintenance"
                 maintainPlaybackBuffer()
@@ -2728,6 +2752,7 @@ private class AudioRenderer(
             }
             if (count == 0) {
                 zeroWritesThisWindow++
+                if (playbackStarted) focusRestart?.refused()
                 stallWatch?.let { noteRefusedWrite(it, track, stallStartNs) }
                 break
             }
@@ -2771,6 +2796,7 @@ private class AudioRenderer(
         headAtPlaybackStart = track.playbackHeadPosition
         clockTrim?.measureAgain()
         track.play()
+        focusRestart?.played()
         playbackStarted = true
         trackStall?.clear()
         if (playbackStartedNs == 0L) playbackStartedNs = nanoTime()
@@ -2817,6 +2843,34 @@ private class AudioRenderer(
             awaitingRebuiltTrack = false
             runCatching { report(MediaAudioLines.consumingAgain(head)) }
         }
+    }
+
+    /** Any thread: DiPlay's music focus changed. */
+    fun onMediaFocusChanged(change: Int) {
+        focusRestart?.focusChanged(change)
+    }
+
+    /**
+     * Worker: once DiPlay has music focus back, starts a track again whose start the car refused, and again a little
+     * later while the car still refuses it. Only play() again: the track keeps what it holds, and [trackStall] keeps
+     * its evidence and rebuild.
+     */
+    private fun restartRefusedStart() {
+        val restart = focusRestart ?: return
+        val track = track ?: return
+        if (!running || rebuildPending) return
+        val due = restart.due(nanoTime()) {
+            (playbackStarted && track.playState == AudioTrack.PLAYSTATE_PLAYING) to track.playbackHeadPosition
+        } ?: return
+        diagnosticStage = "track-restart"
+        underrunsAtPlaybackStart = track.underrunCount
+        clockTrim?.measureAgain()
+        // A track that cannot be told to play was not started again, so the report does not say it was.
+        if (runCatching { track.play() }.isFailure) return
+        restart.played()
+        val line = MediaAudioLines.startNotAccepted(due.zeroWrites, due.number)
+        Log.w(TAG, line)
+        runCatching { report(line) }
     }
 
     private fun rebuildTrack() {
@@ -2906,7 +2960,7 @@ private class AudioRenderer(
         val discarded = packetsDiscardedTotal.get()
         if (discarded != discardedAtLastTrim) {
             discardedAtLastTrim = discarded
-            trim.measureAgain()
+            trim.measureAgain(afterCut = true)
         }
         val head = track.playbackHeadPosition
         val queuedFrames = bufferProgress.queuedBytes(head) / frameBytes
@@ -2919,12 +2973,26 @@ private class AudioRenderer(
         }
         trim.sample(queuedFrames, now, compressedPcmFrames,
             headMoving = head != headAtPlaybackStart, arrivedFrameNs = queuedFrameNsSince(trim.lastSampleNs, now))
+        reportTrimMeasured(trim)
         val rate = trim.rateDue(now) ?: return
         val result = runCatching { track.setPlaybackRate(rate) }.getOrDefault(AudioTrack.ERROR)
         if (result != AudioTrack.SUCCESS) {
             // The track keeps its rate; music then plays as it did before the trim.
             clockTrim = null
             report("Audio: clock trim off audioType=${format.audioType} rate=$rate result=$result")
+        }
+    }
+
+    /**
+     * Once per measurement that ended: the level the trim steers to and whether late music at the start raised it,
+     * which the stats line cannot show (#1177). Its own line: the stats line is near the report's 700 characters.
+     */
+    private fun reportTrimMeasured(trim: MediaClockTrim) {
+        val measured = trim.takeMeasured() ?: return
+        if (trimMeasuredReportCount >= MAX_TRIM_MEASURED_REPORTS) return
+        trimMeasuredReportCount++
+        runCatching {
+            report(MediaClockTrimLines.measured(measured.targetFrames, measured.startFrames, measured.shortfallFrames))
         }
     }
 
@@ -3128,5 +3196,7 @@ private class AudioRenderer(
         const val DECODED_BUFFER_LOG_INTERVAL = 50
         const val MAX_REBUFFER_REPORTS = 5
         const val MAX_QUEUE_FULL_REPORTS = 5
+        /** A measurement follows each play() and each lag-guard cut; a stream that keeps rebuffering stops adding lines. */
+        const val MAX_TRIM_MEASURED_REPORTS = 10
     }
 }

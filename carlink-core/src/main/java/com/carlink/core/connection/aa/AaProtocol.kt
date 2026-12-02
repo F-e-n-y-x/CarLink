@@ -21,6 +21,8 @@ internal object AaProtocol {
     const val EXTRA_COMMAND = "command"
     /** Correlates a stop with its acknowledgement. */
     const val EXTRA_TOKEN = "token"
+    /** The ":aa" stop epoch a self-sent command (the USB permission reply) was issued under; a later stop makes it stale. */
+    const val EXTRA_EPOCH = "epoch"
     const val EXTRA_ADDRESS = "address"
     const val EXTRA_USB_DEVICE = "usb_device"
     /** [com.carlink.core.settings.VehicleProfile] name; gates BYD-only engine behaviour. */
@@ -85,6 +87,8 @@ internal object AaProtocol {
     const val EXTRA_GROUP_RELEASED = "group_released"
     /** On [COMMAND_STOP]: leave Android Auto's own Wi-Fi Direct group up for the restart that follows. */
     const val EXTRA_KEEP_GROUP = "keep_group"
+    /** With [EXTRA_KEEP_GROUP]: release the kept group after this many ms (a driver Disconnect's grace); absent or 0: until the next start or stop. */
+    const val EXTRA_GRACE_MILLIS = "grace_millis"
 
     // ---- EV routing (issue #115, design/EV_ROUTING_ANDROID_AUTO.md) ----
     /**

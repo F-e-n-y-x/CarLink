@@ -108,6 +108,7 @@ class ExistingWifiManager(
                 var apBssid: ByteArray? = null
                 var networkNameReadable = false
                 var observedSecurity = "unread"
+                var iap2Security = Iap2WirelessSecurity.WPA_WPA2
                 if (configured == null) {
                     val capabilities = connectivity.getNetworkCapabilities(network)
                     val networkInfo = if (Build.VERSION.SDK_INT >= 31) capabilities?.transportInfo as? WifiInfo else null
@@ -126,13 +127,16 @@ class ExistingWifiManager(
                     channel = frequency?.let(::wifiFrequencyMhzToChannel) ?: 0
                     apBssid = accessPointAddress(info?.bssid)
                     if (Build.VERSION.SDK_INT >= 31 && info != null) {
-                        observedSecurity = when (info.currentSecurityType) {
+                        val type = info.currentSecurityType
+                        observedSecurity = when (type) {
                             WifiInfo.SECURITY_TYPE_OPEN -> throw needsPassword("Existing Wi-Fi is open")
                             WifiInfo.SECURITY_TYPE_PSK -> "PSK"
                             WifiInfo.SECURITY_TYPE_SAE -> "SAE"
                             WifiInfo.SECURITY_TYPE_UNKNOWN -> "UNKNOWN"
-                            else -> throw IOException("Existing Wi-Fi requires a WPA2-Personal network")
+                            else -> throw IOException("Existing Wi-Fi uses an unsupported security type ($type); use a WPA2 or WPA3 personal network")
                         }
+                        // CarLink: tell the iPhone the real security (it joined "WPA2" blindly before and left a WPA3 router).
+                        iap2Security = existingWifiIap2Security(type)
                     }
                 }
                 synchronized(lock) {
@@ -160,7 +164,7 @@ class ExistingWifiManager(
                 onDiagnostic("Existing Wi-Fi attached iface=$name host=${address.hostAddress} " +
                     "networkNameReadable=$networkNameReadable channel=$channel security=$observedSecurity " +
                     "receiverIdentity=saved" + if (configured != null) " configuredInterface=$configured" else "")
-                return WirelessHotspotInfo(ssid, passphrase, Iap2WirelessSecurity.WPA_WPA2, channel, frequency,
+                return WirelessHotspotInfo(ssid, passphrase, iap2Security, channel, frequency,
                     // The router's BSSID is not this receiver's AirPlay device identity.
                     null, name, address, when {
                         frequency == null -> "Auto"
@@ -239,3 +243,10 @@ class ExistingWifiManager(
                 .removeCapability(NetworkCapabilities.NET_CAPABILITY_TRUSTED)
         }
 }
+
+// CarLink: Android reports SAE both on WPA3-only and on WPA2/WPA3 transition routers and the scan
+// capabilities need the location permission, so SAE maps to transition (iOS prefers SAE, and the
+// tablet's own SAE join proves the router accepts it). Anything not SAE keeps the old WPA2 value.
+fun existingWifiIap2Security(currentSecurityType: Int): Iap2WirelessSecurity =
+    if (currentSecurityType == WifiInfo.SECURITY_TYPE_SAE) Iap2WirelessSecurity.WPA3_TRANSITION
+    else Iap2WirelessSecurity.WPA_WPA2

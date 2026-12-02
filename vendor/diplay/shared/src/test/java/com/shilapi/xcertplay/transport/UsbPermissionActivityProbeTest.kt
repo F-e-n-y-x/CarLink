@@ -130,6 +130,10 @@ class PermissionRequestUsbManagerShadow : ShadowUsbManager() {
 
     @Implementation
     protected fun requestPermission(device: UsbDevice, result: PendingIntent) { requests++ }
+
+    // CarLink: IphoneUsbHost.canOpen probes openDevice; without a grant it returns null.
+    @Implementation
+    override fun openDevice(device: UsbDevice): android.hardware.usb.UsbDeviceConnection? = null
 }
 
 @RunWith(RobolectricTestRunner::class)

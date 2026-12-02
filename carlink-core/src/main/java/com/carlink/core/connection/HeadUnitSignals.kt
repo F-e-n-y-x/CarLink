@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.carlink.core.detect.HeadUnitDetector
 import com.carlink.core.diagnostics.EventLog
+import com.carlink.core.settings.CoagentUnit
 import com.carlink.core.settings.UnifiedSettingsStore
 import com.shilapi.xcertplay.CarPlayHostIntegration
 
@@ -23,6 +24,8 @@ import com.shilapi.xcertplay.CarPlayHostIntegration
  * Android Auto through DiAuto's own car-signal mode, which reads the same key
  * ([com.carlink.core.connection.aa.AaSessionSettings]).
  *
+ * Changan/Coagent units ([CoagentUnit], #99): the lights come from `show_mode` (1 day, 0 night) the same way.
+ *
  * ACC on: Home's automatic start runs again ([Connection.onCarStarted]). Driver side: read once per
  * app start and kept as the driving-side default. Main process.
  */
@@ -33,16 +36,22 @@ internal object HeadUnitSignals {
     fun isStereo(context: Context): Boolean = HeadUnitDetector.isFyt || QzdHeadUnit.present(context)
 
     /** The stereo's lights as night (true) or day; null off FYT/Joying or where the key is missing. */
-    fun lightsNight(context: Context): Boolean? = if (!isStereo(context)) null
-    else nightFromCarMode(runCatching { Settings.System.getString(context.contentResolver, CAR_MODE) }.getOrNull())
+    fun lightsNight(context: Context): Boolean? = if (isStereo(context))
+        nightFromCarMode(runCatching { Settings.System.getString(context.contentResolver, CAR_MODE) }.getOrNull())
+    else CoagentUnit.lightsNight(context) ?: ScreenIll.lightsNight(context) // Changan/Coagent: show_mode (#99); else SETTING_SCREEN_ILL if present (#125)
 
     fun nightFromCarMode(value: String?): Boolean? = value?.trim()?.toIntOrNull()?.let { it != 0 }
 
     /** Starts following the stereo's signals for this process's life; nothing off FYT/Joying. */
     fun install(context: Context) {
         val app = context.applicationContext
-        if (!isStereo(app)) return
-        followLights(app)
+        val coagent = CoagentUnit.present(app)
+        if (!isStereo(app)) {
+            // No ACC or driver-side signal is known for these units, only the lights.
+            if (coagent) followLights(app, CoagentUnit.LIGHTS_KEY) else if (ScreenIll.present(app)) followLights(app, ScreenIll.KEY)
+            return
+        }
+        followLights(app, CAR_MODE)
         followAcc(app)
         readDriverSide(app)
     }
@@ -79,7 +88,7 @@ internal object HeadUnitSignals {
     private const val FYT_ACC_ON = "com.fyt.boot.ACCON"
     private const val JOYING_ACC_ON = "com.zjinnova.zlink.action.POWER_ON"
 
-    private fun followLights(app: Context) {
+    private fun followLights(app: Context, key: String) {
         fun read() {
             val night = lightsNight(app)
             if (night != CarPlayHostIntegration.stereoNight) {
@@ -89,7 +98,7 @@ internal object HeadUnitSignals {
         }
         read()
         runCatching {
-            app.contentResolver.registerContentObserver(Settings.System.getUriFor(CAR_MODE), false,
+            app.contentResolver.registerContentObserver(Settings.System.getUriFor(key), false,
                 object : ContentObserver(Handler(Looper.getMainLooper())) {
                     override fun onChange(selfChange: Boolean) = read()
                 })

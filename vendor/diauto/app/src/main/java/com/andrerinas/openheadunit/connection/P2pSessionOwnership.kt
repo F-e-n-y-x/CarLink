@@ -33,5 +33,7 @@ internal class P2pSessionOwnership(recordedName: String? = null) {
     fun observeCreatedGroup(isOwner: Boolean, name: String?) {
         if (created && networkName == null && isOwner && !name.isNullOrBlank()) networkName = name
     }
+    /** CarLink: a create accepted after stop() made a group nobody owns, unless a newer session asked for the radio or the host keeps it. */
+    fun orphansLateGroup(keepOnStop: Boolean) = !requested && !keepOnStop
     fun expectSystemName() { networkName = null; created = false }
 }

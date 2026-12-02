@@ -18,7 +18,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,13 +33,13 @@ import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.UiProfile
 
 /**
- * The one sheet of CarLink (Settings choices, Home's Phones and Network): a graphite panel that
- * rises from the bottom edge, with a top-lit hairline rim and a slim handle. It is opaque on
- * purpose: glass over moving content is not faked (RESEARCH_PREMIUM_UX §5.2).
+ * The one sheet of CarLink (Settings choices, Home's Phones and Network): Concept E's panel rising
+ * from the bottom edge with a slim handle, always in E's colours and type. It is opaque on purpose:
+ * glass over moving content is not faked (RESEARCH_PREMIUM_UX §5.2).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GlassSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun GlassSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val dimens = CarLinkTokens.dimens
     val car = CarLinkTokens.profile == UiProfile.CAR
     val scheme = MaterialTheme.colorScheme
@@ -48,7 +49,7 @@ fun GlassSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Uni
     val shape = RoundedCornerShape(topStart = radius, topEnd = radius)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         sheetMaxWidth = if (car) 1240.dp else 760.dp,
         shape = shape,
         containerColor = if (dark) scheme.surfaceContainer else scheme.surfaceContainerLow,

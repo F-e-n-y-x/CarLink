@@ -44,6 +44,8 @@ object SettingsBackup {
         Field(UNIFIED, "car_hotspot_password", Type.STRING, secret = true),
         Field(UNIFIED, "home_wifi_ssid", Type.STRING),
         Field(UNIFIED, "home_wifi_password", Type.STRING, secret = true),
+        // Every saved Same Wi-Fi network (home_wifi_* above is the first); only with passwords.
+        Field(UNIFIED, "home_wifis", Type.STRING, secret = true),
         Field(UNIFIED, "picture", Type.STRING, names<Picture>()),
         Field(UNIFIED, "interface_size", Type.STRING, names<InterfaceSize>()),
         Field(UNIFIED, "day_night", Type.STRING, names<DayNight>()),

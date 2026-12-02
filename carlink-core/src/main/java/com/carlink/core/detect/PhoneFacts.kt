@@ -1,0 +1,142 @@
+package com.carlink.core.detect
+
+import com.carlink.core.core.PhoneKind
+import java.util.UUID
+
+/**
+ * Where a fact about a phone came from, weakest first. A stronger source replaces a weaker one,
+ * never the other way round ([PhoneFacts.merge]).
+ */
+enum class FactSource(val label: String) {
+    /** Read out of a device name ("Ayush's iPhone"): a guess, kept only until a fact arrives. */
+    NAME("name guess"),
+    /** The driver picked it; can be wrong, so any proof replaces it. */
+    DRIVER("you chose"),
+    /** USB vendor ID, interfaces and strings of the plugged phone. */
+    USB("USB"),
+    /** Bluetooth service UUIDs the phone published (iAP2 for Apple, Android Auto's wireless service). */
+    BLUETOOTH_UUID("Bluetooth services"),
+    /** What the phone itself said in a CarPlay or Android Auto session (or that the session ran at all). */
+    SESSION("phone's own report"),
+}
+
+data class Fact<T>(val value: T, val source: FactSource)
+
+/**
+ * Everything CarLink has established about one phone, each field with its source. Built from several
+ * places over time and combined with [merge]; a field is absent until some source supplies it.
+ */
+data class PhoneFacts(
+    val kind: Fact<PhoneKind>? = null,
+    val maker: Fact<String>? = null,
+    /** The marketing name when the phone reports one, else the model code (iPhone13,1 / SM-S938B). */
+    val model: Fact<String>? = null,
+    val osVersion: Fact<String>? = null,
+    val name: Fact<String>? = null,
+) {
+    /** [later] on top of this: each field takes the later value only when it is usable and not from a weaker source. */
+    fun merge(later: PhoneFacts) = PhoneFacts(
+        kind = pick(kind, later.kind) { it != PhoneKind.UNKNOWN },
+        maker = pick(maker, later.maker) { it.isNotBlank() },
+        model = pick(model, later.model) { it.isNotBlank() && !isGenericModel(it) },
+        osVersion = pick(osVersion, later.osVersion) { it.isNotBlank() },
+        name = pick(name, later.name) { !PhoneIdentity.isGeneric(it) },
+    )
+
+    /** The model as shown: "iPhone 12 mini" for Apple's code, the phone's own text otherwise. */
+    fun modelLabel(): String? = model?.value?.let { PhoneIdentity.modelName(it) ?: it.takeUnless(APPLE_CODE::matches) }
+
+    /** "iPhone 12 mini · iOS 26.5.2" or "SM-S938B", whatever is known; null when nothing is. */
+    fun detail(): String? = listOfNotNull(modelLabel(), osVersion?.value).joinToString(" · ").ifEmpty { null }
+
+    /** One line per known field for Diagnostics: "Model: iPhone 12 mini (phone's own report)". */
+    fun lines(): List<String> = listOfNotNull(
+        kind?.let { "Type: ${if (it.value == PhoneKind.IPHONE) "iPhone" else "Android phone"} (${it.source.label})" },
+        maker?.let { "Maker: ${it.value} (${it.source.label})" },
+        model?.let { m -> modelLabel()?.let { "Model: $it (${m.source.label})" } ?: "Model: ${m.value} (${m.source.label}, not in the table yet)" },
+        osVersion?.let { "System: ${it.value} (${it.source.label})" },
+        name?.let { "Name: ${it.value} (${it.source.label})" },
+    )
+
+    fun encode(): String = listOf(kind?.let { Fact(it.value.name, it.source) }, maker, model, osVersion, name)
+        .joinToString("\t") { f -> f?.let { "${it.source.name}:${it.value.replace('\t', ' ').trim()}" } ?: "" }
+
+    companion object {
+        private val APPLE_CODE = Regex("iPhone\\d+,\\d+") // an Apple model code we have no marketing name for yet
+
+        private fun <T> pick(old: Fact<T>?, later: Fact<T>?, usable: (T) -> Boolean): Fact<T>? = when {
+            later == null || !usable(later.value) -> old
+            old == null || later.source.ordinal >= old.source.ordinal -> later
+            else -> old
+        }
+
+        // "iPhone" or "Android" alone says nothing the type does not.
+        private fun isGenericModel(model: String) = model.trim().lowercase() in setOf("iphone", "android", "android phone", "not_reported")
+
+        fun decode(line: String): PhoneFacts {
+            val parts = line.split('\t')
+            fun fact(i: Int): Fact<String>? = parts.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { p ->
+                val source = p.substringBefore(':').let { s -> FactSource.values().firstOrNull { it.name == s } } ?: return null
+                Fact(p.substringAfter(':'), source)
+            }
+            return PhoneFacts(
+                kind = fact(0)?.let { f -> runCatching { PhoneKind.valueOf(f.value) }.getOrNull()?.let { Fact(it, f.source) } },
+                maker = fact(1), model = fact(2), osVersion = fact(3), name = fact(4),
+            )
+        }
+
+        /** Bluetooth service UUIDs and the device name (a name is the phone's own text; as a type it is only a guess). */
+        fun fromBluetooth(name: String?, uuids: Set<UUID>): PhoneFacts {
+            val kind = when {
+                PhoneClassifier.IAP2_BLUETOOTH_UUID in uuids -> Fact(PhoneKind.IPHONE, FactSource.BLUETOOTH_UUID)
+                PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID in uuids -> Fact(PhoneKind.ANDROID, FactSource.BLUETOOTH_UUID)
+                name.orEmpty().contains("iphone", ignoreCase = true) -> Fact(PhoneKind.IPHONE, FactSource.NAME)
+                else -> null
+            }
+            // iAP2 is published by Apple devices only, so the maker follows the UUID.
+            val maker = if (kind?.value == PhoneKind.IPHONE && kind.source == FactSource.BLUETOOTH_UUID) Fact("Apple", FactSource.BLUETOOTH_UUID) else null
+            return PhoneFacts(kind = kind, maker = maker, name = name?.trim()?.takeIf { it.isNotEmpty() }?.let { Fact(it, FactSource.NAME) })
+        }
+
+        /** USB ids and, when Android let us read them, the strings. In accessory mode every phone shows Google's id, so the id names no maker then. */
+        fun fromUsb(device: PhoneClassifier.UsbDeviceInfo, manufacturer: String?): PhoneFacts {
+            val kind = PhoneClassifier.classifyUsb(device).takeIf { it != PhoneKind.UNKNOWN }
+            val maker = when {
+                device.vendorId == PhoneClassifier.APPLE_VENDOR_ID -> "Apple"
+                PhoneClassifier.isAccessoryMode(device) -> manufacturer
+                else -> USB_MAKERS[device.vendorId] ?: manufacturer
+            }?.takeIf { it.isNotBlank() }
+            val product = device.productName?.trim()?.takeIf { p ->
+                device.vendorId != PhoneClassifier.APPLE_VENDOR_ID && !p.contains("android", ignoreCase = true) &&
+                    !p.equals(maker, ignoreCase = true)
+            }
+            return PhoneFacts(
+                kind = kind?.let { Fact(it, FactSource.USB) },
+                maker = maker?.let { Fact(it, FactSource.USB) },
+                model = product?.let { Fact(it, FactSource.USB) },
+            )
+        }
+
+        /** The CarPlay AirPlay SETUP: the phone's own name, model code and iOS version. */
+        fun fromCarPlay(peer: PhonePeer) = PhoneFacts(
+            kind = Fact(PhoneKind.IPHONE, FactSource.SESSION),
+            maker = Fact("Apple", FactSource.SESSION),
+            model = peer.model.takeIf { it.isNotBlank() }?.let { Fact(it, FactSource.SESSION) },
+            osVersion = peer.osVersion.takeIf { it.isNotBlank() }?.let { Fact("iOS $it", FactSource.SESSION) },
+            name = Fact(peer.name, FactSource.SESSION),
+        )
+
+        /** Android Auto's ServiceDiscoveryRequest: the phone's name and brand/model text (it carries no Android version). */
+        fun fromAndroidAuto(phoneName: String?, phoneBrand: String?) = PhoneFacts(
+            kind = Fact(PhoneKind.ANDROID, FactSource.SESSION),
+            model = phoneBrand?.trim()?.takeIf { it.isNotEmpty() }?.let { Fact(it, FactSource.SESSION) },
+            name = phoneName?.trim()?.takeIf { it.isNotEmpty() }?.let { Fact(it, FactSource.SESSION) },
+        )
+
+        /** Keep in step with [PhoneClassifier]'s phone-vendor list. */
+        private val USB_MAKERS = mapOf(
+            0x04E8 to "Samsung", 0x18D1 to "Google", 0x2717 to "Xiaomi", 0x2A70 to "OnePlus", 0x22D9 to "OPPO",
+            0x2D95 to "vivo", 0x22B8 to "Motorola", 0x0FCE to "Sony", 0x12D1 to "Huawei",
+        )
+    }
+}

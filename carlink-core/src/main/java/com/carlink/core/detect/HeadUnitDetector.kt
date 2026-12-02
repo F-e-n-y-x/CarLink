@@ -59,7 +59,7 @@ object HeadUnitDetector {
 
     private val FYT_PROPERTIES = listOf("ro.lsec.platform", "ro.build.fytmanufacturer", "ro.fyt.uiid")
 
-    private fun hasBattery(context: Context): Boolean {
+    internal fun hasBattery(context: Context): Boolean {
         val status = runCatching {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         }.getOrNull() ?: return true

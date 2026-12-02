@@ -122,6 +122,18 @@ object AaEngineHooks {
         HostIntegration.turningHighResStream = HostIntegration.turningScreen && highResDecoder(context.applicationContext)
     }
 
+    /**
+     * Per start, in ":aa": the session's experiments (decided in the main process, written with the
+     * session settings) go to the engine, and the session's token is logged once as a PERF line so
+     * a field log of the engine's journal says which variant ran.
+     */
+    fun refreshExperiments(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            com.andrerinas.openheadunit.utils.Settings.PREFS_NAME, Context.MODE_PRIVATE)
+        HostIntegration.experiments = prefs.getStringSet(AaSessionSettings.PERF_ON_KEY, null).orEmpty().toSet()
+        com.carlink.core.perf.PerfProbe.emit("exp ${prefs.getString(AaSessionSettings.PERF_TOKEN_KEY, null) ?: "session=0 exp=none"}")
+    }
+
     @Volatile private var highResCapable: Boolean? = null
 
     private fun highResDecoder(app: Context): Boolean = highResCapable ?: runCatching {

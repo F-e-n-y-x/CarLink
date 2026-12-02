@@ -3,6 +3,7 @@ package com.carlink.app
 import android.util.Log
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.HostIntegration
+import com.carlink.app.engine.EngineToastFilter
 import com.carlink.app.entry.HomeLauncher
 import com.carlink.app.ui.HomeActivity
 import com.carlink.app.ui.home.CarPlayWaitingContent
@@ -31,10 +32,15 @@ class CarLinkApplication : App() {
             host = HomeLauncher,
             waitingView = CarPlayWaitingContent::create,
         ))
+        // Field logging for UI lag and reconnects (PERF ui/stall/net/cpu lines, docs/perf/LEDGER.md B1).
+        com.carlink.core.perf.PerfProbe.install(this, engineProcess = isAndroidAutoProcess,
+            probes = BuildConfig.DEBUG || BuildConfig.FIELD_BUILD)
         if (isAndroidAutoProcess) {
             // Tells the main process's floating switcher when the Android Auto picture is in front.
             com.carlink.app.switcher.ProjectionVisibility.installInEngineProcess(this)
         } else {
+            // Performance experiments and the device facts for the Diagnostics export (docs/perf/).
+            com.carlink.core.perf.Perf.install(this, BuildConfig.FIELD_BUILD, BuildConfig.VERSION_CODE)
             // Settings > Display > Screen type reaches detection before any session (CarPlay's turning canvas).
             com.carlink.app.ui.applyScreenType(com.carlink.app.ui.UiPreferences(this).uiProfileMode)
             // The floating switcher over CarPlay / Android Auto (and the USB switch prompt).
@@ -55,9 +61,11 @@ class CarLinkApplication : App() {
         HostIntegration.appName = name
         HostIntegration.serviceChannelName = getString(R.string.carlink_notification_channel_android_auto)
         HostIntegration.mediaSessionTag = "CarLink Android Auto"
-        HostIntegration.toastHandler = { _, text, forced ->
-            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced: $text")
-            !forced
+        HostIntegration.toastHandler = { context, text, forced ->
+            val hint = text.toString() == context.getString(com.andrerinas.openheadunit.R.string.wifi_disconnect_toast)
+            val shown = EngineToastFilter.shows(forced, hint)
+            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced ${if (shown) "shown" else "dropped"}: $text")
+            !shown
         }
         CarPlayHostIntegration.homeActivity = HomeActivity::class.java
         CarPlayHostIntegration.appName = name

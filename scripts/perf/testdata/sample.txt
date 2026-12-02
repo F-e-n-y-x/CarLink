@@ -1,0 +1,20 @@
+CarLink 1.0.18 test header
+
+PERF caps api=29 soc=qcom cores=8 cpuMaxMhz=2000 ramMb=5600 lowRam=false refreshHz=60.0 audioFpb=240 audioRate=48000 lowLatencyAudio=true proAudio=false gpu=Adreno_(TM)_610
+PERF caps decoder mime=video/avc name=c2.qti.avc.decoder hw=true vendor=true lowLatency=n/a
+PERF build field=true
+PERF exp none
+
+2026-11-30 10:00:00.000  CL -  start ANDROID_AUTO WIRELESS known=true #s1
+2026-11-30 10:00:00.500  CL -  PERF exp session=7 exp=none #s1
+2026-11-30 10:00:01.000  CL -  Bluetooth warm-up finished in 420 ms #s1
+2026-11-30 10:00:02.000  AA I  WIRELESS_TIMING group-created start+900ms
+2026-11-30 10:00:05.000  AA I  WIRELESS_TIMING first-frame start+4900ms
+2026-11-30 10:00:05.100  CL -  ANDROID_AUTO connected on Wi-Fi Direct in 5012 ms #s1
+2026-11-30 10:00:06.000  AA I  PERF video interval_ms n=60 p50=16 p95=20 p99=33 max=40 s=1
+2026-11-30 10:00:07.000  AA I  PERF video interval_ms n=60 p50=17 p95=22 p99=35 max=90 s=1
+2026-11-30 10:01:00.000  CL -  ANDROID_AUTO stopped in 640 ms #s1
+2026-11-30 10:02:00.000  CL -  start CARPLAY USB known=true #s2
+2026-11-30 10:02:01.000  CL -  CARPLAY retrying at SESSION (attempt 2, TIMEOUT: no answer) #s2
+2026-11-30 10:02:04.000  CP I  WIRED_TIMING first-frame plug+3400ms session+3000ms
+2026-11-30 10:02:04.100  CL -  CARPLAY connected on USB in 3412 ms #s2

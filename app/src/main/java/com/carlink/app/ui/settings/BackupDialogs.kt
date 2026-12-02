@@ -14,7 +14,7 @@ import java.util.Date
 
 /** Back up: Wi-Fi passwords stay out unless the driver includes them (the file is readable by whoever has it). */
 @Composable
-internal fun BackupPasswordsDialog(onChoose: (withPasswords: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun BackupPasswordsDialog(onChoose: (withPasswords: Boolean) -> Unit, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -32,7 +32,7 @@ internal fun BackupPasswordsDialog(onChoose: (withPasswords: Boolean) -> Unit, o
 
 /** Restore: what the file holds and what it replaces, asked before anything is written. */
 @Composable
-internal fun RestoreConfirmDialog(backup: SettingsBackup.Backup, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RestoreConfirmDialog(backup: SettingsBackup.Backup, onConfirm: () -> Unit, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
     val count = pluralStringResource(R.plurals.carlink_restore_count, backup.count, backup.count)
     val body = listOfNotNull(
@@ -53,7 +53,7 @@ internal fun RestoreConfirmDialog(backup: SettingsBackup.Backup, onConfirm: () -
 
 /** A file that is not a backup, or one that was changed: nothing was written. */
 @Composable
-internal fun RestoreErrorDialog(reason: String?, onDismiss: () -> Unit) {
+internal fun RestoreErrorDialog(reason: String?, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,

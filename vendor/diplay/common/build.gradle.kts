@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.shilapi.xcertplay.host"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 } // CarLink: Compose 1.13 needs compileSdk 37.1
     }
 
     defaultConfig {
