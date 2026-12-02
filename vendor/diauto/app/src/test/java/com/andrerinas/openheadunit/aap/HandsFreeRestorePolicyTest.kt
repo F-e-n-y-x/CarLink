@@ -25,16 +25,22 @@ class HandsFreeRestorePolicyTest {
             HandsFreeRestorePolicy.next(2, HandsFreeRestorePolicy.ClientLink.UNREADABLE, busy = false, callActive = false))
     }
 
-    @Test fun shouldRestoreOnlyWhenThePokeTookAnExistingClientHfpLink() {
+    @Test fun shouldRestoreAfterASuccessfulHandsFreeWake() {
         val uuid = BluetoothWakePolicy.HFP_AG_UUID
-        assertTrue(HandsFreeRestorePolicy.shouldRestore(true, uuid, true, false, false))
-        assertFalse(HandsFreeRestorePolicy.shouldRestore(false, uuid, true, false, false))
-        assertFalse(HandsFreeRestorePolicy.shouldRestore(true, uuid, false, false, false))
-        assertFalse(HandsFreeRestorePolicy.shouldRestore(true, uuid, true, true, false))
-        assertFalse(HandsFreeRestorePolicy.shouldRestore(true, uuid, true, false, true))
+        assertTrue(HandsFreeRestorePolicy.shouldRestore(true, uuid, false, false))
+        assertTrue(HandsFreeRestorePolicy.shouldRestore(true, BluetoothWakePolicy.HSP_AG_UUID, false, false))
+        assertFalse(HandsFreeRestorePolicy.shouldRestore(false, uuid, false, false))
+        assertFalse(HandsFreeRestorePolicy.shouldRestore(true, uuid, true, false))
+        assertFalse(HandsFreeRestorePolicy.shouldRestore(true, uuid, false, true))
         assertFalse(HandsFreeRestorePolicy.shouldRestore(
-            true, UUID.fromString("00000000-0000-0000-0000-000000000001"), true, false, false,
+            true, UUID.fromString("00000000-0000-0000-0000-000000000001"), false, false,
         ))
+    }
+
+    @Test fun successfulWakeWithNoCallsLinkCanConnectOnTheFirstAttempt() {
+        assertTrue(HandsFreeRestorePolicy.shouldRestore(true, BluetoothWakePolicy.HFP_AG_UUID, false, false))
+        assertEquals(HandsFreeRestorePolicy.Action.CONNECT,
+            HandsFreeRestorePolicy.next(0, HandsFreeRestorePolicy.ClientLink.DISCONNECTED, false, false))
     }
 
     @Test fun doneDeferredAndSpentAttemptsKeepTheirOriginalActions() {

@@ -32,21 +32,21 @@ object HandsFreeRestorePolicy {
     const val BUSY_POLL_MS = 1_000L
 
     /**
-     * Whether a poke that ended took a hands-free link this unit should get back.
+     * Whether to ask this unit's hands-free client to connect after a successful wake poke.
      *
      * [slotTaken]: the poke's `connect()` succeeded. [touched]: the record it connected to.
-     * [clientWasConnectedBeforePoke]: unreadable or disconnected client state is not evidence that
-     * the poke took a link from this unit. [standingInForHfp]: this app published its own stand-in
-     * record because the unit has no Hands-Free client to restore. [apple]: an iPhone is never poked.
+     * The client's state before the poke can be disconnected on first connect or unreadable.
+     * The retry checks the target's state after the poke and stops if it is already connected.
+     * [standingInForHfp]: this app published its own stand-in record because the unit has no
+     * Hands-Free client to restore. [apple]: an iPhone is never poked.
      */
     fun shouldRestore(
         slotTaken: Boolean,
         touched: UUID?,
-        clientWasConnectedBeforePoke: Boolean,
         standingInForHfp: Boolean,
         apple: Boolean,
     ): Boolean =
-        slotTaken && clientWasConnectedBeforePoke && !standingInForHfp && !apple &&
+        slotTaken && !standingInForHfp && !apple &&
             (touched == BluetoothWakePolicy.HFP_AG_UUID || touched == BluetoothWakePolicy.HSP_AG_UUID)
 
     /** This unit's hands-free client's link to the poked phone, as read from the client profile. */

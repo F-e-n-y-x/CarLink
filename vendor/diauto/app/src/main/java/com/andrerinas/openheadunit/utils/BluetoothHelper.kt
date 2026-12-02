@@ -251,11 +251,16 @@ object BluetoothHelper {
      * stack answered, or null when the call could not be made.
      * Observed working on the CS75 Plus 2023 with Android 9. On Android 11 and later, non-system
      * apps are blocked from invoking these hidden BluetoothHeadsetClient methods, so this returns
-     * null there. Used to give a phone's hands-free link
-     * back to the car after the wake poke took it ([com.andrerinas.openheadunit.aap.HandsFreeRestorePolicy]).
+     * null there. Used to establish or restore the car's hands-free link after the wake poke
+     * ([com.andrerinas.openheadunit.aap.HandsFreeRestorePolicy]).
      */
     fun connectHandsFreeClient(context: Context, device: android.bluetooth.BluetoothDevice): Boolean? =
         withHandsFreeClient(context) { proxy ->
+            val activeStates = intArrayOf(BluetoothProfile.STATE_CONNECTED, BluetoothProfile.STATE_CONNECTING)
+            if (proxy.getDevicesMatchingConnectionStates(activeStates).any { it != device }) {
+                AppLog.i("BluetoothHelper: deferring hands-free reconnect while another phone has the client profile.")
+                return@withHandsFreeClient false
+            }
             val method = proxy.javaClass.getMethod("connect", android.bluetooth.BluetoothDevice::class.java)
             method.invoke(proxy, device) as? Boolean
         }

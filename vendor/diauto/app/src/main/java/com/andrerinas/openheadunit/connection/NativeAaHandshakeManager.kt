@@ -1121,18 +1121,6 @@ class NativeAaHandshakeManager(
         val acceptedBefore = aaAcceptCount
         var slotTaken = false
         var touched: UUID? = null // CarLink: the record the poke reached, for HandsFreeRestorePolicy
-        val clientStateReadStartedAt = SystemClock.elapsedRealtime() // CarLink
-        val clientStateBeforePoke = if (!standingInForHfp) { // CarLink
-            BluetoothHelper.handsFreeClientState(context, device) // CarLink
-        } else null // CarLink
-        val clientStateReadMillis = SystemClock.elapsedRealtime() - clientStateReadStartedAt // CarLink
-        val clientWasConnectedBeforePoke = // CarLink
-            clientStateBeforePoke == android.bluetooth.BluetoothProfile.STATE_CONNECTED // CarLink
-        if (!standingInForHfp) { // CarLink
-            AppLog.i("NativeAA: hands-free client state before poke to ${device.name ?: "unnamed"} " + // CarLink
-                "(${device.address}) is ${clientStateBeforePoke ?: "unreadable"} " + // CarLink
-                "(read=${clientStateReadMillis}ms).") // CarLink
-        } // CarLink
         val standingInAtPoke = standingInForHfp // CarLink: stop() clears it mid-poke
         try {
             for (uuid in BluetoothWakePolicy.POKE_TARGETS) {
@@ -1177,13 +1165,12 @@ class NativeAaHandshakeManager(
             // connected: one that reached nothing took nothing, so there is nothing to give back
             // and a link still up afterwards would be read as "it came back".
             if (escalated && slotTaken) armWakeProbe(device, acceptedBefore)
-            // CarLink: the poke socket is closed by now; give the phone's hands-free link back to
-            // this unit's own stack, which the poke pushed off the phone's single slot.
-            if (HandsFreeRestorePolicy.shouldRestore(
-                    slotTaken, touched, clientWasConnectedBeforePoke, standingInAtPoke, apple = false,
-                )) {
-                restoreHandsFreeLink(device)
-            }
+            // CarLink: the poke socket is closed. Let the unit's own stack connect for calls,
+            // including when its HFP client was disconnected before the poke.
+            if (HandsFreeRestorePolicy.shouldRestore(slotTaken, touched, standingInAtPoke, apple = false)) { // CarLink
+                AppLog.i("NativeAA: scheduling hands-free client reconnect after the wake poke to ${device.address}.") // CarLink
+                restoreHandsFreeLink(device) // CarLink
+            } // CarLink
         }
     }
 
@@ -1196,7 +1183,6 @@ class NativeAaHandshakeManager(
      * unit as media only ("no phone") until its Bluetooth is turned off and on. Waits out a
      * handshake, a handoff, another poke or a call before asking, so the radio is never shared with
      * the Wi-Fi credential exchange. Runs in [scope] and is cancelled with that scope.
-     * 
      */
     private fun restoreHandsFreeLink(device: BluetoothDevice) {
         val address = device.address ?: return
@@ -1207,7 +1193,7 @@ class NativeAaHandshakeManager(
                 if (at > elapsed) delay(at - elapsed)
                 elapsed = at
                 var waited = 0L
-                while (restoreBusy() && waited < HandsFreeRestorePolicy.BUSY_WAIT_MS) {
+                while (restoreBlocked() && waited < HandsFreeRestorePolicy.BUSY_WAIT_MS) {
                     delay(HandsFreeRestorePolicy.BUSY_POLL_MS)
                     waited += HandsFreeRestorePolicy.BUSY_POLL_MS
                 }
@@ -1233,6 +1219,7 @@ class NativeAaHandshakeManager(
                         AppLog.i("NativeAA: hands-free link to $address not back yet (link=$link, $action); looking again.")
                     HandsFreeRestorePolicy.Action.CONNECT -> {
                         val priority = BluetoothHelper.handsFreeClientPriority(context, device)
+                        if (restoreBlocked()) continue
                         val asked = BluetoothHelper.connectHandsFreeClient(context, device)
                         AppLog.i("NativeAA: asked this unit's hands-free client to reconnect ${device.name ?: "unnamed"} " +
                             "($address) after the poke (link=$link, priority=$priority, answer=$asked).")
@@ -1252,6 +1239,10 @@ class NativeAaHandshakeManager(
 
     /** CarLink: wait for in-flight radio operations, but not merely because Android Auto is connected. */
     private fun restoreBusy(): Boolean = isHandshakeInFlight() || isHandoffSettling() || pokeAttemptInFlight
+
+    /** CarLink: defer reconnecting while the radio is busy or a call may be active. */
+    private fun restoreBlocked(): Boolean =
+        restoreBusy() || HandsFreeWakeEscalationPolicy.callMayBeActive(currentAudioMode())
 
     /**
      * CarLink: ported from open-headunit c86332be. Holds a connected poke for [holdMs], speaking
