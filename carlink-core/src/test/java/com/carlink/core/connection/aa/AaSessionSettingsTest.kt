@@ -25,17 +25,6 @@ class AaSessionSettingsTest {
                        wifi: WifiEnvironment? = null, bydHeadUnit: Boolean = profile == VehicleProfile.BYD_DILINK) =
         AaSessionSettings.values(settings, transport, path, profile, "My Car", 320, wifi, bydHeadUnit = bydHeadUnit)
 
-    @Test fun bluetoothLinkProtectionFollowsTheRouteNotTheVehicle() {
-        val key = com.andrerinas.openheadunit.aap.BluetoothWakePolicy.PRESERVE_BLUETOOTH_LINKS_KEY
-        for (profile in VehicleProfile.entries) {
-            for (path in WirelessPath.entries) {
-                assertEquals("$profile / $path", path != WirelessPath.HEADUNIT_SERVER,
-                    values(path = path, profile = profile, wifi = joined).values[key])
-            }
-            assertEquals(false, values(transport = Transport.USB, path = null, profile = profile).values[key])
-        }
-    }
-
     @Test fun everySessionWritesTheHostOwnedKeys() {
         for (path in listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)) {
             val v = values(path = path).values

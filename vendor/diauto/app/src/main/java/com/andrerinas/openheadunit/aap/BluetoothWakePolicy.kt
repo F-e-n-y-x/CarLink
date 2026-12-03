@@ -14,9 +14,6 @@ import java.util.UUID
  */
 object BluetoothWakePolicy {
 
-    /** CarLink: set by the host for each native wireless session. */
-    const val PRESERVE_BLUETOOTH_LINKS_KEY = "carlink-preserve-bluetooth-links"
-
     /** Handsfree Profile — Audio Gateway. The phone's hands-free side; a call rides on this. */
     val HFP_AG_UUID: UUID = UUID.fromString("0000111f-0000-1000-8000-00805f9b34fb")
 
@@ -148,13 +145,6 @@ object BluetoothWakePolicy {
             }
         }
     }
-
-    /**
-     * CarLink: only positive evidence that both links are absent permits a raw wake.
-     * A target connection can carry media without hands-free; unreadable cannot prove absence.
-     */
-    fun mayWakeWithoutTakingBluetoothLink(handsFreeLink: HandsFreeLink, targetLink: TargetLink): Boolean =
-        handsFreeLink == HandsFreeLink.ABSENT && targetLink == TargetLink.ABSENT
 
     /** Why a poke went out, or did not, with a hands-free link in the picture. */
     enum class WakeReason {

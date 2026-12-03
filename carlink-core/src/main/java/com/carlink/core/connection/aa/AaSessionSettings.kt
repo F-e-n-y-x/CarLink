@@ -155,8 +155,6 @@ object AaSessionSettings {
             // wireless in the background of every service start (DA§2.3), and must not do so with
             // an earlier session's shared network and BSSID.
             val route = if (transport == Transport.USB) WirelessPath.WIFI_DIRECT else path ?: WirelessPath.WIFI_DIRECT
-            put(com.andrerinas.openheadunit.aap.BluetoothWakePolicy.PRESERVE_BLUETOOTH_LINKS_KEY,
-                transport == Transport.WIRELESS && route != WirelessPath.HEADUNIT_SERVER)
             when (route) {
                 WirelessPath.HEADUNIT_SERVER -> {
                     // DiAuto's mode 1: its NetworkDiscovery dials the phone's head unit server on

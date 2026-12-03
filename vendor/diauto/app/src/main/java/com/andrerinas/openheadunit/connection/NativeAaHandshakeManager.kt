@@ -1058,10 +1058,6 @@ class NativeAaHandshakeManager(
         }
     }
 
-    // CarLink: native/inbound connection progress makes a raw wake unnecessary.
-    private fun wakeAlreadyUnnecessary(): Boolean =
-        !isRunning || isHandshakeInFlight() || isHandoffSettling() || commManager.isBusy
-
     /**
      * Tries each of [BluetoothWakePolicy.POKE_TARGETS] in turn, holding whichever connects for
      * [holdMs]. Both poke entry points come through here, so one check covers the retry loop and
@@ -1087,15 +1083,9 @@ class NativeAaHandshakeManager(
         // is dropped to make room. The link read is adapter-wide, so the policy is also told what
         // the target itself is doing, and says whose link it takes it to be.
         val handsFreeLink = BluetoothWakePolicy.HandsFreeLink.of(BluetoothHelper.handsFreeLinkState(context, device.address)) // CarLink: per phone, and kept for holdPoke
-        val targetLink = BluetoothWakePolicy.TargetLink.of(BluetoothHelper.deviceConnectionState(device)) // CarLink
-        val protectBluetoothLinks = settings.carlinkPreserveBluetoothLinks // CarLink
-        if (protectBluetoothLinks && !BluetoothWakePolicy.mayWakeWithoutTakingBluetoothLink(handsFreeLink, targetLink)) { // CarLink
-            AppLog.i("NativeAA: Not opening HFP/HSP wake; preserving Bluetooth (hands-free=$handsFreeLink, target=$targetLink).") // CarLink
-            return BluetoothWakePolicy.WakeOutcome.NO_ANSWER // CarLink: opened no socket; do not escalate
-        }
         val decision = BluetoothWakePolicy.wakeDecision(
             handsFreeLink = handsFreeLink,
-            targetLink = targetLink, // CarLink
+            targetLink = BluetoothWakePolicy.TargetLink.of(BluetoothHelper.deviceConnectionState(device)),
             userAsked = userAsked,
         )
         var escalated = false
@@ -1133,19 +1123,7 @@ class NativeAaHandshakeManager(
         var touched: UUID? = null // CarLink: the record the poke reached, for HandsFreeRestorePolicy
         val standingInAtPoke = standingInForHfp // CarLink: stop() clears it mid-poke
         try {
-            for ((index, uuid) in BluetoothWakePolicy.POKE_TARGETS.withIndex()) { // CarLink
-                // CarLink: a failed first dial can give Bluetooth time to connect on its own.
-                if (protectBluetoothLinks && index > 0) {
-                    val currentHandsFree = BluetoothWakePolicy.HandsFreeLink.of(
-                        BluetoothHelper.handsFreeLinkState(context, device.address)
-                    )
-                    val currentTarget = BluetoothWakePolicy.TargetLink.of(BluetoothHelper.deviceConnectionState(device))
-                    if (!BluetoothWakePolicy.mayWakeWithoutTakingBluetoothLink(currentHandsFree, currentTarget)) {
-                        AppLog.i("NativeAA: Skipping fallback wake; Bluetooth became active or unreadable.")
-                        return BluetoothWakePolicy.WakeOutcome.NO_ANSWER
-                    }
-                }
-                if (protectBluetoothLinks && wakeAlreadyUnnecessary()) return BluetoothWakePolicy.WakeOutcome.NO_ANSWER // CarLink
+            for (uuid in BluetoothWakePolicy.POKE_TARGETS) {
                 currentCoroutineContext().ensureActive() // CarLink: a cancelled poke (stop, session over) must not dial the next profile; the blocked connect() above cannot be interrupted, so this is the earliest exit
                 val profile = BluetoothWakePolicy.profileName(uuid)
                 var socket: BluetoothSocket? = null
