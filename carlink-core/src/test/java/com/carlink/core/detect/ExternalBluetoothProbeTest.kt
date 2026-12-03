@@ -232,6 +232,19 @@ class ExternalBluetoothProbeTest {
         assertFalse(phone in block)
     }
 
+    @Test fun appsSayWhetherTheyAreEnabledAndTheLiveLineCarriesTheCheapFacts() {
+        val report = Stereo(nodes = setOf("/dev/rf_serial"), props = mapOf("sys.fyt.bluetooth_type" to "1"),
+            apps = listOf(InstalledApp("com.syu.carlink", "2.1", 21, enabled = false), InstalledApp("com.heytap.opluscarlink", "2.0", 20, enabled = true),
+                InstalledApp("com.zjinnova.zlink", "5.3.1", 531)),
+            bonded = listOf(phone), known = mapOf(phone to PhoneKind.ANDROID)).probe()
+        val block = report.format()
+        assertTrue(block, "packages=com.heytap.opluscarlink 2.0 (20) enabled, com.syu.carlink 2.1 (21) disabled, com.zjinnova.zlink 5.3.1 (531)\n" in block)
+        assertEquals("adapter enabled=true bonded=1 knownPhones=phone1(ANDROID) bondedToAndroid=true; " +
+            "stock apps com.heytap.opluscarlink 2.0 (20) enabled, com.syu.carlink 2.1 (21) disabled, com.zjinnova.zlink 5.3.1 (531)",
+            report.formatLive())
+        assertFalse(phone in report.formatLive())
+    }
+
     @Test fun realAddressesAreRecognised() {
         assertFalse(ExternalBluetoothProbe.isRealAddress("02:00:00:00:00:00"))
         assertFalse(ExternalBluetoothProbe.isRealAddress("00:00:00:00:00:00"))

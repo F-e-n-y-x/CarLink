@@ -74,8 +74,10 @@ enum class StereoBluetoothSignal {
 /** Whether a TCP port accepted a connection. */
 enum class PortState { OPEN, CLOSED, TIMEOUT, ERROR, NOT_CHECKED }
 
-/** An installed app that matters for the module routes: its name and version only. */
-data class InstalledApp(val packageName: String, val versionName: String?, val versionCode: Long)
+/** An installed app that matters for the module routes: its name, version and whether it is enabled (null: unknown). */
+data class InstalledApp(val packageName: String, val versionName: String?, val versionCode: Long, val enabled: Boolean? = null) {
+    fun describe() = "$packageName ${versionName ?: "?"} ($versionCode)" + when (enabled) { true -> " enabled"; false -> " disabled"; null -> "" }
+}
 
 /** Android's own Bluetooth adapter (never its address, only whether the address is a real one). */
 data class AdapterFacts(
@@ -110,6 +112,8 @@ data class StereoBluetoothReport(
     val complete: Boolean = true,
     /** Whether `/dev/socket/zj_bt_socket` accepted a connect; checked only with ZLink markers and 3152 closed. */
     val zjSocket: PortState = PortState.NOT_CHECKED,
+    /** The probe's clock when it started (on a device [SystemClock.elapsedRealtime]), to say how old a cached report is. */
+    val takenAtMillis: Long = 0,
 ) {
     /**
      * Taken before the stereo finished starting: module markers but no daemon yet, or Android's
@@ -140,17 +144,22 @@ data class StereoBluetoothReport(
         append("  socket ").append(ExternalBluetoothProbe.ZJ_SOCKET_PATH).append('=').append(zjSocket).append('\n')
         append("  packages=").append(
             if (!complete) "not checked"
-            else packages.joinToString(", ") { "${it.packageName} ${it.versionName ?: "?"} (${it.versionCode})" }.ifEmpty { "none" },
+            else packages.joinToString(", ") { it.describe() }.ifEmpty { "none" },
         ).append('\n')
         append("  adapter present=").append(adapter.present).append(" enabled=").append(adapter.enabled ?: "unknown")
             .append(" realAddress=").append(adapter.addressReal ?: "unknown").append('\n')
         append("  bonded=").append(bondedCount ?: "unreadable").append('\n')
-        append("  knownPhones=").append(
-            knownPhones.mapIndexed { i, p ->
-                "phone${i + 1}(${p.kind ?: "UNKNOWN"}) bondedToAndroid=${p.bondedToAndroid ?: "unknown"}"
-            }.joinToString(", ").ifEmpty { "none" },
-        )
+        append("  knownPhones=").append(knownPhonesText())
     }.let(com.carlink.core.diagnostics.LogMasking::mask)
+
+    /** The cheap facts on one line ([ExternalBluetoothProbe.live]): adapter, bonds, CarLink's phones and the stock apps' state. */
+    fun formatLive(): String = ("adapter enabled=${adapter.enabled ?: "unknown"} bonded=${bondedCount ?: "unreadable"} " +
+        "knownPhones=${knownPhonesText()}; stock apps " + packages.joinToString(", ") { it.describe() }.ifEmpty { "none" })
+        .let(com.carlink.core.diagnostics.LogMasking::mask)
+
+    private fun knownPhonesText() = knownPhones.mapIndexed { i, p ->
+        "phone${i + 1}(${p.kind ?: "UNKNOWN"}) bondedToAndroid=${p.bondedToAndroid ?: "unknown"}"
+    }.joinToString(", ").ifEmpty { "none" }
 }
 
 /**
@@ -174,8 +183,8 @@ object ExternalBluetoothProbe {
     private val ZLINK_NODES = setOf("/dev/rf_serial", "/dev/zj_bt_serial")
     val PROPERTIES = listOf(FYT_TYPE_PROPERTY, ZLINK_TYPE_PROPERTY, ZJ_TYPE_PROPERTY)
 
-    /** Apps named outright: FYT's stock projection app (BLINK must disable it) and ZLink's. */
-    val KNOWN_PACKAGES = listOf("com.syu.carlink", "com.zjinnova.zlink")
+    /** Apps named outright: FYT's stock projection app (BLINK must disable it), ZLink's and Car Link 2.0 (#109). */
+    val KNOWN_PACKAGES = listOf("com.syu.carlink", "com.zjinnova.zlink", "com.heytap.opluscarlink")
 
     /** Package-name fragments of vendor projection and module apps (ZLink/zjinnova, FYT, others). */
     val PACKAGE_PATTERNS = listOf(
@@ -232,7 +241,7 @@ object ExternalBluetoothProbe {
             classification = classify(signals, adapter, known, zjSocket), zjSocket = zjSocket,
             signals = signals, diAutoEvidence = diAuto, properties = properties, nodes = nodes, daemonPort = port,
             packages = packages, adapter = adapter, bondedCount = bonded?.size, knownPhones = known,
-            hardware = sources.hardware, tookMillis = clock() - started, complete = complete,
+            hardware = sources.hardware, tookMillis = clock() - started, complete = complete, takenAtMillis = started,
         )
     }
 
@@ -332,7 +341,7 @@ object ExternalBluetoothProbe {
     fun start(context: Context): FutureTask<StereoBluetoothReport> = synchronized(this) {
         val now = SystemClock.uptimeMillis()
         task?.takeUnless { it.isDone && !settled() && now - lastAt >= RECHECK_MILLIS } ?: FutureTask {
-            val report = probe(deviceSources(context.applicationContext), complete = true, clock = SystemClock::uptimeMillis)
+            val report = probe(deviceSources(context.applicationContext), complete = true, clock = SystemClock::elapsedRealtime)
             synchronized(this) { cached = report; lastAt = SystemClock.uptimeMillis() }
             EventLog.add("CarLink", report.format())
             report
@@ -356,7 +365,14 @@ object ExternalBluetoothProbe {
     fun current(context: Context): StereoBluetoothReport = cached ?: quick(context)
 
     private fun quick(context: Context): StereoBluetoothReport =
-        probe(deviceSources(context.applicationContext), complete = false, clock = SystemClock::uptimeMillis)
+        probe(deviceSources(context.applicationContext), complete = false, clock = SystemClock::elapsedRealtime)
+
+    /**
+     * Read now, for the shared log: the quick probe plus the [KNOWN_PACKAGES]' state. Stores and logs
+     * nothing, so routing keeps the cached report, which may be from the process start (#109).
+     */
+    fun live(context: Context): StereoBluetoothReport =
+        quick(context).copy(packages = namedApps(context.applicationContext))
 
     /** Test hook: forget the cached report. */
     internal fun reset() = synchronized(this) { cached = null; task = null; firstAt = 0L; lastAt = 0L }
@@ -400,12 +416,30 @@ object ExternalBluetoothProbe {
     @Suppress("DEPRECATION")
     private fun installedApps(app: Context): List<InstalledApp> {
         val pm = app.packageManager
-        fun info(p: android.content.pm.PackageInfo) = InstalledApp(p.packageName, p.versionName,
-            if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong())
-        val visible = runCatching { pm.getInstalledPackages(0).map(::info) }.getOrDefault(emptyList())
+        // GET_DISABLED_COMPONENTS: a disabled app is listed as disabled, not read as absent (as StockCarLink does).
+        val visible = runCatching { pm.getInstalledPackages(PackageManager.GET_DISABLED_COMPONENTS).map { info(null, it) } }.getOrDefault(emptyList())
         // Android 11+ only lists what the manifest's <queries> make visible; ask for the named ones too.
-        val named = KNOWN_PACKAGES.mapNotNull { name -> runCatching { info(pm.getPackageInfo(name, 0)) }.getOrNull() }
-        return visible + named
+        // First, so their exact enabled state wins relevantPackages' distinctBy.
+        return namedApps(app) + visible
+    }
+
+    @Suppress("DEPRECATION")
+    private fun namedApps(app: Context): List<InstalledApp> = KNOWN_PACKAGES.mapNotNull { name ->
+        runCatching { info(app.packageManager, app.packageManager.getPackageInfo(name, PackageManager.GET_DISABLED_COMPONENTS)) }.getOrNull()
+    }
+
+    /** [pm] null: ApplicationInfo.enabled only (no binder call per installed app). */
+    @Suppress("DEPRECATION")
+    private fun info(pm: PackageManager?, p: android.content.pm.PackageInfo): InstalledApp {
+        // As StockCarLink: "disabled until used" re-enables itself, so it counts as enabled.
+        val enabled = runCatching {
+            when (pm?.getApplicationEnabledSetting(p.packageName)) {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER -> false
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED -> true
+                else -> p.applicationInfo?.enabled
+            }
+        }.getOrNull() ?: p.applicationInfo?.enabled
+        return InstalledApp(p.packageName, p.versionName, if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong(), enabled)
     }
 
     private class DeviceBluetooth(private val app: Context) : BluetoothSource {

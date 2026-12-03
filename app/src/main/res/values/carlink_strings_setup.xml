@@ -109,7 +109,7 @@
     <string name="carlink_setup_pair_cable">Plug in a cable instead</string>
     <string name="carlink_setup_pair_skip">Skip for now</string>
     <string name="carlink_setup_pair_other">Use another phone</string>
-    <string name="carlink_setup_pair_external_bt">Wireless isn\'t available on this stereo yet. Plug your phone in with a USB cable. It works the same.</string>
+    <string name="carlink_setup_pair_external_bt">Wireless isn\'t available on this stereo yet. Plug your phone in with a USB cable.</string>
     <string name="carlink_setup_pair_wireless">Pair over Bluetooth instead</string>
     <string name="carlink_setup_pair_cable_title">Plug your phone into this screen</string>
     <string name="carlink_setup_pair_cable_body">Use the phone\'s charging cable in this screen\'s USB port. Unlock the phone; CarLink starts by itself.</string>

@@ -1,6 +1,10 @@
 package com.carlink.app.ui.home
 
+import com.carlink.app.R
+import com.carlink.core.connection.DeviceEnvironment
+import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkProblem
+import com.carlink.core.detect.StereoBluetooth
 import com.carlink.core.settings.WirelessPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,5 +65,37 @@ class FailureActionsTest {
         assertTrue(FailureAction.REPAIR in failureActions(LinkProblem.PAIRING_LOST, null, true, true))
         assertFalse(FailureAction.REPAIR in failureActions(LinkProblem.PHONE_NOT_PAIRED, null, true, true))
         assertFalse(FailureAction.REPAIR in failureActions(LinkProblem.ENGINE, null, true, false))
+    }
+
+    @Test fun theStereoBlockedCardOffersThisScreensBluetoothOnlyThere() {
+        val (hero, panel) = splitFailureActions(failureActions(LinkProblem.EXTERNAL_BLUETOOTH, null, true, false))
+        assertEquals(listOf(FailureAction.CABLE_HELP, FailureAction.RETRY, FailureAction.DISMISS), hero)
+        assertEquals(listOf(FailureAction.SCREEN_BLUETOOTH, FailureAction.DIAGNOSTICS), panel)
+        for (problem in LinkProblem.entries - LinkProblem.EXTERNAL_BLUETOOTH)
+            assertFalse("$problem", FailureAction.SCREEN_BLUETOOTH in failureActions(problem, null, true, true))
+    }
+
+    /** The blocked card names only the engine(s) the stereo really blocks (#129: ZJ socket blocks only CarPlay). */
+    @Test fun theStereoBlockedCardNamesOnlyTheBlockedEngines() {
+        val carPlayOnly = R.string.carlink_home_error_external_bt_carplay_title to R.string.carlink_home_error_external_bt_carplay_body
+        val both = R.string.carlink_home_error_external_bt_title to R.string.carlink_home_error_external_bt_body
+        fun copy(stereo: StereoBluetooth, moduleOn: Boolean, server: Boolean, engine: Engine) = failureCopyRes(
+            LinkProblem.EXTERNAL_BLUETOOTH, engine, DeviceEnvironment.wirelessUnavailable(stereo, moduleOn, server, Engine.ANDROID_AUTO))
+        // moduleOn is the default.
+        assertEquals(carPlayOnly, copy(StereoBluetooth.ZJ_SOCKET, true, false, Engine.CARPLAY))
+        assertEquals(carPlayOnly, copy(StereoBluetooth.EXTERNAL_UNKNOWN, true, false, Engine.CARPLAY))
+        assertEquals("the daemon carries Android Auto by itself", carPlayOnly, copy(StereoBluetooth.ZLINK_DAEMON, false, false, Engine.CARPLAY))
+        assertEquals(both, copy(StereoBluetooth.ZJ_SOCKET, false, false, Engine.CARPLAY))
+        assertEquals(both, copy(StereoBluetooth.FYT_MODULE, false, false, Engine.CARPLAY))
+        assertEquals("the head unit server needs no Bluetooth", carPlayOnly, copy(StereoBluetooth.FYT_MODULE, false, true, Engine.CARPLAY))
+        // A blocked Android Auto request always means CarPlay is blocked too, so it gets the copy naming both.
+        for (stereo in StereoBluetooth.entries) for (moduleOn in listOf(true, false)) for (server in listOf(true, false)) {
+            if (!DeviceEnvironment.wirelessUnavailable(stereo, moduleOn, server, Engine.ANDROID_AUTO)) continue
+            assertTrue("$stereo $moduleOn $server", DeviceEnvironment.wirelessUnavailable(stereo, moduleOn, server, Engine.CARPLAY))
+            assertEquals("$stereo $moduleOn $server", both, copy(stereo, moduleOn, server, Engine.ANDROID_AUTO))
+        }
+        assertEquals("no stereo facts: naming the request's engine is always true", carPlayOnly,
+            failureCopyRes(LinkProblem.EXTERNAL_BLUETOOTH, Engine.CARPLAY))
+        assertEquals(both, failureCopyRes(LinkProblem.EXTERNAL_BLUETOOTH, null))
     }
 }
