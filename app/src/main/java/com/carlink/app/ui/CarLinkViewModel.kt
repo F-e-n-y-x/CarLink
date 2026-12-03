@@ -692,6 +692,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
         phonesRepository.refresh()
         com.carlink.core.diagnostics.EventLog.add("CarLink", "Bluetooth: ${if (on) "this screen's own" else "the stereo's module"}")
+        // A start blocked on the stereo's module (picked from its failure card) goes ahead without another tap.
+        session.onSettingsChanged()
     }
     /** Settings' "Always use the stereo's Bluetooth": on pins the module; off goes back to CarLink's own judgement. */
     fun setUseStereoBluetooth(on: Boolean) {

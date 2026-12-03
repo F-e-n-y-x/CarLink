@@ -46,9 +46,8 @@ class DeviceEnvironment(
         set(value) { preferences.autoConnectPaused = value }
 
     // The head unit server needs no Bluetooth, so a stereo whose Bluetooth CarLink cannot use still has it (#70).
-    override fun wirelessUnavailable(engine: Engine): Boolean =
-        !(engine == Engine.ANDROID_AUTO && unified.load().connectionMethod == ConnectionMethod.HEADUNIT_SERVER) &&
-            wirelessBlocked(effectiveStereo(app), preferences.wirelessOnExternalBluetooth, engine)
+    override fun wirelessUnavailable(engine: Engine): Boolean = wirelessUnavailable(effectiveStereo(app),
+        preferences.wirelessOnExternalBluetooth, unified.load().connectionMethod == ConnectionMethod.HEADUNIT_SERVER, engine)
 
     private val rechecking = java.util.concurrent.atomic.AtomicBoolean(false)
     /** The latest blocked request's engine and callback: a second block while a recheck runs replaces the first. */
@@ -267,6 +266,10 @@ class DeviceEnvironment(
         fun wirelessBlocked(stereo: StereoBluetooth, moduleOn: Boolean, engine: Engine): Boolean =
             stereo.blocksWireless && !(moduleEnabled(stereo, moduleOn) && engine == Engine.ANDROID_AUTO) &&
                 !(engine == Engine.CARPLAY && moduleCarPlay(stereo, moduleOn))
+
+        /** [wirelessBlocked], except Android Auto on the head unit server, which needs no Bluetooth (#70). */
+        fun wirelessUnavailable(stereo: StereoBluetooth, moduleOn: Boolean, headUnitServer: Boolean, engine: Engine): Boolean =
+            !(engine == Engine.ANDROID_AUTO && headUnitServer) && wirelessBlocked(stereo, moduleOn, engine)
 
         /**
          * Wireless CarPlay through the stereo's module (DiPlay's ModuleIap2Route), only with the

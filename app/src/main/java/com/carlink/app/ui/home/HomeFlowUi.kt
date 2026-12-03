@@ -348,6 +348,8 @@ private fun failureAction(action: FailureAction, ui: HomeUi, actions: HomeAction
         // Coming back from Android Auto's settings tries again by itself (rememberProblemFix).
         FailureAction.AA_SETTINGS -> HeroAction(stringResource(R.string.carlink_home_open_aa_settings)) { problem?.let(actions::fix) }
         FailureAction.CABLE_HELP -> HeroAction(stringResource(R.string.carlink_home_how_to_connect), local.cableHelp)
+        // Home's Bluetooth chip sheet; the pick re-checks the blocked start (CarLinkViewModel.setUseAndroidBluetooth).
+        FailureAction.SCREEN_BLUETOOTH -> HeroAction(stringResource(R.string.carlink_home_use_screen_bt), actions::chooseBluetooth)
         FailureAction.REPAIR -> HeroAction(stringResource(R.string.carlink_repair_action), local.repair)
         FailureAction.RETRY -> HeroAction(stringResource(R.string.carlink_home_try_again), actions::retry)
         FailureAction.DIAGNOSTICS -> HeroAction(stringResource(R.string.carlink_home_diagnostics)) { actions.navigate(Route.DIAGNOSTICS) }
@@ -366,6 +368,7 @@ private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = whe
     FailureAction.PAIR, FailureAction.BLUETOOTH_SETTINGS -> R.drawable.carlink_ic_bluetooth
     FailureAction.AA_SETTINGS -> R.drawable.carlink_ic_settings
     FailureAction.CABLE_HELP -> R.drawable.carlink_ic_usb
+    FailureAction.SCREEN_BLUETOOTH -> R.drawable.carlink_ic_tablet_android
     FailureAction.REPAIR -> R.drawable.carlink_ic_bluetooth_searching
     FailureAction.RETRY -> R.drawable.carlink_ic_refresh
     FailureAction.DIAGNOSTICS -> R.drawable.carlink_ic_monitor_heart

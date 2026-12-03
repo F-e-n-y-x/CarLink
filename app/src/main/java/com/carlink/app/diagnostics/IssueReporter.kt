@@ -47,7 +47,7 @@ object IssueReporter {
             withPhone(context, numbered, log, start?.timeMillis)
         }
         val session = sessions.firstOrNull()
-        val (titleRes, bodyRes) = failureCopyRes(session?.problem)
+        val (titleRes, bodyRes) = failureCopyRes(session?.problem, session?.engine)
         val engineName = session?.engine?.let {
             context.getString(if (it == Engine.CARPLAY) R.string.carlink_engine_carplay else R.string.carlink_engine_android_auto)
         } ?: ""
