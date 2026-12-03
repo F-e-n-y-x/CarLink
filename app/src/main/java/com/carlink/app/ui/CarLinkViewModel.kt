@@ -190,6 +190,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             "auto-connect USB ${on(c.autoConnectUsb)}, Bluetooth ${on(c.autoConnectBluetooth)}, on boot ${on(c.startOnBoot)}",
             "car ${(v.brand ?: v.detected)?.name ?: "not chosen"} (${v.profile})",
             "UI profile ${d.uiProfileMode}, scale ${d.interfaceScale}",
+            com.carlink.core.connection.DeviceEnvironment.bluetoothChoice(c.useAndroidBluetooth, c.useStereoBluetooth,
+                c.wirelessOnExternalBluetooth, com.carlink.core.detect.ExternalBluetoothProbe.current(app)),
         ).joinToString("; ")
     }
 

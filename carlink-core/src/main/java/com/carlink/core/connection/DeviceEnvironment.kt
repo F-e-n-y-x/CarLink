@@ -297,6 +297,35 @@ class DeviceEnvironment(
             else -> null
         }
 
+        /**
+         * One line for the shared log and the issue report: Home's Bluetooth choice, both module
+         * switches and the route the next wireless session takes, with why (a reader had to infer
+         * them, #109).
+         */
+        fun bluetoothChoice(useAndroidBluetooth: Boolean, useStereoBluetooth: Boolean, moduleOn: Boolean,
+                            report: com.carlink.core.detect.StereoBluetoothReport): String {
+            val stereo = effective(useAndroidBluetooth, useStereoBluetooth, report)
+            val route = moduleRoute(stereo, moduleOn)
+            val why = when {
+                route != null -> if (moduleOn) "module switch on" else "module daemon answers"
+                useAndroidBluetooth && report.classification.hasSignals -> "Home: this screen's Bluetooth"
+                stereo == StereoBluetooth.NONE -> "no module found"
+                stereo == StereoBluetooth.LIKELY_FALSE_POSITIVE -> "a known phone is bonded to this screen's Bluetooth"
+                else -> "module switch off"
+            }
+            fun blocked(engine: Engine) = if (wirelessBlocked(stereo, moduleOn, engine)) ", wireless blocked" else ""
+            val chip = when { useAndroidBluetooth -> "this screen's"; useStereoBluetooth -> "the stereo's"; else -> "not chosen" }
+            val carPlay = moduleCarPlayKind(stereo, moduleOn)?.let { "module $it" } ?: "this screen's Bluetooth"
+            return "Bluetooth: Home choice=$chip; Always use the stereo's Bluetooth=${if (useStereoBluetooth) "on" else "off"}; " +
+                "Wireless through the stereo's module=${if (moduleOn) "on" else "off"}; probe ${report.classification} -> $stereo; " +
+                "next wireless Android Auto route=${(route ?: ExternalBtTransportPolicy.Route.NORMAL).name} ($why)${blocked(Engine.ANDROID_AUTO)}, " +
+                "CarPlay=$carPlay${blocked(Engine.CARPLAY)}"
+        }
+
+        /** [bluetoothChoice] with the saved choices; [report] defaults to the main-thread-safe current one. */
+        fun bluetoothChoice(context: Context, report: com.carlink.core.detect.StereoBluetoothReport = ExternalBluetoothProbe.current(context)): String =
+            CarLinkPreferences(context).let { bluetoothChoice(it.useAndroidBluetooth, it.useStereoBluetooth, it.wirelessOnExternalBluetooth, report) }
+
         private fun lastPhone(context: Context) = context.getSharedPreferences("carlink_last_phone", Context.MODE_PRIVATE)
 
         /** The phone the driver last connected or asked for; Home's main button offers it first. */

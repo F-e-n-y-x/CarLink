@@ -115,11 +115,19 @@ class ConnectionLogTest {
     @Test fun theSharedLogCarriesTheStereoBluetoothBlockAfterTheHeader() {
         val file = ConnectionLog.export(context, "CarLink connection log")
         val text = file.readText()
-        assertTrue(text.startsWith("CarLink connection log\n\nExternal Bluetooth probe: classification="))
-        for (part in listOf("diauto.evidence=", "prop sys.fyt.bluetooth_type=", "node /dev/auto_serial=", "port 127.0.0.1:3152=",
+        assertTrue(text, text.startsWith("CarLink connection log\n\nBluetooth: Home choice=not chosen; "))
+        assertTrue(text, Regex("\nBluetooth now \\(\\d{4}-\\d{2}-\\d{2} [^)]+\\): adapter enabled=.* bonded=.* knownPhones=.*; stock apps ").containsMatchIn(text))
+        assertTrue(text, Regex("\nProbe snapshot below: taken \\d+ (s|min) before sharing\nExternal Bluetooth probe: classification=").containsMatchIn(text))
+        for (part in listOf("Android Auto route=NORMAL", "diauto.evidence=", "prop sys.fyt.bluetooth_type=", "node /dev/auto_serial=", "port 127.0.0.1:3152=",
             "packages=", "adapter present=", "bonded=", "knownPhones=")) {
             assertTrue("missing $part", part in text)
         }
+    }
+
+    @Test fun theBluetoothBlockLabelsTheSnapshotsAge() {
+        assertEquals("choice\nBluetooth now (2026-12-03 10:00:00.000): live\nProbe snapshot below: taken 45 s before sharing\nprobe",
+            ConnectionLog.bluetoothBlock("choice", "2026-12-03 10:00:00.000", "live", 45_400, "probe"))
+        assertTrue("taken 72 min before" in ConnectionLog.bluetoothBlock("c", "n", "l", 72 * 60_000L + 5_000, "p"))
     }
 
     @Test fun savedCarLinkLinesComeBackForReportsAfterARestart() {

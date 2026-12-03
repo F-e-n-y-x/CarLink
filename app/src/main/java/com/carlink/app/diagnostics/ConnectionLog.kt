@@ -1,6 +1,7 @@
 package com.carlink.app.diagnostics
 
 import android.content.Context
+import com.carlink.core.connection.DeviceEnvironment
 import com.carlink.core.detect.ExternalBluetoothProbe
 import com.carlink.core.diagnostics.EventLog
 import com.carlink.core.diagnostics.LogMasking
@@ -189,6 +190,16 @@ object ConnectionLog {
         }
     }
 
+    /**
+     * The Bluetooth facts at the top of the shared log: the driver's choice and route, the cheap facts
+     * read now, then the cached probe labelled with its age (its log line may predate network time, #109).
+     */
+    fun bluetoothBlock(choice: String, now: String, live: String, snapshotAgeMillis: Long, snapshot: String): String {
+        val age = snapshotAgeMillis.coerceAtLeast(0) / 1000
+        val ago = if (age < 120) "$age s" else "${age / 60} min"
+        return "$choice\nBluetooth now ($now): $live\nProbe snapshot below: taken $ago before sharing\n$snapshot"
+    }
+
     /** The shared log's header followed by the probe's block. */
     fun withProbe(header: String, probeBlock: String): String = "$header\n\n$probeBlock"
 
@@ -207,7 +218,12 @@ object ConnectionLog {
         val dir = File(context.cacheDir, CarLinkFileProvider.SHARED_DIR).apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val stereo = runCatching { ExternalBluetoothProbe.await(context).format() }.getOrElse { "External Bluetooth probe: failed (${it.message})" }
+        val stereo = runCatching {
+            val snapshot = ExternalBluetoothProbe.await(context)
+            val live = runCatching { ExternalBluetoothProbe.live(context).formatLive() }.getOrElse { "failed (${it.javaClass.simpleName})" }
+            bluetoothBlock(DeviceEnvironment.bluetoothChoice(context, snapshot), headerFormat().format(Date()), live,
+                android.os.SystemClock.elapsedRealtime() - snapshot.takenAtMillis, snapshot.format())
+        }.getOrElse { "External Bluetooth probe: failed (${it.message})" }
         // Device facts and experiment states, for scripts/perf/analyze.py (docs/perf/LEDGER.md).
         val perf = runCatching { Perf.exportBlock(context) }.getOrElse { "PERF caps failed (${it.javaClass.simpleName})" }
         return File(dir, "carlink-connection-log-$stamp.txt").apply { writeText(format(readForExport(context), withProbe(header, "$stereo\n\n$perf"))) }
