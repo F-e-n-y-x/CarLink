@@ -222,6 +222,12 @@ class CarPlaySessionTracker(
     private val maxDialFailures: Int = MAX_DIAL_FAILURES,
     /** Signs of an external Bluetooth module on this stereo ([CarPlayEventMapping.classify]). */
     private val externalBluetooth: Boolean = false,
+    /**
+     * Experiment `cp-reconnect-long`: an iPhone that was projecting and is unreachable after DiPlay's
+     * own retries is a drop to re-dial ([AdapterEvent.Failed], which [SessionManager] retries for a
+     * few minutes), not "the driver left" ([AdapterEvent.Ended]).
+     */
+    private val redialLostPhone: Boolean = false,
 ) {
     private val stages = CarPlayEventMapping.stages(transport)
     private var lastStage: CarPlayStatus? = null
@@ -345,7 +351,7 @@ class CarPlaySessionTracker(
         // A phone that was projecting and is now unreachable has left (§4: DiPlay has no
         // auto-reconnect beyond its own loop); anything else is a failure.
         val phoneGone = everConnected && failure.reason in setOf(FailureReason.BLUETOOTH, FailureReason.USB, FailureReason.LINK_TOO_WEAK)
-        return finish(if (phoneGone) AdapterEvent.Ended(byUser = false) else failed(failure))
+        return finish(if (phoneGone && !redialLostPhone) AdapterEvent.Ended(byUser = false) else failed(failure))
     }
 
     private fun progress(stage: ProgressStage): AdapterEvent? {

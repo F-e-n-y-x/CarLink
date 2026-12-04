@@ -42,6 +42,31 @@ object CarPlayHostIntegration {
     @JvmStatic
     var knobKeys: Set<Int> = emptySet()
 
+    /**
+     * CarLink: the performance experiments switched on for this session (keys from docs/perf/LEDGER.md),
+     * default empty: upstream behaviour. Stored in `HostPerf` (the `shared` module), where the engine
+     * classes read it once per session.
+     */
+    var experiments: Set<String>
+        get() = com.shilapi.xcertplay.media.HostPerf.experiments
+        set(value) { com.shilapi.xcertplay.media.HostPerf.experiments = value }
+
+    /**
+     * CarLink: the audio delay (input, output; microseconds) /info tells the iPhone while `cp-audio-latency`
+     * is on; null advertises 0 as upstream does.
+     */
+    var audioLatencyMicros: Pair<Long, Long>?
+        get() = com.shilapi.xcertplay.media.HostPerf.audioLatency?.let { it.inputMicros to it.outputMicros }
+        set(value) {
+            com.shilapi.xcertplay.media.HostPerf.audioLatency =
+                value?.let { com.shilapi.xcertplay.media.AudioLatencyMicros(it.first, it.second) }
+        }
+
+    /** CarLink: where the engine's `PERF` lines go (the whole line); null writes them to logcat. */
+    var perfLog: ((String) -> Unit)?
+        get() = com.shilapi.xcertplay.media.HostPerf.log
+        set(value) { com.shilapi.xcertplay.media.HostPerf.log = value }
+
     /** CarLink: a key the host keeps (its own controls button); true consumes it, so CarPlay never gets it. Null for standalone DiPlay. */
     @Volatile
     @JvmStatic

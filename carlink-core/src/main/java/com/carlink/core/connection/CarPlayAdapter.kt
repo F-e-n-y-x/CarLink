@@ -22,6 +22,7 @@ import com.carlink.core.core.Engine
 import com.carlink.core.diagnostics.InterfaceIpv6
 import com.shilapi.xcertplay.network.WirelessHotspotBackend
 import com.carlink.core.core.Transport
+import com.carlink.core.perf.Perf
 import com.carlink.core.settings.VehicleProfile
 import com.shilapi.xcertplay.AirPlayPersistence
 import com.shilapi.xcertplay.CarPlayHostActivity
@@ -52,6 +53,8 @@ class CarPlayAdapter internal constructor(
     private val externalBluetooth: () -> Boolean = { false },
     /** Sees each failure's detail (WifiDirectSupport.noteFailure). */
     private val onFailure: (String?) -> Unit = {},
+    /** Whether a perf experiment is on for the running connection request (docs/perf/LEDGER.md). */
+    private val perfOn: (String) -> Boolean = { Perf.experiments?.current?.isOn(it) == true },
 ) : EngineAdapter {
 
     constructor(context: Context) : this(DiPlayEngineHooks(context.applicationContext), {
@@ -76,6 +79,8 @@ class CarPlayAdapter internal constructor(
     /** Wireless CarPlay on Wi-Fi Direct only: stuck starts and a departed iPhone ([CarPlayLinkWatch]). */
     private val linkWatch = CarPlayLinkWatch()
     private var watching = false
+    /** Experiment `cp-signal-aware-drop` for this session, decided when it starts. */
+    private var signalAware = false
     private val clientsListener: (Int, Int) -> Unit = { clients, leased ->
         main.post { if (watching) linkWatch.onClients(clients, leased, SystemClock.uptimeMillis()) }
     }
@@ -103,8 +108,10 @@ class CarPlayAdapter internal constructor(
             return
         }
         detach()
+        signalAware = perfOn(Perf.CP_SIGNAL_AWARE_DROP)
         val tracker = CarPlaySessionTracker(plan.transport,
-            externalBluetooth = plan.transport == Transport.WIRELESS && runCatching(externalBluetooth).getOrDefault(false))
+            externalBluetooth = plan.transport == Transport.WIRELESS && runCatching(externalBluetooth).getOrDefault(false),
+            redialLostPhone = plan.transport == Transport.WIRELESS && perfOn(Perf.CP_RECONNECT_LONG))
         this.tracker = tracker
         this.plan = plan
         this.listener = listener
@@ -225,9 +232,17 @@ class CarPlayAdapter internal constructor(
                 "the iPhone did not join the car's Wi-Fi (its Wi-Fi may be off, or the join was refused)")
             // Still on Bluetooth: one fresh attempt (a long roam or a Control Center Wi-Fi toggle,
             // which iOS still lets CarPlay rejoin through); gone from both: it left.
-            CarPlayLinkWatch.Verdict.PHONE_LEFT -> if (plan?.phoneAddress?.let(hooks::phoneLinked) == true) {
-                listOf(AdapterEvent.Stalled(FailureReason.LINK_TOO_WEAK, "the iPhone left the car's Wi-Fi"))
-            } else tracker.phoneLeft()
+            CarPlayLinkWatch.Verdict.PHONE_LEFT -> {
+                val linked = plan?.phoneAddress?.let(hooks::phoneLinked) == true
+                val judged = CarPlayDropJudge.judge(CarPlayDropJudge.Evidence(linked, linkWatch.dropouts))
+                // Control: Bluetooth alone decides. Treatment: the judge adds the session's drop-outs.
+                val weak = if (signalAware) judged.weak else linked
+                com.carlink.core.diagnostics.EventLog.add("CarLink",
+                    "PERF drop verdict=${if (weak) "weak" else "left"} arm=${if (signalAware) "on" else "off"} bt=$linked " +
+                        "dropouts=${linkWatch.dropouts} rssi=n/a why=${judged.why.replace(' ', '_')}")
+                if (weak) listOf(AdapterEvent.Stalled(FailureReason.LINK_TOO_WEAK, "the iPhone left the car's Wi-Fi"))
+                else tracker.phoneLeft()
+            }
         })
     }
 
@@ -284,6 +299,8 @@ class CarPlayAdapter internal constructor(
             }
             CarPlayHostIntegration.vehicleIntegrations = profile == VehicleProfile.BYD_DILINK
             CarPlayHostIntegration.onHostState = HostStates::dispatch
+            // The engine's PERF lines (docs/perf/LEDGER.md) join CarLink's own log, which the export carries.
+            CarPlayHostIntegration.perfLog = { com.carlink.core.diagnostics.EventLog.add(com.carlink.core.perf.Perf.TAG, it) }
             // The default-grant wait counts from the iPhone's attach (UsbAttachTimes).
             com.shilapi.xcertplay.orchestration.CarPlayController.usbAttachAgeMillis =
                 { com.carlink.core.detect.UsbAttachTimes.ageMillis(it.deviceName) }

@@ -28,7 +28,17 @@ object AirPlayInfoPlist {
     fun features(config: AirPlayConfig): Long =
         if (config.disableAudioOutput) CARPLAY_FEATURES_NO_AUDIO else CARPLAY_FEATURES
 
-    fun build(config: AirPlayConfig): Map<String, Any?> {
+    /**
+     * [keepAlive] (CarLink, experiment `cp-keepalive`): advertise the low-power keepalive, so the iPhone sends
+     * UDP beacons to the keepalive port; false is upstream. [audioLatency] (experiment `cp-audio-latency`):
+     * the delay advertised for every audio type; null advertises 0 as upstream does.
+     */
+    fun build(
+        config: AirPlayConfig,
+        keepAlive: Boolean = com.shilapi.xcertplay.media.HostPerf.isOn(com.shilapi.xcertplay.media.HostPerf.KEEPALIVE), // CarLink
+        audioLatency: com.shilapi.xcertplay.media.AudioLatencyMicros? = // CarLink (cp-audio-latency)
+            if (com.shilapi.xcertplay.media.HostPerf.isOn(com.shilapi.xcertplay.media.HostPerf.AUDIO_LATENCY)) com.shilapi.xcertplay.media.HostPerf.audioLatency else null,
+    ): Map<String, Any?> {
         val displays = arrayListOf<Any?>(
             displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID, config.declareAutomaticAppearance),
         )
@@ -46,12 +56,12 @@ object AirPlayInfoPlist {
             "bluetoothIDs" to listOf(config.btMac),
             "name" to config.deviceName,
             "rightHandDrive" to config.rightHandDrive,
-            "keepAliveLowPower" to false,
-            "keepAliveSendStatsAsBody" to false,
+            "keepAliveLowPower" to keepAlive, // CarLink: upstream false
+            "keepAliveSendStatsAsBody" to keepAlive, // CarLink: upstream false
             "modes" to modes(),
         )
         if (!config.disableAudioOutput) {
-            info["audioLatencies"] = audioLatencies()
+            info["audioLatencies"] = audioLatencies(audioLatency)
             info["audioFormats"] = audioFormats(config.entertainmentSampleRates ?: listOf(config.entertainmentSampleRate), config.microphone, config.mainBufferedAudio, config.microphoneOpus,
                 config.speechWithout8And16Khz, config.callAtCallRate)
         }
@@ -104,12 +114,16 @@ object AirPlayInfoPlist {
         ),
     )
 
-    private fun audioLatencies(): List<Map<String, Any?>> {
+    private fun audioLatencies(latency: com.shilapi.xcertplay.media.AudioLatencyMicros?): List<Map<String, Any?>> {
+        // CarLink (cp-audio-latency): one line per /info, so the log shows what the iPhone was told.
+        if (latency != null) {
+            com.shilapi.xcertplay.media.HostPerf.emit("PERF cp-audio-latency advertised input-us=${latency.inputMicros} output-us=${latency.outputMicros}")
+        }
         fun base(type: Int, audioType: String? = null): Map<String, Any?> {
             val entry = linkedMapOf<String, Any?>(
                 "type" to type,
-                "inputLatencyMicros" to 0L,
-                "outputLatencyMicros" to 0L,
+                "inputLatencyMicros" to (latency?.inputMicros ?: 0L), // CarLink: upstream 0
+                "outputLatencyMicros" to (latency?.outputMicros ?: 0L), // CarLink: upstream 0
             )
             if (audioType != null) entry["audioType"] = audioType
             return entry

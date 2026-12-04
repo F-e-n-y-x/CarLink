@@ -39,6 +39,13 @@ override beats A/B and the kill switch, never the capability gate.
 
 | Name | Gate | Status | DiLink 3 | DiLink 5 | low-end | modern |
 |---|---|---|---|---|---|---|
+| `cp-audio-latency` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
+| `cp-keepalive` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
+| `cp-reconnect-long` | none | ships as an experiment, default off; not run on a device; each re-dial builds a fresh Wi-Fi Direct group (DiPlay cannot keep one), about 15 in 5 min: on a single-radio unit whose home Wi-Fi is on 2.4 GHz this may disturb the station link, so check `carlink.log` for station drops | no data | no data | no data | no data |
+| `cp-screen-socket` | none | ships as an experiment, default off; not run on a car yet | no data | no data | no data | no data |
+| `cp-signal-aware-drop` | none | ships as an experiment, default off; not run on a device | no data | no data | no data | no data |
+| `cp-video-flush` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
+| `cp-video-output-thread` | none | ships as an experiment, default off; not run on a head unit yet | no data | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
 
 ### How an experiment reaches Android Auto
@@ -59,6 +66,99 @@ the previous set.
 The engine reads `HostIntegration.experiments` once per session and caches it. The kill switch is
 not wired yet and could not see symptoms counted in `:aa` anyway (the registry lives in the main
 process): the symptom counters are in the PERF summaries and the analyser reads them from the log.
+
+### CarPlay lines (main process, `PERF` prefix)
+
+Written by DiPlay's classes through `HostPerf.emit` (`CarPlayHostIntegration.perfLog`, set in
+`CarPlayAdapter.install`) into CarLink's own log. These lines (and `PERF drop verdict`) carry no
+`#s<n>` tag: they belong to the session whose `PERF exp session=<n>` line comes before them, and
+`analyze.py` files them that way. CarPlay experiments are decided in
+`SessionManager.start` like Android Auto's and reach the engine through
+`CarPlayHostIntegration.experiments` (set in `CarPlaySettingsPolicy.apply`); an engine class reads the
+set once per session.
+
+    PERF cp-video window 5.0s rx=300 decoded=298 shown=297 rx-avg=60.0 shown-avg=59.4 kbps-avg=8000 gap-p50=16 gap-p95=22 gap-max=140 phone-gap-max=17 link-delay-p95=4 link-delay-max=120 latency-p50=35 latency-p95=70 latency-max=130 input-wait-max=3 input-stalls=0 recoveries=0 flushes=0 lost=0 back-ms-max=0
+        (debug and field builds only, main screen only, every 5 s with activity. rx = frames whose body arrived, decoded =
+        frames the codec released, shown = released to the screen (not the parked surface); gap-* = ms
+        between arrivals; phone-gap-max = the largest gap between the iPhone's own frame times, so a
+        quiet phone shows here and a slow link only in gap-*; link-delay = arrival minus the iPhone's
+        frame time, less the window's smallest, in ms (grows when frames wait on the network);
+        latency = arrival to the decoder's release, in ms, the car's share; input-wait-max = longest
+        wait for a free decoder input buffer, input-stalls = waits over 20 ms; recoveries, flushes
+        (the ones done by `cp-video-flush`) and lost frames are counted when the recovery begins and
+        back-ms-max is the longest time to the next picture)
+    PERF cp-video recovery cause=<backlog|overflow|input-stall|invalid-frame|input-size> mode=<flush|rebuild> lost=12 queued=10 in-decoder=2 back-ms=130
+        (one per recovery, written when the picture returns; back-ms=-1 when another recovery came
+        first. queued = frames dropped from the queue, the one in hand included; in-decoder = frames
+        inside the codec)
+
+    PERF cp-video recovery cause=backlog mode=flush lost=9 queued=7 in-decoder=2 back-ms=130
+        (cp-video-flush: mode=flush when the decoder was flushed, mode=rebuild otherwise; compare back-ms
+        and lost between the two arms. A flush that produced nothing shows as a following
+        cause=input-stall mode=rebuild recovery about 1 s later, and flushing stays off for the session)
+    PERF cp-video config output-thread=true flush=false hard-age-ms=1500 soft-age-ms=250 queue-frames=60
+        (once per session at the first video input, main screen: whether the dedicated output thread runs,
+        whether cp-video-flush is allowed, and the backlog bounds in force; the arm is output-thread=)
+    PERF cp-screen-socket accepted rcvbuf-before=212992 rcvbuf=425984 requested=0 nodelay=true tos=128
+        (cp-screen-socket, also a `listen` line before bind; rcvbuf is what the kernel reports, which on
+        Linux is double the value asked for; requested=0 means the system's buffer was already large
+        enough and was left alone; nodelay and tos are read back after being set, tos=0 or -1 means refused.
+        The effect is read from the cp-video window's gap-* and link-delay-* figures, not from a line of its own)
+    PERF cp-audio-latency advertised input-us=40000 output-us=40000
+        (cp-audio-latency, each time the iPhone asks /info; the figure is four periods of the device's
+        output buffer, 20 to 80 ms, an estimate and not a measurement)
+    PERF cp-keepalive on requested=true port=49160 low-power=true stats-body=true tcp-liveness=idle10s/3s/x3
+        (cp-keepalive, once per session at the iPhone's SETUP; requested=false when the iPhone did not ask
+        for the keepalive port although it was advertised)
+    PERF cp-keepalive window 5.0s beacons=3 bytes=120 gap-max=2500
+        (every 5 s while the session is up; gap-max = longest ms between beacons, the first counted from
+        the session's start, a gap still open at the window's end included)
+    PERF cp-keepalive end asked=true reason=peer_EOF beacons=40 since-last-ms=900 tcp-liveness=no
+        (when the control connection ends; tcp-liveness=fired when TCP keepalive or the user timeout
+        ended it, so beacons=0 with a long session means the iPhone never sent any)
+
+### `cp-reconnect-long` and `cp-signal-aware-drop` (wireless CarPlay, main process)
+
+Both are decided by `SessionManager.start` like every experiment and read from
+`Perf.experiments.current` (`SessionManager`, `CarPlayAdapter`). No engine code changed, so there is
+no `VENDOR_CHANGES.md` row. The lines are one-off decisions written to `carlink.log` (the
+`SessionManager` ones end `#s<n>`), not a 5 s summary: there is nothing to count between events.
+`analyze.py` prints them under their session.
+
+`cp-reconnect-long` (control: a dropped link gets no automatic retry, the driver taps Try again; the
+`SessionManager` restart budget of 4 x 10 s is Android Auto's only). Treatment: after a CarPlay
+session that showed a picture ends in a recoverable failure (link too weak, iPhone silent, Bluetooth,
+Wi-Fi setup, never reached the car), the same request restarts after a 5 s pause, 15 s once the drop
+is 2 min old, until 5 min after the first failure (`CarPlayRedial`). BYD's receiver re-dials
+Bluetooth every 3 s for up to 600 s; CarLink's attempts are whole sessions of 10 to 20 s, so a 3 s
+pause would only add churn. Home says "Retrying: the iPhone dropped; trying again for up to N more
+minutes". It ends on Disconnect, a USB phone, a new request (another phone, Try again), the screen
+going off (`ACTION_SCREEN_OFF`; CarLink knows no ACC-off signal, only FYT/Joying ACC on) and when the
+window is over, after which the iPhone's own Bluetooth reconnect starts a fresh session as before.
+Another phone's Bluetooth is offered as "Switch to", never started. DiPlay's own retry loop, once
+spent, reports a failure (control: "the driver left", session ended).
+
+    PERF redial start reason=<FailureReason> pause=5000ms slow-pause=15000ms slow-after=120s window=300s #s<n>
+        (once per drop window: the failure that started it and the policy)
+    PERF redial attempt n=<k> since=<s>s #s<n>             (each restart: attempt number, time since the window began)
+    PERF redial ended attempts=<k> window=<s>s outcome=gave-up|screen-off #s<n>
+
+What to read in a field log: attempts per window, and whether the session after `redial attempt`
+reached `CARPLAY connected` (a window that ends `gave-up` after 20+ attempts with no picture cost
+Bluetooth pages for nothing). Not yet a kill-switch symptom.
+
+`cp-signal-aware-drop` (control: when the iPhone has been out of the Wi-Fi Direct group for 2 s,
+Bluetooth still linked means "weak link, restart", otherwise "the driver left, end the session").
+Treatment: `CarPlayDropJudge` also counts Wi-Fi drop-outs earlier in the session that came back; one
+or more, with Bluetooth gone, is still a weak link. A Wi-Fi signal reading is NOT used: a normal app
+on Android 10 cannot read a Wi-Fi Direct or hotspot client's RSSI (`WifiP2pGroup` clients carry no
+signal; `WifiManager.getRssi` is the app's own station link; Bluetooth RSSI exists only while
+scanning). The judge takes `rssiDbm` (BYD's line: <= -77 dBm is poor) so a reader checked on a head
+unit can feed it later; the line prints `rssi=n/a` until then.
+
+    PERF drop verdict=weak|left arm=on|off bt=<bool> dropouts=<n> rssi=n/a why=<text>
+        (once per departure, in both arms: `verdict` is what the arm decided; `why` is the judge's
+        reading, so a control log shows where the treatment would have differed)
 
 <!-- A section for each experiment's log lines goes here, in key order: one above this line, the
      next below it. -->

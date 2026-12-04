@@ -804,7 +804,9 @@ class AndroidMediaSink(
         pacingDelayNanos = if (type == MAIN_SCREEN_TYPE && statsLabel == null) videoPacingDelayMillis * 1_000_000L else 0L,
         operatingRate = videoOperatingRate(type, statsLabel, mainVideoFrameRate),
         vendorLowLatency = vendorLowLatencyDecoder,
-        dedicatedOutputThread = vendorLowLatencyDecoder,
+        // CarLink (cp-video-output-thread): the thread alone, without the vendor decoder keys vendorLowLatencyDecoder adds.
+        dedicatedOutputThread = vendorLowLatencyDecoder ||
+            (type == MAIN_SCREEN_TYPE && statsLabel == null && HostPerf.isOn(HostPerf.VIDEO_OUTPUT_THREAD)),
         framesAtOnce = type == MAIN_SCREEN_TYPE && statsLabel == null && videoPacingDelayMillis > 0,
         // Keep the experimental MTK mode on the main CarPlay picture only. Mirrors and the
         // cluster have separate timing and must retain their established decoder configuration.
@@ -1056,7 +1058,13 @@ private class VideoDecoder(
     private var lastQueuedNanos = 0L
     private var resumedAtNanos = 0L
     private var lastQueuedLocalNanos = 0L
+    private val queuedArrivalNs = LongArray(64) // CarLink: when each queued frame arrived, for the PERF trace
     private val queue = VideoDecodeQueue()
+    // CarLink: the main screen's PERF trace (docs/perf/LEDGER.md); null for mirrors and the cluster.
+    private val trace = if (streamType == MAIN_SCREEN_TYPE && statsLabel == null && HostPerf.videoTrace) CarPlayVideoTrace(HostPerf::emit) else null
+    private var perfConfigLogged = false
+    // CarLink (cp-video-flush): clears a backlog with MediaCodec.flush() while the experiment is on.
+    private val flushPolicy = VideoFlushPolicy(streamType == MAIN_SCREEN_TYPE && statsLabel == null && HostPerf.isOn(HostPerf.VIDEO_FLUSH))
     @Volatile private var running = true
     @Volatile private var decoder: MediaCodec? = null
     private var outputSurface: Surface? = surface
@@ -1123,6 +1131,7 @@ private class VideoDecoder(
 
     fun submit(nalus: ByteArray, senderNanos: Long = 0L, arrivalNanos: Long = 0L) {
         stats.onReceived(nalus.size, senderNanos, arrivalNanos)
+        trace?.onArrival(if (arrivalNanos > 0) arrivalNanos else System.nanoTime(), senderNanos, nalus.size) // CarLink
         liveReceived.incrementAndGet()
         // Pacing runs on the worker, in queue order: callbacks of a replaced stream may still deliver here.
         queue.offer(VideoJob.Frame(nalus, senderNanos = senderNanos, arrivalNanos = arrivalNanos))
@@ -1180,7 +1189,7 @@ private class VideoDecoder(
             while (running) {
                 // CarLink: 5 ms only while a frame is inside the decoder and this loop drains it; otherwise
                 // wake at most every 50 ms (200 wakeups a second on a still screen before, low-end round 5).
-                val job = queue.poll(if (outputThread == null && framesInDecoder > 0) 5L else IDLE_POLL_MILLIS)
+                val job = queue.poll(if (outputThread == null && framesInDecoder.get() > 0) 5L else IDLE_POLL_MILLIS)
                 outputFailure?.let { failure ->
                     outputFailure = null
                     onJobFailure("output", failure)
@@ -1195,8 +1204,8 @@ private class VideoDecoder(
                                 backlog.pendingFrames, backlog.newestPendingReceivedNs,
                             )
                             if (overloaded) {
-                                recover("video backlog kept growing or exceeded hard limit")
-                            } else feed(job.nalus, job.receivedNs, localTimeOf(job))
+                                recover("video backlog kept growing or exceeded hard limit", CarPlayVideoTrace.Cause.BACKLOG, 1)
+                            } else feed(job.nalus, job.receivedNs, localTimeOf(job), if (job.arrivalNanos > 0) job.arrivalNanos else job.receivedNs)
                         }
                         is VideoJob.SurfaceChanged -> changeSurface(job.surface)
                         is VideoJob.DetachSurface -> detach(job.request)
@@ -1205,11 +1214,16 @@ private class VideoDecoder(
                             lastKeyFrameRequestNs = System.nanoTime()
                             requestKeyFrame()
                         }
-                        is VideoJob.Resync -> recover("video queue overflow")
+                        is VideoJob.Resync -> recover("video queue overflow", CarPlayVideoTrace.Cause.OVERFLOW)
                         null -> Unit
                     }
                     if (outputThread == null) decoder?.let(::drainOutput)
                     stats.logIfDue()?.let(report)
+                    trace?.tick() // CarLink
+                    if (flushPolicy.stalled(System.nanoTime())) { // CarLink (cp-video-flush)
+                        flushPolicy.onFailed()
+                        recover("flushed decoder produced no output", CarPlayVideoTrace.Cause.INPUT_STALL)
+                    }
                     if (referenceChain.needsKeyFrame && lastConfig != null && outputSurface != null) requestKeyFrameIfDue()
                 } catch (error: Exception) {
                     onJobFailure(job?.javaClass?.simpleName ?: "drain", error)
@@ -1250,7 +1264,7 @@ private class VideoDecoder(
             dropOperatingRate("codec failed before its first frame")
         }
         releaseDecoder()
-        queue.discardCurrentChain()
+        queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
         referenceChain.reset()
         requestKeyFrameIfDue()
     }
@@ -1347,7 +1361,7 @@ private class VideoDecoder(
             if (configured != null) { used = attempt; break }
         }
         if (configured == null) {
-            queue.discardCurrentChain()
+            queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
             report("decoder configuration failed mime=$mime size=${width}x$height")
         }
         if (nextOperatingRate(requestedRate, used) != requestedRate) dropOperatingRate("refused at configure")
@@ -1603,7 +1617,7 @@ private class VideoDecoder(
         outputSurface = surface
         if (surface == null) {
             releaseDecoder()
-            queue.discardCurrentChain()
+            queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
             Log.i(TAG, "video decoder detached from surface")
             return
         }
@@ -1618,16 +1632,16 @@ private class VideoDecoder(
             }
         }
         releaseDecoder()
-        queue.discardCurrentChain()
+        queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
         referenceChain.reset()
         lastConfig?.let(::configureDecoder)
     }
 
-    private fun feed(nalus: ByteArray, receivedNs: Long, presentNs: Long = 0L) {
+    private fun feed(nalus: ByteArray, receivedNs: Long, presentNs: Long = 0L, arrivalNs: Long = receivedNs) {
         val annexB = MediaCodecSupport.toAnnexB(nalus)
         val config = lastConfig ?: return
         if (outputSurface == null) return
-        if (annexB.isEmpty()) { recover("invalid video access unit"); return }
+        if (annexB.isEmpty()) { recover("invalid video access unit", CarPlayVideoTrace.Cause.INVALID, 1); return }
         if (!referenceChain.accepts(annexB, config.codec)) {
             requestKeyFrameIfDue()
             return
@@ -1638,26 +1652,33 @@ private class VideoDecoder(
         if (referenceChain.needsKeyFrame && VideoRecoveryFrameAge.isObsolete(
                 System.nanoTime(), receivedNs, queue.backlogAfterCurrent(),
             )) {
-            queue.discardCurrentChain()
+            queue.discardCurrentChain(); queue.takeDiscarded() // CarLink: not a recovery, not charged to the next one
             backlogRecovery.reset()
             requestKeyFrameIfDue()
             return
         }
         if (!submittedFrameLogged) {
             submittedFrameLogged = true
+            if (trace != null && !perfConfigLogged) { // CarLink: what this session's decoder runs with
+                perfConfigLogged = true
+                HostPerf.emit("PERF cp-video config output-thread=${outputThread != null} flush=${flushPolicy.canFlush(CarPlayVideoTrace.Cause.BACKLOG, true)} " +
+                    "hard-age-ms=1500 soft-age-ms=250 queue-frames=60")
+            }
             Log.i(
                 TAG,
                 "video decoder first input avcc=${nalus.size} annexB=${annexB.size}",
             )
         }
+        val inputWaitStartNs = System.nanoTime()
         val index = DecoderInputPump.acquire(
             running = { running }, drain = { if (outputThread == null) drainOutput(codec) },
             dequeue = { codec.dequeueInputBuffer(INPUT_TIMEOUT_US) },
         )
+        trace?.onInputWait(System.nanoTime() - inputWaitStartNs) // CarLink
         if (index < 0) {
             dropMtkTuning("video decoder input stalled")
             dropMtkCodec2LowLatency("video decoder input stalled")
-            recover("video decoder input stalled")
+            recover("video decoder input stalled", CarPlayVideoTrace.Cause.INPUT_STALL, 1)
             return
         }
         val input = checkNotNull(codec.getInputBuffer(index)) { "Decoder input buffer unavailable" }
@@ -1674,6 +1695,7 @@ private class VideoDecoder(
                 queuedPresentationUs[queuedSlot] = presentationUs
                 queuedAtNanos[queuedSlot] = queuedNow
                 queuedPaced[queuedSlot] = presentNs > 0
+                queuedArrivalNs[queuedSlot] = arrivalNs // CarLink
                 queuedBeforePause[queuedSlot] = false
                 if (presentNs > 0) {
                     // A gap between consecutive iPhone frame times, not a decoder backlog, marks a pause.
@@ -1687,30 +1709,36 @@ private class VideoDecoder(
                 queuedSlot = (queuedSlot + 1) % queuedPresentationUs.size
             }
             codec.queueInputBuffer(index, 0, annexB.size, presentationUs, 0)
-            framesInDecoder++ // CarLink
+            framesInDecoder.incrementAndGet() // CarLink
+            flushPolicy.onFed(System.nanoTime()) // CarLink
             referenceChain.onQueued()
         } else {
             inputSizeOverflowed = true // CarLink: the recreated decoder asks for the full 8 MB from now on
-            recover("video frame exceeded codec input capacity")
+            recover("video frame exceeded codec input capacity", CarPlayVideoTrace.Cause.OVERSIZE, 1)
             return
         }
         if (outputThread == null) drainOutput(codec)
     }
 
     /** CarLink: frames queued to the decoder and not yet out; the video loop polls fast only while some are. */
-    @Volatile private var framesInDecoder = 0
+    private val framesInDecoder = java.util.concurrent.atomic.AtomicInteger()
 
     /** CarLink: a frame did not fit the picture-sized input buffer; this sink asks for [MAX_INPUT_SIZE] again. */
     @Volatile private var inputSizeOverflowed = false
 
-    private fun recover(reason: String) {
+    /** [inHand] is the frame this call refused to feed (it is lost too, and is not in the queue). */
+    private fun recover(reason: String, cause: CarPlayVideoTrace.Cause, inHand: Int = 0) {
         Log.w(TAG, "Video recovery: $reason; waiting for keyframe")
         stats.onRecovery()
         report("recovery: $reason; waiting for keyframe")
+        val inDecoder = framesInDecoder.get()
         // Recreate with codec-specific data: flush can discard CSD before the first output.
-        releaseDecoder()
+        // CarLink (cp-video-flush): after a shown frame, a backlog is cleared by flushing instead.
+        val flushed = flushPolicy.canFlush(cause, renderedFrameLogged) && flushDecoder()
+        if (!flushed) releaseDecoder()
         queue.discardCurrentChain()
         referenceChain.reset()
+        trace?.onRecovery(System.nanoTime(), cause, flushed, queue.takeDiscarded() + inHand, inDecoder) // CarLink
         requestKeyFrameIfDue()
     }
 
@@ -1737,7 +1765,7 @@ private class VideoDecoder(
             index == MediaCodec.INFO_TRY_AGAIN_LATER -> return false
             index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> logOutputFormat(codec.outputFormat)
             index >= 0 -> {
-                if (framesInDecoder > 0) framesInDecoder-- // CarLink
+                if (framesInDecoder.get() > 0) framesInDecoder.decrementAndGet() // CarLink
                 val render = outputSurface != null
                 // Parked output goes to the offscreen consumer: it keeps the codec's state, but it is
                 // not shown, so it is neither paced nor counted.
@@ -1766,6 +1794,8 @@ private class VideoDecoder(
                     if (shown && delay != null && !heldOverGap && !pauseHeld) stats.onLate()
                     codec.releaseOutputBuffer(index, render)
                 }
+                trace?.onOutput(now, if (slot >= 0) queuedArrivalNs[slot] else 0L, shown) // CarLink
+                flushPolicy.onOutput() // CarLink
                 if (shown) {
                     stats.onRendered()
                     liveRendered.incrementAndGet()
@@ -1810,10 +1840,29 @@ private class VideoDecoder(
             MediaFailureSummary.describe(error)) }
     }
 
+    /**
+     * CarLink (cp-video-flush): flush the running decoder, keeping its configuration and surface. False when
+     * there is no decoder or the flush threw; the caller then rebuilds, and flushing stays off for the session.
+     * Worker only; [outputLock] orders it against the output thread.
+     */
+    private fun flushDecoder(): Boolean {
+        val ok: Boolean? = synchronized(outputLock) {
+            val codec = decoder ?: return@synchronized null
+            awaitNotDequeuing(codec)
+            try { codec.flush(); true } catch (_: Exception) { false }
+        }
+        if (ok == null) return false // nothing to flush: the caller rebuilds, flushing stays allowed
+        if (!ok) { flushPolicy.onFailed(); return false }
+        backlogRecovery.reset()
+        framesInDecoder.set(0)
+        flushPolicy.onFlushed()
+        return true
+    }
+
     // Worker only; [outputLock] orders it against the output thread.
     private fun releaseDecoder() {
         backlogRecovery.reset()
-        framesInDecoder = 0 // CarLink
+        framesInDecoder.set(0) // CarLink
         val codec: MediaCodec?
         synchronized(outputLock) {
             codec = decoder

@@ -315,6 +315,11 @@ object CarPlaySettingsPolicy {
         }
 
         CarPlayHostIntegration.liveSizeWidthsMm = liveWidthsMm(AirPlayPersistence.loadWidthPhysicalMm(context))
+        // The session's performance experiments (decided once per connection request, docs/perf/LEDGER.md).
+        CarPlayHostIntegration.experiments = com.carlink.core.perf.Perf.experiments?.current?.onKeys() ?: emptySet()
+        CarPlayHostIntegration.audioLatencyMicros =
+            if (CarPlayHostIntegration.experiments.contains(com.carlink.core.perf.Perf.CP_AUDIO_LATENCY))
+                com.carlink.core.perf.PerfAudioLatency.estimate(com.carlink.core.perf.Perf.facts(context)) else null
         CarPlayHostIntegration.keyRemap = values.wheelKeyRemap
         CarPlayHostIntegration.knobKeys = values.wheelKnobKeys
         // Read by each new audio stream and microphone; null hooks leave DiPlay's audio untouched.

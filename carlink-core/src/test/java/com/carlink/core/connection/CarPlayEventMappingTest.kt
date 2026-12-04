@@ -158,6 +158,17 @@ class CarPlayEventMappingTest {
         assertEquals(listOf(AdapterEvent.Ended(byUser = false)), tracker.onHostState(HostState.Retrying(2, null, 4_000L, rfcomm, "r")))
     }
 
+    @Test fun aPhoneThatLeavesAfterProjectingIsADropToRedialWhenTheExperimentIsOn() {
+        val rfcomm = CarPlayStatus.Failed("Bluetooth connect timed out")
+        val tracker = CarPlaySessionTracker(Transport.WIRELESS, maxUnboundedRetries = 1, redialLostPhone = true)
+        tracker.started()
+        tracker.onHostState(HostState.FirstFrame)
+        tracker.onHostState(HostState.Retrying(1, null, 2_000L, null, "AirPlay session ended"))
+        tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
+        val event = tracker.onHostState(HostState.Retrying(2, null, 4_000L, rfcomm, "r")).single()
+        assertTrue(event.toString(), event is AdapterEvent.Failed && event.reason == FailureReason.BLUETOOTH)
+    }
+
     @Test fun hardFailuresAreReportedAtOnce() {
         val cases = listOf(
             Triple(CarPlayStatus.Failed("Bluetooth is not enabled"), CarPlayStatus.WaitingForPairedIphone, FailureReason.BLUETOOTH),
