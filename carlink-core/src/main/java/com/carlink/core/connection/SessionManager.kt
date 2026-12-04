@@ -449,6 +449,23 @@ class SessionManager(
         start(request)
     }
 
+    /**
+     * A wake or Home found an iPhone that was routed before still on the cable while nothing runs: a
+     * failed attempt, or a node Android reused across a sleep. Tried once more, as a replug would be
+     * (from buckydajunior's fork, da52e22). Never during a session or a blocked start, after the
+     * driver's Disconnect, right after a driver stop, or within the quiet times after a session ended or
+     * failed: Home reappears right after both.
+     */
+    fun onUsbPhoneStillPlugged(kind: PhoneKind, phoneName: String?, attach: Intent?) {
+        if (kind != PhoneKind.IPHONE || !environment.autoConnectUsb || environment.autoConnectPaused) return
+        val current = _state.value
+        val now = SystemClock.uptimeMillis()
+        if (current.isActive || current is SessionState.Blocked || now - driverStoppedAt < REENUMERATION_WINDOW_MILLIS ||
+            now - lastSessionEndedAt < HOME_AUTO_START_COOLDOWN_MILLIS || clock() - lastFailedAt < QUIET_AFTER_FAILURE_MILLIS) return
+        note("USB iPhone still plugged in with nothing running; starting it again")
+        start(SessionRequest(Engine.CARPLAY, Transport.USB, null, phoneName, attach))
+    }
+
     /** The driver answered "Switch" to [pendingSwitch]. */
     fun acceptSwitch() {
         val request = _pendingSwitch.value ?: return

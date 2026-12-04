@@ -141,6 +141,7 @@ object Connection {
      */
     fun onCarStarted(context: Context) {
         val app = context.applicationContext
+        com.carlink.core.entry.UsbWatcher.get(app).start() // a phone left on the cable can be listed seconds late
         val main = Handler(Looper.getMainLooper())
         val deadline = android.os.SystemClock.uptimeMillis() + CAR_START_BLUETOOTH_WAIT_MILLIS
         main.post(object : Runnable {

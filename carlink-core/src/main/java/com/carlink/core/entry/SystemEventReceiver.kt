@@ -41,6 +41,8 @@ class SystemEventReceiver : BroadcastReceiver() {
                 EventLog.add("CarLink", "wake broadcast ${intent.action}; start with the car " +
                     when { !on -> "off"; running -> "on: a session is running, Home stays behind"; else -> "on: opening Home" })
                 if (on && !running) CarLinkCore.config.host.openHome(context, CarLinkHost.OpenReason.BOOT)
+                // A phone left on the cable across ignition can be listed only seconds after the wake.
+                UsbWatcher.get(context).start()
             }
             BluetoothDevice.ACTION_ACL_CONNECTED -> onPhoneLink(context, intent, sdpDone = false)
             // Only delivered here on Android 7.x: since 8.0 an implicit ACTION_UUID never reaches

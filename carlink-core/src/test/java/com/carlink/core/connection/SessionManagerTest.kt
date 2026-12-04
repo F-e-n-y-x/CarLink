@@ -1604,4 +1604,53 @@ class SessionManagerTest {
         assertTrue(m.state.value is SessionState.Failed)
         assertEquals(1, starts.size)
     }
+
+    // --- An iPhone still on the cable after a wake or Home (buckydajunior's fork, da52e22) ---------
+
+    @Test fun aFailedWiredIphoneStillPluggedInIsTriedAgainOnlyAfterTheQuietTime() {
+        val m = manager()
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.USB)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("Home reappears right after a failure: no retry then", 1, starts.size)
+        advance(SessionManager.QUIET_AFTER_FAILURE_MILLIS + 1)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(2, starts.size)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("never during a session", 2, starts.size)
+    }
+
+    @Test fun aStillPluggedIphoneWaitsOutTheEndCooldownAndNeverOverridesTheDriver() {
+        val m = manager()
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        carPlay.emit(AdapterEvent.Ended(byUser = false)); idle()
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(1, starts.size)
+        advance(SessionManager.HOME_AUTO_START_COOLDOWN_MILLIS + 1)
+        env.autoConnectPaused = true // the driver's Disconnect
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        env.autoConnectPaused = false
+        env.autoConnectUsb = false
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        env.autoConnectUsb = true
+        m.onUsbPhoneStillPlugged(PhoneKind.ANDROID, "Pixel", null); idle()
+        assertEquals("paused, USB start off, or not an iPhone", 1, starts.size)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun aBlockedWiredStartIsNotRetriedByAWakeOrHome() {
+        val m = manager()
+        problems = { r, _ -> if (r.transport == Transport.USB) listOf(Problem.CAMERA_PRIVACY) else emptyList() }
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        advance(SessionManager.HOME_AUTO_START_COOLDOWN_MILLIS + 1)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertTrue(starts.isEmpty())
+    }
 }
