@@ -111,5 +111,6 @@ class PerfRegistryTest {
     @Test fun shippedExperimentsAreValidAndUnique() {
         val keys = Perf.EXPERIMENTS.map { it.key }
         assertEquals(keys.toSet().size, keys.size)
+        assertTrue(Perf.AA_PING_FAILFAST in keys)
     }
 }

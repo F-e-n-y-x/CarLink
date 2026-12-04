@@ -104,6 +104,82 @@ class AapTransport(
     private val releaseClusterFocusRunnable = Runnable { releaseClusterFocus() }
     private var sendThread: HandlerThread? = null
     private var pollThread: HandlerThread? = null
+
+    /**
+     * CarLink: the head unit's own ping (BYD: interval 1000 ms, timeout 3000 ms). Wireless only, and
+     * only when the host asks: the experiment `aa-ping-failfast` is on, or the build measures
+     * ([com.andrerinas.openheadunit.HostIntegration.measureLinkPing]); otherwise no `PingRequest` is
+     * ever sent. With the experiment a 3 s silence after the first answer ends the session as a lost
+     * link ([com.andrerinas.openheadunit.HostIntegration.EngineEvent.PING_TIMEOUT]). Started by the
+     * control channel when the phone's service discovery arrives. The 250 ms timer runs on its own
+     * thread, not the send thread: a write blocked on a full buffer must not delay the check or the
+     * teardown. Sending only queues the message on the send handler.
+     */
+    @Volatile private var linkPing: LinkPingDriver? = null
+    private var linkPingThread: HandlerThread? = null
+    private var linkPingHandler: Handler? = null
+    private val linkPingLock = Any()
+    /** CarLink: set by [closeLinkPing], cleared by [startHandshake]: a discovery that races quit() starts no timer. */
+    private var linkPingClosed = false
+    private val linkPingTick = object : Runnable {
+        override fun run() {
+            val driver = linkPing ?: return
+            if (driver.tick()) linkPingHandler?.postDelayed(this, LINK_PING_TICK_MS)
+        }
+    }
+
+    /** The control channel is up: begin pinging (once per session), if this session is to ping. */
+    internal fun startLinkPing() {
+        synchronized(linkPingLock) { startLinkPingLocked() }
+    }
+
+    private fun startLinkPingLocked() {
+        if (linkPing != null || linkPingClosed) return
+        val host = com.andrerinas.openheadunit.HostIntegration
+        if (!LinkPing.pingWanted(isWireless, host.measureLinkPing, host.experiments)) return
+        val failFast = LinkPing.failFastWanted(isWireless, host.experiments)
+        val thread = HandlerThread("AapTransport:LinkPing")
+        thread.start()
+        linkPingThread = thread
+        val handler = Handler(thread.looper)
+        linkPingHandler = handler
+        linkPing = LinkPingDriver(
+            ping = LinkPing(failFast),
+            clock = { SystemClock.elapsedRealtime() },
+            sendPing = { ts ->
+                send(AapMessage(Channel.ID_CTR, Control.ControlMsgType.MESSAGE_PING_REQUEST_VALUE,
+                    Control.PingRequest.newBuilder().setTimestamp(ts).build()))
+            },
+            log = { AppLog.i("PERF $it") },
+            onTimeout = {
+                com.andrerinas.openheadunit.HostIntegration.engineEvent(context,
+                    com.andrerinas.openheadunit.HostIntegration.EngineEvent.PING_TIMEOUT,
+                    "millis=${LinkPing.DEFAULT_TIMING.timeoutMs}")
+                quit(false, true)
+            },
+        )
+        AppLog.i("PERF ping on interval=${LinkPing.DEFAULT_TIMING.intervalMs}ms timeout=${LinkPing.DEFAULT_TIMING.timeoutMs}ms failfast=${if (failFast) "on" else "off"}")
+        handler.postDelayed(linkPingTick, LINK_PING_TICK_MS)
+    }
+
+    internal fun onPingResponse(timestamp: Long) {
+        linkPing?.onResponse(timestamp)
+    }
+
+    /** Ends the ping timer and its thread; safe from any thread, including the timer's own. */
+    private fun closeLinkPing() {
+        val driver: LinkPingDriver?
+        synchronized(linkPingLock) {
+            linkPingClosed = true
+            driver = linkPing
+            linkPing = null
+            linkPingHandler?.removeCallbacks(linkPingTick)
+            linkPingThread?.quit()
+            linkPingThread = null
+            linkPingHandler = null
+        }
+        driver?.close()
+    }
     private val micRecorder: MicRecorder = MicRecorder(settings.micSampleRate, context)
     private val sessionIds = SparseIntArray(4)
     private val startedSensors = HashSet<Int>(4)
@@ -517,6 +593,7 @@ class AapTransport(
         sendHandler?.removeCallbacks(unrepairedCheckRunnable)
         sendHandler?.removeCallbacks(releaseClusterFocusRunnable)
         pollThread?.quit()
+        closeLinkPing() // CarLink
         sendThread?.quit()
         aapAudio.releaseAllFocus()
         aapVideo.release()
@@ -571,6 +648,7 @@ class AapTransport(
         AppLog.i("Start Aap transport handshake for $connection")
         this.connection = connection
         wasUserExit = false
+        synchronized(linkPingLock) { linkPingClosed = false } // CarLink: this session may ping again
         synchronized(quitLock) { peerRequestedClose = false } // CarLink (open-headunit d9dabc8e)
         // This object outlives a session and is re-armed for the next one, so a stamp left by the
         // previous phone would read as a live link for the first seconds of this one.
@@ -948,6 +1026,8 @@ class AapTransport(
         // Maximum wall-clock time allowed for the version-exchange phase of the AAP handshake.
         // Prevents the retry loop from blocking for minutes on an unresponsive USB device.
         private const val HANDSHAKE_TIMEOUT_MS = 10_000L
+        /** CarLink: resolution of the head unit's ping timer. */
+        private const val LINK_PING_TICK_MS = 250L
         private const val SENSOR_DROP_LOG_INTERVAL_MS = 30_000L
         // How long main-screen video must have been arriving before the dashboard is given focus.
         private const val CLUSTER_FOCUS_DELAY_MS = 1_500L

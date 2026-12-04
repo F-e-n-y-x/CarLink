@@ -14,11 +14,13 @@ import com.carlink.core.diagnostics.EventLog
  */
 object Perf {
     // Experiment keys, one const per experiment (DiAuto reads them from `HostIntegration.experiments`).
-    // Experiment keys go here, in key order.
+    // In key order.
+    const val AA_PING_FAILFAST = "aa-ping-failfast"
 
-    /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). None is built in yet. */
+    /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). */
     val EXPERIMENTS: List<PerfExperiment> = listOf(
-        // Experiments go here, in key order.
+        // In key order.
+        PerfExperiment(AA_PING_FAILFAST, "Android Auto, wireless: end the session when the phone answers no head unit ping for 3 s (BYD's teardown)"),
     )
 
     private const val PREFS = "carlink_perf"
