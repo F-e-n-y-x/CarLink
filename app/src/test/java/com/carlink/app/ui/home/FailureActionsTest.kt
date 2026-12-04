@@ -22,6 +22,35 @@ class FailureActionsTest {
             }
     }
 
+    @Test fun useWifiDirectIsNeverOfferedWhereItIsMissingOrRestartsTheStereo() {
+        for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.CAR_HOTSPOT, WirelessPath.SAME_WIFI))
+            for (repair in listOf(true, false)) for (other in listOf(true, false)) for (blocked in listOf(true, false)) {
+                val actions = failureActions(problem, path, false, repair, other, directBlocked = blocked)
+                assertFalse("$problem $path", FailureAction.USE_DIRECT in actions)
+                assertEquals("$problem $path", FailureAction.DISMISS, actions.last())
+                if (!blocked) assertFalse("$problem $path", FailureAction.TRY_DIRECT_AGAIN in actions)
+            }
+    }
+
+    @Test fun whereTheStereoRestartedUnderWifiDirectThePanelOffersToTryItAgain() {
+        // No hotspot details on Automatic: without it, Diagnostics would be the only way back to Wi-Fi Direct.
+        val (hero, panel) = splitFailureActions(failureActions(LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, WirelessPath.CAR_HOTSPOT, false, false,
+            directBlocked = true))
+        assertEquals(listOf(FailureAction.ENTER_WIFI, FailureAction.RETRY, FailureAction.DISMISS), hero)
+        assertEquals(listOf(FailureAction.DIAGNOSTICS, FailureAction.TRY_DIRECT_AGAIN), panel)
+        assertTrue(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.CAR_HOTSPOT, false, false,
+            directBlocked = true))
+        assertFalse("never the lead", failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.CAR_HOTSPOT, false, false,
+            directBlocked = true).first() == FailureAction.TRY_DIRECT_AGAIN)
+        // Only where Use Wi-Fi Direct would be offered: not on Wi-Fi Direct itself, not for an unrelated failure.
+        assertFalse(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.WIFI_DIRECT, false, false,
+            directBlocked = true))
+        assertFalse(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PAIRING_LOST, null, false, true, directBlocked = true))
+        // Where Wi-Fi Direct is offered anyway, Use Wi-Fi Direct stays and nothing is added.
+        assertFalse(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.CAR_HOTSPOT, true, false,
+            directBlocked = true))
+    }
+
     @Test fun everyFailureEndsWithBackSoNoneIsADeadEnd() {
         for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.WIFI_DIRECT))
             for (repair in listOf(true, false)) {

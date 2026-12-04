@@ -295,7 +295,8 @@ internal class AapAudio(
         if (audioDecoder.getTrack(channel) != null) return
 
         val config = AudioConfigs.get(channel)
-        val stream = AudioConfigs.stream(channel, separateAudioStreams || carVolumeGroups)
+        val stream = AudioConfigs.stream(channel, separateAudioStreams || carVolumeGroups).let { // CarLink
+            com.andrerinas.openheadunit.HostIntegration.trackStream?.invoke(channel, it) ?: it } // CarLink: host may move a track
         val route = if (carVolumeGroups) CarVolumeGroups.reachOnThisUnit(CarVolumeGroups.routeFor(
             channel, assistantActive, Build.VERSION.SDK_INT, carNaviStream, carVoiceStream, dilink)) else null
 

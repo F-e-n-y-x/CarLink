@@ -194,6 +194,10 @@ fun DiagnosticsScreen(vm: CarLinkViewModel, onBack: () -> Unit, openSettings: (S
                 CheckFix.OpenOverlaySettings -> SystemScreens.openOverlaySettings(context)
                 CheckFix.OpenBatterySettings -> SystemScreens.openBatterySettings(context)
                 CheckFix.ResumeAutoConnect -> vm.resumeAutoConnect()
+                CheckFix.TryWifiDirectAgain -> {
+                    com.carlink.core.connection.WifiDirectCrashGuard.tryAgain(context)
+                    resumes += 1 // the checks are read again: the row goes back to "supported"
+                }
                 CheckFix.OpenWifiSettings -> runCatching {
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -284,7 +288,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                         .padding(top = 8.dp, bottom = dimens.gutter),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    Summary(ui.checks, actions::reportProblem)
+                    Summary(ui.checks, null)
                     if (checksFirst) ChecksCard(ui.checks, actions, initialPassedOpen)
                     SessionCard(ui)
                     PhonesHealthCard(ui.health)
@@ -293,8 +297,8 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
                 }
                 Spacer(Modifier.width(dimens.gutter * 1.5f))
-                LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog,
-                    Modifier.weight(0.53f).fillMaxHeight().padding(top = 8.dp, bottom = dimens.gutter))
+                LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, actions::reportProblem, takeFocus = true,
+                    modifier = Modifier.weight(0.53f).fillMaxHeight().padding(top = 8.dp, bottom = dimens.gutter))
             }
         } else {
             val logHeight = (maxHeight * 0.8f).coerceIn(360.dp, 760.dp)
@@ -311,7 +315,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                         SessionCard(ui); PhonesHealthCard(ui.health); DetectionCard(ui.detected); ChecksCard(ui.checks, actions, initialPassedOpen)
                     }
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
-                    LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, Modifier.fillMaxWidth().height(logHeight))
+                    LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, actions::reportProblem, takeFocus = false, modifier = Modifier.fillMaxWidth().height(logHeight))
                 }
             }
         }
@@ -322,7 +326,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
 
 /** The headline: are we ready? One glyph, one sentence, and "Report on GitHub" always in sight. */
 @Composable
-private fun Summary(checks: List<CheckResult>?, onReport: () -> Unit) {
+private fun Summary(checks: List<CheckResult>?, onReport: (() -> Unit)?) {
     val colors = CarLinkTokens.colors
     val scheme = MaterialTheme.colorScheme
     val problems = checks?.let(Checks::problemCount)
@@ -349,16 +353,23 @@ private fun Summary(checks: List<CheckResult>?, onReport: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.carlink_diag_summary_body), style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant)
-            Spacer(Modifier.height(if (isCar) 16.dp else 10.dp))
-            // Wheel and D-pad start on Report on GitHub, the screen's main action.
-            val report = remember { androidx.compose.ui.focus.FocusRequester() }
-            val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
-            LaunchedEffect(inputMode) {
-                if (inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { report.requestFocus() }
+            if (onReport != null) {
+                Spacer(Modifier.height(if (isCar) 16.dp else 10.dp))
+                ReportButton(onReport, takeFocus = true)
             }
-            GlassButton(stringResource(R.string.carlink_report_action), onReport, Modifier.focusRequester(report))
         }
     }
+}
+
+/** Report on GitHub; with [takeFocus], wheel and D-pad start on it, the screen's main action. */
+@Composable
+private fun ReportButton(onReport: () -> Unit, takeFocus: Boolean) {
+    val report = remember { androidx.compose.ui.focus.FocusRequester() }
+    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
+    LaunchedEffect(inputMode, takeFocus) {
+        if (takeFocus && inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { report.requestFocus() }
+    }
+    GlassButton(stringResource(R.string.carlink_report_action), onReport, Modifier.focusRequester(report), icon = R.drawable.carlink_ic_qr_code_2)
 }
 
 // ---- Live session -------------------------------------------------------------------------
@@ -598,7 +609,7 @@ private fun StatusGlyph(status: CheckStatus, size: Dp) {
 
 @Composable
 private fun LogPanel(log: List<LogLine>?, filter: LogFilter, onFilter: (LogFilter) -> Unit, onShare: () -> Unit, onCopy: () -> Unit,
-                     modifier: Modifier) {
+                     onReport: () -> Unit, takeFocus: Boolean, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val shown = remember(log, filter) { log?.let { lines -> filter.source?.let { s -> lines.filter { it.source == s } } ?: lines } }
     GlassCard(modifier, contentPadding = PaddingValues(0.dp)) {
@@ -609,12 +620,13 @@ private fun LogPanel(log: List<LogLine>?, filter: LogFilter, onFilter: (LogFilte
                 Text(stringResource(R.string.carlink_diag_log_body), style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant)
                 Spacer(Modifier.height(if (isCar) 14.dp else 10.dp))
-                // Share log and Copy full log side by side (Report on GitHub is under the summary); they wrap on a narrow pane.
+                // Share log, Copy full log and Report on GitHub (drivers look for the report QR here, #103); they wrap on a narrow pane.
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap),
                     verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
                     GlassButton(stringResource(R.string.carlink_diag_log_share), onShare, icon = R.drawable.carlink_ic_ios_share)
                     GlassButton(stringResource(R.string.carlink_diag_log_copy), onCopy, icon = R.drawable.carlink_ic_content_copy)
+                    ReportButton(onReport, takeFocus)
                 }
                 Spacer(Modifier.height(if (isCar) 18.dp else 12.dp))
             }

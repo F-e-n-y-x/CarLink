@@ -25,6 +25,7 @@ fun checkText(result: CheckResult): CheckText {
     val fixLabel = when (result.fix) {
         null -> null
         CheckFix.ResumeAutoConnect -> stringResource(R.string.carlink_diag_resume)
+        CheckFix.TryWifiDirectAgain -> stringResource(R.string.carlink_diag_p2p_try_again)
         else -> stringResource(R.string.carlink_diag_fix)
     }
     @Composable fun s(id: Int) = stringResource(id)
@@ -81,6 +82,9 @@ fun checkText(result: CheckResult): CheckText {
         CheckId.USB_HOST -> if (ok) CheckText(s(R.string.carlink_diag_usb_ok), s(R.string.carlink_diag_usb_ok_body))
             else CheckText(s(R.string.carlink_diag_usb_missing), s(R.string.carlink_diag_usb_missing_body))
         CheckId.WIFI_DIRECT -> if (ok) CheckText(s(R.string.carlink_diag_p2p_ok))
+            else if (result.skippedSince != null) CheckText(s(R.string.carlink_diag_p2p_skipped),
+                stringResource(R.string.carlink_diag_p2p_skipped_body,
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(result.skippedSince))))
             else CheckText(s(R.string.carlink_diag_p2p_missing), s(R.string.carlink_diag_p2p_missing_body))
         CheckId.H264_DECODER -> if (ok) CheckText(s(R.string.carlink_diag_avc_ok), decoderDetail(result.decoder))
             else CheckText(s(R.string.carlink_diag_avc_missing), s(R.string.carlink_diag_avc_missing_body))

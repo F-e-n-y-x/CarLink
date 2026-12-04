@@ -95,4 +95,14 @@ class ChecksTest {
         assertTrue(Checks.stereoBluetooth(stereo(com.carlink.core.detect.StereoBluetooth.FYT_MODULE), overridden = true).overridden)
         assertFalse(Checks.stereoBluetooth(stereo(com.carlink.core.detect.StereoBluetooth.NONE), overridden = true).overridden)
     }
+
+    @Test fun wifiDirectSkippedAfterRestartsSaysSinceWhenAndOffersToTryAgain() {
+        assertEquals(CheckStatus.PASS, Checks.wifiDirect(hasFeature = true, skippedSince = null).status)
+        val skipped = Checks.wifiDirect(hasFeature = true, skippedSince = 1_764_700_000_000L)
+        assertEquals(CheckStatus.INFO, skipped.status)
+        assertEquals(CheckFix.TryWifiDirectAgain, skipped.fix)
+        assertEquals(1_764_700_000_000L, skipped.skippedSince)
+        // A screen with no Wi-Fi Direct at all has nothing to try again.
+        assertEquals(null, Checks.wifiDirect(hasFeature = false, skippedSince = 1L).fix)
+    }
 }

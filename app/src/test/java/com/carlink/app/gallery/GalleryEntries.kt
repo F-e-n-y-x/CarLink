@@ -175,6 +175,11 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions)
         com.carlink.app.ui.home.ForgetRepairDialog(listOf(iphone), iphone, onConfirm = {}, onDismiss = {})
     },
+    // The stereo's system restarted under a Wi-Fi Direct session (WifiDirectCrashGuard): the car hotspot, once.
+    home("dialog-wifi-direct-restarted", opensWindow = true) {
+        HomeContent(ui(phones = listOf(pixel)), actions)
+        com.carlink.app.ui.home.WifiDirectRestartedDialog(onUseHotspot = {}, onLater = {})
+    },
     home("failed-pairing-lost") { HomeContent(ui(link = failed(LinkProblem.PAIRING_LOST)), actions) },
     home("failed-iphone-unreached") {
         HomeContent(ui(link = failed(LinkProblem.PHONE_NEVER_REACHED_CAR), network = sameWifi), actions)
@@ -242,6 +247,12 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
 private fun diagnosticsEntries(): List<GalleryEntry> = listOf(
     GalleryEntry("diagnostics", "idle") {
         DiagnosticsContent(DiagnosticsUi(LinkState.Idle, null, null, previewChecks, previewLog()), GalleryDiagnosticsActions)
+    },
+    // The stereo's system restarted twice under Wi-Fi Direct (WifiDirectCrashGuard): skipped since a date, with Try Wi-Fi Direct again.
+    GalleryEntry("diagnostics", "wifi-direct-skipped") {
+        DiagnosticsContent(DiagnosticsUi(LinkState.Idle, null, null,
+            listOf(com.carlink.app.diagnostics.Checks.wifiDirect(hasFeature = true, skippedSince = 1_796_212_800_000L)), previewLog()),
+            GalleryDiagnosticsActions)
     },
     // An FYT-type stereo whose Bluetooth is a ZLink-type module: the warning keeps the summary from "Everything looks ready".
     GalleryEntry("diagnostics", "stereo-bluetooth-external") {

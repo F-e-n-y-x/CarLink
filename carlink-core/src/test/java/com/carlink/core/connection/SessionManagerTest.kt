@@ -1604,4 +1604,135 @@ class SessionManagerTest {
         assertTrue(m.state.value is SessionState.Failed)
         assertEquals(1, starts.size)
     }
+
+    // --- An iPhone still on the cable after a wake or Home (buckydajunior's fork, da52e22) ---------
+
+    @Test fun aFailedWiredIphoneStillPluggedInIsTriedAgainOnlyAfterTheQuietTime() {
+        val m = manager()
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.USB)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("Home reappears right after a failure: no retry then", 1, starts.size)
+        advance(SessionManager.QUIET_AFTER_FAILURE_MILLIS + 1)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(2, starts.size)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("never during a session", 2, starts.size)
+    }
+
+    @Test fun aStillPluggedIphoneWaitsOutTheEndCooldownAndNeverOverridesTheDriver() {
+        val m = manager()
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        carPlay.emit(AdapterEvent.Ended(byUser = false)); idle()
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(1, starts.size)
+        advance(SessionManager.HOME_AUTO_START_COOLDOWN_MILLIS + 1)
+        env.autoConnectPaused = true // the driver's Disconnect
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        env.autoConnectPaused = false
+        env.autoConnectUsb = false
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        env.autoConnectUsb = true
+        m.onUsbPhoneStillPlugged(PhoneKind.ANDROID, "Pixel", null); idle()
+        assertEquals("paused, USB start off, or not an iPhone", 1, starts.size)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun aBlockedWiredStartIsNotRetriedByAWakeOrHome() {
+        val m = manager()
+        problems = { r, _ -> if (r.transport == Transport.USB) listOf(Problem.CAMERA_PRIVACY) else emptyList() }
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        advance(SessionManager.HOME_AUTO_START_COOLDOWN_MILLIS + 1)
+        m.onUsbPhoneStillPlugged(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertTrue(starts.isEmpty())
+    }
+
+    // --- A phone that comes back while its projecting session ends (buckydajunior's fork, 20b68f3) ---
+
+    private fun projectingWiredIphone(m: SessionManager, attach: Intent? = null) {
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", attach); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+    }
+
+    @Test fun aPhoneReattachedBeforeItsProjectingSessionEndedIsStartedOnceOnItsNewNode() {
+        val m = manager()
+        projectingWiredIphone(m)
+        usbPresent = false; m.onUsbDetached() // the cable is pulled
+        usbPresent = true
+        val back = Intent(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", back); idle() // back within the grace: taken as a re-attach
+        carPlay.emit(AdapterEvent.Ended(byUser = false)); idle()
+        assertEquals(2, starts.size)
+        assertTrue("the new node, not the old one", carPlay.plan?.usbAttach === back)
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle() // the old session's stop re-enumerates it
+        carPlay.emit(AdapterEvent.Ended(byUser = false)); idle()
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("once: a session that ends by itself keeps the re-enumeration guard", 2, starts.size)
+    }
+
+    @Test fun aPhoneListedAgainWhenItsSessionEndedAfterTheCableLeftStartsOnItsAttach() {
+        val m = manager()
+        projectingWiredIphone(m)
+        usbPresent = false; m.onUsbDetached()
+        usbPresent = true // replugged; its attach is still waiting for the system's dispatch
+        carPlay.emit(AdapterEvent.Ended(byUser = false)); idle()
+        assertEquals(1, starts.size)
+        advance(500)
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("not turned away as re-enumeration", 2, starts.size)
+    }
+
+    @Test fun theDriversExitOrAnotherDevicesUnplugKeepTheReenumerationGuard() {
+        val m = manager()
+        projectingWiredIphone(m)
+        usbPresent = false; m.onUsbDetached()
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        carPlay.emit(AdapterEvent.Ended(byUser = true)); idle()
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("the driver ended it", 1, starts.size)
+
+        val n = manager()
+        projectingWiredIphone(n)
+        n.onUsbDetached() // a USB stick: the phone stays listed
+        carPlay.emit(AdapterEvent.Ended(byUser = false)); idle()
+        n.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun aReattachWhileConnectingIsTheEnginesAndAFailureThenDoesNotRestart() {
+        val m = manager()
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        usbPresent = false; m.onUsbDetached() // CarPlay's configuration switch
+        usbPresent = true
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.USB)); idle()
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        assertEquals(1, starts.size)
+    }
+
+    @Test fun aPhoneThatCameBackIsStartedAfterAFailedSessionsStopCompletes() { // DP F14
+        val m = manager()
+        projectingWiredIphone(m)
+        carPlay.stopsAtOnce = false
+        usbPresent = false; m.onUsbDetached()
+        usbPresent = true
+        val back = Intent(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", back); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.USB)); idle()
+        assertEquals("not before the old stop completed", 1, starts.size)
+        carPlay.completeStop(); idle()
+        assertEquals(2, starts.size)
+        assertTrue(carPlay.plan?.usbAttach === back)
+    }
 }

@@ -300,6 +300,15 @@ object HostIntegration {
     @JvmStatic
     var playbackPcm: ((channel: Int, data: ByteArray, length: Int) -> Unit)? = null
 
+    /**
+     * CarLink: the stream type for an audio track about to be built ([channel] is Channel.ID_AUD, ID_AU1 or
+     * ID_AU2; [stream] the engine's own choice). Null, or a null result, keeps the engine's choice. Asked
+     * once per track, so per prompt for the speech channels; car volume groups' routes still win.
+     */
+    @Volatile
+    @JvmStatic
+    var trackStream: ((channel: Int, stream: Int) -> Int?)? = null
+
     /** CarLink: the phone's play state from each media playback status it sends. */
     @Volatile
     @JvmStatic
