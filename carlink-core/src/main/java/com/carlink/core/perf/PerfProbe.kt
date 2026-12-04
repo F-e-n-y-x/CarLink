@@ -99,7 +99,6 @@ object PerfProbe {
     private object LogcatFile {
         private const val ROLL_BYTES = 2L * 1024 * 1024
         private const val KEEP = 4
-        private val NOISE = listOf("BYD nav input event=", "fragment accounting", "[UI_DEBUG]")
 
         fun start(app: Application, name: String) {
             val dir = java.io.File(app.filesDir, "perf").apply { mkdirs() }
@@ -119,7 +118,7 @@ object PerfProbe {
             w.write("--- ${java.util.Date()} pid=${Process.myPid()} ---\n")
             proc.inputStream.bufferedReader().useLines { lines ->
                 for (line in lines) {
-                    if (NOISE.any { line.contains(it) }) continue
+                    if (LogcatNoise.matches(line)) continue
                     w.write(line); w.write('\n'.code)
                     if (file.length() >= ROLL_BYTES) {
                         w.close()
