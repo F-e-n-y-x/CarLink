@@ -115,6 +115,7 @@ The hooks CarLink sets (where):
 | | `stickyService`, `restartOnTaskRemoved`, `claimHiddenBottomStrip`, `hostOwnsUsbSwitch`, `onEngineEvent`, `usbOnlySession`, `automaticDensityDpi`, `keepWifiDirectGroupOnStop`, `turningHighResStream` | `connection/aa/AaEngineHooks` (and `AaCommandHandler` per session) |
 | | `chromeStyler`, `exitMenuHomeLabel` | `engine/EngineChrome` |
 | | `microphonePcm` (microphone level), `playbackPcm` (level boosts, soft clip), `onPhonePlaying` (resume music) | `connection/aa/AaEngineHooks` |
+| | `trackStream` (directions on the music stream while the mode stays IN_CALL after a hands-free call and can be neither reset nor taken over, #128; only with "Separate audio streams") | `connection/aa/CallModeGuard` (installed by `AaEngineHooks`) |
 | | `onLearnMediaButton` (wheel Learn during Android Auto, #81) | `settings/WheelMediaLearning` (installed by `AaEngineHooks`) |
 | | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not the phone; asked by the projection's key dispatch and by `CommManager.sendKey`, so broadcast and media keys too) | `switcher/ProjectionVisibility.installInEngineProcess` (`:aa`) |
 | | `vehicleEnergy` (EV routing in Google Maps, #115: sensors 23 and 6, fuel type, plugs) | `connection/aa/AaVehicleEnergy` (installed by `AaEngineHooks`; the main side is `connection/aa/EvBatteryFeed` in `AndroidAutoAdapter`) |
