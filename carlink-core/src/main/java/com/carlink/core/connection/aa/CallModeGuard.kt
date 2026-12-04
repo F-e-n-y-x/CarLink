@@ -20,9 +20,11 @@ import com.andrerinas.openheadunit.utils.AppLog
  *   The call stream then went to the closed call path, so directions were silent (the phone's audio
  *   was there, peak 14554) until a reboot; the knob turned the call volume, and the radio played loud.
  *
- * So: once a call has ended and its audio closed for [SETTLE_MS], a mode still in a call is set back to
+ * So: once a call has ended and its audio closed for [SETTLE_MS], a mode still IN_CALL is set back to
  * NORMAL; if the mode does not move, each prompt plays on the music stream instead of the dead call path
- * until it does. A call in progress is never touched: nothing happens until a call is seen to end.
+ * until it does. A call in progress is never touched: nothing happens until a call is seen to end. Nor is
+ * IN_COMMUNICATION (VoIP apps, DiAuto's own microphone through a Bluetooth headset), and nothing at all
+ * happens unless directions play on the call stream.
  *
  * What the car tests showed (2026-12-03): after a call that was answered the mode goes back to NORMAL
  * by itself within about 3 s; it stays IN_CALL after a call that ended while still ringing. Setting
@@ -35,7 +37,8 @@ import com.andrerinas.openheadunit.utils.AppLog
  * and it is the one mode besides NORMAL in which Android is not in a call, so sound is routed as usual
  * and directions play on the call stream again. It is held until a call starts (given back at once:
  * the stereo's own IN_CALL is right for a call) or the session ends. Only if the stereo refuses that
- * as well do prompts fall back to the music stream.
+ * as well do prompts fall back to the music stream. The next session does not take it up again: its
+ * directions stay silent until the next call ends.
  *
  * It does not touch stream volumes: the stereo ignores a call-stream level set by an app and applies
  * its own.
@@ -48,9 +51,6 @@ object CallModeGuard {
      * taking the mode over (taking it over needlessly does no harm; the radio is loud while the call mode lasts).
      */
     private const val TAKE_OVER_MS = 3_500L
-    private const val PREFS = "carlink_call_mode_guard"
-    /** Time since boot at the take-over: the stuck mode outlives this process, which then must take it over again. */
-    private const val KEY_STUCK_AT = "stuck_at_elapsed"
     /** The mode CarLink holds over a stuck call mode: not a call for Android's routing, and needs no permission. */
     private const val HELD_MODE = AudioManager.MODE_RINGTONE
 
@@ -61,8 +61,10 @@ object CallModeGuard {
     /** Calls by id that are in a live state (not TERMINATED). */
     private val liveCalls = mutableSetOf<String>()
     /** When the hands-free audio link last closed (elapsedRealtime), or 0 while it is open / unseen. */
-    @Volatile private var audioClosedAt = 0L
-    @Volatile private var callEnded = false
+    @Volatile internal var audioClosedAt = 0L
+    @Volatile internal var callEnded = false
+    /** The "set NORMAL" and music-stream lines of this episode (since the last call ended) are logged. */
+    @Volatile private var loggedReset = false
     @Volatile private var loggedFallback = false
     /** CarLink's own mode request is in place over a stuck call mode. */
     @Volatile private var holding = false
@@ -75,6 +77,8 @@ object CallModeGuard {
         return p.getBoolean("separate-audio-streams", false) && !p.getBoolean("car-volume-groups", false)
     }
 
+    // start/stop/takeOver/release/check run on Main, trackStream on the transport thread: one lock (this object).
+    @Synchronized
     fun start(context: Context) {
         val ctx = context.applicationContext
         app = ctx
@@ -83,13 +87,14 @@ object CallModeGuard {
         synchronized(liveCalls) { liveCalls.clear() }
         audioClosedAt = 0L
         callEnded = false
+        loggedReset = false
         loggedFallback = false
-        holding = false
+        ctx.getSystemService(AudioManager::class.java)?.let { release(it, "a session is starting") }
         takeOverRefused = false
         register(ctx)
-        resumeTakeOver(ctx)
     }
 
+    @Synchronized
     fun stop() {
         if (!running) return
         running = false
@@ -107,46 +112,25 @@ object CallModeGuard {
     fun trackStream(channel: Int, stream: Int): Int? {
         if (!running || channel != Channel.ID_AU1 || stream != AudioManager.STREAM_VOICE_CALL) return null
         val ctx = app ?: return null
+        if (!directionsOnCallStream(ctx)) return null
         val am = ctx.getSystemService(AudioManager::class.java) ?: return null
-        if (!stuck(am)) return null
-        resetMode(am, "a prompt is starting")
-        if (am.mode == AudioManager.MODE_NORMAL) return null
-        if (takeOver(am, "a prompt is starting")) return null
-        if (!loggedFallback) {
-            loggedFallback = true
-            AppLog.w("$P the mode stays ${modeName(am.mode)}: directions play on the music stream until it is NORMAL again")
+        synchronized(this) {
+            if (!running || !stuck(am)) return null
+            resetMode(am, "a prompt is starting")
+            if (am.mode != AudioManager.MODE_IN_CALL) return null
+            if (takeOver(am, "a prompt is starting")) return null
+            if (!loggedFallback) {
+                loggedFallback = true
+                AppLog.w("$P the mode stays ${modeName(am.mode)}: directions play on the music stream until it is NORMAL again")
+            }
+            return AudioManager.STREAM_MUSIC
         }
-        return AudioManager.STREAM_MUSIC
     }
-
-    /**
-     * The mode was stuck and taken over before this session, and the hold ended with that session or
-     * with the process (car test 2026-12-03: directions were silent in the next session). Still in a
-     * call mode in the same boot: take it over again. A call that is really in progress gives it back
-     * at its next state broadcast.
-     */
-    private fun resumeTakeOver(ctx: Context) {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val at = prefs.getLong(KEY_STUCK_AT, -1L)
-        if (at < 0) return
-        val am = ctx.getSystemService(AudioManager::class.java) ?: return
-        val mode = am.mode
-        val now = SystemClock.elapsedRealtime()
-        if (!resumes(at, now, mode) || !directionsOnCallStream(ctx)) {
-            if (now < at || mode == AudioManager.MODE_NORMAL) prefs.edit().remove(KEY_STUCK_AT).apply()
-            return
-        }
-        callEnded = true
-        audioClosedAt = 1L // long ago: the stuck state is already established
-        takeOver(am, "still stuck from before this session")
-    }
-
-    /** Pure rule, for tests: a take-over from this boot ([stuckAt] is not after [now]) and still a call mode. */
-    internal fun resumes(stuckAt: Long, now: Long, mode: Int): Boolean =
-        stuckAt in 0..now && (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION)
 
     /** Puts CarLink's own mode over the stuck one; false when the stereo keeps a call mode all the same. */
+    @Synchronized
     internal fun takeOver(am: AudioManager, why: String): Boolean {
+        if (!running) return false
         if (holding && am.mode == HELD_MODE) return true
         if (takeOverRefused) return false
         val before = am.mode
@@ -155,7 +139,6 @@ object CallModeGuard {
         val now = am.mode
         holding = now == HELD_MODE
         if (holding) {
-            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putLong(KEY_STUCK_AT, SystemClock.elapsedRealtime())?.apply()
             AppLog.i("$P the mode stayed ${modeName(before)} ($why): CarLink now holds ${modeName(HELD_MODE)} over it, " +
                 "so directions play on the call stream; given back when a call starts or the session ends")
         } else {
@@ -167,6 +150,7 @@ object CallModeGuard {
     }
 
     /** Withdraws CarLink's mode request, so the stereo's own mode rules again. */
+    @Synchronized
     internal fun release(am: AudioManager, why: String) {
         if (!holding) return
         holding = false
@@ -175,10 +159,11 @@ object CallModeGuard {
         AppLog.i("$P $why: CarLink gave the mode back -> now ${modeName(am.mode)}")
     }
 
-    /** In a call mode, though a call ended, none is live and the hands-free audio has been closed a while. */
+    /** IN_CALL, though a call ended, none is live and the hands-free audio has been closed a while. */
     private fun stuck(am: AudioManager): Boolean {
         val mode = am.mode
-        if (mode != AudioManager.MODE_IN_CALL && mode != AudioManager.MODE_IN_COMMUNICATION) return false
+        if (mode == AudioManager.MODE_NORMAL) outOfCall()
+        if (mode != AudioManager.MODE_IN_CALL) return false
         val live = synchronized(liveCalls) { liveCalls.isNotEmpty() }
         return stuckAfterCall(callEnded, live, audioClosedAt, SystemClock.elapsedRealtime())
     }
@@ -187,29 +172,42 @@ object CallModeGuard {
     internal fun stuckAfterCall(callEnded: Boolean, liveCall: Boolean, audioClosedAt: Long, now: Long): Boolean =
         callEnded && !liveCall && audioClosedAt > 0L && now - audioClosedAt >= SETTLE_MS
 
+    /**
+     * The mode is NORMAL and not through CarLink's hold: the call that ended is over for this guard, so a later
+     * IN_CALL is not taken for it (a stale "a call ended" would trip it later in the session).
+     */
+    private fun outOfCall() {
+        if (holding) return
+        callEnded = false
+        audioClosedAt = 0L
+    }
+
     private fun resetMode(am: AudioManager, why: String) {
         val before = am.mode
         runCatching { am.mode = AudioManager.MODE_NORMAL }
             .onFailure { AppLog.w("$P setMode(NORMAL) failed: ${it.javaClass.simpleName}: ${it.message}") }
-        AppLog.i("$P call over, mode was ${modeName(before)} ($why): set NORMAL -> now ${modeName(am.mode)}")
+        val now = am.mode
+        if (!loggedReset) {
+            loggedReset = true
+            AppLog.i("$P call over, mode was ${modeName(before)} ($why): set NORMAL -> now ${modeName(now)}")
+        }
+        if (now == AudioManager.MODE_NORMAL) outOfCall()
     }
 
+    @Synchronized
     private fun check() {
         val ctx = app ?: return
         if (!running || !directionsOnCallStream(ctx)) return
         val am = ctx.getSystemService(AudioManager::class.java) ?: return
-        // A call ended and the mode is NORMAL: whatever was stuck before is over.
-        if (am.mode == AudioManager.MODE_NORMAL && callEnded && synchronized(liveCalls) { liveCalls.isEmpty() }) {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { if (it.contains(KEY_STUCK_AT)) it.edit().remove(KEY_STUCK_AT).apply() }
-        }
         if (!stuck(am)) return
         resetMode(am, "after the call ended")
-        if (am.mode != AudioManager.MODE_NORMAL && SystemClock.elapsedRealtime() - audioClosedAt >= TAKE_OVER_MS) {
+        if (am.mode == AudioManager.MODE_IN_CALL && SystemClock.elapsedRealtime() - audioClosedAt >= TAKE_OVER_MS) {
             takeOver(am, "${TAKE_OVER_MS / 1000} s after the call's audio closed")
         }
     }
 
     /** A call is starting (a live call state or its audio opening): the stereo's own call mode must rule. */
+    @Synchronized
     private fun callStarting() {
         if (!holding) return
         val am = app?.getSystemService(AudioManager::class.java) ?: return
@@ -242,6 +240,7 @@ object CallModeGuard {
                         synchronized(liveCalls) {
                             if (state == "TERMINATED") { liveCalls.remove(id); callEnded = true } else liveCalls.add(id)
                         }
+                        if (state == "TERMINATED") { loggedReset = false; loggedFallback = false } // a new episode
                         if (state != "TERMINATED") callStarting()
                     }
                     HF_AUDIO_STATE_CHANGED -> {
@@ -258,6 +257,7 @@ object CallModeGuard {
         }
         val filter = IntentFilter().apply { addAction(AG_CALL_CHANGED); addAction(HF_AUDIO_STATE_CHANGED) }
         runCatching {
+            // Exported: the Bluetooth app sends these, and a not-exported receiver misses privileged apps' broadcasts.
             if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(r, filter, Context.RECEIVER_EXPORTED) else ctx.registerReceiver(r, filter)
             receiver = r
         }.onFailure { AppLog.w("$P call broadcasts not watched: ${it.message}") }
