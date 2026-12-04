@@ -134,7 +134,7 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
                 label = "route",
             ) { current ->
                 when (current) {
-                    Route.HOME -> HomeScreen(vm, navigate = navigate)
+                    Route.HOME -> HomeScreen(vm, navigate = navigate, openSettings = openSettings)
                     Route.SETTINGS -> SettingsScreen(vm, onBack = back, navigate = navigate, startCategory = settingsStart)
                     Route.DIAGNOSTICS -> DiagnosticsScreen(vm, onBack = back, openSettings = openSettings)
                     Route.ABOUT -> {

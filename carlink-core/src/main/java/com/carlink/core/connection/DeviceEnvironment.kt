@@ -111,7 +111,10 @@ class DeviceEnvironment(
 
     override fun rememberWorkingPath(engine: Engine, phoneAddress: String, path: WirelessPath) {
         paths.remember(engine, phoneAddress, path)
-        if (path == WirelessPath.WIFI_DIRECT) WifiDirectSupport.connected(app)
+        if (path == WirelessPath.WIFI_DIRECT) {
+            WifiDirectSupport.connected(app)
+            WifiDirectCrashGuard.connected(app) // from here it can prove that this firmware copes
+        }
         // It connected wirelessly, so its pairing works again.
         com.carlink.core.detect.PairingLoss.clear(app, phoneAddress)
     }
@@ -154,11 +157,15 @@ class DeviceEnvironment(
             runCatching { PhoneClassifier.classifyUsb(UsbRouterActivity.describe(device)).engine == engine }.getOrDefault(false)
         }
 
+    // A marker the next start checks: did the system die under this attempt? Another path ends a Wi-Fi Direct one.
+    override fun onStarting(path: WirelessPath?) = WifiDirectCrashGuard.starting(app, path)
+
     /**
      * DiAuto's key and media receivers abort ordered key broadcasts; they are declared disabled
      * and enabled only while Android Auto is engaged, so CarPlay keeps the steering-wheel keys.
      */
     override fun onEngaged(engine: Engine?) {
+        if (engine == null) WifiDirectCrashGuard.ended(app)
         callMicrophone.setWatching(engine != null)
         fyt?.engaged(engine)
         qzd?.engaged(engine != null)

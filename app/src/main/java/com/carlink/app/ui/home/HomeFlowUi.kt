@@ -328,18 +328,24 @@ private fun heroActions(mode: HomeMode, ui: HomeUi, actions: HomeActions, local:
 @Composable
 internal fun failureActionsFor(ui: HomeUi): List<FailureAction> =
     failureActions(ui.home.link.problem, ui.home.link.path ?: ui.network?.path, wifiDirectHere(),
-        failedPhone(ui) != null && offersRepair(ui.home.link), otherWifiKnown = wifiMismatch(ui.network) != null)
+        failedPhone(ui) != null && offersRepair(ui.home.link), otherWifiKnown = wifiMismatch(ui.network) != null,
+        directBlocked = wifiDirectCrashesStereo())
 
 /** What a failure action says and does. */
 @Composable
 private fun failureAction(action: FailureAction, ui: HomeUi, actions: HomeActions, local: HomeLocal): HeroAction? {
     val problem = ui.home.link.problem
+    val context = LocalContext.current
     return when (action) {
         FailureAction.ONE_TAP_FIX -> oneTapFix(problem)?.let { (label, _) -> HeroAction(stringResource(label)) { problem?.let(actions::fix) } }
         FailureAction.USE_DIRECT -> HeroAction(stringResource(R.string.carlink_home_fix_use_direct)) {
             // Refused / never reached: the fix also connects again.
             if (problem in WIFI_RETRY_PROBLEMS && problem != null) actions.fix(problem)
             else actions.setConnectionMethod(ConnectionMethod.WIFI_DIRECT)
+        }
+        FailureAction.TRY_DIRECT_AGAIN -> HeroAction(stringResource(R.string.carlink_diag_p2p_try_again)) {
+            com.carlink.core.connection.WifiDirectCrashGuard.tryAgain(context)
+            actions.retry()
         }
         // Never given: ask for it right here; saving connects again.
         FailureAction.ENTER_WIFI -> HeroAction(stringResource(R.string.carlink_home_same_wifi_enter), local.wifiPassword)
@@ -363,7 +369,7 @@ private fun failureAction(action: FailureAction, ui: HomeUi, actions: HomeAction
 @DrawableRes
 private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = when (action) {
     FailureAction.ONE_TAP_FIX -> oneTapFix(problem)?.second ?: R.drawable.carlink_ic_check
-    FailureAction.USE_DIRECT -> R.drawable.carlink_ic_p2p
+    FailureAction.USE_DIRECT, FailureAction.TRY_DIRECT_AGAIN -> R.drawable.carlink_ic_p2p
     FailureAction.ENTER_WIFI -> R.drawable.carlink_ic_lock
     FailureAction.PAIR, FailureAction.BLUETOOTH_SETTINGS -> R.drawable.carlink_ic_bluetooth
     FailureAction.AA_SETTINGS -> R.drawable.carlink_ic_settings

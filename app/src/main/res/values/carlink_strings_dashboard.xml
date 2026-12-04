@@ -52,6 +52,7 @@
     <string name="carlink_home_error_hotspot_details_body">Wireless needs the name and password of the car’s hotspot. Add them once.</string>
     <string name="carlink_home_error_hotspot_off_title">The car hotspot is off</string>
     <string name="carlink_home_error_hotspot_off_body">Turn on this screen’s hotspot, or use Wi-Fi Direct, which needs no hotspot.</string>
+    <string name="carlink_home_error_hotspot_off_body_direct_crashes">This stereo restarts when Wi-Fi Direct is used, so wireless needs its hotspot. Turn the hotspot on, or connect with a USB cable.</string>
     <string name="carlink_home_error_hotspot_off_body_no_direct">This screen has no Wi-Fi Direct, so wireless needs its hotspot. Turn the hotspot on, or connect with a USB cable.</string>
     <string name="carlink_home_error_wifi_details_title">Add your Wi-Fi password</string>
     <string name="carlink_home_error_wifi_details_body">Same Wi-Fi is chosen in Settings › Connection. CarLink needs the network’s name and password once.</string>
@@ -199,6 +200,10 @@
     <string name="carlink_home_how_to_connect">How to connect with a cable</string>
     <string name="carlink_home_cable_only_title">Plug in your phone</string>
     <string name="carlink_home_cable_only_body">Wireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use, so connect with a USB cable\u00A0— CarPlay or Android Auto starts by itself.</string>
+    <string name="carlink_home_direct_restarted_title">Wi-Fi Direct restarted this stereo</string>
+    <string name="carlink_home_direct_restarted_body">This stereo’s system restarts when a phone connects over Wi-Fi Direct. Connect over your car’s hotspot instead: its name and password go in Settings › Connection.</string>
+    <string name="carlink_home_direct_restarted_use_hotspot">Use car hotspot</string>
+    <string name="carlink_home_direct_restarted_later">Not now</string>
     <string name="carlink_home_cable_title">Connect with a USB cable</string>
     <string name="carlink_home_cable_body">1. Plug your phone into the stereo’s USB port with a cable that carries data (not a charge-only cable).\n2. iPhone: CarPlay starts by itself. Android phone: unlock it and allow Android Auto if it asks.\n\nWireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use.</string>
     <string name="carlink_home_cable_ok">Got it</string>
