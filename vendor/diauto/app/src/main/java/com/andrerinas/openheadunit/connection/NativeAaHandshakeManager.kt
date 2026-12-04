@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.aap.BluetoothWakePolicy
+import com.andrerinas.openheadunit.aap.HandsFreeRestorePolicy // CarLink
 import com.andrerinas.openheadunit.aap.HandsFreeWakeEscalationPolicy
 import com.andrerinas.openheadunit.aap.NativeAaWakeDamagePolicy
 import com.andrerinas.openheadunit.aap.NativeCredentialsPolicy
@@ -1119,6 +1120,8 @@ class NativeAaHandshakeManager(
         pokeAttemptInFlight = true
         val acceptedBefore = aaAcceptCount
         var slotTaken = false
+        var touched: UUID? = null // CarLink: the record the poke reached, for HandsFreeRestorePolicy
+        val standingInAtPoke = standingInForHfp // CarLink: stop() clears it mid-poke
         try {
             for (uuid in BluetoothWakePolicy.POKE_TARGETS) {
                 currentCoroutineContext().ensureActive() // CarLink: a cancelled poke (stop, session over) must not dial the next profile; the blocked connect() above cannot be interrupted, so this is the earliest exit
@@ -1137,6 +1140,7 @@ class NativeAaHandshakeManager(
                     // the phone answered, which is the whole point of the count.
                     pokesSinceLastAccept++
                     slotTaken = true
+                    touched = uuid // CarLink
                     holdPoke(socket, device, profile, uuid, holdMs, handsFreeLink) // CarLink (c86332be)
                     return BluetoothWakePolicy.WakeOutcome.ANSWERED
                 } catch (e: CancellationException) {
@@ -1162,8 +1166,84 @@ class NativeAaHandshakeManager(
             // connected: one that reached nothing took nothing, so there is nothing to give back
             // and a link still up afterwards would be read as "it came back".
             if (escalated && slotTaken) armWakeProbe(device, acceptedBefore)
+            // CarLink: the poke socket is closed. Let the unit's own stack connect for calls,
+            // including when its HFP client was disconnected before the poke.
+            if (HandsFreeRestorePolicy.shouldRestore(slotTaken, touched, standingInAtPoke, apple = false)) { // CarLink
+                AppLog.i("NativeAA: scheduling hands-free client reconnect after the wake poke to ${device.address}.") // CarLink
+                restoreHandsFreeLink(device) // CarLink
+            } // CarLink
         }
     }
+
+    // CarLink: one restore per phone; a newer poke to the same phone replaces the pending one.
+    private val handsFreeRestoreJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    /**
+     * CarLink: after a poke let go of [device], asks this unit's own hands-free client to connect to
+     * it again, unless it already has ([HandsFreeRestorePolicy]). Without this the phone keeps this
+     * unit as media only ("no phone") until its Bluetooth is turned off and on. Waits out a
+     * handshake, a handoff, another poke or a call before asking, so the radio is never shared with
+     * the Wi-Fi credential exchange. Runs in [scope] and is cancelled with that scope.
+     */
+    private fun restoreHandsFreeLink(device: BluetoothDevice) {
+        val address = device.address ?: return
+        handsFreeRestoreJobs.remove(address)?.cancel()
+        val job = scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpRestore-$address")) {
+            var elapsed = 0L
+            for ((attempt, at) in HandsFreeRestorePolicy.ATTEMPT_DELAYS_MS.withIndex()) {
+                if (at > elapsed) delay(at - elapsed)
+                elapsed = at
+                var waited = 0L
+                while (restoreBlocked() && waited < HandsFreeRestorePolicy.BUSY_WAIT_MS) {
+                    delay(HandsFreeRestorePolicy.BUSY_POLL_MS)
+                    waited += HandsFreeRestorePolicy.BUSY_POLL_MS
+                }
+                val state = BluetoothHelper.handsFreeClientState(context, device)
+                val link = HandsFreeRestorePolicy.ClientLink.of(state)
+                val action = HandsFreeRestorePolicy.next(
+                    attempt, link, busy = restoreBusy(),
+                    callActive = HandsFreeWakeEscalationPolicy.callMayBeActive(currentAudioMode()),
+                )
+                when (action) {
+                    HandsFreeRestorePolicy.Action.DONE -> {
+                        AppLog.i("NativeAA: this unit's hands-free link to ${device.name ?: "unnamed"} ($address) is up after the poke" +
+                            (if (attempt == 0) "." else " (attempt $attempt)."))
+                        return@launch
+                    }
+                    HandsFreeRestorePolicy.Action.GIVE_UP -> {
+                        AppLog.w("NativeAA: could not give the hands-free link back to this unit after the poke " +
+                            "(client link=$link). If the phone shows this unit as media only, turn the phone's " +
+                            "Bluetooth off and on.")
+                        return@launch
+                    }
+                    HandsFreeRestorePolicy.Action.WAIT, HandsFreeRestorePolicy.Action.DEFER ->
+                        AppLog.i("NativeAA: hands-free link to $address not back yet (link=$link, $action); looking again.")
+                    HandsFreeRestorePolicy.Action.CONNECT -> {
+                        val priority = BluetoothHelper.handsFreeClientPriority(context, device)
+                        if (restoreBlocked()) continue
+                        val asked = BluetoothHelper.connectHandsFreeClient(context, device)
+                        AppLog.i("NativeAA: asked this unit's hands-free client to reconnect ${device.name ?: "unnamed"} " +
+                            "($address) after the poke (link=$link, priority=$priority, answer=$asked).")
+                    }
+                }
+            }
+            val last = HandsFreeRestorePolicy.ClientLink.of(BluetoothHelper.handsFreeClientState(context, device))
+            if (last == HandsFreeRestorePolicy.ClientLink.CONNECTED) { // CarLink
+                AppLog.i("NativeAA: hands-free link for $address is up after the poke (after the final scheduled attempt).") // CarLink
+            } else { // CarLink
+                AppLog.i("NativeAA: hands-free restore for $address finished (link=$last).") // CarLink
+            } // CarLink
+        }
+        handsFreeRestoreJobs[address] = job
+        job.invokeOnCompletion { handsFreeRestoreJobs.remove(address, job) }
+    }
+
+    /** CarLink: wait for in-flight radio operations, but not merely because Android Auto is connected. */
+    private fun restoreBusy(): Boolean = isHandshakeInFlight() || isHandoffSettling() || pokeAttemptInFlight
+
+    /** CarLink: defer reconnecting while the radio is busy or a call may be active. */
+    private fun restoreBlocked(): Boolean =
+        restoreBusy() || HandsFreeWakeEscalationPolicy.callMayBeActive(currentAudioMode())
 
     /**
      * CarLink: `BluetoothSocket.connect()` cannot be interrupted, so a cancelled poke (stop, session over)
