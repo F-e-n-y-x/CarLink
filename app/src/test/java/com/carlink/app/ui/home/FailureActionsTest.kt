@@ -22,6 +22,13 @@ class FailureActionsTest {
             }
     }
 
+    @Test fun wifiDirectIsNeverOfferedWhereItIsMissingOrRestartsTheStereo() {
+        for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.CAR_HOTSPOT, WirelessPath.SAME_WIFI))
+            for (repair in listOf(true, false)) for (other in listOf(true, false)) {
+                assertFalse("$problem $path", FailureAction.USE_DIRECT in failureActions(problem, path, false, repair, other))
+            }
+    }
+
     @Test fun everyFailureEndsWithBackSoNoneIsADeadEnd() {
         for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.WIFI_DIRECT))
             for (repair in listOf(true, false)) {

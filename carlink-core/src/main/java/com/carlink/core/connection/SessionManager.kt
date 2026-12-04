@@ -231,6 +231,8 @@ class SessionManager(
         fun screenOn(): Boolean = true
         /** Called when an engine becomes engaged or none is (DiAuto's key receivers follow this). */
         fun onEngaged(engine: Engine?)
+        /** An attempt is about to start on [path] (null: USB): WifiDirectCrashGuard marks a Wi-Fi Direct one. */
+        fun onStarting(path: WirelessPath?) {}
         fun log(message: String)
 
         /**
@@ -935,6 +937,7 @@ class SessionManager(
                     if (switch.switchedFrom != null) {
                         note("switching from ${switch.switchedFrom}: allowing at least ${SwitchJoinPolicy.FLOOR_MILLIS / 1000} s for the phone to move networks")
                     }
+                    environment.onStarting(plan.path)
                     adapters.getValue(plan.engine).start(if (switch.switchedFrom != null) plan.copy(joinGraceMillis = switch.deadlineMillis) else plan) { event -> main.post { onEvent(a, event) } }
                     armWatchdog()
                 }

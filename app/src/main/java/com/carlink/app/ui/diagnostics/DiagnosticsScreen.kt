@@ -194,6 +194,10 @@ fun DiagnosticsScreen(vm: CarLinkViewModel, onBack: () -> Unit, openSettings: (S
                 CheckFix.OpenOverlaySettings -> SystemScreens.openOverlaySettings(context)
                 CheckFix.OpenBatterySettings -> SystemScreens.openBatterySettings(context)
                 CheckFix.ResumeAutoConnect -> vm.resumeAutoConnect()
+                CheckFix.TryWifiDirectAgain -> {
+                    com.carlink.core.connection.WifiDirectCrashGuard.tryAgain(context)
+                    resumes += 1 // the checks are read again: the row goes back to "supported"
+                }
                 CheckFix.OpenWifiSettings -> runCatching {
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
