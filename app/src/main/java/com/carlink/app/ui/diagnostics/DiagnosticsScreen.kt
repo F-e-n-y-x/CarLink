@@ -293,7 +293,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
                 }
                 Spacer(Modifier.width(dimens.gutter * 1.5f))
-                LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog,
+                LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, actions::reportProblem,
                     Modifier.weight(0.53f).fillMaxHeight().padding(top = 8.dp, bottom = dimens.gutter))
             }
         } else {
@@ -311,7 +311,7 @@ internal fun DiagnosticsContent(ui: DiagnosticsUi, actions: DiagnosticsActions, 
                         SessionCard(ui); PhonesHealthCard(ui.health); DetectionCard(ui.detected); ChecksCard(ui.checks, actions, initialPassedOpen)
                     }
                     CallAudioTestCard(ui.link.stage != LinkStage.IDLE)
-                    LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, Modifier.fillMaxWidth().height(logHeight))
+                    LogPanel(ui.log, filter, { filter = it }, actions::shareLog, actions::copyLog, actions::reportProblem, Modifier.fillMaxWidth().height(logHeight))
                 }
             }
         }
@@ -598,7 +598,7 @@ private fun StatusGlyph(status: CheckStatus, size: Dp) {
 
 @Composable
 private fun LogPanel(log: List<LogLine>?, filter: LogFilter, onFilter: (LogFilter) -> Unit, onShare: () -> Unit, onCopy: () -> Unit,
-                     modifier: Modifier) {
+                     onReport: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val shown = remember(log, filter) { log?.let { lines -> filter.source?.let { s -> lines.filter { it.source == s } } ?: lines } }
     GlassCard(modifier, contentPadding = PaddingValues(0.dp)) {
@@ -609,12 +609,13 @@ private fun LogPanel(log: List<LogLine>?, filter: LogFilter, onFilter: (LogFilte
                 Text(stringResource(R.string.carlink_diag_log_body), style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant)
                 Spacer(Modifier.height(if (isCar) 14.dp else 10.dp))
-                // Share log and Copy full log side by side (Report on GitHub is under the summary); they wrap on a narrow pane.
+                // Share log, Copy full log and the report QR side by side (drivers look for the QR here, #103); they wrap on a narrow pane.
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap),
                     verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
                     GlassButton(stringResource(R.string.carlink_diag_log_share), onShare, icon = R.drawable.carlink_ic_ios_share)
                     GlassButton(stringResource(R.string.carlink_diag_log_copy), onCopy, icon = R.drawable.carlink_ic_content_copy)
+                    GlassButton(stringResource(R.string.carlink_report_action), onReport, icon = R.drawable.carlink_ic_qr_code_2)
                 }
                 Spacer(Modifier.height(if (isCar) 18.dp else 12.dp))
             }
