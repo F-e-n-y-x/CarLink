@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import com.carlink.core.diagnostics.EventLog
+import com.carlink.core.settings.WirelessPath
 
 /**
  * Stops Automatic choosing Wi-Fi Direct on a stereo whose own firmware dies of it.
@@ -118,6 +119,13 @@ object WifiDirectCrashGuard {
             .putString(KEY_BOOT_ID, m.bootId).putLong(KEY_BOOT_WALL, m.bootWallMillis).remove(KEY_CONNECTED).apply()
     }
 
+    /**
+     * An attempt starts on [path] (null: USB). Wi-Fi Direct leaves the marker; any other path ends the
+     * Wi-Fi Direct attempt before it (the next path starts without the session going idle), so a
+     * restart during the hotspot or USB attempt is not counted against Wi-Fi Direct.
+     */
+    fun starting(context: Context, path: WirelessPath?) = if (path == WirelessPath.WIFI_DIRECT) started(context) else ended(context)
+
     /** The attempt connected: from here it can prove that the firmware copes ([PROVEN_MILLIS]). */
     fun connected(context: Context) {
         if (!prefs(context).contains(KEY_ELAPSED)) started(context)
@@ -159,8 +167,9 @@ object WifiDirectCrashGuard {
         if (!p.contains(KEY_ELAPSED)) return
         val marker = Marker(p.getInt(KEY_ZYGOTE, -1), p.getLong(KEY_ELAPSED, 0), p.getString(KEY_BOOT_ID, null), p.getLong(KEY_BOOT_WALL, -1))
         val edit = clearMarker(p.edit())
+        val bootCheck = if (marker.bootId != null && now.bootId != null) "boot id read" else "boot id unreadable: uptime fallback"
         whyNotCounted(marker, now)?.let { why ->
-            EventLog.add("CarLink", "the last Wi-Fi Direct attempt did not end cleanly, but it is not counted as a system restart: $why")
+            EventLog.add("CarLink", "the last Wi-Fi Direct attempt did not end cleanly, but it is not counted as a system restart: $why ($bootCheck)")
             edit.apply()
             return
         }
@@ -168,7 +177,7 @@ object WifiDirectCrashGuard {
         val strikes = strikesAfter(previous, System.currentTimeMillis())
         edit.putString(KEY_STRIKES, strikes.joinToString(","))
         val blocked = strikes.size >= STRIKES || p.getString(KEY_BLOCKED_BUILD, null) == Build.FINGERPRINT
-        val after = "${(now.elapsedMillis - marker.elapsedMillis) / 1000} s after a Wi-Fi Direct attempt started (zygote ${marker.zygotePid} -> ${now.zygotePid})"
+        val after = "${(now.elapsedMillis - marker.elapsedMillis) / 1000} s after a Wi-Fi Direct attempt started (zygote ${marker.zygotePid} -> ${now.zygotePid}, $bootCheck)"
         if (strikes.size >= STRIKES && p.getString(KEY_BLOCKED_BUILD, null) != Build.FINGERPRINT) {
             edit.putString(KEY_BLOCKED_BUILD, Build.FINGERPRINT).putLong(KEY_BLOCKED_SINCE, System.currentTimeMillis())
             EventLog.add("CarLink", "this stereo's system restarted $after, ${strikes.size} times now; " +
@@ -180,7 +189,8 @@ object WifiDirectCrashGuard {
             edit.putBoolean(KEY_NOTICE, true)
             // Otherwise the phone's Bluetooth link starts the next attempt, and the next restart, before the dialog can be read.
             runCatching(pauseAutomaticStarts)
-            EventLog.add("CarLink", "Wi-Fi Direct restarted this stereo: automatic starts paused until the driver connects")
+            EventLog.add("CarLink", "Wi-Fi Direct restarted this stereo: automatic starts paused for up to " +
+                "${com.carlink.core.settings.CarLinkPreferences.PAUSE_MILLIS / 60_000} min, or until the driver connects")
         }
         edit.apply()
         // The stereo just came back from the restart; Home may not be on screen, so say it now as well.

@@ -157,15 +157,13 @@ class DeviceEnvironment(
             runCatching { PhoneClassifier.classifyUsb(UsbRouterActivity.describe(device)).engine == engine }.getOrDefault(false)
         }
 
+    // A marker the next start checks: did the system die under this attempt? Another path ends a Wi-Fi Direct one.
+    override fun onStarting(path: WirelessPath?) = WifiDirectCrashGuard.starting(app, path)
+
     /**
      * DiAuto's key and media receivers abort ordered key broadcasts; they are declared disabled
      * and enabled only while Android Auto is engaged, so CarPlay keeps the steering-wheel keys.
      */
-    // A marker the next start checks: did the system die under this attempt?
-    override fun onStarting(path: WirelessPath?) {
-        if (path == WirelessPath.WIFI_DIRECT) WifiDirectCrashGuard.started(app)
-    }
-
     override fun onEngaged(engine: Engine?) {
         if (engine == null) WifiDirectCrashGuard.ended(app)
         callMicrophone.setWatching(engine != null)

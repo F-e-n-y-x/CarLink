@@ -275,7 +275,8 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
         onUseHotspot = {
             directRestarted = false
             com.carlink.core.connection.WifiDirectCrashGuard.dismissNotice(reportContext)
-            vm.updateSettings { it.copy(connectionMethod = ConnectionMethod.CAR_HOTSPOT) }
+            // Only a hand-picked Wi-Fi Direct is changed: Automatic stays Automatic, so lifting the block brings Wi-Fi Direct back.
+            vm.updateSettings { if (it.connectionMethod == ConnectionMethod.WIFI_DIRECT) it.copy(connectionMethod = ConnectionMethod.CAR_HOTSPOT) else it }
             openSettings(com.carlink.core.settings.SettingsCategory.CONNECTION)
         },
         onLater = {
@@ -611,14 +612,23 @@ internal fun wifiDirectCrashesStereo(): Boolean {
 }
 
 /** A failure's buttons. */
-internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, SCREEN_BLUETOOTH, REPAIR, RETRY, DIAGNOSTICS, DISMISS, USE_CURRENT_WIFI }
+internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, TRY_DIRECT_AGAIN, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, SCREEN_BLUETOOTH, REPAIR, RETRY, DIAGNOSTICS, DISMISS, USE_CURRENT_WIFI }
 
 /**
  * A failure's buttons in order, the first one filled: its fix (if any), then Try again and
  * Diagnostics, which every failure offers (the report QR sits next to them).
  */
 internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
-                            otherWifiKnown: Boolean = false): List<FailureAction> {
+                            otherWifiKnown: Boolean = false, directBlocked: Boolean = false): List<FailureAction> {
+    val actions = baseFailureActions(problem, path, wifiDirectHere, canRepair, otherWifiKnown)
+    // Automatic skips Wi-Fi Direct only because the stereo restarted under it (WifiDirectCrashGuard): where Use Wi-Fi Direct
+    // would be offered, offer to lift that instead (Automatic stays), in the panel so the first button doesn't walk into a restart.
+    if (!directBlocked || wifiDirectHere || FailureAction.USE_DIRECT !in baseFailureActions(problem, path, true, canRepair, otherWifiKnown)) return actions
+    return actions - FailureAction.DISMISS + FailureAction.TRY_DIRECT_AGAIN + FailureAction.DISMISS
+}
+
+private fun baseFailureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
+                               otherWifiKnown: Boolean): List<FailureAction> {
     // On another network whose name is known: set Same Wi-Fi up for it, or leave Same Wi-Fi. Trying again
     // cannot help before one of the two, so it is not offered.
     if (problem == LinkProblem.SAME_WIFI_NOT_JOINED && otherWifiKnown) {

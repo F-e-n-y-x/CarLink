@@ -132,7 +132,7 @@
 
     <string name="carlink_diag_p2p_ok">Wi-Fi Direct supported</string>
     <string name="carlink_diag_p2p_skipped">Wi-Fi Direct is skipped on this stereo</string>
-    <string name="carlink_diag_p2p_skipped_body">The stereo restarted twice while a phone connected over Wi-Fi Direct, so Automatic has used the car hotspot instead since %1$s. Try it again after a firmware update.</string>
+    <string name="carlink_diag_p2p_skipped_body">The stereo restarted twice while a phone connected over Wi-Fi Direct, so Automatic has not used Wi-Fi Direct since %1$s. A firmware update lifts this by itself.</string>
     <string name="carlink_diag_p2p_try_again">Try Wi-Fi Direct again</string>
     <string name="carlink_diag_p2p_missing">Wi-Fi Direct not supported</string>
     <string name="carlink_diag_p2p_missing_body">Wireless connections need a hotspot instead.</string>

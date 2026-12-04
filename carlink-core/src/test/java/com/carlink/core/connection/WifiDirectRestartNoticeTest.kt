@@ -104,6 +104,20 @@ class WifiDirectRestartNoticeTest {
         assertFalse(WifiDirectCrashGuard.noticePending(app))
     }
 
+    /** Wi-Fi Direct failed and the next path (hotspot, USB) started without the session going idle. */
+    @Test fun theNextPathEndsTheWifiDirectAttempt() {
+        WifiDirectCrashGuard.starting(app, com.carlink.core.settings.WirelessPath.WIFI_DIRECT)
+        assertTrue(prefs.contains("marker_elapsed"))
+        WifiDirectCrashGuard.starting(app, com.carlink.core.settings.WirelessPath.CAR_HOTSPOT)
+        assertFalse("a restart during the hotspot attempt is not Wi-Fi Direct's", prefs.contains("marker_elapsed"))
+        WifiDirectCrashGuard.checkAfterStart(app, now(2157), chosenByHand = true)
+        assertFalse(WifiDirectCrashGuard.noticePending(app))
+        assertFalse(prefs.contains("strikes"))
+        WifiDirectCrashGuard.starting(app, com.carlink.core.settings.WirelessPath.WIFI_DIRECT)
+        WifiDirectCrashGuard.starting(app, null) // USB
+        assertFalse(prefs.contains("marker_elapsed"))
+    }
+
     @Test fun automaticStartsArePausedOnlyWhenTheDialogIsRaised() {
         var paused = 0
         markerUnderOldZygote()
