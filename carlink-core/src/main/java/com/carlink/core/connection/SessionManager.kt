@@ -319,6 +319,10 @@ class SessionManager(
     private var driverStoppedUsbEngine: Engine? = null
     /** When a USB device last left; a cable out for [HUMAN_REPLUG_GAP_MILLIS] before an attach is a person, not the engine's re-enumeration (~1 s). */
     private var lastUsbDetachAt = -HUMAN_REPLUG_GAP_MILLIS
+    /** The cable left while the USB session projected (engines re-enumerate only while connecting): not the engine's doing. */
+    private var usbLeftWhileProjecting = false
+    /** The phone's attach after that, swallowed as a re-attach; started once if the session then ends ([restartReturnedUsbPhone]). */
+    private var returnedUsbAttach: Intent? = null
 
     /** One engine start on one path, with its phase clock. */
     private class Attempt(
@@ -352,12 +356,14 @@ class SessionManager(
     /**
      * Remembers a driver stop; only a USB session's stop makes its phone re-enumerate, and only
      * when the phone was still plugged in. A phone that was already unplugged (tablet 2026-10-20:
-     * unplugged, Disconnect, plugged in again) is plugged in for real next time.
+     * unplugged, Disconnect, plugged in again) is plugged in for real next time. Nor is one listed
+     * after its cable left while projecting ([cableLeft]): the session ended because of that, and the
+     * listed phone is the replug (from buckydajunior's fork, 20b68f3).
      */
-    private fun markDriverStop(stopped: SessionState) {
+    private fun markDriverStop(stopped: SessionState, cableLeft: Boolean = false) {
         val active = stopped as? SessionState.Active
         driverStoppedUsbEngine = active?.request?.engine
-            ?.takeIf { active.request.transport == Transport.USB && environment.usbPhonePresent(it) }
+            ?.takeIf { !cableLeft && active.request.transport == Transport.USB && environment.usbPhonePresent(it) }
         driverStoppedAt = SystemClock.uptimeMillis()
     }
 
@@ -420,6 +426,7 @@ class SessionManager(
                 return
             }
             main.removeCallbacks(usbGoneCheck)
+            if (usbLeftWhileProjecting) returnedUsbAttach = attach
             return note("USB re-attach during the $engine session; left to the engine")
         }
         // Stopping a USB session re-enumerates the phone too; that is not the driver plugging in.
@@ -503,6 +510,8 @@ class SessionManager(
         }
         val current = shown as? SessionState.Active ?: return
         if (current.request.transport != Transport.USB) return
+        // Its own phone, not another USB device (Android lists the device gone by the time of the broadcast).
+        if (current.phase == SessionState.Phase.Connected && !environment.usbPhonePresent(current.request.engine)) usbLeftWhileProjecting = true
         main.removeCallbacks(usbGoneCheck)
         // While connecting, the engines re-enumerate the phone on purpose; once projecting they do
         // not, so an unplug then returns to Home almost at once (user request, 2026-10-09). A
@@ -828,6 +837,8 @@ class SessionManager(
         _pendingChoice.value = null // a phone is starting: an open "Which phone?" is answered
         sessionId++
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
+        usbLeftWhileProjecting = false
+        returnedUsbAttach = null
         stop()
         recoveries.clear()
         everConnected = false
@@ -1003,6 +1014,8 @@ class SessionManager(
             AdapterEvent.Connected -> {
                 val now = clock()
                 main.removeCallbacks(watchdog)
+                usbLeftWhileProjecting = false // the engine got the phone back itself
+                returnedUsbAttach = null
                 val took = now - a.startedAt
                 if (!a.connectedOnce) {
                     a.connectedOnce = true
@@ -1057,13 +1070,14 @@ class SessionManager(
                 if (event.byUser) environment.autoConnectPaused = true
                 // Stopping re-enumerates a phone still on USB; that attach is not a new plug-in, by
                 // the driver's stop or the engine's own end alike (else: restart loop).
-                markDriverStop(current)
+                markDriverStop(current, cableLeft = !event.byUser && usbLeftWhileProjecting)
                 // The driver's exit from the car (Back, exit menu) is a Disconnect: same kept group, same speed on reconnect.
                 // A wireless Android Auto phone that ended by itself but is still on Bluetooth gets the same grace (a relaunch
                 // from the phone within 30 s adopts the group). Failures never keep it (they are not Ended).
                 val phoneNearby = !event.byUser && plan.engine == Engine.ANDROID_AUTO && request.transport == Transport.WIRELESS &&
                     request.phoneAddress != null && environment.connectedPhones().any { it.address.equals(request.phoneAddress, ignoreCase = true) }
                 if (event.byUser || phoneNearby) stopSession(driver = true) else stop()
+                if (!event.byUser) restartReturnedUsbPhone(request)
             }
             is AdapterEvent.Failed -> {
                 profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
@@ -1278,7 +1292,7 @@ class SessionManager(
         note("${a.plan.engine} failed: $reason${detail?.let { " ($it)" } ?: ""}")
         // The engine's stop re-enumerates a USB phone; that attach must not restart the failed
         // session over and over while the failure ("unplug and plug in again") is on screen.
-        markDriverStop(_state.value)
+        markDriverStop(_state.value, cableLeft = usbLeftWhileProjecting)
         lastFailedAt = clock()
         token++
         endAttempt()
@@ -1286,6 +1300,19 @@ class SessionManager(
         environment.onEngaged(null)
         stopEngine(a.plan.engine, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
         _state.value = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage)
+        restartReturnedUsbPhone(a.request)
+    }
+
+    /**
+     * The cable left while projecting and the phone came back before the session gave up: its attach
+     * was taken as a re-attach and is not sent again, so the phone would wait for a replug. Start it
+     * once on its new USB node, after the old session's stop (from buckydajunior's fork, 20b68f3).
+     */
+    private fun restartReturnedUsbPhone(request: SessionRequest) {
+        val attach = returnedUsbAttach ?: return
+        if (request.transport != Transport.USB || !environment.usbPhonePresent(request.engine)) return
+        note("USB ${request.engine} phone came back while its session ended; starting it again")
+        start(request.copy(usbAttach = attach))
     }
 
     /**
