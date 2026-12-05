@@ -9,6 +9,7 @@ import android.view.Surface
 import com.andrerinas.openheadunit.aap.CodecConfigScanner
 import com.andrerinas.openheadunit.aap.VideoKeyframeScanner
 import com.andrerinas.openheadunit.aap.VideoRecoveryPolicy
+import com.andrerinas.openheadunit.aap.VideoAckLedger
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.HeadUnitScreenConfig
@@ -71,6 +72,9 @@ class VideoDecoder(
         // pace nothing is ever waiting and this never triggers; the bound exists purely so a codec
         // handing back a long backlog cannot hold the loop away from its stall checks.
         private const val MAX_CATCHUP_SKIPS = 8
+
+        /** CarLink: queue depth with acks after decode: the phone's window (16) plus headroom. */
+        private const val ACK_QUEUE_MIN = 24
 
         // How deep the queue between the transport and the codec is, and how long the feed thread
         // waits for the codec, both live in VideoFeedQueuePolicy - they are one decision and
@@ -296,9 +300,47 @@ class VideoDecoder(
     private class PendingFrame(var data: ByteArray, var size: Int, var arrivalNanos: Long)
     // Derived once per decoder rather than per session: the queue is allocated here, and fpsLimit
     // only changes when the user changes it, which restarts the service that owns this object.
-    private val frameQueueCapacity = VideoFeedQueuePolicy.capacityFor(settings.fpsLimit)
-    private val frameQueue = ArrayBlockingQueue<PendingFrame>(frameQueueCapacity)
-    private val framePool = ArrayBlockingQueue<PendingFrame>(frameQueueCapacity + 2)
+    private var frameQueueCapacity = VideoFeedQueuePolicy.capacityFor(settings.fpsLimit) // CarLink: var, see [sizeQueueForAcks]
+    @Volatile private var frameQueue = ArrayBlockingQueue<PendingFrame>(frameQueueCapacity) // CarLink: var
+    @Volatile private var framePool = ArrayBlockingQueue<PendingFrame>(frameQueueCapacity + 2) // CarLink: var
+
+    /**
+     * CarLink (experiment `aa-ack-after-decode`): the books of video acks owed to the phone, set by
+     * the transport for a session that acks after decode and null otherwise (upstream behaviour:
+     * the transport acks on receipt and none of the `ackLedger` lines below do anything). Every
+     * path that loses a message must pay it, see [VideoAckLedger].
+     */
+    @Volatile internal var ackLedger: VideoAckLedger? = null
+
+    /**
+     * The feed queue's depth for the session's PERF decision line: the capacity [start] will give it
+     * (it is resized there), so the line is right even when it is written before the decoder starts.
+     */
+    internal val feedQueueCapacity: Int get() = wantedQueueCapacity()
+
+    /** Set by [enqueueForFeed] when the frame being decoded reached the feed queue (output may follow). */
+    private var queuedForOutput = false
+
+    /** The queue's depth: the fps limit's, or at least [ACK_QUEUE_MIN] while acks follow the decoder. */
+    private fun wantedQueueCapacity(): Int {
+        val base = VideoFeedQueuePolicy.capacityFor(settings.fpsLimit)
+        return if (ackLedger != null) maxOf(base, ACK_QUEUE_MIN) else base
+    }
+
+    /**
+     * With acks after decode the phone may hold a full window (16 messages) in flight, all of them
+     * possibly waiting here, so the queue must hold the window and then some or it would drop the
+     * newest frame, and a dropped frame costs a keyframe request. Called from [start], with both
+     * threads stopped.
+     */
+    private fun sizeQueueForAcks() {
+        val wanted = wantedQueueCapacity()
+        if (wanted == frameQueueCapacity) return
+        frameQueueCapacity = wanted
+        frameQueue = ArrayBlockingQueue(wanted)
+        framePool = ArrayBlockingQueue(wanted + 2)
+        pooledBytes.set(0)
+    }
 
     private val constrained = memoryReading.profile == DeviceMemoryProfile.CONSTRAINED
     private val minPooledFrameBytes =
@@ -622,6 +664,8 @@ class VideoDecoder(
             } catch (e: Exception) {
                 AppLog.e("Error releasing software HEVC decoder", e)
             }
+            // CarLink: everything still in the queue or the codec is gone; pay the phone for it.
+            ackLedger?.drain()
 
             codec = null
             softwareHevcDecoder = null
@@ -709,6 +753,22 @@ class VideoDecoder(
      * rendered frame.
      */
     fun decode(buffer: ByteArray, offset: Int, size: Int, forceSoftware: Boolean, codecName: String) {
+        // CarLink: with acks after decode a frame that does not reach the feed queue (no surface, no
+        // codec, empty, software HEVC, an exception) will never come out of the decoder: pay it here.
+        val ledger = ackLedger
+        if (ledger == null) {
+            decodeFrame(buffer, offset, size, forceSoftware, codecName)
+            return
+        }
+        queuedForOutput = false
+        try {
+            decodeFrame(buffer, offset, size, forceSoftware, codecName)
+        } finally {
+            if (!queuedForOutput) ledger.onNeverOutput()
+        }
+    }
+
+    private fun decodeFrame(buffer: ByteArray, offset: Int, size: Int, forceSoftware: Boolean, codecName: String) { // CarLink: upstream's decode body
         synchronized(this) {
             // Input-side liveness: bytes are arriving from the phone right now.
             lastInputBytesReceivedMs = SystemClock.elapsedRealtime()
@@ -888,6 +948,8 @@ class VideoDecoder(
             // notifyFrameDropped().
             recycleFrame(frame)
             notifyFrameDropped()
+        } else {
+            queuedForOutput = true // CarLink: ack accounting
         }
     }
 
@@ -937,6 +999,9 @@ class VideoDecoder(
     private fun notifyFrameDropped() {
         framesDropped++
         val now = SystemClock.elapsedRealtime()
+        // CarLink: kept for every real drop (queue overflow, no input buffer, too large) even with acks
+        // after decode: those leave the picture corrupt until the phone's own IDR. What that mode
+        // removes is the request that pacing and catch-up used to make, and they no longer drop.
         if (VideoRecoveryPolicy.shouldRequestOnDroppedFrame(lastFrameRenderedMs != 0L, now, lastDropKeyframeRequestMs)) {
             lastDropKeyframeRequestMs = now
             AppLog.w("VideoDecoder: dropped a reference frame, requesting keyframe")
@@ -962,11 +1027,14 @@ class VideoDecoder(
                 break
             } ?: continue
 
+            var outputExpected = false // CarLink: ack accounting
             try {
                 if (!running || feedThread !== self || codec == null) continue
                 val buf = ByteBuffer.wrap(frame.data, 0, frame.size)
                 when (feedInputBuffer(buf, frame.arrivalNanos)) {
-                    FeedResult.FED -> framesFed++
+                    FeedResult.FED -> { framesFed++; outputExpected = true }
+                    // CarLink: parameter sets only, flagged as codec config: the codec outputs nothing for it.
+                    FeedResult.FED_CONFIG -> framesFed++
                     // Counted and answered where the real buffer capacity is known.
                     FeedResult.DROPPED_TOO_LARGE -> {}
                     FeedResult.NO_INPUT_BUFFER -> {
@@ -990,6 +1058,7 @@ class VideoDecoder(
                 AppLog.w("Feed thread error: ${e.message}")
             } finally {
                 recycleFrame(frame)
+                if (!outputExpected) ackLedger?.onNeverOutput() // CarLink: dropped, config, or moot
             }
         }
         AppLog.i("Feed thread stopped")
@@ -1470,6 +1539,7 @@ class VideoDecoder(
                 @Suppress("DEPRECATION") inputBuffers = codec?.inputBuffers
             }
 
+            sizeQueueForAcks() // CarLink: before the threads start
             running = true
             clearFrameQueue()
             outputThread = Thread {
@@ -1611,6 +1681,9 @@ class VideoDecoder(
         /** The whole frame was queued into the codec. */
         FED,
 
+        /** CarLink: a codec-configuration buffer was queued; no decoded frame will follow. */
+        FED_CONFIG,
+
         /** No free input buffer inside the patience window; nothing was queued. */
         NO_INPUT_BUFFER,
 
@@ -1628,6 +1701,7 @@ class VideoDecoder(
      */
     private fun feedInputBuffer(buffer: ByteBuffer, arrivalNanos: Long): FeedResult {
         val currentCodec = codec ?: return FeedResult.NO_INPUT_BUFFER
+        var registeredFedPts = Long.MIN_VALUE // CarLink: the time registered with the ack ledger, until the codec has the frame
         try {
             var inputIndex = -1
             // ~300ms of patience. Anything much shorter gives up while the codec is merely busy:
@@ -1721,7 +1795,11 @@ class VideoDecoder(
 
             val pts = ((if (arrivalNanos > 0L) arrivalNanos else System.nanoTime()) - startTime) / 1000
 
+            if (flags != MediaCodec.BUFFER_FLAG_CODEC_CONFIG) {
+                ackLedger?.let { it.onFed(pts, SystemClock.elapsedRealtime()); registeredFedPts = pts } // CarLink: before the codec can output it
+            }
             currentCodec.queueInputBuffer(inputIndex, 0, inputBuffer.limit(), pts, flags)
+            registeredFedPts = Long.MIN_VALUE
             com.andrerinas.openheadunit.HostIntegration.videoTrace?.onQueued(arrivalNanos, pts) // CarLink: frame trace
             if (isKeyframe) {
                 // Fed, not yet repaired. The picture counts as repaired at the output side, where
@@ -1729,8 +1807,9 @@ class VideoDecoder(
                 keyframeRepair.onKeyframeFed(pts)
                 AppLog.i("VideoDecoder: keyframe reached the codec (${inputBuffer.limit()} bytes)")
             }
-            return FeedResult.FED
+            return if (flags == MediaCodec.BUFFER_FLAG_CODEC_CONFIG) FeedResult.FED_CONFIG else FeedResult.FED // CarLink
         } catch (e: Exception) {
+            if (registeredFedPts != Long.MIN_VALUE) ackLedger?.onFedFailed(registeredFedPts) // CarLink
             AppLog.e("Error feeding input buffer", e)
             return FeedResult.NO_INPUT_BUFFER
         }
@@ -1820,7 +1899,16 @@ class VideoDecoder(
         AppLog.i("Output thread started")
         val pacer = if (Build.VERSION.SDK_INT >= 21 && settings.viewMode == Settings.ViewMode.SURFACE)
             FrameReleasePacer(settings.displayRefreshRate) else null
+        // CarLink (experiment aa-ack-after-decode): every decoded frame is shown at once and paid to
+        // the phone as it is released; no pacing, no catch-up. The pacer still runs as a shadow, to
+        // count the frames the old path would have skipped.
         fun releaseFrame(codec: MediaCodec, index: Int): Boolean {
+            val ledger = ackLedger
+            if (ledger != null) {
+                if (pacer != null && pacer.schedule(System.nanoTime()) == null) ledger.onWouldDrop()
+                codec.releaseOutputBuffer(index, true)
+                return true
+            }
             if (pacer == null) {
                 codec.releaseOutputBuffer(index, true)
                 return true
@@ -1867,9 +1955,11 @@ class VideoDecoder(
                     // on SurfaceView, and only a genuine burst - the one
                     // that arrives after silence, dozens deep - reaches the discard path.
                     readyIndices[0] = outputIndex
+                    val ledger = ackLedger // CarLink: a session that acks after decode shows every frame
+                    val catchUpSkips = if (ledger != null) 0 else MAX_CATCHUP_SKIPS
                     var readyCount = 1
                     var passes = 0
-                    while (readyCount <= MAX_CATCHUP_SKIPS && passes < MAX_CATCHUP_SKIPS * 2) {
+                    while (readyCount <= catchUpSkips && passes < catchUpSkips * 2) { // CarLink: no look-ahead when every frame is shown
                         passes++
                         val readyIndex = currentCodec.dequeueOutputBuffer(bufferInfo, 0L)
                         if (readyIndex >= 0) {
@@ -1901,6 +1991,7 @@ class VideoDecoder(
                     val renderIndex = readyIndices[readyCount - 1]
 
                     if (!releaseFrame(currentCodec, renderIndex)) continue
+                    ledger?.onOutput(SystemClock.elapsedRealtime(), bufferInfo.presentationTimeUs) // CarLink: pays this frame and the ones the codec swallowed before it
                     lastFrameRenderedMs = SystemClock.elapsedRealtime()
                     renderedThisSession = true
                     lastOutputMs = lastFrameRenderedMs

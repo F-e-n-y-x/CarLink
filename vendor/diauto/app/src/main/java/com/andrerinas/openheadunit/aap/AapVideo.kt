@@ -48,6 +48,9 @@ internal class AapVideo(
     /** Ordering rules for the fragment run. Pure and unit-tested; see [VideoFragmentAssembler]. */
     private val assembler = VideoFragmentAssembler()
 
+    /** CarLink: whether the run open before the message being processed was already invalidated (its ack paid). */
+    private var priorRunCorrupt = false
+
     /** Every line the injector prints. Declared first: [faultInjector]'s initializer announces on it. */
     private val reporter = VideoFaultReporter("AapVideo")
 
@@ -115,6 +118,8 @@ internal class AapVideo(
                 // this asks for a keyframe rather than only logging as it used to.
                 AppLog.w("AapVideo: Previous frame was truncated! Resetting assembly state.")
                 messageBuffer.clear()
+                // CarLink: that frame will never reach the decoder, so nothing will pay its message (unless its overflow already did).
+                if (!priorRunCorrupt) videoDecoder.ackLedger?.onNeverOutput()
                 requestKeyframe("frame truncated")
             }
             VideoFragmentAssembler.Anomaly.ORPHANED_FRAGMENT -> {
@@ -134,6 +139,7 @@ internal class AapVideo(
             VideoFragmentAssembler.Anomaly.OVERFLOW -> {
                 // Message logged at the overflow site, which knows which flag and how far in.
                 messageBuffer.clear()
+                videoDecoder.ackLedger?.onNeverOutput() // CarLink: the frame is invalidated, its message is never decoded
                 requestKeyframe("frame exceeded the reassembly buffer")
             }
         }
@@ -245,6 +251,7 @@ internal class AapVideo(
             trace.onMessage(System.nanoTime(), flags, len, phoneUs) // CarLink
         } // CarLink
 
+        priorRunCorrupt = assembler.isFrameCorrupt // CarLink
         val decision = assembler.onMessage(
             flags = flags,
             // CarLink (open-headunit d88b28d4): only the offset the message type allows.
