@@ -406,7 +406,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             return session.retry()
         }
         val state = link.value
-        val phone = home.value.phones.firstOrNull { it.name == state.phoneName } ?: home.value.defaultPhone
+        val phone = home.value.phones.firstOrNull { PhonesRepository.isSessionPhone(it, state) } ?: home.value.defaultPhone
         when {
             state.transport == Transport.USB && state.engine != null ->
                 connectUsb(if (state.engine == Engine.CARPLAY) PhoneKind.IPHONE else PhoneKind.ANDROID)
@@ -658,7 +658,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun forgetAndRepair(phone: PairedPhone) {
         val current = link.value
         val busy = current.isActive
-        if (busy && current.phoneName == phone.name) session.disconnect()
+        if (busy && PhonesRepository.isSessionPhone(phone, current)) session.disconnect()
         session.forgetPhone(phone.address)
         phonesRepository.forget(phone.address)
         if (!busy) kotlin.concurrent.thread(name = "carlink-repair-p2p") {

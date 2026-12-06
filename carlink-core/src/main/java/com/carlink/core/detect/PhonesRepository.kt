@@ -223,9 +223,35 @@ class PhonesRepository(
             val counts = phones.groupingBy { it.name.trim().lowercase() }.eachCount()
             return phones.map { phone ->
                 if ((counts[phone.name.trim().lowercase()] ?: 0) < 2) phone
-                else phone.copy(name = "${phone.name} · …${phone.address.takeLast(5)}")
+                else phone.copy(name = "${phone.name}${sameNameSuffix(phone.address)}")
             }
         }
+
+        private fun sameNameSuffix(address: String) = " · …${address.takeLast(5)}"
+
+        /** [phone]'s name without the address ending [distinguishSameNames] added ("iPhone · …FA:43" → "iPhone"). */
+        fun baseName(phone: PairedPhone): String = phone.name.removeSuffix(sameNameSuffix(phone.address))
+
+        /**
+         * Whether [phone] is the one a session for [address] and [name] on [engine] runs.
+         *
+         * A wireless session knows its phone's Bluetooth address: only that phone matches, so two
+         * phones of the same name are told apart. A cable session has no address, so its name decides
+         * (the session knows the phone's own name, never the address ending the list adds), and only a
+         * phone of the session's kind matches. When two listed phones of that kind share the name, both
+         * count as the running one: a cable session cannot tell which is on the cable, and treating the
+         * plugged-in phone as another phone would end the working cable session for a wireless one.
+         */
+        fun isSessionPhone(phone: PairedPhone, address: String?, name: String?, engine: com.carlink.core.core.Engine?): Boolean {
+            if (address != null) return phone.address.equals(address, ignoreCase = true)
+            if (name.isNullOrBlank()) return false
+            if (engine != null && phone.kind.engine != null && phone.kind.engine != engine) return false
+            return phone.name == name || baseName(phone) == name
+        }
+
+        /** [isSessionPhone] for the session [link] shows. */
+        fun isSessionPhone(phone: PairedPhone, link: com.carlink.core.core.LinkState): Boolean =
+            isSessionPhone(phone, link.phoneAddress, link.phoneName, link.engine)
     }
 
     @SuppressLint("MissingPermission")

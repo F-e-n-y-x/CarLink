@@ -735,4 +735,4 @@ internal fun androidWaiting(ui: HomeUi): Boolean {
 
 /** Whether the phone of the current attempt has a Bluetooth link to this head unit right now. */
 internal fun sessionPhoneConnected(ui: HomeUi): Boolean =
-    ui.home.phones.firstOrNull { it.name == ui.home.link.phoneName }?.connected ?: false
+    ui.home.phones.firstOrNull { com.carlink.core.detect.PhonesRepository.isSessionPhone(it, ui.home.link) }?.connected ?: false
