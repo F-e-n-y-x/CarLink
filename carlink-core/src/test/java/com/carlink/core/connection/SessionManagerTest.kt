@@ -1482,6 +1482,63 @@ class SessionManagerTest {
         assertEquals(listOf("CARPLAY stop", "CARPLAY start WIRELESS WIFI_DIRECT"), log.filter { "CARPLAY" in it })
     }
 
+    @Test fun automaticStartsLeaveAProjectionKeptAfterAProcessRestartAlone() {
+        androidAuto.session = true
+        androidAuto.orphanProjecting = true
+        val m = manager()
+        // Before the check answers (it posts to the main thread), and after.
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel")
+        idle()
+        m.onHomeShown("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue("ANDROID_AUTO stop" !in log)
+        assertTrue(starts.isEmpty())
+        // Once it has ended by itself, automatic starts work again.
+        androidAuto.session = false
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(1, starts.size)
+    }
+
+    @Test fun anAutomaticStartWaitingForTheOrphanCheckRunsWhenNothingWasKept() {
+        androidAuto.session = true
+        androidAuto.orphanIdle = true
+        val m = manager()
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(1, starts.size)
+    }
+
+    @Test fun aSettingsChangeWhileTheHotspotIsSwitchedOnDoesNotCancelIt() {
+        problems = { _, _ -> listOf(Problem.CAR_HOTSPOT_OFF) }
+        env.hotspotAvailable = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.onSettingsChanged(); idle() // Bluetooth came on meanwhile
+        problems = { _, _ -> emptyList() }
+        env.hotspotDone!!(true); idle()
+        assertEquals("the switch's answer still starts it", 1, starts.size)
+    }
+
+    @Test fun aLostPairingCancelsAPendingHotspotStart() {
+        problems = { _, _ -> listOf(Problem.CAR_HOTSPOT_OFF) }
+        env.hotspotAvailable = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        m.onPairingLost("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        problems = { _, _ -> emptyList() }
+        env.hotspotDone!!(true); idle()
+        assertTrue(starts.isEmpty())
+        assertEquals(listOf(Problem.PAIRING_LOST), (m.state.value as SessionState.Blocked).problems)
+    }
+
+    @Test fun aUsbDetachLeavesABluetoothPhonesOfferAlone() {
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue(m.pendingSwitch.value != null)
+        m.onUsbDetached(); advance(10_000)
+        assertTrue(m.pendingSwitch.value != null)
+    }
+
     @Test fun aPathSwitchThatEndsBlockedLeavesNoEngineEngaged() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
