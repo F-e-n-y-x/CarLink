@@ -157,6 +157,14 @@ class AndroidAutoAdapter internal constructor(
      * the next session (CarPlay's included) found the radio held. The group is removed first,
      * and the log says so for a report (connection audit #8).
      */
+    private val graceOver = Runnable {
+        if (!sessionOpen && groupKept) {
+            Log.i(TAG, "the Wi-Fi Direct group kept after Disconnect is released by now")
+            groupKept = false
+            keptFor = null
+        }
+    }
+
     private fun releaseLeftoverGroup(how: String) {
         groupKept = false
         com.carlink.core.diagnostics.EventLog.add("CarLink", "Android Auto did not release Wi-Fi Direct ($how); removing the leftover group")
@@ -234,6 +242,7 @@ class AndroidAutoAdapter internal constructor(
         session = s
         sessionOpen = true
         groupKept = false
+        handler.removeCallbacks(graceOver)
         orphanCheck = false
         deadPolls = 0
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} phone=${plan.phoneAddress != null} attempt=${plan.attempt} self=${plan.selfMode}")
@@ -289,6 +298,10 @@ class AndroidAutoAdapter internal constructor(
         sessionOpen = true
         groupKept = keep
         keptFor = if (graceMillis > 0) session?.plan?.phoneAddress else null
+        // ":aa" removes a group kept for the grace by itself when it ends and tells no one: forget it here too,
+        // else every later start ran an Android Auto stop first (up to 20 s) for a group long gone.
+        handler.removeCallbacks(graceOver)
+        if (graceMillis > 0) handler.postDelayed(graceOver, graceMillis + GRACE_MARGIN_MILLIS)
         val token = nextToken.incrementAndGet()
         stopToken = token
         orphanCheck = false
@@ -365,6 +378,8 @@ class AndroidAutoAdapter internal constructor(
         const val TICK_MILLIS = 1_000L
         /** How long Android Auto's Wi-Fi Direct group stays up after a driver Disconnect. */
         const val GROUP_GRACE_MILLIS = 30_000L
+        /** ":aa" ends its grace on its own clock: a little after it, so a relaunch inside the grace still finds the group. */
+        private const val GRACE_MARGIN_MILLIS = 2_000L
         /** Covers AapService's stop (6 s), the group release wait (4 s) and the removal in ":aa". */
         const val STOP_TIMEOUT_MILLIS = 20_000L
         const val PROCESS_GRACE_MILLIS = 5_000L

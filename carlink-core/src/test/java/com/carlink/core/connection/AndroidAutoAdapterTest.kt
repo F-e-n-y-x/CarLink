@@ -121,6 +121,19 @@ class AndroidAutoAdapterTest {
         assertFalse(a.hasSession())
     }
 
+    @Test fun aGroupKeptAfterDisconnectIsForgottenOnceTheEnginesGraceIsOver() {
+        // ":aa" removes it by itself and tells no one: a later start must not run an Android Auto stop for it.
+        val a = started()
+        a.stopForDriver {}
+        val token = commands.last { command(it) == P.COMMAND_STOP }.getLongExtra(P.EXTRA_TOKEN, -1)
+        stopped(token, group = null) // a kept group is not reported as released
+        assertTrue(a.hasKeptGroup("AA:BB:CC:DD:EE:FF"))
+        advance(AndroidAutoAdapter.GROUP_GRACE_MILLIS - 1_000)
+        assertTrue("a relaunch inside the grace still finds it", a.hasKeptGroup(null))
+        advance(5_000)
+        assertFalse(a.hasKeptGroup(null))
+    }
+
     @Test fun nothingIsReportedOnceStopping() {
         val a = started()
         events.clear()
