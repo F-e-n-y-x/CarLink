@@ -240,7 +240,12 @@ object Connection {
             Engine.CARPLAY to CarPlayAdapter(app),
             Engine.ANDROID_AUTO to AndroidAutoAdapter(app) { vehicleProfile(app) },
         )
-        val environment = DeviceEnvironment(app) { request, path -> enginePreflight(app, unified.load(), request, path) }
+        val environment = DeviceEnvironment(app) { request, path ->
+            // The car hotspot as the session will use it: typed, or read from the system (writeSession's effectiveSettings).
+            val stored = unified.load()
+            val settings = if (path == WirelessPath.CAR_HOTSPOT) effectiveSettings(stored, WifiEnvironmentReader.read(app, stored)) else stored
+            enginePreflight(app, settings, request, path)
+        }
         com.carlink.core.detect.PairingLoss.watch(app)
         return SessionManager(
             adapters = adapters,
