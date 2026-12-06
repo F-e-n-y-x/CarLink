@@ -14,10 +14,12 @@
 [![Downloads](https://img.shields.io/github/downloads/F-e-n-y-x/CarLink/total)](https://github.com/F-e-n-y-x/CarLink/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Android 7.1+](https://img.shields.io/badge/Android-7.1%2B%20(API%2025)-3DDC84?logo=android&logoColor=white)](#requirements)
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/F-e-n-y-x)
+[![Support by UPI](https://img.shields.io/badge/Support-UPI-7DF9C5)](#support-carlink)
 
 [**Download**](https://github.com/F-e-n-y-x/CarLink/releases/latest) ·
 [Install](#install) · [User guide](docs/USER_GUIDE.md) ·
-[Troubleshooting](docs/TROUBLESHOOTING.md) · [Docs](docs/README.md)
+[Troubleshooting](docs/TROUBLESHOOTING.md) · [Docs](docs/README.md) · [Support](#support-carlink)
 
 </div>
 
@@ -264,6 +266,51 @@ Tests run locally, and `scripts/release.sh` runs them before every release. The 
 Action is a weekly report (`.github/workflows/upstream-watch.yml`) that opens an issue when the
 DiPlay, DiAuto or Open Headunit projects have new commits to review.
 
+## Support CarLink
+
+CarLink is free and open source, and it is built in spare time. Supporting a new stereo usually
+means research: buying the head unit or Bluetooth module, phones and adapters to test with, and
+the hours spent taking logs apart. If CarLink works in your car, or you want it to work in yours,
+you can chip in. Every contribution goes into that research and test hardware.
+
+### Anywhere in the world: GitHub Sponsors
+
+Monthly or one-time, by card, straight through GitHub (GitHub takes no fee).
+
+<p align="center">
+  <a href="https://github.com/sponsors/F-e-n-y-x"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-%E2%9D%A4-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor CarLink on GitHub"></a>
+</p>
+
+### In India: UPI
+
+<p align="center">
+  <img src="docs/assets/carlink-support-upi.svg" width="220" alt="UPI QR code. Scan it with any UPI app, or pay to the UPI ID ayushsoni2911@okaxis (Ayush Soni).">
+</p>
+
+| | |
+| :--- | :--- |
+| **UPI ID** | `ayushsoni2911@okaxis` |
+| **Name** | Ayush Soni |
+| **Apps** | Google Pay, PhonePe, Paytm, BHIM or any UPI app (India) |
+
+Can't send money? Starring the repository, [reporting a problem](https://github.com/F-e-n-y-x/CarLink/issues)
+with your stereo's log, or telling another driver about CarLink helps just as much.
+
+### Sponsors
+
+Thank you to everyone who supports CarLink:
+
+<table>
+  <tr>
+    <td align="center" width="120">
+      <a href="https://github.com/thehijacker">
+        <img src="https://github.com/thehijacker.png?size=120" width="80" height="80" alt="thehijacker"><br>
+        <sub><b>@thehijacker</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
 ## Credits
 
 CarLink is built on two engines, both by [shihabal3amri](https://github.com/shihabal3amri), kept
@@ -277,23 +324,6 @@ with their full history:
 
 Thank you to the authors of both engines and of the projects they build on. CarLink's About
 screen lists the other components and shows the full license texts.
-
-### Sponsors
-
-Thank you to everyone who sponsors CarLink:
-
-<table>
-  <tr>
-    <td align="center" width="120">
-      <a href="https://github.com/thehijacker">
-        <img src="https://github.com/thehijacker.png?size=120" width="80" height="80" alt="thehijacker"><br>
-        <sub><b>@thehijacker</b></sub>
-      </a>
-    </td>
-  </tr>
-</table>
-
-[**Become a sponsor**](https://github.com/sponsors/F-e-n-y-x) to support CarLink's development.
 
 ## License
 
