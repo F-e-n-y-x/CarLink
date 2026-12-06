@@ -86,7 +86,6 @@ import com.carlink.core.settings.Picture
 import com.carlink.core.settings.SettingsCategory
 import com.carlink.core.settings.UnifiedSettings
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -110,8 +109,9 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val engineValues = remember { mutableStateOf<Map<String, String>?>(null) }
 
     // Engine values are only needed while an Advanced view is open. Android Auto's come over IPC
-    // from ":aa", so read everything on a background dispatcher. Re-read after a Picture or
-    // Interface size change: the coordinator rewrites those engine values then.
+    // from ":aa", so read everything on a background dispatcher. A Picture or Interface size
+    // change writes no engine value here: Connection writes them right before the next session
+    // starts, so until then the rows show the values stored now; re-reading would show nothing new.
     var wantsEngineValues by remember { mutableStateOf(false) }
     // Root mode is offered where an `su` binary exists (a file check: running su would prompt);
     // a vendor projection app that takes the phone first is named with the way to turn it off.
@@ -126,9 +126,8 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             otherApps = runCatching { Checks.competingApps(context.applicationContext) }.getOrNull()
         }
     }
-    LaunchedEffect(wantsEngineValues, unified.picture, unified.interfaceSize) {
+    LaunchedEffect(wantsEngineValues) {
         if (!wantsEngineValues) return@LaunchedEffect
-        if (engineValues.value != null) delay(ENGINE_REREAD_DELAY_MS)
         engineValues.value = withContext(Dispatchers.IO) { readEngineValues(access) }
     }
 
@@ -279,8 +278,6 @@ private fun readSmallText(context: android.content.Context, uri: android.net.Uri
     }
     return String(bytes, Charsets.UTF_8)
 }
-
-private const val ENGINE_REREAD_DELAY_MS = 500L
 
 /** Every Advanced and Lab value as the row encodes it. Blocking (IPC to ":aa"). */
 internal fun readEngineValues(access: EngineAccess): Map<String, String> {
