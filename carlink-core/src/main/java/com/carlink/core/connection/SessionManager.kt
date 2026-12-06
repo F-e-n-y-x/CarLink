@@ -287,6 +287,8 @@ class SessionManager(
     private val recoveries = mutableMapOf<Pair<Int, ProgressStage?>, Int>()
     /** The current request has shown a picture at least once. */
     private var everConnected = false
+    /** The phone connected back (handshake or later) in the current request since its last picture (#109). */
+    private var phoneAnswered = false
     /** [AdapterEvent.Stalled] restarts used by the current request ([MAX_QUICK_RETRIES]). */
     private var quickRetries = 0
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
@@ -842,6 +844,7 @@ class SessionManager(
         stop()
         recoveries.clear()
         everConnected = false
+        phoneAnswered = false
         quickRetries = 0
         wirelessRecoveryCount = 0
         // Before any engine, warm-up or path: a wireless start cannot work on this stereo.
@@ -1024,6 +1027,7 @@ class SessionManager(
                     profiles.recordSuccess(request, plan.path, took)
                 }
                 everConnected = true
+                phoneAnswered = false
                 if (connectedSince == null) connectedSince = now
                 note("${plan.engine} connected on ${where(plan.path, plan.selfMode)} in $took ms")
                 if (plan.path != null && request.phoneAddress != null) {
@@ -1103,6 +1107,7 @@ class SessionManager(
         a.stepCount = event.stepCount
         var notice = current.notice
         var stageMillis = current.stageMillis
+        if (order(stage) >= order(ProgressStage.HANDSHAKE)) phoneAnswered = true
         if (stage != a.stage) {
             if (order(stage) > order(a.stage)) {
                 stageMillis = stageMillis + (a.stage to now - a.stageSince)
@@ -1247,7 +1252,7 @@ class SessionManager(
             }
             RecoveryAction.RETRY_STEP, RecoveryAction.RESET_WIFI_DIRECT, RecoveryAction.NEXT_PATH -> {
                 profiles.recordFailure(request, plan.path, kind, stage, message)
-                val (reason, _) = StallPlaybook.failure(plan.engine, plan.transport, stage, waited)
+                val (reason, _) = stallFailure(a, stage, waited)
                 val index = if (action == RecoveryAction.NEXT_PATH) a.index + 1 else a.index
                 replaceAttempt(a, index, SessionState.Phase.Retrying(index + 1, reason, a.stage, message),
                     Notice(Notice.Kind.RECOVERING, stage, message, action),
@@ -1259,10 +1264,21 @@ class SessionManager(
             }
             RecoveryAction.GIVE_UP -> {
                 profiles.recordFailure(request, plan.path, kind, stage, message)
-                val (reason, detail) = StallPlaybook.failure(plan.engine, plan.transport, stage, waited)
+                val (reason, detail) = stallFailure(a, stage, waited)
                 failSession(a, reason, detail)
             }
         }
+    }
+
+    /**
+     * The playbook's failure for [stage]. A phone that already connected back in this request and
+     * then went quiet after our handshake failed did answer (#109): it is the handshake's failure.
+     */
+    private fun stallFailure(a: Attempt, stage: ProgressStage?, waited: Long): Pair<FailureReason, String> {
+        val failure = StallPlaybook.failure(a.plan.engine, a.plan.transport, stage, waited)
+        return if (phoneAnswered && failure.first == FailureReason.PHONE_DID_NOT_ANSWER)
+            StallPlaybook.failure(a.plan.engine, a.plan.transport, ProgressStage.HANDSHAKE, waited)
+        else failure
     }
 
     /** [a] is given up stalled in CarPlay's picture step, never having shown a frame. */

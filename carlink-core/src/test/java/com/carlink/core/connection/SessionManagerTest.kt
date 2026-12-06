@@ -1140,6 +1140,24 @@ class SessionManagerTest {
         assertTrue(failed.detail!!.contains("did not answer in 30 s"))
     }
 
+    @Test fun aPhoneThatConnectedBackBeforeAFailedHandshakeIsNotSaidToHaveNotAnswered() {
+        // #109: the phone connected back, the handshake died on this side, the retry heard nothing.
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        advance(10_001)
+        assertEquals(listOf(RecoveryAction.NUDGE), androidAuto.recovered)
+        androidAuto.emit(AdapterEvent.Progress(2, 4, ProgressStage.HANDSHAKE)); idle()
+        val before = starts.size
+        advance(12_001)
+        assertEquals("the handshake stall retries the step", before + 1, starts.size)
+        repeat(60) { if (m.state.value is SessionState.Active) advance(1_000) }
+        val failed = m.state.value as SessionState.Failed
+        assertEquals(FailureReason.BLUETOOTH, failed.reason)
+        assertEquals(LinkProblem.BLUETOOTH, link(m).problem)
+    }
+
     @Test fun deadlinesFollowThisPhonesOwnTimings() {
         // A phone whose picture always starts in 8 s gets 20 s (2.5 x 8), not the 15 s floor.
         val request = SessionRequest(Engine.CARPLAY, Transport.WIRELESS, "AA:BB", "iPhone")
