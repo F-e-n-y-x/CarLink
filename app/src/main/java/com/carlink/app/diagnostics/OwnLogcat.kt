@@ -117,6 +117,9 @@ object OwnLogcat {
         val reader = Thread({
             runCatching {
                 process.inputStream.bufferedReader().forEachLine { line ->
+                    // Noise leaves before it takes a place: per-frame lines (a third of a MediaTek stereo's)
+                    // pushed older lines, a crash among them, out of the window.
+                    if (line.isBlank() || noise(line)) return@forEachLine
                     synchronized(out) {
                         out.addLast(line)
                         if (out.size > MAX_LINES) out.removeFirst()

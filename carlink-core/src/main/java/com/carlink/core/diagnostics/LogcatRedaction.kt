@@ -23,7 +23,9 @@ package com.carlink.core.diagnostics
 object LogcatRedaction {
     const val MAX_LINE_CHARS = 1_000
 
-    private val secret = Regex("(?i)(pass(word|phrase|wd)?|psk|token|private.?key|pre.?shared.?key|wpa.?key|certificate|pair.?record|body=|payload=|hex=)")
+    // Not inside words that are not secrets: "token" in BadTokenException and "pass" in "passed" or "bypass" dropped
+    // the line that names a crash. Still matched inside names: mPassword, wifiPsk, authToken.
+    private val secret = Regex("(?i)((?<!by|com)pass(?!ed|ing|age|enger|ive|through|thru|port)(word|phrase|wd)?|psk|token(?!exception)|private.?key|pre.?shared.?key|wpa.?key|certificate(?!exception)|pair.?record|body=|payload=|hex=)")
     private val namedDevice = Regex("(?i)name\\s*[=:]")
     private val stackFrame = Regex("""^\s*at [\w.$<>-]+\([^()]*\)\s*$""")
     private val crashHeader = Regex("""pid: \d+, tid: \d+, name: """)

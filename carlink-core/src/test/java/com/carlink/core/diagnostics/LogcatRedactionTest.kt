@@ -48,6 +48,16 @@ class LogcatRedactionTest {
         assertNull(redact("hotspot passphrase is abc12345"))
         assertNull(redact("pair record loaded for host"))
         assertNull(redact("auth token refreshed"))
+        assertNull(redact("wifi mPassword=abc12345"))
+        assertNull(redact("authToken=abcdef"))
+    }
+
+    @Test fun wordsThatOnlyContainASecretWordStay() {
+        val bad = "android.view.WindowManager\$BadTokenException: Unable to add window"
+        assertEquals(bad, redact(bad))
+        assertEquals("all checks passed", redact("all checks passed"))
+        assertEquals("audio passthrough on, bypass off", redact("audio passthrough on, bypass off"))
+        assertEquals("java.security.cert.CertificateException: expired", redact("java.security.cert.CertificateException: expired"))
     }
 
     @Test fun addressesAndIdentifiersAreMasked() {
