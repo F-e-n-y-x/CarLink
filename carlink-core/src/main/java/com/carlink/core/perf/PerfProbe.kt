@@ -113,23 +113,33 @@ object PerfProbe {
         private fun pump(dir: java.io.File, name: String) {
             val proc = ProcessBuilder("logcat", "-v", "threadtime", "-T", "1", "--pid=${Process.myPid()}")
                 .redirectErrorStream(true).start()
-            var file = java.io.File(dir, "$name.log")
-            var w = java.io.FileWriter(file, true)
-            w.write("--- ${java.util.Date()} pid=${Process.myPid()} ---\n")
-            proc.inputStream.bufferedReader().useLines { lines ->
-                for (line in lines) {
-                    if (LogcatNoise.matches(line)) continue
-                    w.write(line); w.write('\n'.code)
-                    if (file.length() >= ROLL_BYTES) {
-                        w.close()
-                        for (i in KEEP - 1 downTo 1) java.io.File(dir, "$name.${i - 1}.log".replace(".0.log", ".log"))
-                            .renameTo(java.io.File(dir, "$name.$i.log"))
-                        file = java.io.File(dir, "$name.log")
-                        w = java.io.FileWriter(file, false)
-                    } else w.flush()
+            // The caller starts a new logcat 5 s after any failure here: this one must end with it,
+            // or every write error left one more logcat child running.
+            try {
+                var file = java.io.File(dir, "$name.log")
+                var w = java.io.FileWriter(file, true)
+                try {
+                    w.write("--- ${java.util.Date()} pid=${Process.myPid()} ---\n")
+                    proc.inputStream.bufferedReader().useLines { lines ->
+                        for (line in lines) {
+                            if (LogcatNoise.matches(line)) continue
+                            w.write(line); w.write('\n'.code)
+                            if (file.length() >= ROLL_BYTES) {
+                                w.close()
+                                for (i in KEEP - 1 downTo 1) java.io.File(dir, "$name.${i - 1}.log".replace(".0.log", ".log"))
+                                    .renameTo(java.io.File(dir, "$name.$i.log"))
+                                file = java.io.File(dir, "$name.log")
+                                w = java.io.FileWriter(file, false)
+                            } else w.flush()
+                        }
+                    }
+                } finally {
+                    // Closing twice (rolled, then the new file failed to open) does nothing.
+                    runCatching { w.close() }
                 }
+            } finally {
+                proc.destroy()
             }
-            w.close()
         }
     }
 
