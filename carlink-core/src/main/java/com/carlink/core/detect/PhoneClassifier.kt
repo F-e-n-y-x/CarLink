@@ -49,7 +49,7 @@ object PhoneClassifier {
     )
 
     /**
-     * Any Apple device goes to CarPlay, as in DiPlay. Otherwise the device must look like an
+     * An iPhone goes to CarPlay (DiPlay takes any Apple device; #141). Otherwise the device must look like an
      * Android phone: already in accessory mode, or exposing one of the interfaces DiAuto's
      * UsbDeviceCompat accepts (AOA, MTP, ADB, RNDIS, IAD, PTP). Flash drives, the CH341 MFi
      * bridge and other peripherals stay UNKNOWN and are ignored.
@@ -59,11 +59,18 @@ object PhoneClassifier {
         device.productName?.let { it.contains("iPad", ignoreCase = true) || it.contains("iPod", ignoreCase = true) }
             ?: (device.productId == 0x12AB || device.productId == 0x12AA))
 
+    /** Apple's mobile-device product IDs (iPhone 0x1290 on; every iPhone since the 5, and wireless CarPlay adapters, use 0x12A8). */
+    private val APPLE_MOBILE_PRODUCT_IDS = 0x1290..0x12AF
+
+    private fun isIphone(device: UsbDeviceInfo): Boolean =
+        device.productName?.contains("iPhone", ignoreCase = true) == true || device.productId in APPLE_MOBILE_PRODUCT_IDS
+
     fun classifyUsb(device: UsbDeviceInfo): PhoneKind = when {
         // CarPlay runs only on an iPhone; an iPad refuses the CarPlay configuration and the
         // session retried forever (Galaxy Tab, 2026-10-27).
         isAppleNonPhone(device) -> PhoneKind.UNKNOWN
-        device.vendorId == APPLE_VENDOR_ID -> PhoneKind.IPHONE
+        // Only an iPhone: Apple's headphone adapter (0x110A) or a wired keyboard must not start CarPlay (#141).
+        device.vendorId == APPLE_VENDOR_ID -> if (isIphone(device)) PhoneKind.IPHONE else PhoneKind.UNKNOWN
         isAccessoryMode(device) -> PhoneKind.ANDROID
         device.interfaces.any(::isAndroidInterface) -> PhoneKind.ANDROID
         // A bare vendor-specific bulk interface is what some phones show in charging-only mode,

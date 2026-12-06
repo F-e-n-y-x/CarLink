@@ -19,9 +19,17 @@ class PhoneClassifierTest {
     private fun bt(name: String?, uuids: Set<UUID> = emptySet(), major: Int? = PhoneClassifier.BLUETOOTH_MAJOR_PHONE) =
         BluetoothDeviceInfo("AA:BB:CC:DD:EE:FF", name, uuids, major)
 
-    @Test fun anyAppleUsbDeviceIsCarPlay() {
+    @Test fun anIphoneIsCarPlay() {
         assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyUsb(usb(0x05AC, 0x12A8)))
-        assertEquals(Engine.CARPLAY, PhoneClassifier.classifyUsb(usb(0x05AC)).engine)
+        assertEquals(Engine.CARPLAY, PhoneClassifier.classifyUsb(usb(0x05AC, 0x12A8)).engine)
+        // By its product string even with an unknown product ID.
+        assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyUsb(UsbDeviceInfo(0x05AC, 0x1300, emptyList(), productName = "iPhone")))
+    }
+
+    @Test fun otherAppleUsbDevicesAreIgnored() {
+        // Headphone adapter and a wired keyboard (#141).
+        assertEquals(PhoneKind.UNKNOWN, PhoneClassifier.classifyUsb(UsbDeviceInfo(0x05AC, 0x110A, emptyList(), productName = "USB-C to 3.5mm Headphone Jack Adapter")))
+        assertEquals(PhoneKind.UNKNOWN, PhoneClassifier.classifyUsb(usb(0x05AC, 0x026C)))
     }
 
     @Test fun appleWinsEvenWithAndroidLikeInterfaces() {

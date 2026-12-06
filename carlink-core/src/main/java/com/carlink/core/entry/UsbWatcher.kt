@@ -40,7 +40,9 @@ class UsbWatcher private constructor(context: Context) {
     private val rescan = Runnable { scan() }
     private val appleScan = object : Runnable {
         override fun run() {
-            usb?.deviceList?.values.orEmpty().filter { it.vendorId == PhoneClassifier.APPLE_VENDOR_ID }.forEach(::route)
+            // Guarded like scan(): the list can throw while the controller comes up after boot (#141).
+            runCatching { usb?.deviceList?.values?.toList() }.getOrNull().orEmpty()
+                .filter { it.vendorId == PhoneClassifier.APPLE_VENDOR_ID }.forEach(::route)
             handler.postDelayed(this, APPLE_SCAN_MS)
         }
     }

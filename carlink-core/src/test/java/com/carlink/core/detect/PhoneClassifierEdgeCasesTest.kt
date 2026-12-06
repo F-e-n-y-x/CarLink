@@ -25,7 +25,6 @@ class PhoneClassifierEdgeCasesTest {
     @Test fun appleDeviceWithNoInterfacesIsStillAnIphone() {
         // Before configuration (or mid re-enumeration) an iPhone may list no interfaces at all.
         assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyUsb(usb(PhoneClassifier.APPLE_VENDOR_ID, 0x12A8)))
-        assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyUsb(usb(0x05AC, 0x0000)))
     }
 
     @Test fun aoaProductRangeIsExactly2D00To2D05() {
