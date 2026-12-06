@@ -391,15 +391,28 @@ class AaCommandHandlerTest {
         assertEquals(AaProtocol.KIND_AOA_SWITCH_FAILED, events.last().first)
     }
 
-    @Test fun anAccessoryThisProcessSwitchedOrAnUnknownDeviceIsLeftToTheEnginesCheck() {
-        handler.startUsb(device(), null, VehicleProfile.GENERIC) // switched here
+    @Test fun anUnknownDeviceIsLeftToTheEnginesCheck() {
+        handler.startUsb(null, null, VehicleProfile.GENERIC)
+        assertEquals(listOf(AapService.ACTION_CHECK_USB), actions())
+        assertEquals(0, engine.switched)
+        assertEquals(0, engine.resets)
+    }
+
+    /**
+     * The receiver builds a new handler for every command, so nothing tells "this process switched
+     * it" apart: a phone found in accessory mode is reset even right after this same handler
+     * switched it (a restart for the interface size, tablet 2026-11-11).
+     */
+    @Test fun anAccessoryFoundAtStartIsResetEvenAfterThisHandlerSwitchedIt() {
+        handler.startUsb(device(), null, VehicleProfile.GENERIC)
+        assertEquals(1, engine.switched)
         engine.accessory = true
+        engine.phoneAfterReset = device()
         engine.started.clear()
         handler.startUsb(device(), null, VehicleProfile.GENERIC)
-        handler.startUsb(null, null, VehicleProfile.GENERIC)
-        assertEquals(listOf(AapService.ACTION_CHECK_USB, AapService.ACTION_CHECK_USB), actions())
-        assertEquals(1, engine.switched)
-        assertEquals(0, engine.resets)
+        assertEquals(1, engine.resets)
+        assertFalse(AapService.ACTION_CHECK_USB in actions()) // no doomed handshake on the old stream
+        assertEquals(2, engine.switched)
     }
 
     @Test fun pokeOnlyAnIdleRunningEngine() {
