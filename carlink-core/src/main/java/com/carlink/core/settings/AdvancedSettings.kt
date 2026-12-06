@@ -8,6 +8,7 @@ import com.carlink.core.engine.AndroidAutoSettings
 import com.shilapi.xcertplay.AirPlayPersistence
 import com.shilapi.xcertplay.CarPlayDock
 import com.shilapi.xcertplay.UsbChargingCurrent
+import com.shilapi.xcertplay.airplay.AirPlayDisplaySettings
 
 /** Where an Advanced or Lab setting appears (the same categories as the Essentials). */
 enum class SettingsCategory { CONNECTION, DISPLAY, SOUND, NAVIGATION, CAR, GENERAL }
@@ -25,11 +26,19 @@ data class SettingOption(val value: String, val label: String)
 
 sealed class Control {
     class Toggle(val read: (EngineAccess) -> Boolean, val write: (EngineAccess, Boolean) -> Unit) : Control()
+    /**
+     * [offList] labels a value outside [options] that is still valid (the switcher's Custom size saves any
+     * width), or returns null for one that is not; such a value is shown, kept and restored as it is.
+     */
     class Choice(
         val options: List<SettingOption>,
         val read: (EngineAccess) -> String,
         val write: (EngineAccess, String) -> Unit,
-    ) : Control()
+        val offList: ((String) -> String?)? = null,
+    ) : Control() {
+        /** The label of [value], or null when it is neither an option nor a valid [offList] value. */
+        fun labelOf(value: String): String? = options.firstOrNull { it.value == value }?.label ?: offList?.invoke(value)
+    }
 }
 
 /** One engine-specific setting, edited natively in CarLink (design/REBUILD_PLAN.md "Advanced"). */
@@ -95,6 +104,10 @@ private val widthOptions = ((120..200 step 10) + listOf(220, 250, 300, 350, 400)
     SettingOption(it.toString(), when (it) { 120 -> "120 mm (largest)"; 400 -> "400 mm (smallest)"; else -> "$it mm" })
 }
 
+/** Any other width DiPlay accepts: the switcher's Custom size saves widths between the options (e.g. 232 mm). */
+private fun customWidthLabel(value: String): String? = value.toIntOrNull()
+    ?.takeIf { it in AirPlayDisplaySettings.MIN_WIDTH_PHYSICAL_MM..AirPlayDisplaySettings.MAX_WIDTH_PHYSICAL_MM }?.let { "$it mm" }
+
 /** Android audio stream choices DiPlay accepts (0 = by usage, otherwise a legacy stream type). */
 private val audioStreams = options(0 to "Automatic", 3 to "Media", 4 to "Alarm", 5 to "Notification", 1 to "System", 10 to "Accessibility")
 
@@ -117,8 +130,10 @@ object AdvancedSettings {
                 AirPlayPersistence::loadFps, AirPlayPersistence::saveFps), Overrides.PICTURE),
         AdvancedSetting("cp_width", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,
             "Screen width reported to iPhone", "A wider screen makes CarPlay's icons and text smaller.",
-            Applies.NEXT_CONNECTION, carPlayIntChoice(widthOptions,
-                AirPlayPersistence::loadWidthPhysicalMm, AirPlayPersistence::saveWidthPhysicalMm), Overrides.INTERFACE_SIZE),
+            Applies.NEXT_CONNECTION, Control.Choice(widthOptions,
+                { AirPlayPersistence.loadWidthPhysicalMm(it.context).toString() },
+                { access, value -> AirPlayPersistence.saveWidthPhysicalMm(access.context, value.toInt()) }, ::customWidthLabel),
+            Overrides.INTERFACE_SIZE),
         AdvancedSetting("cp_dock", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,
             "Dock position", "Where CarPlay shows its row of apps.",
             Applies.NEXT_CONNECTION, Control.Choice(

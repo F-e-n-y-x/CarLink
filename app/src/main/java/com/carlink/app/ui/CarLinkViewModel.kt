@@ -740,8 +740,11 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Applies a checked settings backup (Settings › General › Restore) and refreshes every screen's view of it. */
-    fun restoreSettings(backup: com.carlink.app.ui.settings.SettingsBackup.Backup) {
-        com.carlink.app.ui.settings.SettingsBackup.applyPreferences(app, backup)
+    fun restoreSettings(backup: com.carlink.app.ui.settings.SettingsBackup.Backup) = viewModelScope.launch {
+        // Two commit()s to disk: off the main thread.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.carlink.app.ui.settings.SettingsBackup.applyPreferences(app, backup)
+        }
         backup.carBrand?.let(::setCarBrand)
         _unified.value = unifiedStore.load()
         _display.value = readDisplay()
