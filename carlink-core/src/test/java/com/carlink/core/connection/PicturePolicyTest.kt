@@ -7,6 +7,7 @@ import com.carlink.core.settings.UnifiedSettings
 import com.carlink.core.settings.VehicleProfile
 import com.carlink.core.settings.WirelessPath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -241,6 +242,25 @@ class PicturePolicyTest {
         assertEquals(0, plain["resolutionId"])
         assertEquals(60, plain["fps-limit"])
         assertFalse(plain.containsKey("video-codec"))
+    }
+
+    /**
+     * Every engine value Automatic picture writes has its Advanced row make Picture Custom, so a driver's edit is
+     * not undone at the next start (HEVC off came back on). A new value written here needs its row marked too.
+     */
+    @Test fun everyValueAutomaticPictureWritesIsARowThatMakesPictureCustom() {
+        val full = PictureChoice(AaResolution.P720.id, 30, "H.265", 75, 30, true, "test", carPlayDirectVideo = true, aaSurfaceView = true)
+        fun aa(picture: Picture) = AaSessionSettings.values(UnifiedSettings(picture = picture), Transport.USB, null,
+            VehicleProfile.GENERIC, "Car", 160, picture = full).values
+        val aaRows = mapOf("resolutionId" to "aa_resolution", "fps-limit" to "aa_fps", "video-codec" to "aa_codec", "view-mode" to "aa_view_mode")
+        assertEquals(aaRows.keys, aa(Picture.AUTOMATIC).keys - aa(Picture.CUSTOM).keys)
+        val cp = CarPlaySettingsPolicy.map(UnifiedSettings(), WirelessPath.WIFI_DIRECT, VehicleProfile.GENERIC, true, picture = full)
+        val cpRows = listOf(cp.displayScalePercent to "cp_scale", cp.fps to "cp_fps", cp.hevc to "cp_hevc", cp.directVideoOutput to "cp_direct_output")
+        cpRows.forEach { (value, id) -> assertNotNull(id, value) }
+        (aaRows.values + cpRows.map { it.second }).forEach { id ->
+            assertEquals(id, com.carlink.core.settings.Overrides.PICTURE,
+                com.carlink.core.settings.AdvancedSettings.all.first { it.id == id }.overrides)
+        }
     }
 
     @Test fun carPlayWritesTheChoiceForAutomaticOnly() {

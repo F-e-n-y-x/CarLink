@@ -132,7 +132,9 @@ object AdvancedSettings {
             carPlayToggle(AirPlayPersistence::loadHideBottomBar, AirPlayPersistence::saveHideBottomBar)),
         AdvancedSetting("cp_hevc", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,
             "Efficient video (HEVC)", "Sharper picture for the same Wi-Fi bandwidth. Needs a hardware HEVC decoder.",
-            Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadHevcEnabled, AirPlayPersistence::saveHevcEnabled)),
+            // Automatic picture sets it per device (CarPlaySettingsPolicy.map), so an edit makes Picture Custom.
+            Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadHevcEnabled, AirPlayPersistence::saveHevcEnabled),
+            Overrides.PICTURE),
         AdvancedSetting("cp_adapt_pip", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,
             "Re-negotiate size in split screen", "Off scales the picture; on asks the iPhone for the new size.",
             Applies.NOW, carPlayToggle(AirPlayPersistence::loadAdaptPipResolution, AirPlayPersistence::saveAdaptPipResolution)),
@@ -232,7 +234,8 @@ object AdvancedSettings {
             Applies.NEXT_CONNECTION, Control.Choice(options("Auto" to "Automatic", "H.264" to "H.264", "H.265" to "H.265"),
                 { it.aaString("video-codec", "Auto").let { v -> if (v == "H.264" || v == "H.265") v else "Auto" } },
                 // Always the canonical value: DiAuto's own picker stored a translated "Auto".
-                { access, value -> access.putAa("video-codec", value) })),
+                // Automatic picture may pick the codec (AaSessionSettings.putPicture), so an edit makes Picture Custom.
+                { access, value -> access.putAa("video-codec", value) }), Overrides.PICTURE),
         AdvancedSetting("aa_screen_mode", Engine.ANDROID_AUTO, SettingsCategory.DISPLAY, Tier.ADVANCED,
             "Full screen", "How Android Auto uses the screen around the car's bars.",
             Applies.NOW, aaIntChoice("fullscreen-mode", 1, options(1 to "Full screen", 3 to "Full screen, avoid the notch",
@@ -245,7 +248,8 @@ object AdvancedSettings {
             Applies.NEXT_CONNECTION, aaToggle("force-software-decoding", false)),
         AdvancedSetting("aa_view_mode", Engine.ANDROID_AUTO, SettingsCategory.DISPLAY, Tier.LAB,
             "Video surface", "How the picture is drawn on screen.",
-            Applies.NOW, aaIntChoice("view-mode", 1, options(0 to "SurfaceView", 1 to "TextureView", 2 to "OpenGL"))),
+            // Automatic picture may pick SurfaceView (AaSessionSettings.putPicture), so an edit makes Picture Custom.
+            Applies.NOW, aaIntChoice("view-mode", 1, options(0 to "SurfaceView", 1 to "TextureView", 2 to "OpenGL")), Overrides.PICTURE),
         AdvancedSetting("aa_sw_decoder", Engine.ANDROID_AUTO, SettingsCategory.DISPLAY, Tier.LAB,
             "Software decoder", "Which decoder software decoding uses.",
             Applies.NEXT_CONNECTION, aaIntChoice("software-video-decoder", 1, options(0 to "Head unit's own", 1 to "Built-in FFmpeg"))),
