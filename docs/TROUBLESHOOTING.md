@@ -251,7 +251,9 @@ the file from **Share log**.
 **By hand:**
 
 1. Reproduce it, then open **Diagnostics** (at the foot of the Settings rail) and tap **Share log**. The log
-   merges CarPlay, Android Auto and CarLink's own decisions, with addresses hidden.
+   merges CarPlay, Android Auto and CarLink's own decisions, with addresses hidden. It ends with
+   CarLink's own lines from Android's system log (a crash or a freeze shows there), with names,
+   addresses and identifiers hidden and any line that could hold a password left out.
 2. [Open a bug report](https://github.com/F-e-n-y-x/CarLink/issues/new/choose) with: the screen
    (head unit or tablet model) and its Android version, the phone and its iOS or Android version,
    CarPlay or Android Auto, USB or wireless (and which wireless method), what you expected and
