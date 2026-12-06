@@ -85,14 +85,24 @@ object CallModeGuard {
         if (running) return
         running = true
         synchronized(liveCalls) { liveCalls.clear() }
-        audioClosedAt = 0L
-        callEnded = false
+        // Android Auto reconnecting inside one CarLink session (a short wireless drop) keeps the ended call: the
+        // stuck mode is still there, and forgetting it left directions silent for the rest of the drive.
+        if (sessionEnded) {
+            audioClosedAt = 0L
+            callEnded = false
+            sessionEnded = false
+        }
         loggedReset = false
         loggedFallback = false
         ctx.getSystemService(AudioManager::class.java)?.let { release(it, "a session is starting") }
         takeOverRefused = false
         register(ctx)
     }
+
+    /** CarLink's session ended (its stop command): the next [start] begins without the last call. */
+    @Volatile private var sessionEnded = true
+
+    fun sessionStopped() { sessionEnded = true }
 
     @Synchronized
     fun stop() {

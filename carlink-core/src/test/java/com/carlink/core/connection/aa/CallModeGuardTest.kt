@@ -23,7 +23,20 @@ class CallModeGuardTest {
     private val app = RuntimeEnvironment.getApplication()
     private val am = app.getSystemService(AudioManager::class.java)
 
-    @After fun stopGuard() = CallModeGuard.stop()
+    @After fun stopGuard() { CallModeGuard.stop(); CallModeGuard.sessionStopped() }
+
+    @Test fun anAndroidAutoReconnectInsideOneSessionKeepsTheEndedCall() {
+        // A short wireless drop: the stuck call mode is still there, so the guard must still act on it.
+        afterACall(AudioManager.MODE_IN_CALL)
+        CallModeGuard.stop()
+        CallModeGuard.start(app)
+        assertTrue(CallModeGuard.callEnded)
+        // CarLink's own stop ends the session: the next one starts without the last call.
+        CallModeGuard.stop()
+        CallModeGuard.sessionStopped()
+        CallModeGuard.start(app)
+        assertFalse(CallModeGuard.callEnded)
+    }
 
     /** A session runs, a call ended and its audio closed 5 s ago, and the mode is now [mode]. */
     private fun afterACall(mode: Int, separateStreams: Boolean = true) {

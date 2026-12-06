@@ -8,6 +8,13 @@ is what the in-app update popup shows.
 - The floating CarLink button now goes all the way to the left or right edge where you drop it. It used to stop well short of the driver's side to keep clear of CarPlay's dock, so a button you had parked next to the dock may now sit at the very edge; drag it back if it covers an icon (#130, reported by gongloo).
 - The floating panel's Dimmer levels (Off · 1 · 2 · 3) no longer spill out of their buttons on stereos with a larger font size (#130).
 - Settings opened from CarPlay's or Android Auto's CarLink tile: Back now goes to CarLink's Home (to disconnect or switch phones) instead of straight back to the picture. "Return to CarPlay" on Settings and on Home still goes back in one tap (#130).
+- When CarLink restarts in the background while Android Auto keeps showing the picture (small stereos run out of memory), a phone's Bluetooth or opening CarLink no longer cuts that picture to start again.
+- CarPlay over the car hotspot no longer asks you to type the hotspot's name and password when CarLink can read them from the stereo; it uses them, as Android Auto already did.
+- A CarPlay session that was slow to close can no longer come back by itself after you press Disconnect.
+- After you disconnect wireless Android Auto, plugging in a phone or connecting CarPlay no longer waits up to 20 seconds for Android Auto to let go of Wi-Fi it had already released.
+- On stereos that stay in call mode after a hands-free call (MT8163), directions stay audible when Android Auto reconnects after a short wireless drop; before, they went silent until the next call.
+- "Turning on the car hotspot…" is no longer cancelled when Bluetooth or Wi-Fi changes at the same moment, which left "the car hotspot is off" on Home.
+- Removing a USB stick or dashcam no longer clears the "Switch to…?" offer for a phone that arrived over Bluetooth.
 - Wireless Android Auto: when your phone did connect back but the Bluetooth handshake then failed on this screen, and the retry heard nothing more, Home now says "Bluetooth connection failed" instead of "Your phone didn't answer" (#109).
 - Settings › Connection › Show advanced: when Home's Bluetooth choice is "This screen's Bluetooth", the "Wireless through the stereo's Bluetooth module (experimental)" switch has no effect, and it now says so under the switch, with where to change it (Home › Bluetooth). A shared log also marks that switch as overridden by Home's choice (#132).
 - A phone plugged in while a stereo or tablet is still starting up, before its screen lock is passed, no longer crashes CarLink: CarLink's settings cannot be read yet then, so CarLink waits and connects the phone still on the cable once the device is unlocked (from buckydajunior's fork).
