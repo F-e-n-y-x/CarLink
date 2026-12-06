@@ -165,6 +165,17 @@ class CarPlayAdapterTest {
         assertEquals(1, hooks.opened.size)
     }
 
+    @Test fun aStopCancelsAStartQueuedBehindATeardown() {
+        // A stop that timed out, a start queued behind DiPlay's teardown, then the driver's Disconnect:
+        // the queued start opened CarPlay after the Disconnect, a session nobody stopped.
+        hooks.session = true
+        adapter.start(wirelessPlan) { events += it }
+        adapter.stop {}
+        hooks.finishTeardown()
+        idle()
+        assertTrue("nothing opens after the stop", hooks.opened.isEmpty())
+    }
+
     @Test fun aHostThatCannotOpenFails() {
         hooks.openError = IllegalStateException("background start blocked")
         adapter.start(wirelessPlan) { events += it }

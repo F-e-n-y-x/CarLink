@@ -99,7 +99,10 @@ class CarPlayAdapter internal constructor(
             // Contract: start only after the previous stop completed. Never open over a closing
             // session: its late stopService would end the new one's foreground service (F14).
             Log.w(TAG, "start while a CarPlay session still runs; stopping it first")
-            hooks.stopSession { start(plan, listener) }
+            // A stop after this one cancels it: else it opened CarPlay after the driver's Disconnect, a session
+            // nobody would stop (seen in review: a stop that timed out, then a start queued behind DiPlay's teardown).
+            val generation = stops
+            hooks.stopSession { if (stops == generation) start(plan, listener) else Log.i(TAG, "a queued start was cancelled by a stop") }
             return
         }
         detach()
@@ -140,9 +143,13 @@ class CarPlayAdapter internal constructor(
         }
     }
 
+    /** Counts stops, so a start queued behind DiPlay's teardown knows a later stop cancelled it. */
+    private var stops = 0
+
     override fun stop(onStopped: () -> Unit) {
         // The caller asked: no more events for this session, only the completion.
         listener = null
+        stops++
         Log.i(TAG, "stop requested hasSession=${hooks.hasSession()}")
         // A DiPlay teardown that never calls back held the next start behind it with Home on
         // "Starting…" for good; like Android Auto's, the stop ends after STOP_TIMEOUT_MILLIS.
