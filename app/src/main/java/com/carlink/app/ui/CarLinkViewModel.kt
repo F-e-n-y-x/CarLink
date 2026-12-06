@@ -683,7 +683,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         preferences.wirelessOnExternalBluetooth = on
         _connection.value = readConnection()
         phonesRepository.refresh()
-        com.carlink.core.diagnostics.EventLog.add("CarLink", "Wireless through the stereo's Bluetooth module (experimental): ${if (on) "on" else "off"}")
+        com.carlink.core.diagnostics.EventLog.add("CarLink", "Wireless through the stereo's Bluetooth module (experimental): ${if (on) "on" else "off"}" +
+            if (preferences.useAndroidBluetooth) " (no effect: Home uses this screen's Bluetooth)" else "")
     }
     /** Home's Bluetooth chooser: the stereo's module, or this screen's own Bluetooth. */
     fun setUseAndroidBluetooth(on: Boolean) {

@@ -50,7 +50,8 @@ class BluetoothChoiceTest {
         "probe FYT_MODULE -> FYT_MODULE", "Android Auto route=BLINK (module switch on)", "CarPlay=module FYT_RF_SERIAL")
 
     @Test fun homesAndroidBluetoothChoiceIsTheReasonForNormal() = assertHas(DeviceEnvironment.bluetoothChoice(true, false, true, fyt()),
-        "Home choice=this screen's", "probe FYT_MODULE -> NONE", "route=NORMAL (Home: this screen's Bluetooth), CarPlay=this screen's Bluetooth")
+        "Home choice=this screen's", "Wireless through the stereo's module=on (overridden by Home: this screen's Bluetooth)",
+        "probe FYT_MODULE -> NONE", "route=NORMAL (Home: this screen's Bluetooth), CarPlay=this screen's Bluetooth")
 
     @Test fun theModuleSwitchOffBlocksWireless() = assertHas(DeviceEnvironment.bluetoothChoice(false, false, false, fyt()),
         "route=NORMAL (module switch off), wireless blocked", "CarPlay=this screen's Bluetooth, wireless blocked")

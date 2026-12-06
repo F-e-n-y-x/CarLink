@@ -326,8 +326,10 @@ class DeviceEnvironment(
             fun blocked(engine: Engine) = if (wirelessBlocked(stereo, moduleOn, engine)) ", wireless blocked" else ""
             val chip = when { useAndroidBluetooth -> "this screen's"; useStereoBluetooth -> "the stereo's"; else -> "not chosen" }
             val carPlay = moduleCarPlayKind(stereo, moduleOn)?.let { "module $it" } ?: "this screen's Bluetooth"
+            // #132: Home's "this screen's Bluetooth" makes the module switch do nothing; say so.
+            val module = when { !moduleOn -> "off"; useAndroidBluetooth -> "on (overridden by Home: this screen's Bluetooth)"; else -> "on" }
             return "Bluetooth: Home choice=$chip; Always use the stereo's Bluetooth=${if (useStereoBluetooth) "on" else "off"}; " +
-                "Wireless through the stereo's module=${if (moduleOn) "on" else "off"}; probe ${report.classification} -> $stereo; " +
+                "Wireless through the stereo's module=$module; probe ${report.classification} -> $stereo; " +
                 "next wireless Android Auto route=${(route ?: ExternalBtTransportPolicy.Route.NORMAL).name} ($why)${blocked(Engine.ANDROID_AUTO)}, " +
                 "CarPlay=$carPlay${blocked(Engine.CARPLAY)}"
         }

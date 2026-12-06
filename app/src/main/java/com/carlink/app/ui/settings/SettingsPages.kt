@@ -435,9 +435,12 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
                         { on -> actions.update { it.copy(sameWifiWired = on) } }, description = stringResource(R.string.carlink_settings_same_wifi_wired_detail))
                 }
                 if (ui.stereoBluetoothExternal) add {
-                    val detail = stringResource(R.string.carlink_settings_external_bt_detail)
+                    // #132: Home's "this screen's Bluetooth" overrides this switch (DeviceEnvironment.effective); say so under it.
+                    val detail = listOfNotNull(stringResource(R.string.carlink_settings_external_bt_overridden).takeIf { c.useAndroidBluetooth },
+                        stringResource(R.string.carlink_settings_external_bt_detail),
+                        stringResource(R.string.carlink_settings_external_bt_fyt_note).takeIf { ui.stereoBluetoothFyt }).joinToString("\n")
                     SwitchRow(stringResource(R.string.carlink_settings_external_bt), c.wirelessOnExternalBluetooth, actions::setWirelessOnExternalBluetooth,
-                        description = if (ui.stereoBluetoothFyt) detail + "\n" + stringResource(R.string.carlink_settings_external_bt_fyt_note) else detail)
+                        description = detail)
                 }
                 if (hotspotShown) add {
                     SwitchRow(stringResource(R.string.carlink_settings_auto_hotspot), c.autoCarHotspot, actions::setAutoCarHotspot,
