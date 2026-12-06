@@ -284,7 +284,7 @@ Monthly or one-time, by card, straight through GitHub (GitHub takes no fee).
 ### In India: UPI
 
 <p align="center">
-  <img src="docs/assets/carlink-support-upi.svg" width="640" alt="Support CarLink by UPI. Scan the QR code with any UPI app, or pay to the UPI ID ayushsoni2911@okaxis (Ayush Soni).">
+  <img src="docs/assets/carlink-upi-card.svg" width="640" alt="Support CarLink by UPI. Scan the QR code with any UPI app, or pay to the UPI ID ayushsoni2911@okaxis (Ayush Soni).">
 </p>
 
 | | |
