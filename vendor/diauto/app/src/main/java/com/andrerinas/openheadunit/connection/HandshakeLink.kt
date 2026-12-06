@@ -5,6 +5,7 @@ package com.andrerinas.openheadunit.connection
 
 import android.bluetooth.BluetoothSocket
 import java.io.Closeable
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -43,8 +44,9 @@ interface HandshakeLink : Closeable {
 
 /** The ordinary route: a phone that connected to one of this unit's own RFCOMM listeners. */
 class BluetoothSocketLink(private val socket: BluetoothSocket) : HandshakeLink {
-    override val input: InputStream by lazy { socket.inputStream }
-    override val output: OutputStream by lazy { socket.outputStream }
+    // CarLink: some stacks hand back an accepted socket without streams (#109, Unisoc FYT unit); say so instead of an NPE.
+    override val input: InputStream by lazy { socket.inputStream ?: throw noStream(socket, "input") }
+    override val output: OutputStream by lazy { socket.outputStream ?: throw noStream(socket, "output") }
     override val peerName: String? get() = runCatching { socket.remoteDevice?.name }.getOrNull()
     override val peerAddress: String? get() = runCatching { socket.remoteDevice?.address }.getOrNull()
     override val persistPeerForAutoStart: Boolean get() = true
@@ -63,3 +65,7 @@ interface ExternalModuleCarrier {
     /** End the carrier and unblock whatever is reading. Safe from any thread. */
     fun close()
 }
+
+// CarLink: names the socket class so a report shows which stack returned no stream (#109).
+internal fun noStream(socket: BluetoothSocket, which: String) =
+    IOException("this Bluetooth stack gave the accepted socket no $which stream (${socket.javaClass.name}, connected=${socket.isConnected})")

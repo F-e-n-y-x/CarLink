@@ -783,7 +783,8 @@ class NativeAaHandshakeManager(
             if (initiate) com.andrerinas.openheadunit.aap.WirelessTiming.mark(
                 com.andrerinas.openheadunit.aap.WirelessTimeline.Phase.HFP_SLC_START, "via=$via")
             HfpLink.serve(
-                socket.inputStream, socket.outputStream, initiate,
+                socket.inputStream ?: throw noStream(socket, "input"), // CarLink: #109
+                socket.outputStream ?: throw noStream(socket, "output"), initiate,
                 isOpen = { isRunning && socket.isConnected },
                 progress = progress,
                 log = { AppLog.d("NativeAA: HFP $it ($label)") },
@@ -800,7 +801,7 @@ class NativeAaHandshakeManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLog.d("NativeAA: HFP responder error ($label): ${e.message}")
+            AppLog.i("NativeAA: HFP responder error ($label): ${e.message}") // CarLink: info, so a shared log shows it (#109)
         } finally {
             HfpServiceRecordPolicy.standInRefusalReason(initiate, progress.stage)?.let { why ->
                 com.andrerinas.openheadunit.aap.WirelessTiming.mark(
