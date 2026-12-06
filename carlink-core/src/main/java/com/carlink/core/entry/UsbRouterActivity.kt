@@ -20,6 +20,16 @@ import com.carlink.core.connection.Connection
 class UsbRouterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (DirectBoot.isLocked(this)) {
+            // Stays direct-boot aware: the system's saved USB default (which grants USB access)
+            // still reaches CarLink before unlock. But this process skipped CarLink's start-up
+            // (CarLinkApplication), so it ends; after unlock the boot broadcast starts a fresh one
+            // whose UsbWatcher finds the phone still on the cable.
+            Log.i(TAG, "USB attach before the user unlocked; routed after unlock")
+            finish()
+            android.os.Process.killProcess(android.os.Process.myPid())
+            return
+        }
         route(intent)
         finish()
     }

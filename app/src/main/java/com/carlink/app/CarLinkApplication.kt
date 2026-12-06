@@ -26,6 +26,9 @@ class CarLinkApplication : App() {
         // Before App.onCreate: it creates the engine's notification channels from these names.
         brandEngines()
         super.onCreate()
+        // Started by the direct-boot aware USB router before unlock: preferences and files are
+        // unreadable, and the router ends this process (com.carlink.core.entry.DirectBoot).
+        if (com.carlink.core.entry.DirectBoot.isLocked(this)) return
         // The connection backend (:carlink-core): engine hooks, USB watching, the session log.
         CarLinkCore.install(this, CarLinkConfig(
             accessoryName = getString(R.string.app_name),
