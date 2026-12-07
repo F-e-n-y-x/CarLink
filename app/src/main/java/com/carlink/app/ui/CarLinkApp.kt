@@ -51,10 +51,6 @@ enum class Route {
  */
 internal fun offersUpdateOn(route: Route) = route == Route.HOME || route == Route.ABOUT
 
-/** Back on Settings that the car tile opened goes back to the phone's picture while it is live. */
-internal fun backReturnsToProjection(route: Route, fromCar: Boolean, live: Boolean) =
-    route == Route.SETTINGS && fromCar && live
-
 /**
  * A wheel knob in CarLink's own screens (#106): when the driver learned Left and Right but not Up and
  * Down, the two keys are a knob's turns, so they step focus to the previous (-1) or next (+1) element
@@ -89,11 +85,11 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
         }
     }
     // The car tile in CarPlay / Android Auto (HomeActivity) opens Settings over the live session.
+    // Back from there goes to Home, which has Return to CarPlay as Settings does (#130).
     val fromCar by vm.settingsFromCar.collectAsStateWithLifecycle()
     val link by vm.link.collectAsStateWithLifecycle()
     LaunchedEffect(fromCar) { if (fromCar && route != Route.SETTINGS) navigate(Route.SETTINGS) }
     val back: () -> Unit = {
-        if (backReturnsToProjection(route, fromCar, link.stage == LinkStage.CONNECTED)) vm.returnToProjection()
         if (route == Route.SETTINGS) vm.settingsFromCar.value = false
         stack = if (stack.size > 1) stack.dropLast(1) else listOf(Route.HOME)
     }

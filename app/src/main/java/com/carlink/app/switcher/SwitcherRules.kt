@@ -88,10 +88,9 @@ data class Spot(val x: Int, val y: Int)
  * The floating button's geometry. All values are pixels; the button's touch window is [button] ×
  * [button] with its top-left corner at (x, y) on a [screenWidth] × [screenHeight] screen.
  *
- * It rests where the driver lets go, except inside the keep-out bands, which it slides just clear
- * of: the system bars, [edge] from every side, and the phone's own controls, [dockBand] wide on the
- * driver's side in landscape (CarPlay's dock and Android Auto's rail sit there; the right-hand-drive
- * setting moves both) or along the bottom in portrait (where both put their bar).
+ * It rests where the driver lets go, only kept clear of the system bars and [edge] from every side.
+ * It may cover CarPlay's dock or Android Auto's rail if the driver puts it there (#130); only the
+ * first spot keeps to the passenger's side.
  * The spot is stored as fractions of the free area, so it survives a change of screen size or bars.
  */
 data class ButtonGeometry(
@@ -99,23 +98,19 @@ data class ButtonGeometry(
     val screenHeight: Int,
     val button: Int,
     val edge: Int,
-    val dockBand: Int,
     val rightHandDrive: Boolean,
     val insets: SafeInsets = SafeInsets(),
 ) {
     val landscape: Boolean get() = screenWidth >= screenHeight
-    private val leftBand get() = if (landscape && !rightHandDrive) dockBand else 0
-    private val rightBand get() = if (landscape && rightHandDrive) dockBand else 0
-    private val bottomBand get() = if (landscape) 0 else dockBand
-    private val minX get() = maxOf(insets.left, leftBand) + edge
-    private val maxX get() = (screenWidth - maxOf(insets.right, rightBand) - edge - button).coerceAtLeast(minX)
+    private val minX get() = insets.left + edge
+    private val maxX get() = (screenWidth - insets.right - edge - button).coerceAtLeast(minX)
     private val minY get() = insets.top + edge
-    private val maxY get() = (screenHeight - maxOf(insets.bottom, bottomBand) - edge - button).coerceAtLeast(minY)
+    private val maxY get() = (screenHeight - insets.bottom - edge - button).coerceAtLeast(minY)
 
-    /** Where a button dropped with its top-left corner at ([x], [y]) rests: right there, or just clear of a keep-out band. */
+    /** Where a button dropped with its top-left corner at ([x], [y]) rests: right there, or just inside the bars and edges. */
     fun snapClear(x: Int, y: Int): Spot = Spot(x.coerceIn(minX, maxX), y.coerceIn(minY, maxY))
 
-    /** Keeps a button being dragged on screen (it may cross a band while the finger moves it). */
+    /** Keeps a button being dragged on screen (it may cross a bar while the finger moves it). */
     fun clampDrag(x: Int, y: Int): Spot =
         Spot(x.coerceIn(0, (screenWidth - button).coerceAtLeast(0)), y.coerceIn(0, (screenHeight - button).coerceAtLeast(0)))
 
@@ -131,8 +126,6 @@ data class ButtonGeometry(
     private fun fraction(v: Int, min: Int, max: Int) = if (max == min) 0f else ((v - min).toFloat() / (max - min)).coerceIn(0f, 1f)
 
     companion object {
-        /** CarPlay's dock and Android Auto's rail, in CarLink dp: an estimate, not yet measured on a device. */
-        const val DOCK_BAND_DP = 120
         /** The closest the button rests to a screen edge, in CarLink dp. */
         const val EDGE_DP = 8
         /** The button: a 72 dp disc in a 76 dp touch window. */

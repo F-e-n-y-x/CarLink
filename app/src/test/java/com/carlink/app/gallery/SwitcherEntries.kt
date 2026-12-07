@@ -152,7 +152,7 @@ private fun Scene(engine: Engine?, status: SwitcherStatus, at: At = At.RIGHT, pa
         val h = constraints.maxHeight
         val unit = density.density
         val geometry = ButtonGeometry(w, h, (ButtonGeometry.TOUCH_DP * unit).toInt(), (ButtonGeometry.EDGE_DP * unit).toInt(),
-            (ButtonGeometry.DOCK_BAND_DP * unit).toInt(), rightHandDrive = false)
+            rightHandDrive = false)
         val spot = geometry.fromFraction(at.fx, at.fy)
         Box(Modifier.offset { IntOffset(spot.x, spot.y) }.size(with(density) { geometry.button.toDp() })) {
             SwitcherButton(engine, status, active = panel != null || extra != null)

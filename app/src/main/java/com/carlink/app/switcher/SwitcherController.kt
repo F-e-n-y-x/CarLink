@@ -639,13 +639,12 @@ object SwitcherController {
 
     private fun themedContext(): Context = ContextThemeWrapper(windowContext, R.style.Theme_CarLink)
 
-    /** The screen, its bars and the button's keep-out bands, in pixels. */
+    /** The screen, its bars and the button's size, in pixels. */
     private fun geometry(): ButtonGeometry {
         val (width, height, insets) = screen()
         val unit = canvasDensity(min(width, height))
         return ButtonGeometry(width, height, button = (ButtonGeometry.TOUCH_DP * unit).toInt(),
-            edge = (ButtonGeometry.EDGE_DP * unit).toInt(), dockBand = (ButtonGeometry.DOCK_BAND_DP * unit).toInt(),
-            rightHandDrive = UnifiedSettingsStore(app).load().rightHandDrive, insets = insets)
+            edge = (ButtonGeometry.EDGE_DP * unit).toInt(), rightHandDrive = UnifiedSettingsStore(app).load().rightHandDrive, insets = insets)
     }
 
     /** Pixels per CarLink dp, the same scale CarLinkTheme uses (car canvas: 810dp short side). */

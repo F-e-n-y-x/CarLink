@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -356,9 +357,11 @@ private fun MiniDock(ui: SwitcherUi, actions: SwitcherActions) {
                     DockCellBody(R.drawable.carlink_ic_light_mode, stringResource(R.string.carlink_switcher_dimmer), null, false,
                         Modifier.padding(horizontal = 8.dp))
                     Spacer(Modifier.height(6.dp))
+                    // Tall enough for one line of the label at the stereo's font scale plus the option's 6 dp padding (#130).
+                    val option = maxOf(s.button * 0.5f, with(LocalDensity.current) { flowText(s.label).lineHeight.toDp() } + 12.dp)
                     FlowSegmented((0..3).map { it to if (it == 0) stringResource(R.string.carlink_switcher_dimmer_off) else "$it" },
                         // A fixed height: the row asks its cells for their intrinsic height, which a BoxWithConstraints cannot give.
-                        ui.dimmer, actions::setDimmer, Modifier.height(s.button * 0.5f + 8.dp), wrapBelow = 0.dp, optionHeight = s.button * 0.5f)
+                        ui.dimmer, actions::setDimmer, Modifier.height(option + 8.dp), wrapBelow = 0.dp, optionHeight = option)
                 }
             }
             Tile(Modifier.weight(1f), { actions.showPage(SwitcherPage.SIZE) }) {
