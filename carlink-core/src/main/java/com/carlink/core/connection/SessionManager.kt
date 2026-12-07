@@ -425,11 +425,14 @@ class SessionManager(
 
     /**
      * A projection kept from before a restart of this process ([keptOrphan]) still runs: automatic starts leave
-     * it alone, as they never interrupt a running session. Forgotten once its engine has no session any more.
+     * it alone, as they never interrupt a running session. Forgotten once it has ended by itself
+     * ([EngineAdapter.keptSessionProjects]); a start then stops what is left of it first.
+     * While it runs, a Bluetooth phone of the other engine is ignored too: no "Switch to…?" offer, as no session
+     * of this process is active to offer it over.
      */
     private fun keptProjectionRuns(): Boolean {
         val engine = keptOrphan ?: return false
-        if (adapters[engine]?.hasSession() == true) return true
+        if (adapters[engine]?.keptSessionProjects() == true) return true
         keptOrphan = null
         return false
     }
@@ -615,7 +618,6 @@ class SessionManager(
             stop()
         }
         note("$engine blocked: this screen's Bluetooth pairing with the phone was lost")
-        token++ // a pending callback (the car hotspot being switched on) must not start the old request over this
         _state.value = SessionState.Blocked(SessionRequest(engine, Transport.WIRELESS, address, labelled(address, phoneName)), listOf(Problem.PAIRING_LOST))
     }
 
@@ -961,10 +963,12 @@ class SessionManager(
             if (problems == listOf(Problem.CAR_HOTSPOT_OFF) && hotspotTriedFor !== request) {
                 hotspotTriedFor = request
                 // Home shows "Turning on the car hotspot…", not the error, while the switch runs.
-                _state.value = SessionState.Blocked(request, problems, turningOnHotspot = true)
+                val switching = SessionState.Blocked(request, problems, turningOnHotspot = true)
+                _state.value = switching
                 val trying = environment.turnOnCarHotspot { on ->
                     main.post {
-                        if (sessionToken != token || _state.value !is SessionState.Blocked) return@post
+                        // Only over the very state it set: anything since (a lost pairing, a stop) wins.
+                        if (sessionToken != token || _state.value !== switching) return@post
                         note(if (on) "car hotspot is on; starting again" else "could not switch the car hotspot on")
                         if (on) begin(request, paths, index, sessionToken, phase, notice, warm)
                         else _state.value = SessionState.Blocked(request, problems)
