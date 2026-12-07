@@ -247,15 +247,14 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     pendingRestore?.let { backup ->
         RestoreConfirmDialog(backup, onConfirm = {
             pendingRestore = null
-            vm.restoreSettings(backup)
-            // Engine values go through the same writer as the Advanced rows (":aa" over IPC: off the main thread).
-            vm.viewModelScope.launch(Dispatchers.IO) {
+            // Engine values go through the same writer as the Advanced rows, after the preferences and before the
+            // refresh, so a blocked start retried by the restore sees them; the toast comes once all is written.
+            vm.restoreSettings(backup, writeAdvanced = {
                 backup.advanced.forEach { (id, value) ->
                     AdvancedSettings.all.firstOrNull { it.id == id }?.let { runCatching { writeEngineValue(access, it, value) } }
                 }
                 engineValues.value = readEngineValues(access)
-            }
-            toast(R.string.carlink_restore_done)
+            }, done = { toast(R.string.carlink_restore_done) })
         }, onDismiss = { pendingRestore = null })
     }
     restoreError?.let { RestoreErrorDialog(it) { restoreError = null } }

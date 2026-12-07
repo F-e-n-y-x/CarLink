@@ -739,11 +739,17 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** Applies a checked settings backup (Settings › General › Restore) and refreshes every screen's view of it. */
-    fun restoreSettings(backup: com.carlink.app.ui.settings.SettingsBackup.Backup) = viewModelScope.launch {
-        // Two commit()s to disk: off the main thread.
+    /**
+     * Applies a checked settings backup (Settings › General › Restore) and refreshes every screen's view of it.
+     * [writeAdvanced] writes the engine values (blocking IPC to ":aa"); it runs off the main thread right after the
+     * preferences, so everything is written before the refresh and before [done].
+     */
+    fun restoreSettings(backup: com.carlink.app.ui.settings.SettingsBackup.Backup, writeAdvanced: () -> Unit = {},
+                        done: () -> Unit = {}) = viewModelScope.launch {
+        // Two commit()s to disk and the engine writes: off the main thread.
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.carlink.app.ui.settings.SettingsBackup.applyPreferences(app, backup)
+            writeAdvanced()
         }
         backup.carBrand?.let(::setCarBrand)
         _unified.value = unifiedStore.load()
@@ -753,6 +759,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         refreshNetwork()
         session.onSettingsChanged()
         com.carlink.core.diagnostics.EventLog.add("CarLink", "settings restored from a backup (${backup.count} values)")
+        if (backup.skipped.isNotEmpty()) com.carlink.core.diagnostics.EventLog.add("CarLink",
+            "${backup.skipped.size} values from the backup were left out: ${backup.skipped.joinToString()}")
+        done()
     }
 
     fun setFloatingSwitcher(on: Boolean) {
