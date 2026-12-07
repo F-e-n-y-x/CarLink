@@ -35,14 +35,20 @@ internal class AapMessageHandlerType(
         // 1. Try processing as Video stream first (ID_VID)
         // High priority for the smoothest possible display.
         if (message.channel == Channel.ID_VID) {
+             // CarLink (experiment aa-ack-after-decode): with the ledger set, a message opens a credit
+             // here and the decoder pays it when it releases the frame (or says it never will).
+             val ledger = transport.videoAcks
+             val counts = MediaAckPolicy.acks(flags.toInt(), msgType)
+             if (ledger != null && counts) ledger.onMessage(android.os.SystemClock.elapsedRealtime())
              if (aapVideo.process(message)) {
                  if (msgType == 0 || msgType == 1) transport.onMainVideoData()
                  // Send ACK AFTER processing
-                 if (MediaAckPolicy.acks(flags.toInt(), msgType)) { // CarLink: one ack per message, not per fragment
+                 if (counts && ledger == null) { // CarLink: one ack per message, not per fragment
                      transport.sendMediaAck(message.channel)
                  }
                  return
              }
+             if (ledger != null && counts) ledger.onNeverOutput() // CarLink: not video after all, nothing will decode
         }
 
         // 1b. The dashboard's own video stream, decoded separately from the main screen. Same

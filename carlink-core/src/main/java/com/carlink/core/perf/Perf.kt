@@ -14,11 +14,15 @@ import com.carlink.core.diagnostics.EventLog
  */
 object Perf {
     // Experiment keys, one const per experiment (DiAuto reads them from `HostIntegration.experiments`).
-    // Experiment keys go here, in key order.
+    const val AA_ACK_AFTER_DECODE = "aa-ack-after-decode"
+    // In key order.
 
-    /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). None is built in yet. */
+    /** Every experiment CarLink knows (docs/perf/LEDGER.md has a row for each). */
     val EXPERIMENTS: List<PerfExperiment> = listOf(
-        // Experiments go here, in key order.
+        PerfExperiment(AA_ACK_AFTER_DECODE,
+            "Android Auto: ack each video frame when the decoder releases it (window 16) and show every decoded frame; a keyframe is still requested after a real drop",
+            killThreshold = 3),
+        // In key order.
     )
 
     private const val PREFS = "carlink_perf"

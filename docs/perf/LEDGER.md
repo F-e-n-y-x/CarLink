@@ -39,6 +39,7 @@ override beats A/B and the kill switch, never the capability gate.
 
 | Name | Gate | Status | DiLink 3 | DiLink 5 | low-end | modern |
 |---|---|---|---|---|---|---|
+| `aa-ack-after-decode` | none | ships as an experiment, default off | Tang, S24, Wi-Fi Direct, 60 s map pan: shown 54.0 to 57.6 fps, skipped 2 % to 0 %, credit age p50 about 20 ms, no leak, no valve; render latency p50 62 to 74 ms, p95 82 to 90 ms | no data | no data | no data |
 | *(every other experiment, in key order)* | | | | | | |
 
 ### How an experiment reaches Android Auto
@@ -59,6 +60,34 @@ the previous set.
 The engine reads `HostIntegration.experiments` once per session and caches it. The kill switch is
 not wired yet and could not see symptoms counted in `:aa` anyway (the registry lives in the main
 process): the symptom counters are in the PERF summaries and the analyser reads them from the log.
+
+### Android Auto flow lines (`:aa`, `PERF` prefix)
+
+Written by `AapTransport` through `AppLog.i("PERF ...")` when `aa-ack-after-decode` is on; the
+analyser sums the counters per session.
+
+    PERF flow ack-after-decode on window=<n> valve=1000ms queue=<n> shown=every-frame keyframe-on-drop=kept
+        (once per session: window 16 on wireless, and `queue=` the capacity the feed queue will have,
+        `maxOf(its normal depth, 24)`, whatever the decoder; real drops still ask for a keyframe, only
+        the pacing and catch-up requests are gone because those no longer drop)
+    PERF flow window 5.0s outstanding-max=14 credits=300 released=290 acks output=288 never=2 valve=0 extra-out=0 would-drop=3 leak=0 unmatched=0 dup-pts=0 service-ms=21.0 age-p50=40 age-p95=90 age-max=120
+        (every 5 s with activity: credits opened, acks paid by output / never-output / safety valve,
+        extra-out = outputs with no credit open, would-drop = frames the old pacer would have skipped,
+        leak = credits paid for frames the codec swallowed without an event (found by presentation
+        time, see VideoAckLedger; also counted in never), dup-pts = outputs repeating or reordering a
+        time already paid (they owe nothing), age-p50/p95/max = age in ms of the credit paid at each
+        output (receipt to release, the share of phone-to-screen latency the car controls),
+        service-ms = the decoder's per-frame service time, averaged (from the later of feed and
+        previous release, so a slow phone or a Wi-Fi stall does not count), unmatched = outputs whose
+        time matched no fed frame (a codec that does not carry the time through: only the 1 s valve
+        backs those up); the catch-up pass cannot be shadowed, so would-drop undercounts the old
+        path's drops)
+    PERF flow valve acked=N oldest=Xms still-open=N since-last-release=Yms        (valve fired)
+
+Every `PERF` line of a session sits between that session's `PERF exp session=<n> exp=...` line and
+the next one, so `scripts/perf/analyze.py` groups `video` (FrameTrace) and `flow` lines under the
+session token and the arms compare on `age-p50`, `age-p95` and `age-max` next to FrameTrace's
+phone-to-screen percentiles.
 
 <!-- A section for each experiment's log lines goes here, in key order: one above this line, the
      next below it. -->
@@ -163,5 +192,35 @@ Next: B11 critical path (the `:aa` cold start costs about 3 s of a debug cold st
 - Change: none in this branch. The comparison and what was tried on the car are in that file.
 - Same comparison for CarPlay (BYD's app plus Apple's stack):
   `docs/perf/OFFICIAL_CARPLAY_RECEIVER.md`. No CarPlay measurement on the Tang yet.
+
+### Iteration 3 — 2026-12-01 — DiLink 3 Tang: ack Android Auto video after decode
+Area: projection
+Classes: BYD DiLink 3 Tang (SM6125, Android 10), Samsung S24 over Wi-Fi Direct
+Hypothesis: the phone's flow-control window counts what the socket received, so a decoder that
+cannot keep up hides its backlog and the picture lags by the queue; paying each credit when the
+decoder releases the frame (BYD's receiver does) lets the phone's own pacing follow what the car can
+show, and showing every decoded frame stops the car throwing away what it already received.
+Evidence before: iteration 2 (phone about 45 fps, shown about 20, about 20 frames/s thrown away;
+`docs/perf/OFFICIAL_AA_RECEIVER.md`: BYD acks after decode and drops no frames).
+Change: experiment `aa-ack-after-decode` (`VideoAckLedger`, window 16, every decoded frame shown, a
+real drop still asks for a keyframe); the ledger, valve and `PERF flow` lines are described above.
+Verification: L1 ✓ (`dev.sh test`, `dev.sh build`), L3 ✓ on the Tang: a 60 s map pan over Wi-Fi
+Direct from the S24, experiment on against off:
+
+| | off | on |
+|---|---|---|
+| frames shown | 54.0 fps | 57.6 fps |
+| frames skipped | 2 % | 0 % |
+| credit age p50 | | about 20 ms |
+| leaked credits, valve firings | | none |
+| render latency p50 (last byte to `onFrameRendered`) | 62 ms | 74 ms |
+| render latency p95 | 82 ms | 90 ms |
+
+Result: more frames shown and none skipped, for about 12 ms more latency at p50; the ledger never
+leaked and the valve never fired. One car, one phone, one run: no A/B over sessions yet, and the
+kill switch is not wired (`PerfExperiments.reportSymptom` has no caller).
+Decision: ships as an experiment, default off.
+Next: a field build that alternates the arms per session on the Tang and one other car before
+default-on.
 
 <!-- An experiment's own iteration entry goes above this line, the next one below it. -->

@@ -108,6 +108,7 @@ internal class AapControlMedia(
         AppLog.i("Media Sink Setup Request: %d on channel %s", request.type, Channel.name(channel))
 
         val maxUnacked = maxUnackedFor(channel)
+        if (channel == Channel.ID_VID) aapTransport.logAckMode(maxUnacked) // CarLink
         val configResponse = Media.Config.newBuilder().apply {
             status = Media.Config.ConfigStatus.HEADUNIT
             this.maxUnacked = maxUnacked
@@ -165,6 +166,8 @@ internal class AapControlMedia(
             // congested links where the backlog it would be trying to bound shows up. The backlog
             // is bounded where it costs nothing instead: the decoder discards decoded frames it is
             // behind on rather than having the phone send fewer.
+            // CarLink (aa-ack-after-decode): acks follow the decoder, as in BYD's receiver, so 16 on wireless too.
+            if (aapTransport.videoAcks != null) return 16
             return if (aapTransport.isWireless) 12 else 16
         }
 

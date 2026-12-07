@@ -110,6 +110,7 @@ class PerfExperimentsTest {
 class PerfRegistryTest {
     @Test fun shippedExperimentsAreValidAndUnique() {
         val keys = Perf.EXPERIMENTS.map { it.key }
+        assertTrue(Perf.AA_ACK_AFTER_DECODE in keys)
         assertEquals(keys.toSet().size, keys.size)
     }
 }
