@@ -92,6 +92,7 @@ object CarLinkCore {
         com.carlink.core.detect.UsbAttachTimes.watch(app)
         com.carlink.core.settings.CoagentUnit.install(app) // Changan/Coagent units only (#99)
         ScreenIll.install(app) // units with SETTING_SCREEN_ILL only (#125)
+        HcnBrightness.install(app) // HCN units: day/night screen levels follow the headlights
         if (isAndroidAutoProcess(app)) {
             nameCarForPhone(app, config.accessoryName)
             // No sticky or self-restarting engine (DA§10.6.1), no BYD window claim off a BYD

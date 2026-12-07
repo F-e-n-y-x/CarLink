@@ -227,10 +227,15 @@ class NightModeManager(
             Settings.NightMode.CAR_SIGNAL -> {
                 // Many Chinese aftermarket head units (e.g. OLEDPRO) expose the car's
                 // ILL+ headlight signal as Settings.System.car_mode (0 = day, 1 = night).
-                val carMode = try {
+                val hostNight = com.andrerinas.openheadunit.HostIntegration.carSignalNight // CarLink
+                val carMode = if (hostNight != null) -1 else try {
                     SystemSettings.System.getInt(context.contentResolver, com.andrerinas.openheadunit.HostIntegration.carSignalKey) // CarLink
                 } catch (_: Exception) { -1 }
-                if (carMode >= 0) {
+                if (hostNight != null) { // CarLink
+                    val night = runCatching { hostNight(context) }.getOrNull()
+                    isNight = night ?: (lastEmittedValue ?: false)
+                    AppLog.d("NightModeManager: CAR_SIGNAL host night=$night isNight=$isNight")
+                } else if (carMode >= 0) {
                     isNight = carMode != com.andrerinas.openheadunit.HostIntegration.carSignalDayValue // CarLink
                     AppLog.d("NightModeManager: CAR_SIGNAL car_mode=$carMode isNight=$isNight")
                 } else {

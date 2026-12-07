@@ -39,6 +39,7 @@ internal object HeadUnitSignals {
     fun lightsNight(context: Context): Boolean? = if (isStereo(context))
         nightFromCarMode(runCatching { Settings.System.getString(context.contentResolver, CAR_MODE) }.getOrNull())
     else CoagentUnit.lightsNight(context) ?: ScreenIll.lightsNight(context) // Changan/Coagent: show_mode (#99); else SETTING_SCREEN_ILL if present (#125)
+        ?: HcnBrightness.lightsNight(context) // else HCN units: screen_brightness at the day or night level
 
     fun nightFromCarMode(value: String?): Boolean? = value?.trim()?.toIntOrNull()?.let { it != 0 }
 
@@ -49,6 +50,7 @@ internal object HeadUnitSignals {
         if (!isStereo(app)) {
             // No ACC or driver-side signal is known for these units, only the lights.
             if (coagent) followLights(app, CoagentUnit.LIGHTS_KEY) else if (ScreenIll.present(app)) followLights(app, ScreenIll.KEY)
+            else if (HcnBrightness.present(app)) followLights(app, HcnBrightness.KEY)
             return
         }
         followLights(app, CAR_MODE)
