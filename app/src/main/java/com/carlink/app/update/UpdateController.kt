@@ -279,6 +279,14 @@ class UpdateController(
                 file.delete()
                 log("download cancelled")
             } catch (e: IOException) {
+                // A cancelled attempt blocked in a read (download or checksum) ends with the read
+                // timeout, not DownloadCancelledException. It must not fail the attempt the driver
+                // started after Cancel, nor delete that attempt's verified file.
+                if (!isActive) {
+                    file.delete()
+                    log("download cancelled")
+                    return@launch
+                }
                 log("download failed: ${e.message}")
                 fail(release, UpdateError.DOWNLOAD, file, e.message)
             }
