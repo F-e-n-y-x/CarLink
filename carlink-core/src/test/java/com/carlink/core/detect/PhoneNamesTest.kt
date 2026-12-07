@@ -48,6 +48,21 @@ class PhoneNamesTest {
         assertEquals(emptyList<String>(), running(null, null, null))
     }
 
+    private fun certain(address: String?, name: String?, engine: Engine?) =
+        list.filter { PhonesRepository.isCertainlySessionPhone(it, list, address, name, engine) }.map { it.address }
+
+    /** Forget & re-pair ends the session only for a phone that is certainly the running one. */
+    @Test fun onlyACertainMatchCountsBeforeEndingTheSession() {
+        // An address names exactly one phone.
+        assertEquals(listOf("A8:4A:28:1E:FA:43"), certain("A8:4A:28:1E:FA:43", "iPhone", Engine.CARPLAY))
+        // A cable session whose name fits two listed phones: neither is certain.
+        assertEquals(emptyList<String>(), certain(null, "iPhone", Engine.CARPLAY))
+        // A cable session whose name fits one listed phone: that one.
+        assertEquals(listOf("5C:51:36:59:85:87"), certain(null, "Sara's iPhone", Engine.CARPLAY))
+        assertEquals(listOf("5C:51:36:59:85:86"), certain(null, "Pixel 8", Engine.ANDROID_AUTO))
+        assertEquals(emptyList<String>(), certain(null, null, null))
+    }
+
     @Test fun aNameThatOnlyLooksSuffixedIsNotShortened() {
         val phone = PairedPhone("11:22:33:44:55:66", "iPhone · …FA:43", PhoneKind.IPHONE, false)
         assertEquals("iPhone · …FA:43", PhonesRepository.baseName(phone))

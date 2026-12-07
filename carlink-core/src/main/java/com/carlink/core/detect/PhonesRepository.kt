@@ -252,6 +252,23 @@ class PhonesRepository(
         /** [isSessionPhone] for the session [link] shows. */
         fun isSessionPhone(phone: PairedPhone, link: com.carlink.core.core.LinkState): Boolean =
             isSessionPhone(phone, link.phoneAddress, link.phoneName, link.engine)
+
+        /**
+         * [isSessionPhone], but only when it is certain: the session's address matches, or [phone]
+         * is the only one of [phones] that matches by name. Use it before a heavy step such as
+         * ending the session; with two same-named phones and a cable session it is false for both.
+         */
+        fun isCertainlySessionPhone(
+            phone: PairedPhone, phones: List<PairedPhone>, address: String?, name: String?, engine: com.carlink.core.core.Engine?,
+        ): Boolean {
+            if (!isSessionPhone(phone, address, name, engine)) return false
+            if (address != null) return true
+            return phones.count { isSessionPhone(it, address, name, engine) } == 1
+        }
+
+        /** [isCertainlySessionPhone] for the session [link] shows. */
+        fun isCertainlySessionPhone(phone: PairedPhone, phones: List<PairedPhone>, link: com.carlink.core.core.LinkState): Boolean =
+            isCertainlySessionPhone(phone, phones, link.phoneAddress, link.phoneName, link.engine)
     }
 
     @SuppressLint("MissingPermission")

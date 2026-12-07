@@ -658,7 +658,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun forgetAndRepair(phone: PairedPhone) {
         val current = link.value
         val busy = current.isActive
-        if (busy && PhonesRepository.isSessionPhone(phone, current)) session.disconnect()
+        // Ending a session on a guess is too heavy: with two same-named phones and a cable
+        // session, forgetting either one leaves the cable session running.
+        if (busy && PhonesRepository.isCertainlySessionPhone(phone, home.value.phones, current)) session.disconnect()
         session.forgetPhone(phone.address)
         phonesRepository.forget(phone.address)
         if (!busy) kotlin.concurrent.thread(name = "carlink-repair-p2p") {
