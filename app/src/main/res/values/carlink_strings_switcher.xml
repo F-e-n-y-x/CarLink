@@ -41,4 +41,6 @@
     <string name="carlink_switcher_phone_fallback">the new phone</string>
     <string name="carlink_switcher_dimmer">Dimmer</string>
     <string name="carlink_switcher_dimmer_off">Off</string>
+    <!-- The car's outside temperature on HCN stereos, as the stereo's CAN box reports it (like "41℉"). -->
+    <string name="carlink_switcher_outside">Outside</string>
 </resources>
