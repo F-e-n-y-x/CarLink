@@ -23,7 +23,7 @@ class CallModeGuardTest {
     private val app = RuntimeEnvironment.getApplication()
     private val am = app.getSystemService(AudioManager::class.java)
 
-    @After fun stopGuard() { CallModeGuard.stop(); CallModeGuard.sessionStopped() }
+    @After fun stopGuard() { CallModeGuard.sessionStopped() }
 
     @Test fun anAndroidAutoReconnectInsideOneSessionKeepsTheEndedCall() {
         // A short wireless drop: the stuck call mode is still there, so the guard must still act on it.
@@ -32,10 +32,37 @@ class CallModeGuardTest {
         CallModeGuard.start(app)
         assertTrue(CallModeGuard.callEnded)
         // CarLink's own stop ends the session: the next one starts without the last call.
-        CallModeGuard.stop()
         CallModeGuard.sessionStopped()
         CallModeGuard.start(app)
         assertFalse(CallModeGuard.callEnded)
+    }
+
+    /**
+     * A call starts and is answered while Android Auto reconnects (no transport): the receiver still hears it, so
+     * the next prompt leaves the live call's IN_CALL alone instead of putting RINGTONE over it.
+     */
+    @Test fun aCallStartedWhileAndroidAutoReconnectsIsNeverTakenOver() {
+        afterACall(AudioManager.MODE_IN_CALL)
+        CallModeGuard.stop()
+        app.sendBroadcast(android.content.Intent("android.bluetooth.headsetclient.profile.action.AG_CALL_CHANGED")
+            .putExtra("android.bluetooth.headsetclient.extra.CALL", "{mId: 2, mState: ACTIVE}"))
+        app.sendBroadcast(android.content.Intent("android.bluetooth.headsetclient.profile.action.AUDIO_STATE_CHANGED")
+            .putExtra("android.bluetooth.profile.extra.STATE", 2))
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        CallModeGuard.start(app)
+        assertNull(prompt())
+        assertEquals("the live call's mode is left alone", AudioManager.MODE_IN_CALL, am.mode)
+    }
+
+    /** CarLink's stop forgets the calls at once, so a start right after it begins clean. */
+    @Test fun carLinksStopForgetsTheCallsAtOnce() {
+        afterACall(AudioManager.MODE_IN_CALL)
+        CallModeGuard.sessionStopped()
+        assertFalse(CallModeGuard.callEnded)
+        assertEquals(0L, CallModeGuard.audioClosedAt)
+        CallModeGuard.start(app)
+        assertNull(prompt())
+        assertEquals("no ended call in this session", AudioManager.MODE_IN_CALL, am.mode)
     }
 
     /** A session runs, a call ended and its audio closed 5 s ago, and the mode is now [mode]. */
