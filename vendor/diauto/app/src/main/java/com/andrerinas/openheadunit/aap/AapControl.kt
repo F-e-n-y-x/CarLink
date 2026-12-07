@@ -295,7 +295,12 @@ internal class AapControlService(
         when (message.type) {
             Control.ControlMsgType.MESSAGE_SERVICE_DISCOVERY_REQUEST_VALUE -> {
                 val request = message.parse(Control.ServiceDiscoveryRequest.newBuilder()).build()
+                aapTransport.startLinkPing() // CarLink: the control channel is up
                 return serviceDiscoveryRequest(request)
+            }
+            Control.ControlMsgType.MESSAGE_PING_RESPONSE_VALUE -> { // CarLink: answer to the head unit's own ping
+                aapTransport.onPingResponse(message.parse(Control.PingResponse.newBuilder()).build().timestamp)
+                return 0
             }
             Control.ControlMsgType.MESSAGE_PING_REQUEST_VALUE -> {
                 val pingRequest = message.parse(Control.PingRequest.newBuilder()).build()

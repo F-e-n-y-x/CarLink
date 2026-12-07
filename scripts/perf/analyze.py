@@ -101,7 +101,7 @@ def summarise_perf(rows):
         values = [float(m.group(1)) for r in rows if (m := number.match(r.get(key, "")))]
         if not values:
             continue
-        if key.endswith("-max"):
+        if key.endswith("-max") or key == "gap":
             out[key] = max(values)
         elif key.endswith("-min"):
             out[key] = min(values)
