@@ -50,6 +50,9 @@ data class PerfDecision(val key: String, val variant: PerfVariant, val why: Stri
 data class PerfSession(val number: Long, val decisions: List<PerfDecision>) {
     fun isOn(key: String): Boolean = decisions.firstOrNull { it.key == key }?.on == true
 
+    /** The keys that are on: what an engine's host hook receives. */
+    fun onKeys(): Set<String> = decisions.filter { it.on }.map { it.key }.toSet()
+
     /** `exp=a=on(ab),b=off(gated: API 29 < 30)`, or `exp=none`. */
     fun token(): String = if (decisions.isEmpty()) "exp=none" else decisions.joinToString(",", "exp=") { it.token() }
 }

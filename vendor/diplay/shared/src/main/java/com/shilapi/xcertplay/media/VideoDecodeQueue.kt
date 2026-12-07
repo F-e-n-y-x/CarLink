@@ -84,15 +84,21 @@ internal class VideoDecodeQueue(
         val iterator = jobs.iterator()
         while (iterator.hasNext()) {
             when (iterator.next()) {
-                is VideoJob.Frame, VideoJob.Resync -> iterator.remove()
+                is VideoJob.Frame -> { iterator.remove(); discarded++ } // CarLink: counted for the PERF trace
+                VideoJob.Resync -> iterator.remove()
                 else -> return
             }
         }
     }
 
     @Synchronized fun discardFrames() {
-        jobs.removeIf { it is VideoJob.Frame || it is VideoJob.Resync }
+        jobs.removeIf { if (it is VideoJob.Frame) { discarded++; true } else it is VideoJob.Resync }
     }
+
+    // CarLink: frames thrown away since the last [takeDiscarded], for the PERF trace's "lost".
+    private var discarded = 0
+
+    @Synchronized fun takeDiscarded(): Int = discarded.also { discarded = 0 }
 
     fun poll(timeoutMillis: Long): VideoJob? = jobs.poll(timeoutMillis, TimeUnit.MILLISECONDS)
 
