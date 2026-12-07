@@ -29,11 +29,20 @@ object SettingsBackup {
     const val FORMAT = "carlink-settings"
     const val VERSION = 1
 
+    /**
+     * Which fields a backup was made with, written as `"fields"`. 1 (no marker) is the list before the audio
+     * levels, audio delay and the rest of [Field.since] 2 were added. A restore resets a field the backup lacks
+     * only when the backup was made with it, so an older backup leaves the newer settings as they are. Kept
+     * apart from [VERSION]: an older CarLink refuses a higher version but ignores keys it does not know.
+     */
+    const val FIELDS = 2
+
     private enum class Type { BOOL, INT, FLOAT, STRING }
 
     /** One stored value: its preferences file, key and type, and what it may hold. */
     private class Field(val file: String, val key: String, val type: Type, val allowed: Set<String>? = null,
-                        val range: ClosedFloatingPointRange<Double>? = null, val secret: Boolean = false)
+                        val range: ClosedFloatingPointRange<Double>? = null, val secret: Boolean = false,
+                        val since: Int = 1)
 
     private inline fun <reified T : Enum<T>> names() = enumValues<T>().map { it.name }.toSet()
     private fun levels(db: List<Int>) = db.map { it.toString() }.toSet()
@@ -58,17 +67,17 @@ object SettingsBackup {
         Field(UNIFIED, "night_end", Type.INT, range = minutes),
         Field(UNIFIED, "right_hand_drive", Type.BOOL),
         // Without it a restored left-hand side would give way to the side the stereo reports.
-        Field(UNIFIED, "drive_side_chosen", Type.BOOL),
+        Field(UNIFIED, "drive_side_chosen", Type.BOOL, since = 2),
         Field(UNIFIED, "sound_car_bluetooth", Type.BOOL),
-        Field(UNIFIED, "audio_delay", Type.STRING, names<AudioDelay>()),
-        Field(UNIFIED, "media_level_db", Type.INT, levels(AudioLevels.PLAYBACK_DB)),
-        Field(UNIFIED, "navigation_level_db", Type.INT, levels(AudioLevels.NAVIGATION_DB)),
-        Field(UNIFIED, "call_level_db", Type.INT, levels(AudioLevels.PLAYBACK_DB)),
-        Field(UNIFIED, "mic_gain_db", Type.INT, levels(AudioLevels.MIC_DB)),
-        Field(UNIFIED, "call_audio_as_media", Type.BOOL),
-        Field(UNIFIED, "resume_music", Type.BOOL),
+        Field(UNIFIED, "audio_delay", Type.STRING, names<AudioDelay>(), since = 2),
+        Field(UNIFIED, "media_level_db", Type.INT, levels(AudioLevels.PLAYBACK_DB), since = 2),
+        Field(UNIFIED, "navigation_level_db", Type.INT, levels(AudioLevels.NAVIGATION_DB), since = 2),
+        Field(UNIFIED, "call_level_db", Type.INT, levels(AudioLevels.PLAYBACK_DB), since = 2),
+        Field(UNIFIED, "mic_gain_db", Type.INT, levels(AudioLevels.MIC_DB), since = 2),
+        Field(UNIFIED, "call_audio_as_media", Type.BOOL, since = 2),
+        Field(UNIFIED, "resume_music", Type.BOOL, since = 2),
         Field(UNIFIED, "custom_size_percent", Type.INT, range = AaSessionSettings.CUSTOM_PERCENT_RANGE.let {
-            it.first.toDouble()..it.last.toDouble() }),
+            it.first.toDouble()..it.last.toDouble() }, since = 2),
         Field(UNIFIED, "send_location", Type.BOOL),
         Field(UNIFIED, "byd_directions", Type.BOOL),
         Field(UNIFIED, "duck_music_directions", Type.BOOL),
@@ -97,7 +106,8 @@ object SettingsBackup {
 
     /**
      * A checked backup, ready to apply. [values] is keyed by preferences file, then key. [skipped] names the
-     * Advanced values left out: settings this version does not have, or values it cannot take.
+     * values left out (preference keys, the car brand or Advanced ids): settings this version does not have, or
+     * values it cannot take. A skipped preference keeps the value stored now. [fields] is the backup's [FIELDS].
      */
     class Backup internal constructor(
         internal val values: Map<String, Map<String, Any>>,
@@ -106,6 +116,8 @@ object SettingsBackup {
         val withPasswords: Boolean,
         val createdMillis: Long?,
         val skipped: List<String> = emptyList(),
+        internal val fields: Int = FIELDS,
+        internal val skippedKeys: Set<String> = emptySet(),
     ) {
         val count: Int get() = values.values.sumOf { it.size } + advanced.size + (if (carBrand != null) 1 else 0)
     }
@@ -121,32 +133,39 @@ object SettingsBackup {
             settings.put(file, out)
         }
         return JSONObject()
-            .put("format", FORMAT).put("version", VERSION).put("created", nowMillis).put("passwords", withPasswords)
+            .put("format", FORMAT).put("version", VERSION).put("fields", FIELDS).put("created", nowMillis).put("passwords", withPasswords)
             .put("settings", settings)
             .apply { carBrand?.let { put("carBrand", it.name) } }
             .put("advanced", JSONObject(advanced.orEmpty().filterKeys { id -> AdvancedSettings.all.any { it.id == id } }))
             .toString(2)
     }
 
-    /** Parses and checks [text]; throws [IllegalArgumentException] naming the first problem. Writes nothing. */
+    /**
+     * Parses and checks [text]; throws [IllegalArgumentException] naming the problem when it is not a backup this
+     * version can read. A value it cannot take (another version's level, choice or car brand) is skipped, not
+     * fatal. Writes nothing.
+     */
     fun parse(text: String): Backup {
         val root = runCatching { JSONObject(text) }.getOrElse { throw IllegalArgumentException("not JSON") }
         require(root.optString("format") == FORMAT) { "not a CarLink settings backup" }
         val version = root.optInt("version", -1)
         require(version in 1..VERSION) { "backup version $version is newer than this CarLink" }
         val settings = root.optJSONObject("settings") ?: JSONObject()
+        // Values are skipped one by one, never the whole file: a backup from another version may hold a level,
+        // choice or brand this one lacks, or name a setting this one dropped. A skipped value is not written.
+        val skipped = mutableListOf<String>()
+        val skippedKeys = mutableSetOf<String>()
         // Only the files the backup carries; an empty one still means "all defaults".
         val values = fields.groupBy { it.file }.filterKeys { settings.has(it) }.mapValues { (file, list) ->
             val obj = settings.optJSONObject(file) ?: throw IllegalArgumentException("bad section $file")
-            list.filter { obj.has(it.key) }.associate { f -> f.key to check(f, obj.get(f.key)) }
+            list.filter { obj.has(it.key) }.mapNotNull { f ->
+                check(f, obj.get(f.key))?.let { f.key to it } ?: null.also { skipped += f.key; skippedKeys += f.key }
+            }.toMap()
         }
         val brand = root.optString("carBrand", "").ifEmpty { null }?.let { name ->
-            requireNotNull(CarBrand.entries.firstOrNull { it.name == name }) { "unknown car brand $name" }
+            CarBrand.entries.firstOrNull { it.name == name } ?: null.also { skipped += "carBrand" }
         }
-        // Engine values are skipped one by one, never the whole file: a backup from another version may name a
-        // setting this one dropped, or hold an engine value its list lacks. A skipped value is not written.
         val advancedObj = root.optJSONObject("advanced") ?: JSONObject()
-        val skipped = mutableListOf<String>()
         val advanced = advancedObj.keys().asSequence().mapNotNull { id ->
             val value = advancedObj.get(id).toString()
             val ok = when (val c = AdvancedSettings.all.firstOrNull { it.id == id }?.control) {
@@ -156,36 +175,41 @@ object SettingsBackup {
             }
             if (ok) id to value else null.also { skipped += id }
         }.toMap()
-        return Backup(values, brand, advanced, root.optBoolean("passwords", false), root.optLong("created").takeIf { it > 0 }, skipped)
+        return Backup(values, brand, advanced, root.optBoolean("passwords", false), root.optLong("created").takeIf { it > 0 },
+            skipped, fields = root.optInt("fields", 1), skippedKeys = skippedKeys)
     }
 
-    private fun check(f: Field, raw: Any): Any {
+    /** [raw] as [f] stores it, or null when it is not a value [f] can hold. */
+    private fun check(f: Field, raw: Any): Any? {
         val value: Any = when (f.type) {
             Type.BOOL -> raw as? Boolean
             Type.INT -> (raw as? Number)?.takeIf { it.toDouble() == it.toInt().toDouble() }?.toInt()
             Type.FLOAT -> (raw as? Number)?.toFloat()?.takeIf { it.isFinite() }
             Type.STRING -> raw as? String
-        } ?: throw IllegalArgumentException("bad value for ${f.key}")
-        require(f.allowed == null || value.toString() in f.allowed) { "bad value for ${f.key}" }
-        require(f.range == null || (value as Number).toDouble() in f.range) { "${f.key} out of range" }
+        } ?: return null
+        if (f.allowed != null && value.toString() !in f.allowed) return null
+        if (f.range != null && (value as Number).toDouble() !in f.range) return null
         return value
     }
 
     /**
      * Writes [backup]'s preferences: each file it carries is replaced field by field (a field it
-     * lacks goes back to its default), except Wi-Fi passwords when it was made without them. The
-     * car brand and the engine values are the caller's (they go through their own setters).
-     * Disk writes: call it off the main thread.
+     * lacks goes back to its default), except Wi-Fi passwords when it was made without them, fields
+     * newer than the backup ([Field.since] above its [Backup.fields]) and values it skipped: those
+     * keep what is stored now. The car brand and the engine values are the caller's (they go through
+     * their own setters). Disk writes: call it off the main thread.
      */
     fun applyPreferences(context: Context, backup: Backup) {
         fields.groupBy { it.file }.forEach { (file, list) ->
             val incoming = backup.values[file] ?: return@forEach
             val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
             val edit = prefs.edit()
-            if (!backup.withPasswords) keepPasswordsWithTheirNetworks(prefs, incoming, edit)
+            if (!backup.withPasswords && file == UNIFIED) keepPasswordsWithTheirNetworks(prefs, incoming, backup.skippedKeys, edit)
             list.forEach { f ->
                 when (val v = incoming[f.key]) {
-                    null -> if (!f.secret || backup.withPasswords) edit.remove(f.key)
+                    null -> if ((!f.secret || backup.withPasswords) && f.since <= backup.fields && f.key !in backup.skippedKeys) {
+                        edit.remove(f.key)
+                    }
                     is Boolean -> edit.putBoolean(f.key, v)
                     is Int -> edit.putInt(f.key, v)
                     is Float -> edit.putFloat(f.key, v)
@@ -202,8 +226,9 @@ object SettingsBackup {
      * the Same Wi-Fi one takes the password this device saved for that name, if any; otherwise none.
      */
     private fun keepPasswordsWithTheirNetworks(prefs: android.content.SharedPreferences, incoming: Map<String, Any>,
-                                               edit: android.content.SharedPreferences.Editor) {
+                                               skippedKeys: Set<String>, edit: android.content.SharedPreferences.Editor) {
         listOf("car_hotspot_ssid" to "car_hotspot_password", "home_wifi_ssid" to "home_wifi_password").forEach { (ssidKey, passwordKey) ->
+            if (ssidKey in skippedKeys) return@forEach // the name stays, so its password does too
             val ssid = incoming[ssidKey] as? String ?: ""
             if (ssid == (prefs.getString(ssidKey, "") ?: "")) return@forEach
             val known = if (ssidKey == "home_wifi_ssid") SameWifiNetworks.savedPassword(prefs.getString("home_wifis", null), ssid) else null

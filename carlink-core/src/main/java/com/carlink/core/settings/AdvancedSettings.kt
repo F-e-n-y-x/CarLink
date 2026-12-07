@@ -104,9 +104,12 @@ private val widthOptions = ((120..200 step 10) + listOf(220, 250, 300, 350, 400)
     SettingOption(it.toString(), when (it) { 120 -> "120 mm (largest)"; 400 -> "400 mm (smallest)"; else -> "$it mm" })
 }
 
-/** Any other width DiPlay accepts: the switcher's Custom size saves widths between the options (e.g. 232 mm). */
+/**
+ * Any other width DiPlay stores: the switcher's Custom size saves widths between the options (e.g. 235 mm). DiPlay
+ * snaps every saved width to its 5 mm grid within its range, so only a value that survives that is a width.
+ */
 private fun customWidthLabel(value: String): String? = value.toIntOrNull()
-    ?.takeIf { it in AirPlayDisplaySettings.MIN_WIDTH_PHYSICAL_MM..AirPlayDisplaySettings.MAX_WIDTH_PHYSICAL_MM }?.let { "$it mm" }
+    ?.takeIf { AirPlayDisplaySettings.sanitizeWidthPhysicalMm(it) == it }?.let { "$it mm" }
 
 /** Android audio stream choices DiPlay accepts (0 = by usage, otherwise a legacy stream type). */
 private val audioStreams = options(0 to "Automatic", 3 to "Media", 4 to "Alarm", 5 to "Notification", 1 to "System", 10 to "Accessibility")

@@ -121,14 +121,7 @@ class SettingsBackupTest {
             "not json",
             """{"format":"something-else","version":1}""",
             """{"format":"carlink-settings","version":99}""",
-            """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":{"interface_size":"HUGE"}}}""",
-            """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":{"night_start":5000}}}""",
-            """{"format":"carlink-settings","version":1,"settings":{"carlink":{"interface_scale":9.0}}}""",
-            """{"format":"carlink-settings","version":1,"settings":{"carlink":{"start_on_boot":"yes"}}}""",
-            """{"format":"carlink-settings","version":1,"carBrand":"DELOREAN"}""",
-            """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":{"media_level_db":5}}}""",
-            """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":{"audio_delay":"HUGE"}}}""",
-            """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":{"custom_size_percent":1000}}}""",
+            """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":"not a section"}}""",
         ).forEach { text ->
             try {
                 SettingsBackup.parse(text)
@@ -139,17 +132,67 @@ class SettingsBackupTest {
         }
     }
 
-    /** The switcher's Custom size saves widths between the Advanced options (e.g. 232 mm); a backup holding one restores. */
+    /** The switcher's Custom size saves widths between the Advanced options (e.g. 235 mm); a backup holding one restores. */
     @Test fun aCustomWidthFromTheSwitcherRestoresAndShows() {
         val width = AdvancedSettings.all.first { it.id == "cp_width" }
-        val backup = SettingsBackup.parse(backupFile("""{"cp_width":"232"}"""))
-        assertEquals(mapOf("cp_width" to "232"), backup.advanced)
-        assertEquals("232 mm", advancedValueLabel(width, "232"))
+        val backup = SettingsBackup.parse(backupFile("""{"cp_width":"235"}"""))
+        assertEquals(mapOf("cp_width" to "235"), backup.advanced)
+        assertEquals("235 mm", advancedValueLabel(width, "235"))
         val choice = width.control as Control.Choice
-        assertTrue("the sheet offers the current custom width", advancedOptions(choice, "232").any { it.value == "232" })
+        assertTrue("the sheet offers the current custom width", advancedOptions(choice, "235").any { it.value == "235" })
         assertEquals(choice.options, advancedOptions(choice, "180"))
-        // Outside DiPlay's range it is no width at all: left out, not written.
-        assertEquals(emptyMap<String, String>(), SettingsBackup.parse(backupFile("""{"cp_width":"999"}""")).advanced)
+        // DiPlay stores widths on its 5 mm grid within 100-400 mm: anything else is no width it can hold, so it is
+        // left out, not written.
+        listOf("232", "999", "95").forEach { mm ->
+            assertEquals(mm, emptyMap<String, String>(), SettingsBackup.parse(backupFile("""{"cp_width":"$mm"}""")).advanced)
+        }
+    }
+
+    /**
+     * A unified value this version cannot take (another version's level, choice or brand) is skipped, not fatal:
+     * the rest restores, and the skipped setting keeps what is stored now.
+     */
+    @Test fun aUnifiedValueThisVersionCannotTakeIsSkippedAndKept() {
+        UnifiedSettingsStore(app).save(UnifiedSettings(mediaLevelDb = -3, interfaceSize = InterfaceSize.SMALL))
+        val text = """{"format":"carlink-settings","version":1,"fields":2,"carBrand":"DELOREAN","settings":{"carlink_unified":
+            {"media_level_db":5,"audio_delay":"HUGE","night_start":5000,"interface_size":"LARGE"},"carlink":{"start_on_boot":"yes"}}}"""
+        val backup = SettingsBackup.parse(text)
+        assertEquals(null, backup.carBrand)
+        assertEquals(setOf("media_level_db", "audio_delay", "night_start", "start_on_boot", "carBrand"), backup.skipped.toSet())
+        SettingsBackup.applyPreferences(app, backup)
+        UnifiedSettingsStore(app).load().let {
+            assertEquals(InterfaceSize.LARGE, it.interfaceSize)
+            assertEquals("a skipped value keeps the stored one", -3, it.mediaLevelDb)
+        }
+    }
+
+    /**
+     * A backup made before the audio levels, audio delay and the rest were added (no "fields" marker) leaves them as
+     * they are: it cannot say what they were, and resetting them would undo a driving side chosen here.
+     */
+    @Test fun anOlderBackupLeavesTheNewerSettingsAlone() {
+        UnifiedSettingsStore(app).save(UnifiedSettings(rightHandDrive = true, mediaLevelDb = -3, navigationLevelDb = 9,
+            callLevelDb = 3, micGainDb = 6, audioDelay = AudioDelay.HIGH, callAudioAsMedia = true, resumeMusic = true,
+            customSizePercent = 120))
+        UnifiedSettingsStore(app).let { it.save(it.load().copy(rightHandDrive = false)) } // chosen: left
+        UnifiedSettingsStore(app).saveStereoDriveSide(true)
+        val before = UnifiedSettingsStore(app).load()
+        assertFalse(before.rightHandDrive)
+        val older = """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":
+            {"right_hand_drive":false,"interface_size":"LARGE"}}}"""
+        SettingsBackup.applyPreferences(app, SettingsBackup.parse(older))
+        assertEquals(before.copy(interfaceSize = InterfaceSize.LARGE), UnifiedSettingsStore(app).load())
+
+        // A backup made with them ("fields": 2) and without a value still resets it, as every other field.
+        val newer = """{"format":"carlink-settings","version":1,"fields":2,"settings":{"carlink_unified":{}}}"""
+        SettingsBackup.applyPreferences(app, SettingsBackup.parse(newer))
+        assertEquals(UnifiedSettings().mediaLevelDb, UnifiedSettingsStore(app).load().mediaLevelDb)
+    }
+
+    @Test fun anExportCarriesTheFieldsMarkerAndKeepsVersionOne() {
+        val root = JSONObject(SettingsBackup.export(app, null, null, withPasswords = false))
+        assertEquals(1, root.getInt("version"))
+        assertEquals(SettingsBackup.FIELDS, root.getInt("fields"))
     }
 
     /** A backup from another version may name an Advanced setting this one lacks: skipped, the rest restores. */
