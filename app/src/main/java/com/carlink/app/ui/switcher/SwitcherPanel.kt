@@ -140,6 +140,8 @@ data class SwitcherUi(
     val confirmPhone: PairedPhone? = null,
     /** Opened from the steering wheel: the first row takes the focus. */
     val wheel: Boolean = false,
+    /** The car's outside temperature on HCN stereos (like "41℉"); null elsewhere and before the first reading. */
+    val outsideTemp: String? = null,
 )
 
 /** What the panel can do; SwitcherController implements it. */
@@ -377,6 +379,14 @@ private fun MiniDock(ui: SwitcherUi, actions: SwitcherActions) {
             Tile(Modifier.weight(1f), actions::openHome) {
                 DockCellBody(R.drawable.carlink_ic_home, stringResource(R.string.app_name),
                     stringResource(R.string.carlink_switcher_open), false, Modifier.padding(horizontal = 14.dp))
+            }
+        }
+        ui.outsideTemp?.let { temp ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Tile(Modifier.weight(1f)) {
+                    DockCellBody(R.drawable.carlink_ic_thermostat, stringResource(R.string.carlink_switcher_outside),
+                        temp, false, Modifier.padding(horizontal = 14.dp))
+                }
             }
         }
     }

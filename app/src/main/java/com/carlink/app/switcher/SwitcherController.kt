@@ -90,6 +90,15 @@ object SwitcherController {
     private const val IDLE_FADE_MS = 4_000L
     private const val IDLE_ALPHA = 0.55f
 
+    /**
+     * The car's outside temperature on HCN stereos. Their CarInfo app (com.hcn.autocan) broadcasts it as
+     * text in the stereo's unit (like "41℉") each time the CAN box sends a new reading, and "" when it starts;
+     * nothing can ask for the current one, so the last reading is kept.
+     */
+    private const val ACTION_OUTSIDE_TEMP = "hcn.air.outdoor_temp"
+    private const val EXTRA_OUTSIDE_TEMP = "hcn.air.extra.outdoor_temp"
+    private const val KEY_OUTSIDE_TEMP = "outside_temp"
+
     private lateinit var app: Application
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -157,6 +166,7 @@ object SwitcherController {
         ContextCompat.registerReceiver(application, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = onWheelKey()
         }, IntentFilter(ProjectionVisibility.ACTION_CONTROLS_KEY), ContextCompat.RECEIVER_NOT_EXPORTED)
+        listenForOutsideTemp(application)
         application.registerComponentCallbacks(object : ComponentCallbacks {
             override fun onConfigurationChanged(newConfig: Configuration) {
                 // Window metrics follow the rotation a moment later than the callback.
@@ -352,6 +362,24 @@ object SwitcherController {
         }
     }
 
+    /** The last outside temperature an HCN stereo reported, or null. */
+    private var outsideTemp: String? = null
+
+    private fun listenForOutsideTemp(application: Application) {
+        val prefs = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        outsideTemp = prefs.getString(KEY_OUTSIDE_TEMP, null)
+        // Exported: it comes from another app (only HCN's CarInfo sends it).
+        ContextCompat.registerReceiver(application, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val temp = intent.getStringExtra(EXTRA_OUTSIDE_TEMP)?.trim()
+                if (temp.isNullOrEmpty() || temp == outsideTemp) return
+                outsideTemp = temp
+                prefs.edit().putString(KEY_OUTSIDE_TEMP, temp).apply()
+                panelUi = panelUi?.copy(outsideTemp = temp)
+            }
+        }, IntentFilter(ACTION_OUTSIDE_TEMP), ContextCompat.RECEIVER_EXPORTED)
+    }
+
     private fun buildUi(wheel: Boolean): SwitcherUi? {
         val engine = sessionEngine() ?: return null
         val settings = UnifiedSettingsStore(app).load()
@@ -370,6 +398,7 @@ object SwitcherController {
             sizePending = sizePending,
             dimmer = ScreenDimmer.level,
             wheel = wheel,
+            outsideTemp = outsideTemp,
         )
     }
 
