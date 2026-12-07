@@ -11,7 +11,7 @@ is what the in-app update popup shows.
 - When CarLink restarts in the background while Android Auto keeps showing the picture (small stereos run out of memory), a phone's Bluetooth or opening CarLink no longer cuts that picture to start again.
 - CarPlay over the car hotspot no longer asks you to type the hotspot's name and password when CarLink can read them from the stereo; it uses them, as Android Auto already did.
 - A CarPlay session that was slow to close can no longer come back by itself after you press Disconnect.
-- After you disconnect wireless Android Auto, plugging in a phone or connecting CarPlay no longer waits up to 20 seconds for Android Auto to let go of Wi-Fi it had already released.
+- After you disconnect wireless Android Auto, plugging in a phone or connecting CarPlay no longer runs an extra Android Auto stop first for Wi-Fi it had already released.
 - On stereos that stay in call mode after a hands-free call (MT8163), directions stay audible when Android Auto reconnects after a short wireless drop; before, they went silent until the next call.
 - "Turning on the car hotspot…" is no longer cancelled when Bluetooth or Wi-Fi changes at the same moment, which left "the car hotspot is off" on Home.
 - Removing a USB stick or dashcam no longer clears the "Switch to…?" offer for a phone that arrived over Bluetooth.

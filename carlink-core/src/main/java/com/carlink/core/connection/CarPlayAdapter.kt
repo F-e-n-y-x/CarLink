@@ -100,7 +100,7 @@ class CarPlayAdapter internal constructor(
             // session: its late stopService would end the new one's foreground service (F14).
             Log.w(TAG, "start while a CarPlay session still runs; stopping it first")
             // A stop after this one cancels it: else it opened CarPlay after the driver's Disconnect, a session
-            // nobody would stop (seen in review: a stop that timed out, then a start queued behind DiPlay's teardown).
+            // nobody would stop (a stop that timed out, then a start queued behind DiPlay's teardown).
             val generation = stops
             hooks.stopSession { if (stops == generation) start(plan, listener) else Log.i(TAG, "a queued start was cancelled by a stop") }
             return
