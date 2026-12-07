@@ -59,6 +59,10 @@ internal object HeadUnitSignals {
             // HCN: screen_brightness changes on every step of a slider drag, so ask only HcnBrightness
             // (install already ruled out the units above it in [lightsNight]).
             else if (HcnBrightness.eligible(app)) followLights(app, HcnBrightness.KEY) { HcnBrightness.lightsNight(it) }
+            else HcnBrightness.equalLevel(app)?.let {
+                EventLog.add("CarLink", "stereo lights: no signal: the stereo's day and night brightness levels are equal ($it), " +
+                    "so the headlights change nothing; set them apart (headlights on, brightness one step lower) for Day and night to follow the lights")
+            }
             return
         }
         followLights(app, CAR_MODE)

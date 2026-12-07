@@ -54,6 +54,16 @@ internal object HcnBrightness {
     /** The last screen level [lightsNight] read in this process, while the unit is not yet trusted. */
     @Volatile private var lastLevel: Int? = null
 
+    /**
+     * The level both keys hold on an HCN unit whose day and night levels are equal, else null. Then the
+     * headlights move nothing and there is no signal (seen 2026-12-07 after the stereo's slider was run
+     * to its floor in both modes); setting the two levels apart brings it back.
+     */
+    fun equalLevel(context: Context): Int? {
+        val day = int(context, DAY_KEY) ?: return null
+        return if (day == int(context, NIGHT_KEY) && firmwareFits(context) && !ScreenIll.keyExists(context)) day else null
+    }
+
     /** Tests only: forget what this process worked out. */
     internal fun resetForTest() {
         firmware = null

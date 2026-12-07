@@ -56,6 +56,20 @@ class HcnBrightnessTest {
         assertEquals("car_mode", HostIntegration.carSignalKey)
     }
 
+    @Test fun equalLevelsAreReported() {
+        hcnFirmware()
+        levels(day = 10, night = 10, now = 10)
+        assertFalse("no signal from equal levels", HcnBrightness.eligible(app))
+        assertEquals(10, HcnBrightness.equalLevel(app))
+        levels(day = 10, night = 9, now = 10)
+        assertNull("levels apart: nothing to report", HcnBrightness.equalLevel(app))
+    }
+
+    @Test fun equalLevelsOnAnotherStereoAreNotReported() {
+        levels(day = 10, night = 10, now = 10)
+        assertNull("no HCN firmware", HcnBrightness.equalLevel(app))
+    }
+
     @Test fun anHcnUnitWithoutBothLevelsIsLeftAlone() {
         hcnFirmware()
         Settings.System.putInt(app.contentResolver, HcnBrightness.KEY, 10)
