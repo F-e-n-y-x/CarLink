@@ -1,6 +1,7 @@
 package com.carlink.core.connection
 
 import android.app.Application
+import android.content.pm.PackageInfo
 import android.provider.Settings
 import com.andrerinas.openheadunit.HostIntegration
 import org.junit.After
@@ -12,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -23,6 +25,8 @@ class HcnBrightnessTest {
         HostIntegration.carSignalKey = "car_mode"
         HostIntegration.carSignalNight = null
     }
+
+    private fun hcnFirmware() = shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "com.hcn.autosetting" })
 
     private fun levels(day: Int, night: Int, now: Int) {
         Settings.System.putInt(app.contentResolver, HcnBrightness.DAY_KEY, day)
@@ -39,17 +43,37 @@ class HcnBrightnessTest {
         assertNull(HcnBrightness.nightFrom(null, 255, 10))
     }
 
-    @Test fun onlyAUnitWithBothLevelsFollowsThem() {
-        Settings.System.putInt(app.contentResolver, HcnBrightness.KEY, 10)
-        assertFalse("screen_brightness alone is any phone", HcnBrightness.present(app))
+    @Test fun anotherStereoWithTheSameKeysIsLeftAlone() {
+        levels(day = 255, night = 10, now = 10)
+        assertFalse("no HCN firmware", HcnBrightness.eligible(app))
+        assertNull(HeadUnitSignals.lightsNight(app))
         HcnBrightness.install(app)
         assertNull(HostIntegration.carSignalNight)
+        assertEquals("car_mode", HostIntegration.carSignalKey)
+    }
+
+    @Test fun anHcnUnitWithoutBothLevelsIsLeftAlone() {
+        hcnFirmware()
+        Settings.System.putInt(app.contentResolver, HcnBrightness.KEY, 10)
+        assertFalse(HcnBrightness.eligible(app))
+        levels(day = 128, night = 128, now = 128)
+        assertFalse("equal levels say nothing", HcnBrightness.eligible(app))
+    }
+
+    @Test fun aSignalOnlyOnceTheNightLevelHasBeenSeen() {
+        hcnFirmware()
+        levels(day = 255, night = 10, now = 255)
+        assertTrue(HcnBrightness.eligible(app))
+        assertNull("a unit whose lights never switched keeps sunrise/sunset", HeadUnitSignals.lightsNight(app))
+        levels(day = 255, night = 10, now = 40)
+        assertNull("a level moved by hand does not count as the lights", HeadUnitSignals.lightsNight(app))
+        assertFalse(HcnBrightness.nightSeen(app))
 
         levels(day = 255, night = 10, now = 10)
-        assertTrue(HcnBrightness.present(app))
         assertEquals(true, HeadUnitSignals.lightsNight(app))
+        assertTrue(HcnBrightness.nightSeen(app))
         levels(day = 255, night = 10, now = 255)
-        assertEquals(false, HeadUnitSignals.lightsNight(app))
+        assertEquals("from then on, day too", false, HeadUnitSignals.lightsNight(app))
 
         HcnBrightness.install(app)
         assertEquals(HcnBrightness.KEY, HostIntegration.carSignalKey)
@@ -58,9 +82,10 @@ class HcnBrightnessTest {
     }
 
     @Test fun aScreenIllUnitKeepsItsOwnSignal() {
+        hcnFirmware()
         levels(day = 255, night = 10, now = 255)
         Settings.System.putInt(app.contentResolver, ScreenIll.KEY, 1)
-        assertFalse(HcnBrightness.present(app))
+        assertFalse(HcnBrightness.eligible(app))
         assertEquals(true, HeadUnitSignals.lightsNight(app))
     }
 }

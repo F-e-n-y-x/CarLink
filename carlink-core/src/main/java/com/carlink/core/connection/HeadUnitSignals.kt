@@ -50,7 +50,7 @@ internal object HeadUnitSignals {
         if (!isStereo(app)) {
             // No ACC or driver-side signal is known for these units, only the lights.
             if (coagent) followLights(app, CoagentUnit.LIGHTS_KEY) else if (ScreenIll.present(app)) followLights(app, ScreenIll.KEY)
-            else if (HcnBrightness.present(app)) followLights(app, HcnBrightness.KEY)
+            else if (HcnBrightness.eligible(app)) followLights(app, HcnBrightness.KEY)
             return
         }
         followLights(app, CAR_MODE)

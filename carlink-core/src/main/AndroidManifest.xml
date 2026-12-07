@@ -47,6 +47,9 @@
         <package android:name="com.car.service" />
         <!-- Changan/Coagent (ChinaTSP) voice assistant, the marker of that firmware: CoagentUnit. -->
         <package android:name="com.chinatsp.ifly" />
+        <!-- HCN firmware's settings and CAN apps, the marker of that firmware: HcnBrightness. -->
+        <package android:name="com.hcn.autosetting" />
+        <package android:name="com.hcn.autocan" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
