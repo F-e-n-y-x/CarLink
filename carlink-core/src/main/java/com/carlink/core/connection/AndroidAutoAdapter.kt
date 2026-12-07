@@ -71,6 +71,8 @@ class AndroidAutoAdapter internal constructor(
     /** A main process that found ":aa" alive at start-up: open until a report says the service is not running. */
     private var orphanCheck = false
     private var orphanDecision: ((Boolean) -> Unit)? = null
+    /** The engine found at start-up showed a picture at its last report; followed until that session ends. */
+    private var orphanProjecting = false
     private var stopToken: Long? = null
     /** The last stop left Android Auto's group up for a restart that has not started yet. */
     private var groupKept = false
@@ -87,10 +89,17 @@ class AndroidAutoAdapter internal constructor(
             orphanCheck = false
             if (!running) sessionOpen = false
             Log.i(TAG, "engine found at start-up: service running=$running connection=$connection")
-            val projecting = running && (connection == AaProtocol.CONNECTION_HANDSHAKE_COMPLETE ||
-                connection == AaProtocol.CONNECTION_TRANSPORT_STARTED)
-            orphanDecision?.invoke(projecting)
+            orphanProjecting = projecting(running, connection)
+            orphanDecision?.invoke(orphanProjecting)
             orphanDecision = null
+        } else if (session == null && stopToken == null && sessionOpen) {
+            // A session kept from before a restart of this process: ":aa" reports every change, so follow it
+            // until it ends by itself (the phone left, AapService stopped), else hasSession stayed true for good.
+            orphanProjecting = projecting(running, connection)
+            if (!running) {
+                Log.i(TAG, "the session kept after a restart ended (connection=$connection)")
+                sessionOpen = false
+            }
         }
         val s = session ?: return@receiver
         deliver(s, s.tracker.onState(connection, intent.getStringExtra(AaProtocol.EXTRA_MESSAGE), running,
@@ -157,14 +166,6 @@ class AndroidAutoAdapter internal constructor(
      * the next session (CarPlay's included) found the radio held. The group is removed first,
      * and the log says so for a report (connection audit #8).
      */
-    private val graceOver = Runnable {
-        if (!sessionOpen && groupKept) {
-            Log.i(TAG, "the Wi-Fi Direct group kept after Disconnect is released by now")
-            groupKept = false
-            keptFor = null
-        }
-    }
-
     private fun releaseLeftoverGroup(how: String) {
         groupKept = false
         com.carlink.core.diagnostics.EventLog.add("CarLink", "Android Auto did not release Wi-Fi Direct ($how); removing the leftover group")
@@ -175,6 +176,20 @@ class AndroidAutoAdapter internal constructor(
             }, "carlink-aa-group-release").start()
         }).invoke { finishStop(how) }
     }
+
+    /**
+     * ":aa" removes a group kept for the grace after Disconnect by itself and tells no one: forget it here too,
+     * else every later start ran an extra Android Auto stop first for a group long gone.
+     */
+    private val graceOver = Runnable {
+        if (!sessionOpen && groupKept) {
+            Log.i(TAG, "the Wi-Fi Direct group kept after Disconnect is released by now")
+            groupKept = false
+            keptFor = null
+        }
+    }
+    /** The grace the stop in progress asked ":aa" for; its clock starts at the acknowledgement ([finishStop]). */
+    private var pendingGraceMillis = 0L
 
     private val stopTimeout = Runnable {
         Log.w(TAG, "no stop acknowledgement from the Android Auto process in ${stopTimeoutMillis}ms; releasing anyway")
@@ -206,6 +221,13 @@ class AndroidAutoAdapter internal constructor(
     }
 
     override fun hasSession(): Boolean = sessionOpen
+
+    /** The session kept from before a restart still shows a picture: its last report said so and ":aa" lives. */
+    override fun keptSessionProjects(): Boolean =
+        sessionOpen && session == null && stopToken == null && orphanProjecting && processAlive()
+
+    private fun projecting(running: Boolean, connection: String) = running &&
+        (connection == AaProtocol.CONNECTION_HANDSHAKE_COMPLETE || connection == AaProtocol.CONNECTION_TRANSPORT_STARTED)
 
     override fun whenOrphanKnown(decide: (projecting: Boolean) -> Unit) {
         if (orphanCheck) orphanDecision = decide else decide(false)
@@ -244,6 +266,7 @@ class AndroidAutoAdapter internal constructor(
         groupKept = false
         handler.removeCallbacks(graceOver)
         orphanCheck = false
+        orphanProjecting = false
         deadPolls = 0
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} phone=${plan.phoneAddress != null} attempt=${plan.attempt} self=${plan.selfMode}")
         deliver(s, tracker.begin(now))
@@ -298,13 +321,12 @@ class AndroidAutoAdapter internal constructor(
         sessionOpen = true
         groupKept = keep
         keptFor = if (graceMillis > 0) session?.plan?.phoneAddress else null
-        // ":aa" removes a group kept for the grace by itself when it ends and tells no one: forget it here too,
-        // else every later start ran an Android Auto stop first (up to 20 s) for a group long gone.
         handler.removeCallbacks(graceOver)
-        if (graceMillis > 0) handler.postDelayed(graceOver, graceMillis + GRACE_MARGIN_MILLIS)
+        pendingGraceMillis = graceMillis
         val token = nextToken.incrementAndGet()
         stopToken = token
         orphanCheck = false
+        orphanProjecting = false
         Log.i(TAG, "stop requested${if (graceMillis > 0) " (keeping Wi-Fi Direct group for ${graceMillis / 1000} s after Disconnect)"
             else if (keep) " (keeping Wi-Fi Direct for the restart)" else ""}")
         ev?.stop() // before the stop: a later battery broadcast would start ":aa" again
@@ -331,6 +353,10 @@ class AndroidAutoAdapter internal constructor(
         releaseAfterStop = false
         session = null
         sessionOpen = false
+        // ":aa" arms its grace right before it acknowledges (after AapService's stop, up to 6 s), so this
+        // clock starts here: started at stop() it ran out before ":aa" had removed the group.
+        if (groupKept && pendingGraceMillis > 0) handler.postDelayed(graceOver, pendingGraceMillis + GRACE_MARGIN_MILLIS)
+        pendingGraceMillis = 0L
         Log.i(TAG, "stopped: $how")
         val callbacks = stopCallbacks.toList()
         stopCallbacks.clear()
