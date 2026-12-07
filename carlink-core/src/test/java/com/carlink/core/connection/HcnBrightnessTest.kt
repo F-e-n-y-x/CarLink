@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,9 +22,12 @@ import org.robolectric.annotation.Config
 class HcnBrightnessTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
+    @Before fun start() = HcnBrightness.resetForTest()
+
     @After fun reset() {
         HostIntegration.carSignalKey = "car_mode"
         HostIntegration.carSignalNight = null
+        HcnBrightness.resetForTest()
     }
 
     private fun hcnFirmware() = shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "com.hcn.autosetting" })
@@ -60,25 +64,55 @@ class HcnBrightnessTest {
         assertFalse("equal levels say nothing", HcnBrightness.eligible(app))
     }
 
-    @Test fun aSignalOnlyOnceTheNightLevelHasBeenSeen() {
+    /** Each step is one change of screen_brightness, read the way the brightness observer reads it. */
+    private fun brightness(vararg steps: Int): Boolean? {
+        var last: Boolean? = null
+        for (level in steps) {
+            Settings.System.putInt(app.contentResolver, HcnBrightness.KEY, level)
+            last = HeadUnitSignals.lightsNight(app)
+        }
+        return last
+    }
+
+    @Test fun aSignalOnlyOnceTheLightsHaveSwitchedTheScreenToNight() {
         hcnFirmware()
         levels(day = 255, night = 10, now = 255)
         assertTrue(HcnBrightness.eligible(app))
-        assertNull("a unit whose lights never switched keeps sunrise/sunset", HeadUnitSignals.lightsNight(app))
-        levels(day = 255, night = 10, now = 40)
-        assertNull("a level moved by hand does not count as the lights", HeadUnitSignals.lightsNight(app))
+        assertNull("a unit whose lights never switched keeps sunrise/sunset", brightness(255))
+        assertNull("a level moved by hand does not count as the lights", brightness(40))
         assertFalse(HcnBrightness.nightSeen(app))
 
-        levels(day = 255, night = 10, now = 10)
-        assertEquals(true, HeadUnitSignals.lightsNight(app))
+        assertEquals("the firmware's own switch: day level straight to night level", true, brightness(255, 10))
         assertTrue(HcnBrightness.nightSeen(app))
-        levels(day = 255, night = 10, now = 255)
-        assertEquals("from then on, day too", false, HeadUnitSignals.lightsNight(app))
+        assertEquals("from then on, day too", false, brightness(255))
 
         HcnBrightness.install(app)
         assertEquals(HcnBrightness.KEY, HostIntegration.carSignalKey)
-        levels(day = 255, night = 10, now = 10)
+        brightness(10)
         assertEquals("Android Auto asks the same reading", true, HostIntegration.carSignalNight!!(app))
+    }
+
+    @Test fun theSliderDraggedToTheNightLevelDoesNotMarkTheUnit() {
+        hcnFirmware()
+        levels(day = 255, night = 10, now = 255)
+        assertNull("255, 120, 10: a drag passes through the levels between", brightness(255, 120, 10))
+        assertFalse(HcnBrightness.nightSeen(app))
+        assertNull("starting already at the night level proves nothing", brightness(10, 10))
+        assertFalse(HcnBrightness.nightSeen(app))
+        assertEquals("255 straight to 10 does", true, brightness(120, 255, 10))
+        assertTrue(HcnBrightness.nightSeen(app))
+    }
+
+    @Test fun aCoagentUnitWithTheHcnKeysKeepsItsOwnSignal() {
+        hcnFirmware()
+        shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "com.chinatsp.ifly" })
+        levels(day = 255, night = 10, now = 255)
+        Settings.System.putInt(app.contentResolver, "show_mode", 0)
+        assertFalse(HcnBrightness.eligible(app))
+        assertEquals("show_mode 0 is night", true, brightness(255, 10))
+        assertFalse("the HCN check never ran", HcnBrightness.nightSeen(app))
+        brightness(255)
+        assertEquals("still show_mode, not the brightness", true, HeadUnitSignals.lightsNight(app))
     }
 
     @Test fun aScreenIllUnitKeepsItsOwnSignal() {

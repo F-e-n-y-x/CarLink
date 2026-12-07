@@ -25,6 +25,9 @@ import com.shilapi.xcertplay.CarPlayHostIntegration
  * ([com.carlink.core.connection.aa.AaSessionSettings]).
  *
  * Changan/Coagent units ([CoagentUnit], #99): the lights come from `show_mode` (1 day, 0 night) the same way.
+ * Units with `SETTING_SCREEN_ILL` ([ScreenIll], #125): from that key. HCN units ([HcnBrightness]): from
+ * `screen_brightness` switching between the unit's day and night levels; Android Auto follows that key
+ * through DiAuto's `carSignalNight` hook. Every other unit has no light signal and keeps sunrise/sunset.
  *
  * ACC on: Home's automatic start runs again ([Connection.onCarStarted]). Driver side: read once per
  * app start and kept as the driving-side default. Main process.
@@ -35,7 +38,10 @@ internal object HeadUnitSignals {
     /** FYT or Joying firmware. */
     fun isStereo(context: Context): Boolean = HeadUnitDetector.isFyt || QzdHeadUnit.present(context)
 
-    /** The stereo's lights as night (true) or day; null off FYT/Joying or where the key is missing. */
+    /**
+     * The stereo's lights as night (true) or day: FYT/Joying `car_mode`, else Coagent `show_mode`, else
+     * `SETTING_SCREEN_ILL`, else an HCN unit's brightness levels. Null where none applies or the key is missing.
+     */
     fun lightsNight(context: Context): Boolean? = if (isStereo(context))
         nightFromCarMode(runCatching { Settings.System.getString(context.contentResolver, CAR_MODE) }.getOrNull())
     else CoagentUnit.lightsNight(context) ?: ScreenIll.lightsNight(context) // Changan/Coagent: show_mode (#99); else SETTING_SCREEN_ILL if present (#125)
@@ -43,14 +49,16 @@ internal object HeadUnitSignals {
 
     fun nightFromCarMode(value: String?): Boolean? = value?.trim()?.toIntOrNull()?.let { it != 0 }
 
-    /** Starts following the stereo's signals for this process's life; nothing off FYT/Joying. */
+    /** Starts following the stereo's signals for this process's life: ACC and driver side on FYT/Joying, the lights on every unit above. */
     fun install(context: Context) {
         val app = context.applicationContext
         val coagent = CoagentUnit.present(app)
         if (!isStereo(app)) {
             // No ACC or driver-side signal is known for these units, only the lights.
             if (coagent) followLights(app, CoagentUnit.LIGHTS_KEY) else if (ScreenIll.present(app)) followLights(app, ScreenIll.KEY)
-            else if (HcnBrightness.eligible(app)) followLights(app, HcnBrightness.KEY)
+            // HCN: screen_brightness changes on every step of a slider drag, so ask only HcnBrightness
+            // (install already ruled out the units above it in [lightsNight]).
+            else if (HcnBrightness.eligible(app)) followLights(app, HcnBrightness.KEY) { HcnBrightness.lightsNight(it) }
             return
         }
         followLights(app, CAR_MODE)
@@ -90,9 +98,9 @@ internal object HeadUnitSignals {
     private const val FYT_ACC_ON = "com.fyt.boot.ACCON"
     private const val JOYING_ACC_ON = "com.zjinnova.zlink.action.POWER_ON"
 
-    private fun followLights(app: Context, key: String) {
+    private fun followLights(app: Context, key: String, lights: (Context) -> Boolean? = ::lightsNight) {
         fun read() {
-            val night = lightsNight(app)
+            val night = lights(app)
             if (night != CarPlayHostIntegration.stereoNight) {
                 EventLog.add("CarLink", "stereo lights: ${night?.let { if (it) "night" else "day" } ?: "no signal"}")
             }

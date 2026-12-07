@@ -43,7 +43,8 @@ object AaSessionSettings {
      * @param wifi the car's Wi-Fi right now; Same Wi-Fi needs its client interface and the router's BSSID.
      * @param moduleRoute the stereo's Bluetooth module route the driver opted into (DeviceEnvironment.moduleRoute).
      * @param bydHeadUnit this screen is a BYD DiLink head unit ([VehicleProfile.detect]), not just set to the BYD brand.
-     * @param stereoLights an FYT/Joying stereo reports its headlights ([com.carlink.core.connection.HeadUnitSignals]).
+     * @param stereoLights the stereo reports its headlights ([com.carlink.core.connection.HeadUnitSignals.lightsNight]
+     *   non-null: FYT/Joying, Coagent, SETTING_SCREEN_ILL or a trusted HCN unit).
      */
     fun values(
         settings: UnifiedSettings,
@@ -101,7 +102,8 @@ object AaSessionSettings {
             // turned screen reports ORIENTATION_CHANGED and SessionManager reconnects (issue #31).
             put("screen-orientation", 0)
             put("night-mode", when (settings.dayNight) {
-                // The stereo's headlight signal (DiAuto's CAR_SIGNAL reads Settings.System car_mode), else sunrise/sunset.
+                // The stereo's headlight signal (DiAuto's CAR_SIGNAL: HostIntegration.carSignalKey, or carSignalNight
+                // on HCN units; car_mode by default), else sunrise/sunset.
                 DayNight.AUTOMATIC -> if (stereoLights) 6 else 0
                 DayNight.DAY -> 1
                 DayNight.NIGHT -> 2

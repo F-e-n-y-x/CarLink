@@ -13,8 +13,10 @@ import com.carlink.core.settings.CoagentUnit
  *
  * Kept off every other unit: it needs the HCN firmware (one of [MARKER_PACKAGES]), both levels
  * present and different, and no FYT/Joying, Coagent or SETTING_SCREEN_ILL signal. And it is trusted
- * only once the screen has been seen at the night level on this unit ([NIGHT_SEEN]): an HCN stereo
- * whose headlight wire is not connected never goes there, and keeps Automatic's sunrise/sunset.
+ * only once this unit has been seen jumping straight from the day level to the night level
+ * ([NIGHT_SEEN]): the firmware does that in one write when the lights come on (probe log 2026-12-06:
+ * 255 to 10 with nothing between), while a drag of the brightness slider passes through the levels in
+ * between. An HCN stereo whose headlight wire is not connected keeps Automatic's sunrise/sunset.
  */
 internal object HcnBrightness {
     const val KEY = "screen_brightness"
@@ -31,17 +33,36 @@ internal object HcnBrightness {
         runCatching { context.packageManager.getPackageInfo(it, 0) }.isSuccess
     }
 
+    /**
+     * The part of [eligible] that cannot change while CarLink runs (which firmware apps are installed),
+     * worked out once per process: the brightness observer asks on every step of a slider drag, on the
+     * main thread. Only settings reads stay live.
+     */
+    @Volatile private var firmware: Boolean? = null
+
+    private fun firmwareFits(context: Context): Boolean = firmware ?: (hcnFirmware(context) &&
+        !HeadUnitSignals.isStereo(context) && !CoagentUnit.present(context)).also { firmware = it }
+
     /** An HCN unit with two different levels and no firmware-specific or SETTING_SCREEN_ILL signal. */
     fun eligible(context: Context): Boolean {
         val day = int(context, DAY_KEY) ?: return false
         val night = int(context, NIGHT_KEY) ?: return false
-        return day != night && hcnFirmware(context) && !HeadUnitSignals.isStereo(context) &&
-            !CoagentUnit.present(context) && !ScreenIll.present(context)
+        // With no FYT/Joying or Coagent firmware, ScreenIll.present is just "its key exists".
+        return day != night && firmwareFits(context) && !ScreenIll.keyExists(context)
+    }
+
+    /** The last screen level [lightsNight] read in this process, while the unit is not yet trusted. */
+    @Volatile private var lastLevel: Int? = null
+
+    /** Tests only: forget what this process worked out. */
+    internal fun resetForTest() {
+        firmware = null
+        lastLevel = null
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** The screen has been at the night level on this unit at least once: its headlight wire works. */
+    /** This unit has been seen switching to the night level by itself: its headlight wire works. */
     fun nightSeen(context: Context): Boolean = prefs(context).getBoolean(NIGHT_SEEN, false)
 
     /**
@@ -57,14 +78,17 @@ internal object HcnBrightness {
         nightFrom(int(context, KEY), int(context, DAY_KEY), int(context, NIGHT_KEY))
 
     /**
-     * The lights, or null off HCN units and until the night level has been seen. Seeing the screen at
-     * exactly the night level marks the unit as wired (a hand-moved level does not).
+     * The lights, or null off HCN units and until the unit is trusted. A read of exactly the night level
+     * right after one of exactly the day level marks the unit as wired; a level moved by hand, or a
+     * slider dragged down to the night level through the values between, does not.
      */
     fun lightsNight(context: Context): Boolean? {
         if (!eligible(context)) return null
-        val now = int(context, KEY)
         if (!nightSeen(context)) {
-            if (now == null || now != int(context, NIGHT_KEY)) return null
+            val now = int(context, KEY)
+            val before = lastLevel
+            lastLevel = now
+            if (now == null || before != int(context, DAY_KEY) || now != int(context, NIGHT_KEY)) return null
             prefs(context).edit().putBoolean(NIGHT_SEEN, true).apply()
         }
         return read(context)
