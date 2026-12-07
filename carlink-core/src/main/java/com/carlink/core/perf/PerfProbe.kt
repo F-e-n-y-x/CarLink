@@ -138,6 +138,8 @@ object PerfProbe {
                     runCatching { w.close() }
                 }
             } finally {
+                // useLines closes the stream, but not when the writer failed to open first.
+                runCatching { proc.inputStream.close() }
                 proc.destroy()
             }
         }
