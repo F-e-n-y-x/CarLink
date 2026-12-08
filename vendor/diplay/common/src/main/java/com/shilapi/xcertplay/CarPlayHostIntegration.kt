@@ -263,6 +263,21 @@ object CarPlayHostIntegration {
     fun pressPlay(): Boolean = CarPlayBackgroundSession.snapshot()?.controller
         ?.sendMediaButton(com.shilapi.xcertplay.airplay.CarPlayMediaButton.PLAY) == true
 
+    // CarLink: a Reglink head unit's steering-wheel keys arrive as proprietary com.reglink.services
+    // key codes, not as Android key events; these wrappers let the host act on the running session
+    // even when the CarPlay window is not in front (and without BYD's call card).
+    /** One CarPlay media HID press (`CarPlayMediaButton`); false without a session. */
+    fun sendMediaButton(action: Int): Boolean = CarPlayBackgroundSession.snapshot()?.controller
+        ?.sendMediaButton(action) == true
+
+    /** Answers the ringing call on the iPhone (telephony hook switch); false without a session. */
+    fun answerCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller
+        ?.answerCall() == true
+
+    /** Ends the current call or declines the ringing one (telephony drop); false without a session. */
+    fun endCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller
+        ?.endCall() == true
+
     internal fun publishHostState(state: HostState) {
         runCatching { onHostState?.invoke(state) }
             .onFailure { android.util.Log.w("CarLink-CarPlayHost", "host state listener failed", it) }

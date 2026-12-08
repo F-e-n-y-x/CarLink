@@ -49,6 +49,12 @@ object HomeLauncher : CarLinkHost {
         }
     }
 
+    override fun onWheelControlsKey(context: Context): Boolean =
+        com.carlink.app.switcher.SwitcherController.onControlsKey()
+
+    override fun canHandleWheelControlsKey(context: Context): Boolean =
+        com.carlink.app.switcher.SwitcherController.canHandleControlsKey()
+
     private fun notify(context: Context, intent: Intent, phoneName: String?) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {

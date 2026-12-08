@@ -39,6 +39,14 @@ internal object AaProtocol {
     const val COMMAND_REPORT = "report"
     /** The stereo's voice key: open (or close) the phone's Google Assistant, as a wheel voice button does. */
     const val COMMAND_VOICE = "voice"
+    /**
+     * One standard Android key for the running session (a Reglink head unit's steering-wheel
+     * buttons: [EXTRA_KEY_CODE], [EXTRA_KEY_DOWN]). Handled at once in `onReceive`, not on the
+     * command queue a USB start can block for seconds.
+     */
+    const val COMMAND_KEY = "key"
+    const val EXTRA_KEY_CODE = "key_code"
+    const val EXTRA_KEY_DOWN = "key_down"
     /** Wake the chosen phone again on an armed, idle engine (DiAuto's manual poke is a single 20 s hold). */
     const val COMMAND_POKE = "poke"
     /**

@@ -22,6 +22,7 @@ The index of CarLink's documentation: what each page covers and who it is for. S
 | [INTEGRATION.md](INTEGRATION.md) | Reusing the backend: the `:carlink-core` library, `CarLinkCore.install`, the host interface, a minimal launcher |
 | [RELEASING.md](RELEASING.md) | Versions, the signing key, `scripts/release.sh`, and what the in-app updater checks |
 | [VENDOR_CHANGES.md](VENDOR_CHANGES.md) | Every change made inside the vendored DiPlay and DiAuto engines, and how to audit them |
+| [REGLINK_SWC.md](REGLINK_SWC.md) | The Reglink head unit key service (CMENZX80/MTK6580): how CarLink receives the steering-wheel codes and sends next/previous, play/pause, voice, calls and Mode to CarPlay and Android Auto |
 | [LOW_END_PERFORMANCE.md](LOW_END_PERFORMANCE.md) | Measurements and rules for cheap head units: lite rendering, deferred start-up, smaller APK |
 | [perf/LEDGER.md](perf/LEDGER.md) | The performance loop: KPIs per device class, experiments (A/B, kill switch), backlog, field tests. `scripts/perf/analyze.py` reads its logs; it is a dev tool, not part of the app |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How to build, test and submit a change; engine-edit rules; commit style |

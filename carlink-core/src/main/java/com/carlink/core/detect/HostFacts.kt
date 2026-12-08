@@ -72,6 +72,7 @@ data class HostFacts(val kind: HostKind, val confidence: Confidence, val evidenc
                     "byd" in vendor -> "BYD"
                     HeadUnitDetector.isFyt -> "FYT"
                     com.carlink.core.connection.QzdHeadUnit.present(context) -> "Joying"
+                    com.carlink.core.connection.ReglinkHeadUnit.present(context) -> "Reglink"
                     else -> null
                 },
                 telephony = pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),

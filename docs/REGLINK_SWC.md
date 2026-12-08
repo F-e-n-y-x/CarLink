@@ -1,0 +1,116 @@
+# Reglink head units: steering-wheel buttons
+
+Reglink stereos (the MTK6580 `CMENZX80-U1`, and other units running the same
+`com.reglink.services` app) do not deliver their steering-wheel and panel buttons as Android key
+events. They send proprietary Reglink key codes inside `com.reglink.services`, which dispatches
+them to registered key clients. CarLink registers as one while a projection session runs and turns
+the useful codes into the standard keys CarPlay and Android Auto already handle.
+
+The OTA image this was researched from is `CMENZX80-U1_R8010_S2.02` (Android 8.1, MT6580,
+`k80_bsp`). The decompiled sources used for the analysis were not committed.
+
+## Detection
+
+`ReglinkHeadUnit.present(context)` checks for the system package `com.reglink.services`. The same
+check names "Reglink" in Diagnostics (`detect/HostFacts.kt`). No setting is needed; the adapter
+is inactive on every other device.
+
+## How the keys arrive
+
+```
+steering wheel / panel
+        │ MCU key lines or CAN box
+        ▼
+com.reglink.services KeyService          (system app, com.reglink.action.DroidCarService)
+        │ dispatchKey(): model service → hook → focus client → background clients → GenericKeyHandler
+        ▼
+CarLink ReglinkHeadUnit                   (background IKeyCallback, only while a session runs)
+```
+
+`DroidCarService` is exported with no permission. CarLink binds to it, calls
+`IDroidService.getService("Key")`, then `IKeyService.registerCallback(...)` and
+`IKeyClient.enableBackground(true)`. The binder layout used (no AIDL classes are needed):
+
+| Call | Descriptor | Transaction |
+|---|---|---:|
+| `getService("Key")` | `com.reglink.services.IDroidService` | 2 |
+| `registerCallback` | `com.reglink.services.IKeyService` | 5 |
+| `unregisterCallback` | `com.reglink.services.IKeyService` | 6 |
+| `setId` | `com.reglink.services.IKeyClient` | 1 |
+| `enableBackground` | `com.reglink.services.IKeyClient` | 4 |
+| `keyCallback` | `com.reglink.services.IKeyCallback` | 1 |
+
+`com.reglink.parcel.KeyEvent` is written to the parcel as `code:int`, `action:byte`,
+`timestamp:long`, `handleCount:int`, `from:byte`, `holdTime:int`, `modelKey:int`, `stringKey`.
+
+Actions: down `1`, up `3`, hold `5`. A short press has `holdTime == 0`; long presses are left to
+the stereo's own handling (fast seek, mute).
+
+## What CarLink does with them
+
+| Button | Reglink code | CarPlay | Android Auto |
+|---|---:|---|---|
+| Previous | 65 | `CarPlayMediaButton.PREVIOUS` | `KEYCODE_MEDIA_PREVIOUS` |
+| Next | 66 | `CarPlayMediaButton.NEXT` | `KEYCODE_MEDIA_NEXT` |
+| Play | 69 | `CarPlayMediaButton.PLAY` | `KEYCODE_MEDIA_PLAY` |
+| Pause | 70 | `CarPlayMediaButton.PAUSE` | `KEYCODE_MEDIA_PAUSE` |
+| Play/pause | 72 | `CarPlayMediaButton.PLAY_PAUSE` | `KEYCODE_MEDIA_PLAY_PAUSE` |
+| Voice / Siri | 21 | `CarPlayHostIntegration.requestSiri()` | `COMMAND_VOICE` (Assistant) |
+| Answer call | 22 | `CarPlayHostIntegration.answerCall()` | `KEYCODE_CALL` |
+| Hang up | 23 | `CarPlayHostIntegration.endCall()` | `KEYCODE_ENDCALL` |
+| Mode | 18 | opens/closes CarLink's panel | opens/closes CarLink's panel |
+
+The Mode button is CarLink's own only while the floating panel can be shown; otherwise the key is
+not consumed and the stereo's own `modeSwitch()` runs. Mode long-press stays the stereo's mute
+toggle.
+
+Keys CarLink does not consume are left to the stereo: volume (16/17), power (15), Source (19),
+Mute (20), Navi (24), Music (25), Video (26), Radio (28), EQ (31), Settings (33), Car (40), Apps
+(41), AC (42), right camera (43), brightness (48/49), the D-pad (60–64), and the app keys.
+
+## Engine delivery
+
+* **CarPlay.** `CarPlayHostIntegration` has three small `// CarLink` wrappers over the running
+  session's `CarPlayController`: `sendMediaButton(action)`, `answerCall()` and `endCall()`. They
+  send one CarPlay media HID press and the telephony hook switch/drop. This works even when the
+  CarPlay window is not in front and does not depend on BYD's call card. Voice uses the existing
+  `requestSiri()` wrapper.
+* **Android Auto.** The main process sends `AaProtocol.COMMAND_KEY` (explicit broadcast) with the
+  Android key code and press/release; `AaCommandReceiver` in `:aa` hands it to
+  `CommManager.send(keyCode, down)`. Key commands are handled at once in `onReceive`, not on the
+  session command queue a USB start can block. Voice uses the existing `COMMAND_VOICE`.
+
+## Testing
+
+The firmware's `KeyService.dump` fires keys by name, which tests the integration without the car:
+
+```sh
+adb shell dumpsys reglink.droid Key Key_Next
+adb shell dumpsys reglink.droid Key Key_Prev
+adb shell dumpsys reglink.droid Key Key_Play
+adb shell dumpsys reglink.droid Key Key_Phone
+adb shell dumpsys reglink.droid Key Key_Phone_Hangup
+adb shell dumpsys reglink.droid Key Key_Mode
+# press and release separately
+adb shell dumpsys reglink.droid Key Key_Next 1
+adb shell dumpsys reglink.droid Key Key_Next 0
+```
+
+The dump fires with `from=3` (panel), enough for the callback and engine paths. It does not test the
+physical ADC/CAN learning; that is Settings › Car › Steering-wheel buttons on the stereo.
+
+## Files
+
+* `carlink-core/.../connection/ReglinkHeadUnit.kt` — binder client, key routing
+* `carlink-core/.../connection/ReglinkKeys.kt` — the code-to-action table (unit tested)
+* `carlink-core/.../connection/DeviceEnvironment.kt` — engages it with a session
+* `carlink-core/.../connection/aa/AaProtocol.kt`, `AaCommandReceiver.kt` — the `:aa` key command
+* `app/.../switcher/SwitcherController.kt`, `entry/HomeLauncher.kt` — Mode opens the panel
+* `vendor/diplay/.../CarPlayHostIntegration.kt` — the three CarPlay wrappers (`docs/VENDOR_CHANGES.md`)
+
+## Limits
+
+Static analysis only; the adapter has not been tested on this Reglink unit. A normal app's bind to
+the exported system service should work, but if the firmware's SELinux policy refuses it, the same
+component works when CarLink is installed as a system/privileged app. Long presses are intentionally
+not taken from the stereo, and volume/power/navigation keys stay with the stereo.

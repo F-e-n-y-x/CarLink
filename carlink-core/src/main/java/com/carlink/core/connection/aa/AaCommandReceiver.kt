@@ -19,6 +19,18 @@ class AaCommandReceiver : BroadcastReceiver() {
         if (intent.action != AaProtocol.ACTION_COMMAND) return
         val command = intent.getStringExtra(AaProtocol.EXTRA_COMMAND) ?: return
         val app = context.applicationContext
+        // A steering-wheel key is a press, not a session command: it must not wait behind a USB
+        // start on the queue, and dropping it when a stop happens is wrong (Reglink head units).
+        if (command == AaProtocol.COMMAND_KEY) {
+            val keyCode = intent.getIntExtra(AaProtocol.EXTRA_KEY_CODE, -1)
+            if (keyCode > 0) {
+                runCatching {
+                    com.andrerinas.openheadunit.App.provide(app).commManager.send(
+                        keyCode, intent.getBooleanExtra(AaProtocol.EXTRA_KEY_DOWN, true))
+                }.onFailure { Log.w(TAG, "key $keyCode not sent", it) }
+            }
+            return
+        }
         // EV routing (#115): a reading must not wait behind a USB start on the command queue, and
         // the session's EV capability must be set before its service discovery.
         when {

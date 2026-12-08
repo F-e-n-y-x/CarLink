@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Steering-wheel buttons now work on Reglink stereos (CMENZX80/MTK6580 and similar): next/previous, play/pause, Siri or the Assistant, answer and hang up over CarPlay or Android Auto, and the Mode button opens CarLink's panel. Volume, power and the stereo's own app buttons are left to the stereo.
 - The floating CarLink button now goes all the way to the left or right edge where you drop it. It used to stop well short of the driver's side to keep clear of CarPlay's dock, so a button you had parked next to the dock may now sit at the very edge; drag it back if it covers an icon (#130, reported by gongloo).
 - The floating panel's Dimmer levels (Off · 1 · 2 · 3) no longer spill out of their buttons on stereos with a larger font size (#130).
 - Settings opened from CarPlay's or Android Auto's CarLink tile: Back now goes to CarLink's Home (to disconnect or switch phones) instead of straight back to the picture. "Return to CarPlay" on Settings and on Home still goes back in one tap (#130).

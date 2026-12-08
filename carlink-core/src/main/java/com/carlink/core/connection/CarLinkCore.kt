@@ -51,6 +51,16 @@ interface CarLinkHost {
      * Once per call, from a background thread.
      */
     fun onCallMicrophoneConflict(context: Context) {}
+
+    /**
+     * A host key asked for CarLink's own controls (a Reglink head unit's Mode button): open or
+     * close the floating switcher's panel over the projection. Returns true when the host consumed
+     * it; false leaves the key to the head unit.
+     */
+    fun onWheelControlsKey(context: Context): Boolean = false
+
+    /** Whether [onWheelControlsKey] can do anything now (the host panel is installed and allowed). */
+    fun canHandleWheelControlsKey(context: Context): Boolean = false
 }
 
 /**

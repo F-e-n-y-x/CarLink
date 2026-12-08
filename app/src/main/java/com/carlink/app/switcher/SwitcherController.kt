@@ -171,6 +171,20 @@ object SwitcherController {
         if (installed) evaluate()
     }
 
+    /**
+     * A Reglink head unit's Mode button asks for CarLink's own controls: open or close the panel
+     * over the projection. False when CarLink cannot draw it, so the head unit's own Mode action
+     * runs instead.
+     */
+    fun onControlsKey(): Boolean {
+        if (!canHandleControlsKey()) return false
+        main.post { onWheelKey() }
+        return true
+    }
+
+    /** Whether the Mode button has a panel to open (installed and allowed to draw over the projection). */
+    fun canHandleControlsKey(): Boolean = installed && canDrawOverlays()
+
     private fun observeSession() {
         if (observingSession != null) return
         val connection = Connection.get(app)
