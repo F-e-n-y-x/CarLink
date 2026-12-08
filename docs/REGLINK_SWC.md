@@ -68,6 +68,27 @@ Keys CarLink does not consume are left to the stereo: volume (16/17), power (15)
 Mute (20), Navi (24), Music (25), Video (26), Radio (28), EQ (31), Settings (33), Car (40), Apps
 (41), AC (42), right camera (43), brightness (48/49), the D-pad (60–64), and the app keys.
 
+## Headlights / day-night
+
+Reglink's `DisplayController` gets the car's illumination (ILL) state from `ICarService` and
+publishes it as the shared variable `day_mode` (`true` = day, `false` = night, i.e. headlights or
+parking lights on). It also sends `AUTONAVI_STANDARD_BROADCAST_RECV` with `KEY_TYPE=10017` and
+`EXTRA_HEADLIGHT_STATE` (1 day, 0 night) on every lamp change. The stereo's own launcher, settings
+and CarPlay app follow it.
+
+CarLink reads `day_mode` from the exported provider
+`content://com.reglink.services.provider.sharedvar` at start-up and follows the AutoNavi broadcast
+after that (`connection/ReglinkLights`):
+
+* main process: `HeadUnitSignals` publishes it to CarPlay's `stereoNight` and to CarLink's own
+  Automatic theme (`CarLinkCore.stereoNight`, used by `CarLinkTheme` when the driver chose
+  "Follow system");
+* `:aa` process: `HostIntegration.carSignalNight`, which DiAuto's CAR_SIGNAL night mode reads, and
+  an `ACTION_REQUEST_NIGHT_MODE_UPDATE` so a running session switches immediately.
+
+This applies only to CarLink's Automatic day/night; a manual Day or Night choice still wins.
+`docs/VENDOR_CHANGES.md` records the small DiAuto hook.
+
 ## Engine delivery
 
 * **CarPlay.** `CarPlayHostIntegration` has three small `// CarLink` wrappers over the running
@@ -103,6 +124,7 @@ physical ADC/CAN learning; that is Settings › Car › Steering-wheel buttons o
 
 * `carlink-core/.../connection/ReglinkHeadUnit.kt` — binder client, key routing
 * `carlink-core/.../connection/ReglinkKeys.kt` — the code-to-action table (unit tested)
+* `carlink-core/.../connection/ReglinkLights.kt` — `day_mode`/headlight reader (unit tested)
 * `carlink-core/.../connection/DeviceEnvironment.kt` — engages it with a session
 * `carlink-core/.../connection/aa/AaProtocol.kt`, `AaCommandReceiver.kt` — the `:aa` key command
 * `app/.../switcher/SwitcherController.kt`, `entry/HomeLauncher.kt` — Mode opens the panel

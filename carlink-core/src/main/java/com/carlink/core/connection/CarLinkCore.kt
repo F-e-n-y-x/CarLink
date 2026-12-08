@@ -14,6 +14,7 @@ import com.carlink.core.core.PhoneKind
 import com.carlink.core.diagnostics.EventLog
 import com.carlink.core.entry.UsbWatcher
 import com.shilapi.xcertplay.AirPlayPersistence
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * What the backend needs from the app that hosts it. CarLink implements it with
@@ -91,6 +92,13 @@ object CarLinkCore {
         get() = installed ?: error("CarLinkCore.install(application, config) was not called")
 
     /**
+     * The car's headlights as night (true)/day (false), when the stereo reports them (FYT, Joying,
+     * Coagent, Reglink or `SETTING_SCREEN_ILL`); null elsewhere. CarLink's Automatic theme follows
+     * it in place of Android's own day/night.
+     */
+    val stereoNight: StateFlow<Boolean?> get() = HeadUnitSignals.night
+
+    /**
      * Installs the engines' hooks for this process. Main process: the connection log
      * (`files/logs/carlink.log`), the CarPlay hooks and waiting view, USB watching, and (after
      * [STARTUP_DEFER_MILLIS]) a warm ":aa" process and the decoder probe. ":aa": the Android Auto
@@ -102,6 +110,7 @@ object CarLinkCore {
         com.carlink.core.detect.UsbAttachTimes.watch(app)
         com.carlink.core.settings.CoagentUnit.install(app) // Changan/Coagent units only (#99)
         ScreenIll.install(app) // units with SETTING_SCREEN_ILL only (#125)
+        ReglinkLights.install(app) // Reglink day_mode / headlight broadcast (both processes)
         if (isAndroidAutoProcess(app)) {
             nameCarForPhone(app, config.accessoryName)
             // No sticky or self-restarting engine (DA§10.6.1), no BYD window claim off a BYD

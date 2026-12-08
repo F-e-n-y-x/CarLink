@@ -14,6 +14,9 @@ import com.carlink.core.diagnostics.EventLog
 import com.carlink.core.settings.CoagentUnit
 import com.carlink.core.settings.UnifiedSettingsStore
 import com.shilapi.xcertplay.CarPlayHostIntegration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * What an FYT or Joying stereo tells any app without root (re-headunit-apps/reports:
@@ -32,13 +35,28 @@ import com.shilapi.xcertplay.CarPlayHostIntegration
 internal object HeadUnitSignals {
     private const val CAR_MODE = "car_mode"
 
+    private val _night = MutableStateFlow<Boolean?>(null)
+
+    /** The car's headlights as night (true)/day (false); null where no stereo signal is known. */
+    val night: StateFlow<Boolean?> = _night.asStateFlow()
+
     /** FYT or Joying firmware. */
     fun isStereo(context: Context): Boolean = HeadUnitDetector.isFyt || QzdHeadUnit.present(context)
 
     /** The stereo's lights as night (true) or day; null off FYT/Joying or where the key is missing. */
     fun lightsNight(context: Context): Boolean? = if (isStereo(context))
         nightFromCarMode(runCatching { Settings.System.getString(context.contentResolver, CAR_MODE) }.getOrNull())
-    else CoagentUnit.lightsNight(context) ?: ScreenIll.lightsNight(context) // Changan/Coagent: show_mode (#99); else SETTING_SCREEN_ILL if present (#125)
+    else ReglinkLights.lightsNight(context) // Reglink: day_mode / AutoNavi headlight broadcast
+        ?: CoagentUnit.lightsNight(context) // Changan/Coagent: show_mode (#99)
+        ?: ScreenIll.lightsNight(context) // else SETTING_SCREEN_ILL if present (#125)
+
+    /** Publishes a stereo signal to CarPlay and CarLink's own Automatic theme; main process. */
+    internal fun publish(night: Boolean?) {
+        if (_night.value == night) return
+        _night.value = night
+        CarPlayHostIntegration.stereoNight = night
+        EventLog.add("CarLink", "stereo lights: ${night?.let { if (it) "night" else "day" } ?: "no signal"}")
+    }
 
     fun nightFromCarMode(value: String?): Boolean? = value?.trim()?.toIntOrNull()?.let { it != 0 }
 
@@ -89,13 +107,7 @@ internal object HeadUnitSignals {
     private const val JOYING_ACC_ON = "com.zjinnova.zlink.action.POWER_ON"
 
     private fun followLights(app: Context, key: String) {
-        fun read() {
-            val night = lightsNight(app)
-            if (night != CarPlayHostIntegration.stereoNight) {
-                EventLog.add("CarLink", "stereo lights: ${night?.let { if (it) "night" else "day" } ?: "no signal"}")
-            }
-            CarPlayHostIntegration.stereoNight = night
-        }
+        fun read() = publish(lightsNight(app))
         read()
         runCatching {
             app.contentResolver.registerContentObserver(Settings.System.getUriFor(key), false,

@@ -18,7 +18,8 @@ internal object ScreenIll {
         runCatching { Settings.System.getString(context.contentResolver, KEY) }.getOrNull()
 
     /** The key exists and no firmware-specific signal applies. */
-    fun present(context: Context): Boolean = raw(context) != null && !HeadUnitSignals.isStereo(context) && !CoagentUnit.present(context)
+    fun present(context: Context): Boolean = raw(context) != null && !HeadUnitSignals.isStereo(context) &&
+        !CoagentUnit.present(context) && !ReglinkLights.present(context)
 
     fun nightFromValue(value: String?): Boolean? = value?.trim()?.toIntOrNull()?.let { it != 0 }
 
