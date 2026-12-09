@@ -11,9 +11,10 @@ The OTA image this was researched from is `CMENZX80-U1_R8010_S2.02` (Android 8.1
 
 ## Detection
 
-`ReglinkHeadUnit.present(context)` checks for the system package `com.reglink.services`. The same
-check names "Reglink" in Diagnostics (`detect/HostFacts.kt`). No setting is needed; the adapter
-is inactive on every other device.
+`ReglinkHeadUnit.present(context)` checks for `com.reglink.services` **as a system app** (or its
+system update); a user-installed package with that name on a tablet does not count. The same check
+names "Reglink" in Diagnostics (`detect/HostFacts.kt`). No setting is needed; every Reglink code
+path is inactive on every other device, including the Mode behaviour and the headlight reader.
 
 ## How the keys arrive
 

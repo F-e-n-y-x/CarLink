@@ -177,15 +177,15 @@ object SwitcherController {
         if (installed) evaluate()
     }
 
-    /** Whether the Reglink Mode key belongs to CarLink now. */
-    fun canHandleModeKey(): Boolean = installed
+    /** Whether the Reglink Mode key belongs to CarLink now. Reglink units only. */
+    fun canHandleModeKey(): Boolean = installed && CarLinkCore.isReglink(app)
 
     /**
      * A Reglink Mode short press: projection → CarLink Home → the last other app → projection.
      * The floating panel, if open, is dismissed first (one press gets the driver back to a screen).
      */
     fun onModeKey(): Boolean {
-        if (!installed) return false
+        if (!installed || !CarLinkCore.isReglink(app)) return false
         if (panel != null) {
             closePanel()
             return true
@@ -200,7 +200,7 @@ object SwitcherController {
 
     /** The Mode key's double press: the floating switcher button disappears or comes back. */
     fun toggleFloatingButton(): Boolean {
-        if (!installed || !canDrawOverlays()) return false
+        if (!installed || !CarLinkCore.isReglink(app) || !canDrawOverlays()) return false
         preferences.floatingSwitcher = !preferences.floatingSwitcher
         if (!preferences.floatingSwitcher) closePanel()
         evaluate()

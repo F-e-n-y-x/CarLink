@@ -107,6 +107,9 @@ object CarLinkCore {
      */
     fun lastOtherApp(context: Context): ComponentName? = ReglinkFocus.lastOther(context)
 
+    /** This device runs the Reglink head unit key service (`com.reglink.services`). */
+    fun isReglink(context: Context): Boolean = ReglinkHeadUnit.present(context)
+
     /**
      * Installs the engines' hooks for this process. Main process: the connection log
      * (`files/logs/carlink.log`), the CarPlay hooks and waiting view, USB watching, and (after

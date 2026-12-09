@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.ApplicationInfo
 import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
@@ -300,10 +301,14 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
         private const val TRANSACTION_ENABLE_BACKGROUND = 4
         private const val TRANSACTION_KEY_CALLBACK = 1
 
-        /** The head unit runs `com.reglink.services`. */
+        /**
+         * A Reglink head unit: `com.reglink.services` is installed as a system app (or its system
+         * update). A user-installed package with that name on a tablet is not enough.
+         */
         fun present(context: Context): Boolean = runCatching {
-            context.packageManager.getPackageInfo(PACKAGE, 0)
-        }.isSuccess
+            val info = context.packageManager.getApplicationInfo(PACKAGE, 0)
+            info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        }.getOrDefault(false)
 
         fun createIfPresent(context: Context): ReglinkHeadUnit? =
             if (present(context)) ReglinkHeadUnit(context.applicationContext) else null
