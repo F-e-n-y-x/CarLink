@@ -37,8 +37,13 @@ import com.andrerinas.openheadunit.utils.AppLog
  * and it is the one mode besides NORMAL in which Android is not in a call, so sound is routed as usual
  * and directions play on the call stream again. It is held until a call starts (given back at once:
  * the stereo's own IN_CALL is right for a call) or the session ends. Only if the stereo refuses that
- * as well do prompts fall back to the music stream. The next session does not take it up again: its
- * directions stay silent until the next call ends.
+ * as well do prompts fall back to the music stream.
+ *
+ * The call broadcasts are watched for the whole CarLink session, not only while Android Auto is connected:
+ * they are not sticky, so a call that starts while Android Auto reconnects after a short wireless drop would
+ * otherwise be missed and taken for the stuck mode. Such a reconnect releases the hold (the next prompt asks
+ * again) but keeps what is known about calls; CarLink's own stop ([sessionStopped]) forgets them, so a new
+ * session starts clean.
  *
  * It does not touch stream volumes: the stereo ignores a call-stream level set by an app and applies
  * its own.
@@ -77,32 +82,44 @@ object CallModeGuard {
         return p.getBoolean("separate-audio-streams", false) && !p.getBoolean("car-volume-groups", false)
     }
 
-    // start/stop/takeOver/release/check run on Main, trackStream on the transport thread: one lock (this object).
+    // start/stop/sessionStopped/takeOver/release/check run on Main, trackStream on the transport thread: one lock
+    // (this object).
+    /** Android Auto's transport started. The first start of a CarLink session also starts watching calls. */
     @Synchronized
     fun start(context: Context) {
         val ctx = context.applicationContext
         app = ctx
         if (running) return
         running = true
-        synchronized(liveCalls) { liveCalls.clear() }
-        audioClosedAt = 0L
-        callEnded = false
         loggedReset = false
         loggedFallback = false
         ctx.getSystemService(AudioManager::class.java)?.let { release(it, "a session is starting") }
         takeOverRefused = false
-        register(ctx)
+        if (receiver == null) register(ctx)
     }
 
+    /**
+     * Android Auto's transport ended. A reconnect may follow inside the same CarLink session, so the call
+     * receiver and what it knows ([liveCalls], [callEnded], [audioClosedAt]) stay; only the hold is given back.
+     */
     @Synchronized
     fun stop() {
         if (!running) return
         running = false
-        val ctx = app ?: return
-        receiver?.let { runCatching { ctx.unregisterReceiver(it) } }
-        receiver = null
         handler.removeCallbacksAndMessages(null)
-        ctx.getSystemService(AudioManager::class.java)?.let { release(it, "the session ended") }
+        app?.getSystemService(AudioManager::class.java)?.let { release(it, "the session ended") }
+    }
+
+    /** CarLink's session ended (its stop command): stop watching calls and forget them, under the same lock. */
+    @Synchronized
+    fun sessionStopped() {
+        stop()
+        val ctx = app
+        receiver?.let { r -> ctx?.let { runCatching { it.unregisterReceiver(r) } } }
+        receiver = null
+        synchronized(liveCalls) { liveCalls.clear() }
+        callEnded = false
+        audioClosedAt = 0L
     }
 
     /**

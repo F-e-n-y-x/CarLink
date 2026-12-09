@@ -121,6 +121,21 @@ class AndroidAutoAdapterTest {
         assertFalse(a.hasSession())
     }
 
+    @Test fun aGroupKeptAfterDisconnectIsForgottenOnceTheEnginesGraceIsOver() {
+        // ":aa" removes it by itself and tells no one: a later start must not run an Android Auto stop for it.
+        val a = started()
+        a.stopForDriver {}
+        val token = commands.last { command(it) == P.COMMAND_STOP }.getLongExtra(P.EXTRA_TOKEN, -1)
+        // ":aa" arms its grace only once AapService has stopped (up to 6 s), right before it acknowledges.
+        advance(6_000)
+        stopped(token, group = null) // a kept group is not reported as released
+        assertTrue(a.hasKeptGroup("AA:BB:CC:DD:EE:FF"))
+        advance(AndroidAutoAdapter.GROUP_GRACE_MILLIS - 1_000)
+        assertTrue("a relaunch inside the grace still finds it", a.hasKeptGroup(null))
+        advance(5_000)
+        assertFalse(a.hasKeptGroup(null))
+    }
+
     @Test fun nothingIsReportedOnceStopping() {
         val a = started()
         events.clear()
@@ -176,6 +191,34 @@ class AndroidAutoAdapterTest {
         val running = adapter()
         state(P.CONNECTION_TRANSPORT_STARTED, running = true)
         assertTrue("an engine nobody started must be stopped first", running.hasSession())
+    }
+
+    @Test fun aSessionKeptAtStartUpIsFollowedUntilItEnds() {
+        alive = true
+        val a = adapter()
+        var kept: Boolean? = null
+        a.whenOrphanKnown { kept = it }
+        state(P.CONNECTION_TRANSPORT_STARTED, running = true)
+        assertEquals(true, kept)
+        assertTrue(a.hasSession())
+        assertTrue(a.keptSessionProjects())
+        // The phone left: Android Auto disconnects, AapService still up a moment.
+        state(P.CONNECTION_DISCONNECTED, running = true)
+        assertFalse("no picture any more", a.keptSessionProjects())
+        assertTrue("still something to stop", a.hasSession())
+        state(P.CONNECTION_DISCONNECTED, running = false)
+        assertFalse(a.hasSession())
+    }
+
+    @Test fun aKeptSessionWhoseProcessDiedNoLongerProjects() {
+        alive = true
+        val a = adapter()
+        a.whenOrphanKnown {}
+        state(P.CONNECTION_TRANSPORT_STARTED, running = true)
+        assertTrue(a.keptSessionProjects())
+        alive = false // ":aa" killed for memory: no report comes
+        assertFalse(a.keptSessionProjects())
+        assertTrue("a stop still cleans up after it", a.hasSession())
     }
 
     @Test fun aSilentEngineProcessAtStartUpIsTreatedAsIdle() {

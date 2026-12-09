@@ -269,6 +269,8 @@ class SessionManager(
 
     /** An engine found projecting at start-up and left running; the next start or stop takes it down first. */
     private var keptOrphan: Engine? = null
+    /** Engines found running at start-up whose fate ([keptOrphan] or stopped) is not known yet. */
+    private var orphanChecks = 0
 
     /** Increases with every new session or stop; events from older sessions are ignored. */
     private var token = 0
@@ -390,8 +392,10 @@ class SessionManager(
         // system killed on a small stereo: it is kept, not cut off mid-drive (lifecycle audit #1).
         adapters.values.filter { it.hasSession() }.forEach { adapter ->
             stopping++
+            orphanChecks++
             adapter.whenOrphanKnown { projecting ->
                 main.post {
+                    orphanChecks--
                     if (projecting) {
                         note("kept a running ${adapter.engine} session after a restart of this process")
                         keptOrphan = adapter.engine
@@ -406,6 +410,31 @@ class SessionManager(
                 }
             }
         }
+    }
+
+    /**
+     * An automatic start while the start-up orphan check runs waits for it ([retry] runs once it is known):
+     * it would otherwise queue behind the check and then stop the projection the check kept.
+     */
+    private fun waitsForOrphanCheck(what: String, retry: () -> Unit): Boolean {
+        if (orphanChecks == 0) return false
+        note("$what: waiting for the check of the session that outlived this process")
+        afterStop += retry
+        return true
+    }
+
+    /**
+     * A projection kept from before a restart of this process ([keptOrphan]) still runs: automatic starts leave
+     * it alone, as they never interrupt a running session. Forgotten once it has ended by itself
+     * ([EngineAdapter.keptSessionProjects]); a start then stops what is left of it first.
+     * While it runs, a Bluetooth phone of the other engine is ignored too: no "Switch to…?" offer, as no session
+     * of this process is active to offer it over.
+     */
+    private fun keptProjectionRuns(): Boolean {
+        val engine = keptOrphan ?: return false
+        if (adapters[engine]?.keptSessionProjects() == true) return true
+        keptOrphan = null
+        return false
     }
 
     // --- Triggers ------------------------------------------------------------------------------
@@ -467,6 +496,8 @@ class SessionManager(
      */
     fun onUsbPhoneStillPlugged(kind: PhoneKind, phoneName: String?, attach: Intent?) {
         if (kind != PhoneKind.IPHONE || !environment.autoConnectUsb || environment.autoConnectPaused) return
+        if (waitsForOrphanCheck("USB iPhone still plugged in") { onUsbPhoneStillPlugged(kind, phoneName, attach) }) return
+        if (keptProjectionRuns()) return note("USB iPhone still plugged in: the projection kept after a restart runs; not starting")
         val current = _state.value
         val now = SystemClock.uptimeMillis()
         if (current.isActive || current is SessionState.Blocked || now - driverStoppedAt < REENUMERATION_WINDOW_MILLIS ||
@@ -494,7 +525,9 @@ class SessionManager(
         lastUsbDetachAt = SystemClock.uptimeMillis()
         _pendingSwitch.value?.let { pending ->
             main.postDelayed({
-                if (_pendingSwitch.value === pending && !environment.usbPhonePresent(pending.engine)) _pendingSwitch.value = null
+                // Only a USB phone's offer leaves with the cable; a Bluetooth phone's has nothing to do with a detach.
+                if (_pendingSwitch.value === pending && pending.transport == Transport.USB &&
+                    !environment.usbPhonePresent(pending.engine)) _pendingSwitch.value = null
             }, USB_GONE_GRACE_MILLIS)
         }
         // A USB request that was blocked or failed belongs to the phone that left: once it stays
@@ -526,6 +559,8 @@ class SessionManager(
     /** A paired phone's Bluetooth link came up. Never interrupts a running session. */
     fun onBluetoothPhone(address: String, kind: PhoneKind, phoneName: String?) {
         val engine = kind.engine ?: return
+        if (waitsForOrphanCheck("Bluetooth $engine phone") { onBluetoothPhone(address, kind, phoneName) }) return
+        if (keptProjectionRuns()) return note("Bluetooth $engine phone: the projection kept after a restart runs; not starting")
         val failed = _state.value as? SessionState.Failed
         if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
             clock() - lastFailedAt < QUIET_AFTER_FAILURE_MILLIS &&
@@ -595,6 +630,8 @@ class SessionManager(
     fun onHomeShown(address: String?, kind: PhoneKind?, phoneName: String?) {
         val engine = kind?.engine ?: return
         if (address == null) return
+        if (waitsForOrphanCheck("Home shown") { onHomeShown(address, kind, phoneName) }) return
+        if (keptProjectionRuns()) return note("Home shown: the projection kept after a restart runs; not connecting")
         val now = SystemClock.uptimeMillis()
         when {
             !environment.autoConnectBluetooth || environment.autoConnectPaused -> return
@@ -627,6 +664,8 @@ class SessionManager(
     fun onHomeShown(options: List<PhoneOption>, lastPhone: String?) {
         val now = SystemClock.uptimeMillis()
         if (!environment.autoConnectBluetooth || environment.autoConnectPaused || _state.value !is SessionState.Idle) return
+        if (waitsForOrphanCheck("Home shown") { onHomeShown(options, lastPhone) }) return
+        if (keptProjectionRuns()) return note("Home shown: the projection kept after a restart runs; not connecting")
         if (!environment.screenOn()) return note("Home shown: the screen is off; not connecting until it wakes")
         // Phones that cannot start wirelessly here (or are on USB) are no candidates.
         val usable = options.filter { o -> o.kind.engine?.let { !environment.wirelessUnavailable(it) && !usbHolds(it) } == true }
@@ -727,7 +766,10 @@ class SessionManager(
     fun forgetPhone(phoneAddress: String) = profiles.forget(phoneAddress)
 
     fun onSettingsChanged() {
-        if (_state.value !is SessionState.Blocked) return
+        val blocked = _state.value as? SessionState.Blocked ?: return
+        // The car hotspot is being switched on: its answer starts the session; a check now would cancel it
+        // and show "the car hotspot is off" for good.
+        if (blocked.turningOnHotspot) return
         note("settings changed; checking the blocked request again")
         retry()
     }
@@ -921,10 +963,12 @@ class SessionManager(
             if (problems == listOf(Problem.CAR_HOTSPOT_OFF) && hotspotTriedFor !== request) {
                 hotspotTriedFor = request
                 // Home shows "Turning on the car hotspot…", not the error, while the switch runs.
-                _state.value = SessionState.Blocked(request, problems, turningOnHotspot = true)
+                val switching = SessionState.Blocked(request, problems, turningOnHotspot = true)
+                _state.value = switching
                 val trying = environment.turnOnCarHotspot { on ->
                     main.post {
-                        if (sessionToken != token || _state.value !is SessionState.Blocked) return@post
+                        // Only over the very state it set: anything since (a lost pairing, a stop) wins.
+                        if (sessionToken != token || _state.value !== switching) return@post
                         note(if (on) "car hotspot is on; starting again" else "could not switch the car hotspot on")
                         if (on) begin(request, paths, index, sessionToken, phase, notice, warm)
                         else _state.value = SessionState.Blocked(request, problems)

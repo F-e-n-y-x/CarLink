@@ -24,7 +24,7 @@ class AaCommandReceiver : BroadcastReceiver() {
         when {
             command == AaProtocol.COMMAND_BATTERY -> return AaVehicleEnergy.onReading(intent)
             command.startsWith("start") -> AaVehicleEnergy.configure(intent)
-            command == AaProtocol.COMMAND_STOP -> AaVehicleEnergy.clear()
+            command == AaProtocol.COMMAND_STOP -> { AaVehicleEnergy.clear(); CallModeGuard.sessionStopped() }
         }
         Log.i(TAG, "command=$command")
         // Stamped on arrival, not when it runs: a stop that arrives while this waits in the queue makes it stale.
