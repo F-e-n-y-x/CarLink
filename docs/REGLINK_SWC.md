@@ -58,11 +58,14 @@ the stereo's own handling (fast seek, mute).
 | Voice / Siri | 21 | `CarPlayHostIntegration.requestSiri()` | `COMMAND_VOICE` (Assistant) |
 | Answer call | 22 | `CarPlayHostIntegration.answerCall()` | `KEYCODE_CALL` |
 | Hang up | 23 | `CarPlayHostIntegration.endCall()` | `KEYCODE_ENDCALL` |
-| Mode | 18 | opens/closes CarLink's panel | opens/closes CarLink's panel |
+| Mode, short press | 18 | projection → CarLink Home → last other app → projection | same |
+| Mode, double press | 18 | show/hide the floating CarLink button | same |
+| Mode, long press | 18 | the stereo's own mute toggle | same |
 
-The Mode button is CarLink's own only while the floating panel can be shown; otherwise the key is
-not consumed and the stereo's own `modeSwitch()` runs. Mode long-press stays the stereo's mute
-toggle.
+Mode is CarLink's own only while a session runs; otherwise the key is not consumed and the
+stereo's own `modeSwitch()` runs. The source cycle closes CarLink's floating panel first when it
+is open. "Last other app" comes from the stereo's `navbar.focus_window` shared variable
+(`ReglinkFocus`), with the recent-task search and the stereo's own Home as fallbacks.
 
 Keys CarLink does not consume are left to the stereo: volume (16/17), power (15), Source (19),
 Mute (20), Navi (24), Music (25), Video (26), Radio (28), EQ (31), Settings (33), Car (40), Apps
@@ -125,9 +128,11 @@ physical ADC/CAN learning; that is Settings › Car › Steering-wheel buttons o
 * `carlink-core/.../connection/ReglinkHeadUnit.kt` — binder client, key routing
 * `carlink-core/.../connection/ReglinkKeys.kt` — the code-to-action table (unit tested)
 * `carlink-core/.../connection/ReglinkLights.kt` — `day_mode`/headlight reader (unit tested)
+* `carlink-core/.../connection/ReglinkFocus.kt` — last non-CarLink screen (`navbar.focus_window`)
 * `carlink-core/.../connection/DeviceEnvironment.kt` — engages it with a session
 * `carlink-core/.../connection/aa/AaProtocol.kt`, `AaCommandReceiver.kt` — the `:aa` key command
-* `app/.../switcher/SwitcherController.kt`, `entry/HomeLauncher.kt` — Mode opens the panel
+* `app/.../switcher/SwitcherController.kt`, `entry/HomeLauncher.kt` — Mode source cycle and
+  floating-button toggle
 * `vendor/diplay/.../CarPlayHostIntegration.kt` — the three CarPlay wrappers (`docs/VENDOR_CHANGES.md`)
 
 ## Limits

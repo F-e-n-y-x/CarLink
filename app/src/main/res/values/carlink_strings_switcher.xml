@@ -2,6 +2,9 @@
 <resources>
     <!-- Floating switcher: the round button over CarPlay / Android Auto and the panel it opens. -->
     <string name="carlink_switcher_bubble">CarLink controls</string>
+    <!-- The Reglink Mode button's double press hides/shows the floating button. -->
+    <string name="carlink_switcher_bubble_shown">CarLink button shown</string>
+    <string name="carlink_switcher_bubble_hidden">CarLink button hidden</string>
     <!-- %1$s: the running engine, %2$s: the engine that starts, %3$s: the phone switched to. -->
     <string name="carlink_switcher_switch_body">%1$s will stop. %2$s starts on %3$s.</string>
     <!-- %1$s: the phone (or the engine when the phone has no name). -->

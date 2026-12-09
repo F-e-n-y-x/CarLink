@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Parcel
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import com.carlink.core.connection.aa.AaProtocol
@@ -37,10 +38,19 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
     private var keyClient: IBinder? = null
     private var callback: Binder? = null
 
+    /** The pending single Mode press, cancelled by a second press inside the double-press window. */
+    private var pendingModeTap: Runnable? = null
+    private var lastModeTapAt = 0L
+
     /** No session: unregister and unbind. With a session: bind if not already bound. */
     fun engaged(engine: Engine?) {
         this.engine = engine
-        if (engine == null) disconnect() else connect()
+        if (engine == null) {
+            cancelModeTap()
+            disconnect()
+        } else {
+            connect()
+        }
     }
 
     private fun connect() {
@@ -158,10 +168,10 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
     private fun onKey(event: ReglinkEvent): Boolean {
         val action = ReglinkKeys.action(event.code) ?: return false
         val engine = engine ?: return false
-        // Mode is CarLink's own only where the host can open the panel; otherwise the stereo's
+        // Mode is CarLink's own only where the host can handle it; otherwise the stereo's
         // modeSwitch must keep it.
         if (action == ReglinkKeyAction.MODE &&
-            !runCatching { CarLinkCore.config.host.canHandleWheelControlsKey(app) }.getOrDefault(false)) {
+            !runCatching { CarLinkCore.config.host.canHandleModeKey(app) }.getOrDefault(false)) {
             return false
         }
         val shortPress = event.holdTime == 0
@@ -172,20 +182,50 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
                 return true
             }
             ACTION_UP -> {
-                main.post { deliver(engine, action, shortPress) }
+                if (action == ReglinkKeyAction.MODE && shortPress) main.post { onModeTap() }
+                else main.post { deliver(engine, action, shortPress) }
                 return true
             }
-            ACTION_HOLD -> return false // the head unit's own long-press handling
+            ACTION_HOLD -> {
+                // A hold is not the first half of a double press: let the stereo's own long press
+                // (mute) run and drop any pending single source cycle.
+                if (action == ReglinkKeyAction.MODE) main.post { cancelModeTap(); lastModeTapAt = 0L }
+                return false
+            }
             else -> return false
         }
     }
 
+    /**
+     * One short Mode press runs the source cycle; a second inside [DOUBLE_PRESS_MILLIS] cancels
+     * that and toggles the floating button instead. Runs on the main thread.
+     */
+    private fun onModeTap() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastModeTapAt <= DOUBLE_PRESS_MILLIS) {
+            cancelModeTap()
+            lastModeTapAt = 0L
+            runCatching { CarLinkCore.config.host.onFloatingSwitcherToggle(app) }
+            return
+        }
+        lastModeTapAt = now
+        val single = Runnable {
+            pendingModeTap = null
+            lastModeTapAt = 0L
+            runCatching { CarLinkCore.config.host.onModeKey(app) }
+        }
+        pendingModeTap = single
+        main.postDelayed(single, DOUBLE_PRESS_MILLIS)
+    }
+
+    private fun cancelModeTap() {
+        pendingModeTap?.let { main.removeCallbacks(it) }
+        pendingModeTap = null
+    }
+
     private fun deliver(engine: Engine, action: ReglinkKeyAction, shortPress: Boolean) {
+        if (action == ReglinkKeyAction.MODE) return
         when (action) {
-            ReglinkKeyAction.MODE -> {
-                if (shortPress) runCatching { CarLinkCore.config.host.onWheelControlsKey(app) }
-                return
-            }
             ReglinkKeyAction.VOICE -> {
                 if (!shortPress) return
                 if (engine == Engine.CARPLAY) {
@@ -239,6 +279,9 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
         private const val ACTION = "com.reglink.action.DroidCarService"
         private const val CLIENT_ID = "carlink"
         private const val RECONNECT_MILLIS = 1_000L
+        // Longer than KeyService's first hold event (400 ms) but shorter than its 600 ms long-press
+        // action, so a hold cancels the single source cycle before the stereo's mute fires.
+        private const val DOUBLE_PRESS_MILLIS = 500L
 
         private const val ACTION_DOWN = 1
         private const val ACTION_UP = 3

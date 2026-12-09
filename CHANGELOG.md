@@ -5,7 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
-- Steering-wheel buttons now work on Reglink stereos (CMENZX80/MTK6580 and similar): next/previous, play/pause, Siri or the Assistant, answer and hang up over CarPlay or Android Auto, and the Mode button opens CarLink's panel. Volume, power and the stereo's own app buttons are left to the stereo.
+- Steering-wheel buttons now work on Reglink stereos (CMENZX80/MTK6580 and similar): next/previous, play/pause, Siri or the Assistant, answer and hang up over CarPlay or Android Auto. The Mode button cycles between the projection, CarLink's Home and the last other app; a double press hides or shows the floating CarLink button. Volume, power and the stereo's own app buttons are left to the stereo.
 - Automatic day/night now follows the car's headlights on Reglink stereos too: CarLink's screens, CarPlay and Android Auto switch to their dark look when the lights come on, like they already do on FYT, Joying and Changan stereos. A manual Day or Night choice still wins.
 - The floating CarLink button now goes all the way to the left or right edge where you drop it. It used to stop well short of the driver's side to keep clear of CarPlay's dock, so a button you had parked next to the dock may now sit at the very edge; drag it back if it covers an icon (#130, reported by gongloo).
 - The floating panel's Dimmer levels (Off · 1 · 2 · 3) no longer spill out of their buttons on stereos with a larger font size (#130).

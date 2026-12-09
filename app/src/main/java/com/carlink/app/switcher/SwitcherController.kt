@@ -1,8 +1,10 @@
 package com.carlink.app.switcher
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -20,6 +22,7 @@ import android.view.Display
 import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +46,8 @@ import com.carlink.app.ui.switcher.switcherContent
 import com.carlink.app.ui.theme.CarLinkTheme
 import com.carlink.app.ui.theme.UiProfile
 import com.carlink.app.ui.theme.UiProfileDetector
+import com.andrerinas.openheadunit.aap.AapProjectionActivity
+import com.carlink.core.connection.CarLinkCore
 import com.carlink.core.connection.CarPlaySettingsPolicy
 import com.carlink.core.connection.Connection
 import com.carlink.core.connection.SessionRequest
@@ -89,6 +94,7 @@ object SwitcherController {
     private const val PREFS = "carlink_switcher"
     private const val IDLE_FADE_MS = 4_000L
     private const val IDLE_ALPHA = 0.55f
+    private const val RECENT_TASKS = 12
 
     private lateinit var app: Application
     private val main = Handler(Looper.getMainLooper())
@@ -171,19 +177,102 @@ object SwitcherController {
         if (installed) evaluate()
     }
 
+    /** Whether the Reglink Mode key belongs to CarLink now. */
+    fun canHandleModeKey(): Boolean = installed
+
     /**
-     * A Reglink head unit's Mode button asks for CarLink's own controls: open or close the panel
-     * over the projection. False when CarLink cannot draw it, so the head unit's own Mode action
-     * runs instead.
+     * A Reglink Mode short press: projection → CarLink Home → the last other app → projection.
+     * The floating panel, if open, is dismissed first (one press gets the driver back to a screen).
      */
-    fun onControlsKey(): Boolean {
-        if (!canHandleControlsKey()) return false
-        main.post { onWheelKey() }
+    fun onModeKey(): Boolean {
+        if (!installed) return false
+        if (panel != null) {
+            closePanel()
+            return true
+        }
+        if (prompt != null) return true // a switch question is the one thing on screen
+        return when {
+            front.projections.isNotEmpty() -> showHome()
+            front.carLinkScreenInFront -> showLastOtherApp()
+            else -> showProjection()
+        }
+    }
+
+    /** The Mode key's double press: the floating switcher button disappears or comes back. */
+    fun toggleFloatingButton(): Boolean {
+        if (!installed || !canDrawOverlays()) return false
+        preferences.floatingSwitcher = !preferences.floatingSwitcher
+        if (!preferences.floatingSwitcher) closePanel()
+        evaluate()
+        Toast.makeText(
+            app,
+            if (preferences.floatingSwitcher) R.string.carlink_switcher_bubble_shown else R.string.carlink_switcher_bubble_hidden,
+            Toast.LENGTH_SHORT,
+        ).show()
         return true
     }
 
-    /** Whether the Mode button has a panel to open (installed and allowed to draw over the projection). */
-    fun canHandleControlsKey(): Boolean = installed && canDrawOverlays()
+    /** Bring CarLink's Home to the front, starting it when it has no task yet. */
+    private fun showHome(): Boolean = runCatching {
+        app.startActivity(HomeActivity.intent(app).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        true
+    }.getOrDefault(false)
+
+    /** Bring the running engine's projection task back to the front. */
+    private fun showProjection(): Boolean {
+        val manager = app.getSystemService(ActivityManager::class.java) ?: return false
+        val task = runCatching { manager.appTasks }.getOrNull().orEmpty().firstOrNull(::isProjectionTask) ?: return false
+        return runCatching { task.moveToFront(); true }.getOrDefault(false)
+    }
+
+    private fun isProjectionTask(task: ActivityManager.AppTask): Boolean {
+        val info = task.taskInfo ?: return false
+        val className = info.baseIntent.component?.className ?: info.topActivity?.className ?: return false
+        return className == CarPlayHostActivity::class.java.name ||
+            className == AapProjectionActivity::class.java.name ||
+            className.endsWith("SameTaskCarPlayHostActivity")
+    }
+
+    /**
+     * The last app that was focused before CarLink. On a Reglink unit the system's own focus
+     * listener supplies it (ReglinkFocus); elsewhere, Android only lets CarLink see its own tasks,
+     * so the recent-task search is best effort and the stereo's own Home is the fallback.
+     */
+    @Suppress("DEPRECATION") // getRecentTasks/moveTaskToFront are the only task APIs on this unit's Android 8.1.
+    private fun showLastOtherApp(): Boolean {
+        CarLinkCore.lastOtherApp(app)?.let { if (launchComponent(it)) return true }
+        val manager = app.getSystemService(ActivityManager::class.java)
+        val tasks = runCatching {
+            manager?.getRecentTasks(RECENT_TASKS, ActivityManager.RECENT_WITH_EXCLUDED)
+        }.getOrNull().orEmpty()
+        for (task in tasks) {
+            val component = task.baseIntent.component ?: continue
+            if (component.packageName == app.packageName || task.baseIntent.hasCategory(Intent.CATEGORY_HOME)) continue
+            if (manager != null && runCatching { manager.moveTaskToFront(task.id, 0); true }.getOrDefault(false)) return true
+            if (launchComponent(component)) return true
+        }
+        return showStockHome()
+    }
+
+    private fun launchComponent(component: ComponentName): Boolean {
+        val direct = Intent().setComponent(component).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        if (runCatching { app.startActivity(direct); true }.getOrDefault(false)) return true
+        val launch = app.packageManager.getLaunchIntentForPackage(component.packageName) ?: return false
+        return runCatching { app.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+    }
+
+    /** The stereo's own launcher (radio, vehicle information), not CarLink's Home. */
+    private fun showStockHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val other = runCatching {
+            app.packageManager.queryIntentActivities(home, 0).firstOrNull { it.activityInfo.packageName != app.packageName }
+        }.getOrNull() ?: return false
+        val intent = Intent(home).setComponent(ComponentName(other.activityInfo.packageName, other.activityInfo.name))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { app.startActivity(intent); true }.getOrDefault(false)
+    }
 
     private fun observeSession() {
         if (observingSession != null) return
