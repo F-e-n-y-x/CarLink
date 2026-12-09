@@ -42,6 +42,13 @@ object HostIntegration {
     @Volatile var carSignalKey: String = "car_mode" // CarLink
     @Volatile var carSignalDayValue: Int = 0 // CarLink
 
+    /**
+     * CarLink: when set, the car's headlight signal as night (true) or day, read by the host instead of
+     * comparing [carSignalKey] with [carSignalDayValue] (a signal that needs more than one key); null
+     * keeps the previous state. [carSignalKey] is still the key whose changes are followed.
+     */
+    @Volatile var carSignalNight: ((android.content.Context) -> Boolean?)? = null // CarLink
+
     /** CarLink: a key the host keeps (its own controls button); true consumes it, so the phone never gets it. */
     @Volatile var hostKey: ((android.view.KeyEvent) -> Boolean)? = null // CarLink
 
