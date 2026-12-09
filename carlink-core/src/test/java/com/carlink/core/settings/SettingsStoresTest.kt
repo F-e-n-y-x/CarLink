@@ -51,6 +51,21 @@ class SettingsStoresTest {
         assertEquals(settings, UnifiedSettingsStore(app).load())
     }
 
+    /** First launch: the screen loaded its copy (left) before the stereo reported right; saving that copy is no choice. */
+    @Test fun aCopyLoadedBeforeTheStereoReportedItsSideDoesNotChooseASide() {
+        val store = UnifiedSettingsStore(app)
+        val shown = store.load()
+        assertFalse(shown.rightHandDrive)
+        store.saveStereoDriveSide(true)
+        store.save(shown.copy(showAdvanced = true), shown = shown)
+        assertTrue("the stereo's right side still applies", store.load().rightHandDrive)
+        // The driver picking left from what was shown is a choice, and outlasts the stereo's report.
+        val now = store.load()
+        store.save(now.copy(rightHandDrive = false), shown = now)
+        store.saveStereoDriveSide(true)
+        assertFalse(store.load().rightHandDrive)
+    }
+
     @Test fun everyEnumValueRoundTrips() {
         val store = UnifiedSettingsStore(app)
         ConnectionMethod.entries.forEach { store.save(UnifiedSettings(connectionMethod = it)); assertEquals(it, store.load().connectionMethod) }

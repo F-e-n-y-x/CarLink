@@ -549,7 +549,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         if (next == _unified.value) return
         val before = _unified.value
         _unified.value = next
-        unifiedStore.save(next)
+        // Against the copy shown: it may predate the stereo's reported driving side (not a choice of the old one).
+        unifiedStore.save(next, shown = before)
         // One switch for both engines (#115): DiPlay's battery setting follows it before the next CarPlay start.
         if (_vehicle.value.profile == com.carlink.core.settings.VehicleProfile.BYD_DILINK && (before.shareBattery != next.shareBattery || before.chargingPlugs != next.chargingPlugs)) {
             // Off the main thread: DiPlay's setters commit() to disk.
@@ -738,9 +739,18 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** Applies a checked settings backup (Settings › General › Restore) and refreshes every screen's view of it. */
-    fun restoreSettings(backup: com.carlink.app.ui.settings.SettingsBackup.Backup) {
-        com.carlink.app.ui.settings.SettingsBackup.applyPreferences(app, backup)
+    /**
+     * Applies a checked settings backup (Settings › General › Restore) and refreshes every screen's view of it.
+     * [writeAdvanced] writes the engine values (blocking IPC to ":aa"); it runs off the main thread right after the
+     * preferences, so everything is written before the refresh and before [done].
+     */
+    fun restoreSettings(backup: com.carlink.app.ui.settings.SettingsBackup.Backup, writeAdvanced: () -> Unit = {},
+                        done: () -> Unit = {}) = viewModelScope.launch {
+        // Two commit()s to disk and the engine writes: off the main thread.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.carlink.app.ui.settings.SettingsBackup.applyPreferences(app, backup)
+            writeAdvanced()
+        }
         backup.carBrand?.let(::setCarBrand)
         _unified.value = unifiedStore.load()
         _display.value = readDisplay()
@@ -749,6 +759,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         refreshNetwork()
         session.onSettingsChanged()
         com.carlink.core.diagnostics.EventLog.add("CarLink", "settings restored from a backup (${backup.count} values)")
+        if (backup.skipped.isNotEmpty()) com.carlink.core.diagnostics.EventLog.add("CarLink",
+            "${backup.skipped.size} values from the backup were left out: ${backup.skipped.joinToString()}")
+        done()
     }
 
     fun setFloatingSwitcher(on: Boolean) {

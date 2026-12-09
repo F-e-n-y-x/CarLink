@@ -53,6 +53,9 @@ object SameWifiNetworks {
         }.filter { it.ssid.isNotEmpty() }
     }.getOrDefault(emptyList())
 
+    /** The password saved for exactly [ssid] in a stored list ([encode]), or null when that network is not saved. */
+    fun savedPassword(storedList: String?, ssid: String): String? = decode(storedList).firstOrNull { it.ssid == ssid }?.password
+
     /**
      * The stored list plus the single `home_wifi_*` entry older versions (and a restored old backup) write:
      * that entry is first and wins for its own name. Saving mirrors the first entry back there.

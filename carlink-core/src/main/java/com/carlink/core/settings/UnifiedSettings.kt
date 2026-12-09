@@ -127,9 +127,14 @@ class UnifiedSettingsStore(context: Context) {
     )
     }
 
-    fun save(settings: UnifiedSettings) {
-        // The driving side counts as chosen once the driver changes it from what CarLink showed.
-        val sideChosen = prefs.getBoolean(KEY_DRIVE_SIDE_CHOSEN, false) || settings.rightHandDrive != load().rightHandDrive
+    /**
+     * Saves [settings], edited from [shown]: the copy the caller loaded and showed. The driving side counts as
+     * chosen once the driver changes it from what CarLink showed; comparing with [shown], not with a fresh
+     * load, keeps a copy loaded before the stereo reported its side from counting as a choice of the old one.
+     * Callers that load right before saving may leave [shown] out.
+     */
+    fun save(settings: UnifiedSettings, shown: UnifiedSettings? = null) {
+        val sideChosen = prefs.getBoolean(KEY_DRIVE_SIDE_CHOSEN, false) || settings.rightHandDrive != (shown ?: load()).rightHandDrive
         prefs.edit()
             .putBoolean(KEY_DRIVE_SIDE_CHOSEN, sideChosen)
             .putString("connection_method", settings.connectionMethod.name)
