@@ -6,6 +6,7 @@ import com.carlink.core.connection.aa.AaSessionSettings
 import com.carlink.core.core.Transport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,6 +86,10 @@ class WheelKeysTest {
         assertEquals(mapOf(84 to KeyEvent.KEYCODE_VOICE_ASSIST, 601 to KeyEvent.KEYCODE_ENDCALL), cp.wheelKeyRemap)
         assertTrue(cp.callKeys)
         assertFalse(CarPlaySettingsPolicy.map(UnifiedSettings(), null, VehicleProfile.GENERIC, true).callKeys)
+        // The long-press seek declaration is Reglink-only; other units leave DiPlay's own value alone.
+        assertNull(cp.wheelLongPressSeek)
+        assertEquals(true, CarPlaySettingsPolicy.map(settings, null, VehicleProfile.GENERIC, true,
+            reglinkLongPressSeek = true).wheelLongPressSeek)
     }
 
     @Test fun carLinkControlsNeverReachThePhone() {

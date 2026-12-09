@@ -63,6 +63,11 @@ data class CarPlayEngineSettings(
     val wheelKnobKeys: Set<Int> = emptySet(),
     /** DiPlay answers and ends CarPlay calls with the call keys (`BydOutputSettings.carPlayCallControls`). */
     val callKeys: Boolean = false,
+    /**
+     * Declare Fast Forward/Rewind to the iPhone so a wheel Next/Previous long press can seek. True only
+     * for a Reglink session; null leaves DiPlay's own setting alone.
+     */
+    val wheelLongPressSeek: Boolean? = null,
     /** Levels in dB for DiPlay's media, navigation (and Siri) and call streams, and the call microphone. */
     val mediaLevelDb: Int = 0,
     val navigationLevelDb: Int = 0,
@@ -177,6 +182,7 @@ object CarPlaySettingsPolicy {
         picture: PictureChoice = PicturePolicy.ENGINE_DEFAULTS,
         appearance: CarLinkAppearance = runCatching { this.appearance() }.getOrDefault(CarLinkAppearance.DARK),
         audioStreams: Map<String, Int> = emptyMap(),
+        reglinkLongPressSeek: Boolean = false,
     ): CarPlayEngineSettings {
         // Picture and size: v1's settings mapping (verified correct, F17); Automatic follows the
         // device's decoder ([PicturePolicy]: DiPlay's own 100 % / 30 fps unless the decoder needs less).
@@ -248,6 +254,8 @@ object CarPlaySettingsPolicy {
             wheelKnobKeys = WheelKeys.carPlayKnobKeys(settings.wheelKeys),
             // Only CarLink sets it (no CarLink screen shows DiPlay's switch): on exactly when a call key is learned.
             callKeys = WheelKeys.needsCarPlayCallKeys(settings.wheelKeys),
+            // Reglink's Next/Previous long press seeks; the declaration applies at this connection.
+            wheelLongPressSeek = if (reglinkLongPressSeek) true else null,
             mediaLevelDb = settings.mediaLevelDb,
             navigationLevelDb = settings.navigationLevelDb,
             callLevelDb = settings.callLevelDb,
@@ -326,6 +334,9 @@ object CarPlaySettingsPolicy {
         if (BydOutputSettings.carPlayCallControls(context) != values.callKeys) {
             BydOutputSettings.setCarPlayCallControls(context, values.callKeys)
         }
+        // Only a Reglink session owns this switch (for its Next/Previous long-press seek); null leaves
+        // DiPlay's value untouched on every other unit.
+        values.wheelLongPressSeek?.let { AirPlayPersistence.saveWheelLongPressSeek(context, it) }
 
         val vehicle = values.vehicle
         CarPlayHostIntegration.vehicleIntegrations = vehicle.integrations

@@ -278,6 +278,14 @@ object CarPlayHostIntegration {
     fun endCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller
         ?.endCall() == true
 
+    /** CarLink: holds a CarPlay seek key (`FAST_FORWARD`/`REWIND`) for a wheel long press. */
+    fun holdMediaButton(action: Int): Boolean = CarPlayBackgroundSession.snapshot()?.controller
+        ?.holdMediaButton(action) == true
+
+    /** CarLink: releases the seek key [holdMediaButton] pressed. */
+    fun releaseMediaButton(): Boolean = CarPlayBackgroundSession.snapshot()?.controller
+        ?.releaseMediaButton() == true
+
     internal fun publishHostState(state: HostState) {
         runCatching { onHostState?.invoke(state) }
             .onFailure { android.util.Log.w("CarLink-CarPlayHost", "host state listener failed", it) }

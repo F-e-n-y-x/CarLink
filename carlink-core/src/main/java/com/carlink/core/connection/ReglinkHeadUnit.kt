@@ -43,6 +43,9 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
     private var pendingModeTap: Runnable? = null
     private var lastModeTapAt = 0L
 
+    /** The Next/Previous seek currently held on the engine, released on key-up or session end. */
+    @Volatile private var heldSeek: HeldSeek? = null
+
     /** No session: unregister and unbind. With a session: bind if not already bound. */
     fun engaged(engine: Engine?) {
         this.engine = engine
@@ -96,6 +99,7 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
 
     private fun lost(why: String) {
         if (connection == null) return
+        releaseHeldSeek()
         note(why)
         keyService = null
         keyClient = null
@@ -107,6 +111,7 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
     }
 
     private fun disconnect() {
+        releaseHeldSeek()
         val key = keyService
         val cb = callback
         if (key != null && cb != null) runCatching { key.unregister(cb) }
@@ -121,6 +126,7 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
 
     private val deathRecipient = IBinder.DeathRecipient {
         main.post {
+            releaseHeldSeek()
             note("service died")
             keyService = null
             keyClient = null
@@ -164,7 +170,7 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
 
     /**
      * Called on the Binder thread. Decide and answer at once; the engine work is posted to the main
-     * thread. Long presses are left to the head unit (fast seek, mute).
+     * thread. A Next/Previous hold becomes an engine seek; other long presses are left to the head unit.
      */
     private fun onKey(event: ReglinkEvent): Boolean {
         val action = ReglinkKeys.action(event.code) ?: return false
@@ -178,16 +184,40 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
         val shortPress = event.holdTime == 0
         when (event.action) {
             ACTION_DOWN -> {
+                // Next/Previous wait for the release: a tap becomes one click, a hold becomes a seek.
+                if (action == ReglinkKeyAction.PREVIOUS || action == ReglinkKeyAction.NEXT) return true
                 // Android Auto keys are an explicit down/up pair; CarPlay takes one HID press.
                 if (engine == Engine.ANDROID_AUTO && action.forEngineKey()) main.post { sendAap(action, down = true) }
                 return true
             }
             ACTION_UP -> {
+                val seek = heldSeek
+                if (seek != null && seek.action == action) {
+                    heldSeek = null
+                    main.post { stopSeek(seek) }
+                    return true
+                }
+                if ((action == ReglinkKeyAction.PREVIOUS || action == ReglinkKeyAction.NEXT) &&
+                    engine == Engine.ANDROID_AUTO) {
+                    main.post {
+                        sendAap(action, down = true)
+                        sendAap(action, down = false)
+                    }
+                    return true
+                }
                 if (action == ReglinkKeyAction.MODE && shortPress) main.post { onModeTap() }
                 else main.post { deliver(engine, action, shortPress) }
                 return true
             }
             ACTION_HOLD -> {
+                if (action == ReglinkKeyAction.PREVIOUS || action == ReglinkKeyAction.NEXT) {
+                    if (event.holdTime >= SEEK_HOLD_MILLIS && heldSeek == null) {
+                        val seek = HeldSeek(engine, action)
+                        heldSeek = seek
+                        main.post { startSeek(seek) }
+                    }
+                    return true // the stereo's own MediaHub fast-forward command is replaced by ours
+                }
                 // A hold is not the first half of a double press: let the stereo's own long press
                 // (mute) run and drop any pending single source cycle.
                 if (action == ReglinkKeyAction.MODE) main.post { cancelModeTap(); lastModeTapAt = 0L }
@@ -196,6 +226,35 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
             else -> return false
         }
     }
+
+    /** Presses Fast Forward/Rewind on the active engine for a Next/Previous long press. */
+    private fun startSeek(seek: HeldSeek) {
+        if (heldSeek !== seek) return // released before this posted press ran
+        when (seek.engine) {
+            Engine.CARPLAY -> {
+                val index = if (seek.action == ReglinkKeyAction.NEXT) CarPlayMediaButton.FAST_FORWARD else CarPlayMediaButton.REWIND
+                if (!CarPlayHostIntegration.holdMediaButton(index)) note("CarPlay seek not sent")
+            }
+            Engine.ANDROID_AUTO -> sendAapKey(seekKeyCode(seek.action), down = true)
+        }
+    }
+
+    /** Releases the key [startSeek] pressed. */
+    private fun stopSeek(seek: HeldSeek) {
+        when (seek.engine) {
+            Engine.CARPLAY -> if (!CarPlayHostIntegration.releaseMediaButton()) note("CarPlay seek release not sent")
+            Engine.ANDROID_AUTO -> sendAapKey(seekKeyCode(seek.action), down = false)
+        }
+    }
+
+    private fun releaseHeldSeek() {
+        val seek = heldSeek ?: return
+        heldSeek = null
+        stopSeek(seek)
+    }
+
+    private fun seekKeyCode(action: ReglinkKeyAction): Int =
+        if (action == ReglinkKeyAction.NEXT) KeyEvent.KEYCODE_MEDIA_FAST_FORWARD else KeyEvent.KEYCODE_MEDIA_REWIND
 
     /**
      * One short Mode press runs the source cycle; a second inside [DOUBLE_PRESS_MILLIS] cancels
@@ -259,6 +318,10 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
 
     private fun sendAap(action: ReglinkKeyAction, down: Boolean) {
         val keyCode = ReglinkKeys.androidKeyCode(action) ?: return
+        sendAapKey(keyCode, down)
+    }
+
+    private fun sendAapKey(keyCode: Int, down: Boolean) {
         app.sendBroadcast(Intent(AaProtocol.ACTION_COMMAND).setPackage(app.packageName)
             .putExtra(AaProtocol.EXTRA_COMMAND, AaProtocol.COMMAND_KEY)
             .putExtra(AaProtocol.EXTRA_KEY_CODE, keyCode)
@@ -274,6 +337,8 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
 
     private data class ReglinkEvent(val code: Int, val action: Int, val holdTime: Int)
 
+    private data class HeldSeek(val engine: Engine, val action: ReglinkKeyAction)
+
     companion object {
         private const val TAG = "CarLink-Reglink"
         private const val PACKAGE = "com.reglink.services"
@@ -283,6 +348,7 @@ internal class ReglinkHeadUnit private constructor(private val app: Context) {
         // Longer than KeyService's first hold event (400 ms) but shorter than its 600 ms long-press
         // action, so a hold cancels the single source cycle before the stereo's mute fires.
         private const val DOUBLE_PRESS_MILLIS = 500L
+        private const val SEEK_HOLD_MILLIS = 600L
 
         private const val ACTION_DOWN = 1
         private const val ACTION_UP = 3

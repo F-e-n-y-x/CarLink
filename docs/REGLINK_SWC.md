@@ -68,6 +68,12 @@ stereo's own `modeSwitch()` runs. The source cycle closes CarLink's floating pan
 is open. "Last other app" comes from the stereo's `navbar.focus_window` shared variable
 (`ReglinkFocus`), with the recent-task search and the stereo's own Home as fallbacks.
 
+A long press (600 ms) of Next or Previous is a seek: CarPlay gets a held Fast Forward/Rewind
+(`CarPlayHostIntegration.holdMediaButton`; the session declares the seek keys because
+`CarPlaySettingsPolicy` enables DiPlay's `wheelLongPressSeek` for Reglink), Android Auto gets
+`KEYCODE_MEDIA_FAST_FORWARD`/`REWIND` down and up. The short press remains one track change and
+the firmware's own MediaHub `fast_forward` command is replaced. Other keys keep their long press.
+
 Keys CarLink does not consume are left to the stereo: volume (16/17), power (15), Source (19),
 Mute (20), Navi (24), Music (25), Video (26), Radio (28), EQ (31), Settings (33), Car (40), Apps
 (41), AC (42), right camera (43), brightness (48/49), the D-pad (60–64), and the app keys.
