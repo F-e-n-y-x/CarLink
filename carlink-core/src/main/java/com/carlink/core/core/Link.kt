@@ -125,6 +125,12 @@ data class LinkState(
     val stepMillis: Map<Int, Long> = emptyMap(),
     /** When the picture came, on the uptime clock (`SystemClock.uptimeMillis`); null unless [LinkStage.CONNECTED]. */
     val connectedAt: Long? = null,
+    /**
+     * The session's phone by its Bluetooth address; null for a cable session (it has none). Match a
+     * listed phone with `PhonesRepository.isSessionPhone`, not by [phoneName]: the list adds an
+     * address ending to phones that share a name.
+     */
+    val phoneAddress: String? = null,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 

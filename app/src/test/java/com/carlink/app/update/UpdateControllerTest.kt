@@ -3,7 +3,10 @@ package com.carlink.app.update
 import android.app.Application
 import com.carlink.app.ui.UiPreferences
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,6 +20,12 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 
 /**
  * The updater's flow with fakes for GitHub, the verifier's inspector and the installer. Every
@@ -54,15 +63,185 @@ class UpdateControllerTest {
 
     private var quiet: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    private fun controller(supported: Boolean = true, prefs: UpdatePrefs = this.prefs): UpdateController {
+    private fun controller(
+        supported: Boolean = true,
+        prefs: UpdatePrefs = this.prefs,
+        http: UpdateHttp = this.http,
+        io: CoroutineContext = Dispatchers.Unconfined,
+        scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+        log: (String) -> Unit = {},
+        awaitSessionQuiet: suspend () -> Unit = { quiet?.await() },
+    ): UpdateController {
         downloadDir = File(temp.root, "updates")
         return UpdateController(
-            scope = CoroutineScope(Dispatchers.Unconfined), io = Dispatchers.Unconfined,
+            scope = scope, io = io,
             source = { checks++; outcome }, http = http,
             verifier = UpdateVerifier(JavaSha256, { facts }, Updates.RELEASE_PACKAGE, 10000L),
             installer = installer, prefs = prefs, current = AppVersion(1, 0, 0), supported = supported,
-            downloadDir = downloadDir, clock = { now }, awaitSessionQuiet = { quiet?.await() },
+            downloadDir = downloadDir, clock = { now }, log = log, awaitSessionQuiet = awaitSessionQuiet,
         )
+    }
+
+    /**
+     * Cancel, then "Download & install" at once: the cancelled attempt's thread stays blocked in a
+     * read and only later gives up, deleting its partial file. It must not take the new attempt's
+     * file with it.
+     */
+    @Test fun aCancelledDownloadFinishingLateLeavesTheNextAttemptsFileAlone() {
+        val firstStarted = CountDownLatch(1)
+        val firstMayEnd = CountDownLatch(1)
+        val firstEnded = CountDownLatch(1)
+        val secondWaiting = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val slowHttp = object : UpdateHttp {
+            override fun getText(url: String, accept: String?) = http.getText(url, accept)
+            override fun download(url: String, destination: File, isCancelled: () -> Boolean, onProgress: (Long, Long?) -> Unit) {
+                if (calls.incrementAndGet() == 1) {
+                    destination.writeText("the new Car")
+                    firstStarted.countDown()
+                    // Blocked in input.read() until the server's next bytes (or the read timeout).
+                    firstMayEnd.await(10, TimeUnit.SECONDS)
+                    // UrlConnectionHttp deletes the partial file whenever a download ends badly.
+                    destination.delete()
+                    throw DownloadCancelledException()
+                }
+                http.download(url, destination, isCancelled, onProgress)
+            }
+        }
+        val gate = CompletableDeferred<Unit>()
+        val io = Executors.newCachedThreadPool().asCoroutineDispatcher()
+        try {
+            val c = controller(
+                http = slowHttp, io = io,
+                log = { if (it == "download cancelled") firstEnded.countDown() },
+                awaitSessionQuiet = { secondWaiting.countDown(); gate.await() },
+            )
+            c.checkNow()
+            val checked = System.currentTimeMillis() + 10_000
+            while (c.state.value == UpdateState.Checking && System.currentTimeMillis() < checked) Thread.sleep(10)
+            assertEquals(UpdateState.Available(release), c.state.value)
+            c.download()
+            assertTrue(firstStarted.await(10, TimeUnit.SECONDS))
+            c.cancel()
+            assertEquals(UpdateState.Available(release), c.state.value)
+            c.download()
+            assertTrue("the second attempt is verified and waits to install", secondWaiting.await(10, TimeUnit.SECONDS))
+            firstMayEnd.countDown()
+            assertTrue(firstEnded.await(10, TimeUnit.SECONDS))
+            gate.complete(Unit)
+            val deadline = System.currentTimeMillis() + 10_000
+            while (installer.installed.isEmpty() && c.state.value !is UpdateState.Failed &&
+                System.currentTimeMillis() < deadline
+            ) Thread.sleep(10)
+            assertEquals(UpdateState.Installing(release), c.state.value)
+            assertEquals(apkBytes, installer.installed.single())
+        } finally {
+            io.close()
+        }
+    }
+
+    /**
+     * The real UrlConnectionHttp only checks for Cancel between reads, so a cancelled attempt
+     * blocked in a read usually ends with the read timeout. Run on one thread, like MainScope().
+     */
+    @Test fun aCancelledDownloadEndingInAReadTimeoutLeavesTheNextAttemptAlone() =
+        staleAttemptEnds(inChecksum = false)
+
+    /** The same for an attempt cancelled while the checksum fetch is blocked in its read. */
+    @Test fun aCancelledChecksumFetchEndingInAReadTimeoutLeavesTheNextAttemptAlone() =
+        staleAttemptEnds(inChecksum = true)
+
+    private fun staleAttemptEnds(inChecksum: Boolean) {
+        val firstStarted = CountDownLatch(1)
+        val firstMayEnd = CountDownLatch(1)
+        val firstEnded = CountDownLatch(1)
+        val secondWaiting = CountDownLatch(1)
+        val calls = AtomicInteger()
+        fun blockThenTimeOut() {
+            firstStarted.countDown()
+            firstMayEnd.await(10, TimeUnit.SECONDS)
+            throw SocketTimeoutException("Read timed out")
+        }
+        val slowHttp = object : UpdateHttp {
+            override fun getText(url: String, accept: String?): HttpText {
+                if (inChecksum && calls.incrementAndGet() == 1) blockThenTimeOut()
+                return http.getText(url, accept)
+            }
+            override fun download(url: String, destination: File, isCancelled: () -> Boolean, onProgress: (Long, Long?) -> Unit) {
+                if (!inChecksum && calls.incrementAndGet() == 1) {
+                    destination.writeText("the new Car")
+                    // UrlConnectionHttp deletes the partial file whenever a download ends badly.
+                    try { blockThenTimeOut() } finally { destination.delete() }
+                }
+                http.download(url, destination, isCancelled, onProgress)
+            }
+        }
+        val gate = CompletableDeferred<Unit>()
+        val io = Executors.newCachedThreadPool().asCoroutineDispatcher()
+        val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        fun <T> onMain(block: () -> T): T = runBlocking(main) { block() }
+        try {
+            val c = controller(
+                http = slowHttp, io = io, scope = CoroutineScope(main),
+                log = { if (it == "download cancelled") firstEnded.countDown() },
+                awaitSessionQuiet = { secondWaiting.countDown(); gate.await() },
+            )
+            onMain { c.checkNow() }
+            val checked = System.currentTimeMillis() + 10_000
+            while (c.state.value == UpdateState.Checking && System.currentTimeMillis() < checked) Thread.sleep(10)
+            assertEquals(UpdateState.Available(release), c.state.value)
+            onMain { c.download() }
+            assertTrue(firstStarted.await(10, TimeUnit.SECONDS))
+            onMain { c.cancel() }
+            assertEquals(UpdateState.Available(release), c.state.value)
+            onMain { c.download() }
+            assertTrue("the second attempt is verified and waits to install", secondWaiting.await(10, TimeUnit.SECONDS))
+            firstMayEnd.countDown()
+            assertTrue("the stale attempt ends as cancelled", firstEnded.await(10, TimeUnit.SECONDS))
+            assertFalse(c.state.value is UpdateState.Failed)
+            gate.complete(Unit)
+            val deadline = System.currentTimeMillis() + 10_000
+            while (installer.installed.isEmpty() && c.state.value !is UpdateState.Failed &&
+                System.currentTimeMillis() < deadline
+            ) Thread.sleep(10)
+            assertEquals(UpdateState.Installing(release), c.state.value)
+            assertEquals(apkBytes, installer.installed.single())
+        } finally {
+            firstMayEnd.countDown()
+            io.close()
+            main.close()
+        }
+    }
+
+    /** Home resumes many times while the permitted install waits for the session to end: one install. */
+    @Test fun resumingHomeAgainStartsNoSecondInstall() {
+        quiet = CompletableDeferred()
+        installer.allowed = false
+        val c = controller()
+        c.checkNow()
+        c.download()
+        assertEquals(UpdateState.NeedsPermission(release), c.state.value)
+        installer.allowed = true
+        repeat(3) { c.maybeAutoCheck(sessionQuiet = false) }
+        quiet!!.complete(Unit)
+        assertEquals(UpdateState.Installing(release), c.state.value)
+        assertEquals(1, installer.installed.size)
+    }
+
+    /** Cancel reaches the install that waits for the session to end, however often Home resumed. */
+    @Test fun cancelStopsTheInstallWaitingForTheSession() {
+        quiet = CompletableDeferred()
+        installer.allowed = false
+        val c = controller()
+        c.checkNow()
+        c.download()
+        installer.allowed = true
+        repeat(3) { c.maybeAutoCheck(sessionQuiet = false) }
+        c.cancel()
+        assertEquals(UpdateState.Available(release), c.state.value)
+        quiet!!.complete(Unit)
+        assertEquals("nothing installs and nothing fails after Cancel", UpdateState.Available(release), c.state.value)
+        assertTrue(installer.installed.isEmpty())
     }
 
     @Test fun installWaitsUntilNoSessionRuns() {
@@ -314,7 +493,7 @@ class UpdateControllerTest {
         var openedSettings = false
         var installFails = false
         var viewerExists = true
-        val installed = mutableListOf<String>()
+        val installed: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
         val openedManually = mutableListOf<File>()
         override fun canInstall() = allowed
         override fun openInstallPermissionSettings() { openedSettings = true }

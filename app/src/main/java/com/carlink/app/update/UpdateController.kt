@@ -228,7 +228,16 @@ class UpdateController(
             else -> null
         } ?: return
         if (job?.isActive == true) return
-        val file = File(downloadDir, ReleaseRepo.apkName(release.version))
+        // Each attempt gets its own file. A cancelled attempt's thread can sit in a blocking read
+        // for up to the read timeout and then deletes its file; with one shared name it deleted the
+        // file of the attempt the driver started after Cancel, which then failed as unreadable.
+        val file = try {
+            newDownloadFile(release)
+        } catch (e: IOException) {
+            log("download failed: ${e.message}")
+            fail(release, UpdateError.DOWNLOAD, null, e.message)
+            return
+        }
         _state.value = UpdateState.Downloading(release, 0L, release.apkSize.takeIf { it > 0 })
         job = scope.launch {
             try {
@@ -242,6 +251,8 @@ class UpdateController(
                 var lastPercent = -1L
                 withContext(io) {
                     http.download(release.apkUrl, file, isCancelled = { !context.isActive }) { bytes, total ->
+                        // A cancelled attempt still reading must not move the next attempt's bar.
+                        if (!context.isActive) return@download
                         val percent = if (total != null && total > 0) bytes * 100 / total else bytes / (512 * 1024)
                         if (percent != lastPercent) {
                             lastPercent = percent
@@ -262,17 +273,34 @@ class UpdateController(
                 installOrAsk(release, file)
             } catch (cancelled: CancellationException) {
                 file.delete()
+                log("download cancelled")
                 throw cancelled
             } catch (_: DownloadCancelledException) {
                 file.delete()
+                log("download cancelled")
             } catch (e: IOException) {
+                // A cancelled attempt blocked in a read (download or checksum) ends with the read
+                // timeout, not DownloadCancelledException. It must not fail the attempt the driver
+                // started after Cancel, nor delete that attempt's verified file.
+                if (!isActive) {
+                    file.delete()
+                    log("download cancelled")
+                    return@launch
+                }
                 log("download failed: ${e.message}")
                 fail(release, UpdateError.DOWNLOAD, file, e.message)
             }
         }
     }
 
-    /** Cancel a download or a pending permission; the offer stays open. */
+    /** A new, unique file in [downloadDir] for one download attempt (named after the release, ending in .apk). */
+    private fun newDownloadFile(release: ReleaseInfo): File {
+        downloadDir.mkdirs()
+        val prefix = ReleaseRepo.apkName(release.version).removeSuffix(".apk") + "-"
+        return File.createTempFile(prefix, ".apk", downloadDir)
+    }
+
+    /** Cancel a download, an install waiting for the session to end, or a pending permission; the offer stays open. */
     fun cancel() {
         val release = when (val s = _state.value) {
             is UpdateState.Downloading -> s.release
@@ -312,6 +340,9 @@ class UpdateController(
         val waiting = _state.value as? UpdateState.NeedsPermission ?: return
         val file = verifiedFile ?: return
         if (!installer.canInstall()) return
+        // Home resumes often: an install already waiting (for the session to end) is the only one.
+        // A second job would install twice, or fail visibly after Cancel had deleted the file.
+        if (job?.isActive == true) return
         job = scope.launch { installOrAsk(waiting.release, file) }
     }
 

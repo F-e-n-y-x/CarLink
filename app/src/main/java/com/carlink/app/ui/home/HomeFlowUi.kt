@@ -800,7 +800,8 @@ private fun ColumnScope.SessionPanel(ui: HomeUi, local: HomeLocal) {
     KvRow(R.string.carlink_home_kv_phone, link.phoneName?.let(::isolate) ?: "", first = true)
     KvRow(R.string.carlink_home_kv_running, link.engine?.let { engineName(it) } ?: "")
     sessionPathLabel(ui)?.let { KvRow(R.string.carlink_home_kv_path, it) }
-    val others = ui.home.phones.filter { it.name != link.phoneName && it.kind != PhoneKind.UNKNOWN }
+    // By address, not by the listed name: same-named phones carry an address ending in the list.
+    val others = ui.home.phones.filter { !com.carlink.core.detect.PhonesRepository.isSessionPhone(it, link) && it.kind != PhoneKind.UNKNOWN }
     if (others.isNotEmpty()) {
         Text(stringResource(R.string.carlink_home_switch_phone_heading), style = flowText(s.label), color = c.dim,
             modifier = Modifier.padding(start = 8.dp, top = s.gap, bottom = 4.dp))
