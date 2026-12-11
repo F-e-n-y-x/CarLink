@@ -212,6 +212,28 @@ the platform signature; `/dev/auto_serial` needs root on some units), whether `Q
 that is already connected, and what the module sends when `SP` fails. `com.syu.carlink` must be
 disabled first (CarLink refuses the route while it is enabled).
 
+### CarPlay through a ZJ socket (`/dev/socket/zj_bt_socket`, experimental, 2026-12-11)
+
+Seen on issue #97's stereo (Topway, Unisoc ums512, Android 10, ZLink 5.4.95): the Bluetooth chip is
+driven by the daemon `gocsdk` (module `CQ2161_V5.0`), which runs in a "zj 5.0" mode made for ZLink 5.
+Its log (tags `blink`/`gocsdk`) shows:
+
+- on every serial (SPP/RFCOMM) channel a phone opens, `send_zj50_carplay_connected` and a status line
+  `IS<phone mac>1AIE` to its "CarPlay" control channel (`/dev/zj_bt_serial`, a pty);
+- the channel's bytes on `/dev/socket/zj_bt_socket` with no framing (`send_zj50carplay_data`); this is
+  what DiAuto's ZJ_SOCKET route reads, and Android Auto connected through it (2026-12-05);
+- in zj 5.0 mode the classic `IB`/`JH`/`SA`/`SS` lines are not sent (`cur zj 5.0. so skip send`).
+
+ZLink's own native library (`libzjL10001.so`) knows both this socket and the `AT#` serial protocol
+of the FYT section above. `ZjSocketIap2Link` carries the iPhone's iAP2 over the socket like any
+other module link: it sends the iAP2 detect marker until the phone answers, refuses a channel whose
+first bytes are not iAP2, and announces the module address from `persist.zj.BTmac`.
+
+Open on the unit: whether the module advertises iAP2 to the iPhone (the "Use CarPlay?" prompt) with
+ZLink disabled, or needs a command on `/dev/zj_bt_serial` first; and whether ZLink's native `zlink5`
+service, which keeps running with the app disabled and also connects to the socket, takes the
+iPhone's bytes. The issue #97 car tests (TLink5's own wireless CarPlay, recorded) answer both.
+
 ### Trying it on a stereo, step by step
 
 1. Install CarLink, open Diagnostics and check **Car stereo Bluetooth**: it should name the module
