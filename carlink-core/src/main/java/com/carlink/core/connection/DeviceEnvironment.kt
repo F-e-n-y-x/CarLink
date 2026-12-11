@@ -282,7 +282,9 @@ class DeviceEnvironment(
          * Wireless CarPlay through the stereo's module (DiPlay's ModuleIap2Route), only with the
          * driver's opt-in: a ZLink-type daemon that answered the probe (verified only against an
          * emulated daemon, 2026-11-04; on EXTERNAL_UNKNOWN nothing listens on 3152, #24), or an FYT
-         * module's /dev/rf_serial (protocol read from FYT's own CarPlay, #11; not yet tried on a unit).
+         * module's /dev/rf_serial (protocol read from FYT's own CarPlay, #11; not yet tried on a unit), or
+         * a ZJ daemon's /dev/socket/zj_bt_socket, the raw pipe that already carries wireless Android
+         * Auto on such a unit (#97; CarPlay over it not yet tried on a unit).
          */
         fun moduleCarPlay(stereo: StereoBluetooth, moduleOn: Boolean): Boolean = moduleCarPlayKind(stereo, moduleOn) != null
 
@@ -290,6 +292,7 @@ class DeviceEnvironment(
             !moduleOn -> null
             stereo == StereoBluetooth.ZLINK_DAEMON -> ModuleIap2Route.Kind.ZBT_DAEMON
             stereo == StereoBluetooth.FYT_MODULE -> ModuleIap2Route.Kind.FYT_RF_SERIAL
+            stereo == StereoBluetooth.ZJ_SOCKET -> ModuleIap2Route.Kind.ZJ_SOCKET
             else -> null
         }
 
