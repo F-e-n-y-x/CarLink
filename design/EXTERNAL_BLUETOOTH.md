@@ -212,7 +212,7 @@ the platform signature; `/dev/auto_serial` needs root on some units), whether `Q
 that is already connected, and what the module sends when `SP` fails. `com.syu.carlink` must be
 disabled first (CarLink refuses the route while it is enabled).
 
-### CarPlay through a ZJ socket (`/dev/socket/zj_bt_socket`, experimental, 2026-12-11)
+### CarPlay through a ZJ socket (`/dev/socket/zj_bt_socket`, verified on one stereo, 2026-12-11)
 
 Seen on issue #97's stereo (Topway, Unisoc ums512, Android 10, ZLink 5.4.95): the Bluetooth chip is
 driven by the daemon `gocsdk` (module `CQ2161_V5.0`), which runs in a "zj 5.0" mode made for ZLink 5.
@@ -229,10 +229,16 @@ of the FYT section above. `ZjSocketIap2Link` carries the iPhone's iAP2 over the 
 other module link: it sends the iAP2 detect marker until the phone answers, refuses a channel whose
 first bytes are not iAP2, and announces the module address from `persist.zj.BTmac`.
 
-Open on the unit: whether the module advertises iAP2 to the iPhone (the "Use CarPlay?" prompt) with
-ZLink disabled, or needs a command on `/dev/zj_bt_serial` first; and whether ZLink's native `zlink5`
-service, which keeps running with the app disabled and also connects to the socket, takes the
-iPhone's bytes. The issue #97 car tests (TLink5's own wireless CarPlay, recorded) answer both.
+Verified on the unit (2026-12-11, iPhone 16 on iOS 27, TLink5 disabled): wireless CarPlay
+connected through the socket three times in a row, in 7 to 11 s, and played music and video. The
+module offers the iPhone CarPlay with ZLink disabled; no command on `/dev/zj_bt_serial` was needed.
+ZLink's native `zlink5` service kept running and did not take the iPhone's bytes (it only tries to
+wake its disabled app). The iPhone often took the Wi-Fi details but opened no CarPlay connection
+until a second `0x4301` start; the engine's existing resend covers that.
+
+The unit's Wi-Fi stays on a 2.4 GHz hotspot when the driver uses one, and CarPlay's group then
+shares that channel; music arrived in bursts up to 480 ms apart, which the 300 ms wireless buffer
+did not cover. CarPlay audio delay High (1 s) played without a gap.
 
 ### Trying it on a stereo, step by step
 
