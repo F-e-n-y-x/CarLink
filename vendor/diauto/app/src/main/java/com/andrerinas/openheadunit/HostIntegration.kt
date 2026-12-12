@@ -314,6 +314,11 @@ object HostIntegration {
     @JvmStatic
     var onPhonePlaying: ((Boolean) -> Unit)? = null
 
+    /** CarLink: the phone's voice assistant started (true) or stopped (false), from its VoiceSessionNotification. */
+    @Volatile
+    @JvmStatic
+    var onVoiceSession: ((Boolean) -> Unit)? = null
+
     /**
      * CarLink: the car as an electric vehicle for the phone's EV routing (issue #115). Asked once per
      * session at service discovery; null (standalone) or a null [VehicleEnergy.discovery] announces

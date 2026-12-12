@@ -382,10 +382,12 @@ internal class AapControlService(
             AppLog.i("Voice Session Notification: START")
             aapTransport.isAssistantActive = true
             aapAudio.onVoiceSessionChanged(true)
+            runCatching { com.andrerinas.openheadunit.HostIntegration.onVoiceSession?.invoke(true) } // CarLink
         } else if (request.status == Control.VoiceSessionNotification.VoiceSessionStatus.VOICE_STATUS_STOP) {
             AppLog.i("Voice Session Notification: STOP")
             aapTransport.isAssistantActive = false
             aapAudio.onVoiceSessionChanged(false)
+            runCatching { com.andrerinas.openheadunit.HostIntegration.onVoiceSession?.invoke(false) } // CarLink
         }
         return 0
     }
