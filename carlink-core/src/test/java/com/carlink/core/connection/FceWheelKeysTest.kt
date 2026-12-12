@@ -1,15 +1,18 @@
 package com.carlink.core.connection
 
 import android.app.Application
+import android.content.Context
 import android.view.KeyEvent
 import com.carlink.core.core.Engine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -129,5 +132,111 @@ class FceWheelKeysTest {
         val known = FceWheelKeys.CAR_KEEPS + FceWheelKeys.CAR_PLAYERS
         assertFalse(FceWheelKeys.sendsKey(true, "usb", known))
         assertTrue(FceWheelKeys.sendsKey(true, "app", known))
+    }
+
+    /** The car's source manager: takes only the sources in [takes], and records every call. */
+    private class FakeCar(
+        var now: String?,
+        private val takes: Set<String>,
+        private val list: List<Map<String, String>>,
+        private val answer: String = "ok",
+        private val onRequest: (String) -> Unit = {},
+    ) : FceWheelKeys.CarSources {
+        val calls = mutableListOf<String>()
+        override fun present() = true
+        override fun current() = now
+        override fun request(name: String): String {
+            calls += "request $name"
+            onRequest(name)
+            if (answer == "ok" && name in takes) now = name
+            return answer
+        }
+        override fun release(name: String): String {
+            calls += "release $name"
+            return "ok"
+        }
+        override fun list(app: Context) = list
+    }
+
+    private val real = FceWheelKeys.carSources
+
+    @After fun restore() {
+        FceWheelKeys.carSources = real
+        FceWheelKeys.setSession(null)
+        FceWheelKeys.forgetSourceList()
+    }
+
+    private fun session(car: FakeCar, engine: Engine): FceWheelKeys.Session {
+        FceWheelKeys.forgetSourceList()
+        FceWheelKeys.carSources = car
+        return FceWheelKeys.Session(RuntimeEnvironment.getApplication(), engine, true).also { FceWheelKeys.setSession(it) }
+    }
+
+    @Test fun aSessionThatEndedDuringTheWaitAsksForNoBluetoothFallback() {
+        // The phone is unplugged while the car is asked for "app", which it does not take.
+        val car = FakeCar("avoff", takes = setOf("btaudio"), list = cs75, onRequest = { FceWheelKeys.setSession(null) })
+        val s = session(car, Engine.ANDROID_AUTO)
+        FceWheelKeys.begin(s)
+        FceWheelKeys.end(s)
+        // No Bluetooth request; the recorded "app" is still given back.
+        assertEquals(listOf("request app", "release app"), car.calls)
+        assertEquals("avoff", car.now)
+    }
+
+    @Test fun androidAutosFallbackStillGivesTheAppSourceBackOnTheCarsBluetooth() {
+        // The car does not take "app" in time; Android Auto falls back to its Bluetooth and ends there.
+        val car = FakeCar("avoff", takes = setOf("btaudio"), list = cs75)
+        val s = session(car, Engine.ANDROID_AUTO)
+        FceWheelKeys.begin(s)
+        assertEquals("app", s.requested)
+        assertEquals("btaudio", car.now)
+        FceWheelKeys.end(s)
+        assertEquals(listOf("request app", "request btaudio", "release app"), car.calls)
+        assertNull(s.requested)
+    }
+
+    @Test fun carPlayGivesTheAppSourceBackAfterTheDriverChoseTheCarsBluetooth() {
+        val car = FakeCar("avoff", takes = setOf("app"), list = cs75)
+        val s = session(car, Engine.CARPLAY)
+        FceWheelKeys.begin(s)
+        car.now = "btaudio" // the wheel's Bluetooth key during the session
+        FceWheelKeys.end(s)
+        assertEquals(listOf("request app", "release app"), car.calls)
+    }
+
+    @Test fun androidAutoWithoutTheFallbackGivesTheAppSourceBackOnTheCarsBluetooth() {
+        val car = FakeCar("avoff", takes = setOf("app"), list = cs75)
+        val s = session(car, Engine.ANDROID_AUTO)
+        FceWheelKeys.begin(s)
+        car.now = "btaudio"
+        FceWheelKeys.end(s)
+        assertEquals(listOf("request app", "release app"), car.calls)
+    }
+
+    @Test fun theCarsBluetoothIsNeverGivenBack() {
+        // No list: Android Auto asks for the car's Bluetooth, which stays after the session.
+        val car = FakeCar("avoff", takes = setOf("btaudio"), list = emptyList())
+        val s = session(car, Engine.ANDROID_AUTO)
+        FceWheelKeys.begin(s)
+        assertNull(s.requested)
+        FceWheelKeys.end(s)
+        assertEquals(listOf("request btaudio"), car.calls)
+    }
+
+    @Test fun aRefusedRequestIsNotGivenBack() {
+        val car = FakeCar("avoff", takes = setOf("app"), list = cs75, answer = "refused RemoteException")
+        val s = session(car, Engine.CARPLAY)
+        FceWheelKeys.begin(s)
+        FceWheelKeys.end(s)
+        assertEquals(listOf("request app"), car.calls)
+    }
+
+    @Test fun nothingIsAskedForWhenTheSoundGoesThroughTheCarsBluetooth() {
+        val car = FakeCar("avoff", takes = setOf("app", "btaudio"), list = cs75)
+        FceWheelKeys.carSources = car
+        val s = FceWheelKeys.Session(RuntimeEnvironment.getApplication(), Engine.ANDROID_AUTO, false)
+        FceWheelKeys.begin(s)
+        FceWheelKeys.end(s)
+        assertEquals(emptyList<String>(), car.calls)
     }
 }

@@ -110,8 +110,14 @@ object AaEngineHooks {
 
     @Volatile private var sessionPercent = 100
 
-    /** The main thread, for the check after the voice assistant ([VoiceResume.RESUME_DELAY_MS]). */
-    private val voiceHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    /**
+     * Its own background thread, for the check after the voice assistant ([VoiceResume.RESUME_DELAY_MS]): the
+     * check asks the car's source service (a binder call), which must not wait on the main thread.
+     */
+    private val voiceHandler by lazy {
+        val thread = android.os.HandlerThread("carlink-voice-resume").apply { start() }
+        android.os.Handler(thread.looper)
+    }
 
     /** A phone call (cellular or VoIP, or the car's own Bluetooth call source) holds the car's audio: music is not started then. */
     private fun inCall(app: Context): Boolean = runCatching {

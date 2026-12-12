@@ -27,7 +27,7 @@ class CallResume(private val clock: () -> Long) {
     @Synchronized
     fun onSource(source: String?): Int? {
         if (source == null) return null
-        val call = source?.trim()?.lowercase() == CALL_SOURCE
+        val call = source.trim().lowercase() == CALL_SOURCE
         if (call) {
             if (!inCall) {
                 inCall = true
