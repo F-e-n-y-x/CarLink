@@ -259,19 +259,42 @@ internal object FceWheelKeys {
                     if (result == "ok") s.requested = again
                     EventLog.add(TAG, "after the call: asked the car for source $again again: $result (source $source)")
                 }
-                if (!s.calls.check(token, musicActive(s.app))) return@runCatching
-                val sent = when (s.engine) {
-                    Engine.CARPLAY -> CarPlayHostIntegration.pressPlay()
-                    Engine.ANDROID_AUTO -> {
-                        s.app.sendBroadcast(Intent(AaProtocol.ACTION_COMMAND).setClass(s.app, AaCommandReceiver::class.java)
-                            .putExtra(AaProtocol.EXTRA_COMMAND, AaProtocol.COMMAND_KEY)
-                            .putExtra(AaProtocol.EXTRA_KEY_CODE, KeyEvent.KEYCODE_MEDIA_PLAY))
-                        true
-                    }
+                val playing = musicActive(s.app)
+                if (s.calls.check(token, playing)) {
+                    pressPlayAfterCall(s)
+                } else if (s.calls.looksAgain(token)) {
+                    EventLog.add(TAG, "after the call: the music plays again; one more look in ${CallResume.RECHECK_DELAY_MS} ms")
+                    lookAgainAfterCall(s, token)
+                } else {
+                    EventLog.add(TAG, "after the call: play not sent (music playing $playing, another call or a newer check)")
                 }
-                EventLog.add(TAG, "the music was playing before the call; play sent to ${s.engine}: ${if (sent) "ok" else "no session"}")
             }
         }, CallResume.RESUME_DELAY_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /** The second look after a call: the phone may stop the music it played again by itself a moment after. */
+    private fun lookAgainAfterCall(s: Session, token: Int) {
+        work.schedule({
+            runCatching {
+                if (session !== s) return@runCatching
+                val playing = musicActive(s.app)
+                if (s.calls.recheck(token, playing)) pressPlayAfterCall(s)
+                else EventLog.add(TAG, "after the call, second look: play not sent (music playing $playing)")
+            }
+        }, CallResume.RECHECK_DELAY_MS, TimeUnit.MILLISECONDS)
+    }
+
+    private fun pressPlayAfterCall(s: Session) {
+        val sent = when (s.engine) {
+            Engine.CARPLAY -> CarPlayHostIntegration.pressPlay()
+            Engine.ANDROID_AUTO -> {
+                s.app.sendBroadcast(Intent(AaProtocol.ACTION_COMMAND).setClass(s.app, AaCommandReceiver::class.java)
+                    .putExtra(AaProtocol.EXTRA_COMMAND, AaProtocol.COMMAND_KEY)
+                    .putExtra(AaProtocol.EXTRA_KEY_CODE, KeyEvent.KEYCODE_MEDIA_PLAY))
+                true
+            }
+        }
+        EventLog.add(TAG, "the music was playing before the call; play sent to ${s.engine}: ${if (sent) "ok" else "no session"}")
     }
 
     /** The projection left Connected: stop listening and give the source back. */

@@ -65,4 +65,53 @@ class CallResumeTest {
         val token = calls.onSource("app")!!
         assertTrue(calls.check(token, musicActive = false))
     }
+
+    // A CS75 Plus log: the phone played the music again by itself, then stopped it just before the check.
+    @Test fun musicThatStopsAgainJustAfterTheCheckIsPlayedOnTheSecondLook() {
+        calls.onMusic(true)
+        calls.onSource("btphone")
+        val token = calls.onSource("app")!!
+        assertFalse(calls.check(token, musicActive = true))
+        assertTrue(calls.looksAgain(token))
+        assertTrue(calls.recheck(token, musicActive = false))
+        assertFalse(calls.recheck(token, musicActive = false)) // once
+    }
+
+    @Test fun musicStillPlayingAtTheSecondLookIsLeftAlone() {
+        calls.onMusic(true)
+        calls.onSource("btphone")
+        val token = calls.onSource("app")!!
+        assertFalse(calls.check(token, musicActive = true))
+        assertFalse(calls.recheck(token, musicActive = true))
+        assertFalse(calls.looksAgain(token))
+    }
+
+    @Test fun musicStoppedAtTheFirstCheckHasNoSecondLook() {
+        calls.onMusic(true)
+        calls.onSource("btphone")
+        val token = calls.onSource("app")!!
+        assertTrue(calls.check(token, musicActive = false))
+        assertFalse(calls.looksAgain(token))
+        assertFalse(calls.recheck(token, musicActive = false))
+    }
+
+    @Test fun aNewCallBeforeTheSecondLookCancelsIt() {
+        calls.onMusic(true)
+        calls.onSource("btphone")
+        val token = calls.onSource("app")!!
+        assertFalse(calls.check(token, musicActive = true))
+        calls.onSource("btphone")
+        assertFalse(calls.recheck(token, musicActive = false))
+    }
+
+    @Test fun musicNotPlayingBeforeTheCallHasNoSecondLook() {
+        calls.onMusic(true)
+        calls.onSource("btphone")
+        val first = calls.onSource("app")!!
+        assertTrue(calls.check(first, musicActive = false))
+        now += CallResume.RECENT_MS + 1
+        calls.onSource("btphone")
+        assertNull(calls.onSource("app"))
+        assertFalse(calls.looksAgain(first))
+    }
 }

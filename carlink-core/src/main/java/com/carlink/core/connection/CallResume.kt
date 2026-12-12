@@ -10,12 +10,17 @@ package com.carlink.core.connection
  * [RECENT_MS] before (the phone stops it a moment after the car switches). [RESUME_DELAY_MS] after the
  * call ends, play is pressed once unless the music plays again by itself. A call that follows another
  * one before the check moves the check to its own end. Music stopped before the call stays stopped.
+ *
+ * A CS75 Plus log: the phone played the music again by itself after a call, then stopped it 0.13 s before the
+ * check, which still saw it playing and left it stopped. Music that plays at the check gets one more
+ * look ([recheck]) [RECHECK_DELAY_MS] later.
  */
 class CallResume(private val clock: () -> Long) {
     private var inCall = false
     private var wasPlaying = false
     private var lastMusicAt = Long.MIN_VALUE / 2
     private var generation = 0
+    private var lookAgain = false
 
     /** Whether music plays now, at each look (every second). */
     @Synchronized
@@ -48,13 +53,28 @@ class CallResume(private val clock: () -> Long) {
     fun check(token: Int, musicActive: Boolean): Boolean {
         if (token != generation || inCall) return false
         val press = wasPlaying && !musicActive
+        // The music plays at the check: the phone may still stop it a moment later; one more look.
+        lookAgain = wasPlaying && musicActive
         wasPlaying = false
         return press
+    }
+
+    /** Whether [check] for [token] left one more look ([recheck]). */
+    @Synchronized
+    fun looksAgain(token: Int): Boolean = token == generation && !inCall && lookAgain
+
+    /** Whether to press play now; called once, [RECHECK_DELAY_MS] after a [check] that left one more look. */
+    @Synchronized
+    fun recheck(token: Int, musicActive: Boolean): Boolean {
+        if (token != generation || inCall || !lookAgain) return false
+        lookAgain = false
+        return !musicActive
     }
 
     companion object {
         const val CALL_SOURCE = "btphone"
         const val RECENT_MS = 3_000L
         const val RESUME_DELAY_MS = 2_500L
+        const val RECHECK_DELAY_MS = 2_500L
     }
 }
