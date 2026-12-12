@@ -263,6 +263,10 @@ object CarPlayHostIntegration {
     fun pressPlay(): Boolean = CarPlayBackgroundSession.snapshot()?.controller
         ?.sendMediaButton(com.shilapi.xcertplay.airplay.CarPlayMediaButton.PLAY) == true
 
+    /** CarLink: a hardware media key (Next, Previous, play/pause) pressed once on the running session; false without one or for another key. */
+    fun pressMediaKey(keyCode: Int): Boolean = com.shilapi.xcertplay.airplay.CarPlayMediaButton.forKeyCode(keyCode)
+        ?.let { CarPlayBackgroundSession.snapshot()?.controller?.sendMediaButton(it) } == true
+
     internal fun publishHostState(state: HostState) {
         runCatching { onHostState?.invoke(state) }
             .onFailure { android.util.Log.w("CarLink-CarPlayHost", "host state listener failed", it) }
