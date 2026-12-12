@@ -19,6 +19,7 @@ import com.carlink.core.settings.isValid
 import com.carlink.core.connection.aa.AaSessionSettings
 import com.carlink.core.perf.Perf
 import java.util.concurrent.Executors
+import kotlinx.coroutines.launch
 
 /**
  * CarLink's single [SessionManager] with the real engines (main process). Everything that starts,
@@ -33,6 +34,26 @@ object Connection {
         instance ?: create(context.applicationContext).also {
             instance = it
             watchRadios(context.applicationContext, it)
+            watchConnectedForCarKeys(context.applicationContext, it)
+        }
+    }
+
+    /**
+     * The wheel keys of FCE head units (Changan CS75 Plus 2023, [FceWheelKeys]) while a projection is
+     * connected: started when a session reaches Connected, stopped when it leaves. Nothing happens on
+     * stereos without the FCE source service.
+     */
+    private fun watchConnectedForCarKeys(app: Context, sessions: SessionManager) {
+        runCatching {
+            kotlinx.coroutines.MainScope().launch {
+                var wasConnected = false
+                sessions.state.collect { current ->
+                    val connected = current is SessionState.Active && current.phase == SessionState.Phase.Connected
+                    if (connected && !wasConnected) runCatching { FceWheelKeys.start(app, (current as SessionState.Active).request.engine) }
+                    if (!connected && wasConnected) runCatching { FceWheelKeys.stop() }
+                    wasConnected = connected
+                }
+            }
         }
     }
 

@@ -39,6 +39,9 @@ internal object AaProtocol {
     const val COMMAND_REPORT = "report"
     /** The stereo's voice key: open (or close) the phone's Google Assistant, as a wheel voice button does. */
     const val COMMAND_VOICE = "voice"
+    /** A wheel media key ([EXTRA_KEY_CODE], a standard Android key code) pressed and released once, as the car hands it to CarLink. */
+    const val COMMAND_KEY = "key"
+    const val EXTRA_KEY_CODE = "key_code"
     /** Wake the chosen phone again on an armed, idle engine (DiAuto's manual poke is a single 20 s hold). */
     const val COMMAND_POKE = "poke"
     /**

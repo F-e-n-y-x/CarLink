@@ -72,7 +72,22 @@ object AaEngineHooks {
         // Directions on the call stream after a hands-free call left the mode stuck in a call (CallModeGuard).
         HostIntegration.trackStream = CallModeGuard::trackStream
         val resume = ResumeMusic(app.getSharedPreferences("carlink_resume_music_aa", Context.MODE_PRIVATE), "aa_playing")
-        HostIntegration.onPhonePlaying = resume::onPhonePlaying
+        val voice = VoiceResume { android.os.SystemClock.elapsedRealtime() }
+        HostIntegration.onPhonePlaying = { playing ->
+            resume.onPhonePlaying(playing)
+            voice.onPhonePlaying(playing)
+        }
+        // FCE head units (Changan CS75 Plus 2023) only: the phone left the music paused after its voice
+        // assistant. The car's service is looked for at the check, not here: :aa can start before it is up.
+        HostIntegration.onVoiceSession = { started ->
+            voice.onVoice(started)?.let { token ->
+                voiceHandler.postDelayed({
+                    if (voice.check(token) && com.carlink.core.connection.FceWheelKeys.present() && !inCall(app)) {
+                        com.andrerinas.openheadunit.utils.AppLog.i("CarLink: the music was playing before the voice assistant; play sent=${pressPlay(app)}")
+                    }
+                }, VoiceResume.RESUME_DELAY_MS)
+            }
+        }
         HostIntegration.onEngineEvent = { _, kind, detail ->
             if (kind == HostIntegration.EngineEvent.FIRST_VIDEO_FRAME) {
                 resume.scheduleAfterFirstPicture(prefs.getBoolean(AaSessionSettings.RESUME_MUSIC_KEY, false), { pressPlay(app) }, TAG)
@@ -84,7 +99,7 @@ object AaEngineHooks {
         }
         scope.launch {
             App.provide(app).commManager.connectionState.collectLatest {
-                if (it is ConnectionState.Disconnected) resume.onSessionEnded()
+                if (it is ConnectionState.Disconnected) { resume.onSessionEnded(); voice.onSessionEnded() }
                 // Directions on the call stream after a hands-free call left the mode in a call (CallModeGuard).
                 if (it is ConnectionState.TransportStarted) CallModeGuard.start(app)
                 if (it is ConnectionState.Disconnected) CallModeGuard.stop()
@@ -94,6 +109,22 @@ object AaEngineHooks {
     }
 
     @Volatile private var sessionPercent = 100
+
+    /**
+     * Its own background thread, for the check after the voice assistant ([VoiceResume.RESUME_DELAY_MS]): the
+     * check asks the car's source service (a binder call), which must not wait on the main thread.
+     */
+    private val voiceHandler by lazy {
+        val thread = android.os.HandlerThread("carlink-voice-resume").apply { start() }
+        android.os.Handler(thread.looper)
+    }
+
+    /** A phone call (cellular or VoIP, or the car's own Bluetooth call source) holds the car's audio: music is not started then. */
+    private fun inCall(app: Context): Boolean = runCatching {
+        val mode = (app.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).mode
+        mode == android.media.AudioManager.MODE_IN_CALL || mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
+            mode == android.media.AudioManager.MODE_RINGTONE
+    }.getOrDefault(true) || com.carlink.core.connection.FceWheelKeys.inCarCall()
 
     /** An explicit play key (not play/pause) to the phone, only while Android Auto runs. */
     private fun pressPlay(app: Context): Boolean {
