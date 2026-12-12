@@ -1808,17 +1808,16 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         // instance's surface teardown is framework-ordered after its onDestroy, and for the GLES
         // backend one main-looper post later still, so it lands after the new instance's
         // setSurface. Acting on it then would release video focus for a stream the new instance
-        // is rendering and stop a decoder that was just rebuilt. All surface ownership changes
-        // happen on the main thread, so this read cannot race the send below.
+        // is rendering and stop a decoder that was just rebuilt. CarLink: detach in the same
+        // operation that checks ownership, before the frame thread can restart on this surface.
         if (ownSurface === surface) ownSurface = null // CarLink
-        if (!videoDecoder.isCurrentSurface(surface)) {
+        if (!videoDecoder.stopAndDetachIfCurrentSurface(surface)) { // CarLink
             AppLog.i("SurfaceCallback: onSurfaceDestroyed for a stale surface - ignoring. Surface: $surface")
             return
         }
         AppLog.i("SurfaceCallback: onSurfaceDestroyed. Surface: $surface")
         isSurfaceSet = false
         commManager.send(VideoFocusEvent(gain = false, unsolicited = false))
-        videoDecoder.stopIfCurrentSurface(surface, DecoderStopPolicy.REASON_SURFACE_DESTROYED)
     }
 
 
