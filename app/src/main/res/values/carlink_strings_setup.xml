@@ -69,6 +69,7 @@
     <string name="carlink_setup_denied_bluetooth">Without Bluetooth, CarLink can\'t see your phone.</string>
     <string name="carlink_setup_denied_wifi">Without Nearby Wi-Fi devices, CarLink can\'t set up the Wi-Fi link.</string>
     <string name="carlink_setup_denied_location">Without Location, Android won\'t allow Wi-Fi Direct.</string>
+    <string name="carlink_setup_denied_brightness">Without it, the floating button can\'t change the brightness.</string>
     <string name="carlink_setup_denied_local_network">Without Local network, CarLink can\'t reach your phone.</string>
     <string name="carlink_setup_blocked_title">CarLink can\'t use %1$s yet</string>
     <string name="carlink_setup_blocked_body">Android won\'t ask again. Open settings and allow it, or plug your phone in with a cable.</string>
@@ -82,6 +83,8 @@
     <string name="carlink_setup_perm_notifications_detail">Shows that CarLink is connected</string>
     <string name="carlink_setup_perm_battery">Run in the background</string>
     <string name="carlink_setup_perm_battery_detail">Keeps the link up when the screen sleeps</string>
+    <string name="carlink_setup_perm_brightness">Screen brightness</string>
+    <string name="carlink_setup_perm_brightness_detail">Lets the floating button change the brightness</string>
     <string name="carlink_setup_perm_overlay">Display over other apps</string>
     <string name="carlink_setup_perm_overlay_detail">Let CarLink open itself when your phone connects.</string>
     <string name="carlink_setup_perm_vpn">Allow the CarPlay cable link</string>

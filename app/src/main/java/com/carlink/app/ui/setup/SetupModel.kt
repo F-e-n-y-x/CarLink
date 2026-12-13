@@ -104,7 +104,7 @@ object SetupFlow {
 enum class SetupGroup { FIND, SHOW, CABLE, LATER }
 
 /** How a [SetupItem] is granted: one runtime dialog for all, or its own system screen. */
-enum class GrantKind { RUNTIME, OVERLAY, BATTERY, VPN }
+enum class GrantKind { RUNTIME, OVERLAY, BATTERY, VPN, SYSTEM_SETTINGS }
 
 /**
  * How much a session needs a [SetupItem]. Recommended items are not needed to connect, but
@@ -145,6 +145,9 @@ enum class SetupItem(
         SetupGroup.CABLE),
     BATTERY(R.drawable.carlink_ic_battery_charging_full, R.string.carlink_setup_perm_battery, R.string.carlink_setup_perm_battery_detail,
         GrantKind.BATTERY, Need.OPTIONAL, SetupGroup.LATER),
+    // The floating panel's Brightness (#161): Android's "Modify system settings", granted on its own page.
+    BRIGHTNESS(R.drawable.carlink_ic_brightness_medium, R.string.carlink_setup_perm_brightness, R.string.carlink_setup_perm_brightness_detail,
+        GrantKind.SYSTEM_SETTINGS, Need.OPTIONAL, SetupGroup.LATER, denied = R.string.carlink_setup_denied_brightness),
 }
 
 /** A [SetupItem] with the Android permissions behind it on this device and whether it is granted. */
@@ -165,7 +168,8 @@ object SetupPermissions {
             of(SetupItem.MICROPHONE, Manifest.permission.RECORD_AUDIO),
             of(SetupItem.NOTIFICATIONS, POST_NOTIFICATIONS),
         ).filter { it.second.isNotEmpty() }
-        return groups + listOf(SetupItem.OVERLAY to emptyList(), SetupItem.VPN to emptyList(), SetupItem.BATTERY to emptyList())
+        return groups + listOf(SetupItem.OVERLAY to emptyList(), SetupItem.VPN to emptyList(), SetupItem.BATTERY to emptyList(),
+            SetupItem.BRIGHTNESS to emptyList())
     }
 
     /**
@@ -201,6 +205,7 @@ object SetupPermissions {
                 context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
             }.getOrDefault(false)
             GrantKind.VPN -> runCatching { android.net.VpnService.prepare(context) == null }.getOrDefault(false)
+            GrantKind.SYSTEM_SETTINGS -> runCatching { Settings.System.canWrite(context) }.getOrDefault(false)
         }
         SetupPermission(item, names, granted)
     }

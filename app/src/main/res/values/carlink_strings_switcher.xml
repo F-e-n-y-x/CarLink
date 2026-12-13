@@ -41,4 +41,16 @@
     <string name="carlink_switcher_phone_fallback">the new phone</string>
     <string name="carlink_switcher_dimmer">Dimmer</string>
     <string name="carlink_switcher_dimmer_off">Off</string>
+    <!-- Volume and Brightness bars (#161). %1$d: a level in percent. -->
+    <string name="carlink_switcher_level_percent">%1$d%%</string>
+    <string name="carlink_switcher_volume">Volume</string>
+    <!-- The Volume bar's name while a call holds the audio: it then sets the call's volume. -->
+    <string name="carlink_switcher_call_volume">Call volume</string>
+    <string name="carlink_switcher_volume_muted">Muted</string>
+    <!-- The Volume bar's speaker icon, as a button. -->
+    <string name="carlink_switcher_mute">Mute</string>
+    <string name="carlink_switcher_unmute">Unmute</string>
+    <string name="carlink_switcher_brightness">Brightness</string>
+    <!-- The Brightness bar before Android's "Modify system settings" is granted to CarLink: tapping it asks. -->
+    <string name="carlink_switcher_brightness_allow">Allow</string>
 </resources>

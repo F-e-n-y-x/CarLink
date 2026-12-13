@@ -59,6 +59,7 @@ internal fun switcherEntries(): List<GalleryEntry> = with(HomeFakes) {
     fun ui(page: SwitcherPage = SwitcherPage.MAIN, since: Long) = SwitcherUi(
         link = connected, connectedSince = since, otherPhones = listOf(pixel.copy(name = "Pixel 9")),
         usbKinds = setOf(PhoneKind.ANDROID), page = page, interfaceSize = InterfaceSize.MEDIUM, sizePercent = 133,
+        volume = 60, brightness = 70,
     )
     fun entry(name: String, phone: Boolean = false, content: @Composable () -> Unit) =
         GalleryEntry("switcher", name, configs = if (phone) switcherConfigs + "phone-portrait" else switcherConfigs, content = content)

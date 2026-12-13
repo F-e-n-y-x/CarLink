@@ -43,7 +43,7 @@ ICONS = {
     # Updates (update/UpdateDialog.kt)
     "system_update": False, "download": False,
     # Floating switcher (ui/switcher)
-    "apps": False,
+    "apps": False, "brightness_medium": False,
     # Steering-wheel buttons (Settings › Car)
     "search_hands_free": False, "call": False, "call_end": False, "play_pause": False,
     "skip_next": False, "skip_previous": False,

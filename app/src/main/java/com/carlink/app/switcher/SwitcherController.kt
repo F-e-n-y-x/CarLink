@@ -369,6 +369,10 @@ object SwitcherController {
             sizeRange = if (engine == Engine.CARPLAY) CarPlaySettingsPolicy.CUSTOM_PERCENT_RANGE else AaSessionSettings.CUSTOM_PERCENT_RANGE,
             sizePending = sizePending,
             dimmer = ScreenDimmer.level,
+            volume = SoundAndLight.volumePercent(app),
+            volumeMuted = SoundAndLight.muted(app),
+            callVolume = SoundAndLight.inCall(app),
+            brightness = SoundAndLight.brightnessPercent(app),
             wheel = wheel,
         )
     }
@@ -489,6 +493,26 @@ object SwitcherController {
                 panel?.restack()
             }
             panelUi = panelUi?.copy(dimmer = ScreenDimmer.level)
+        }
+
+        override fun setVolume(percent: Int) {
+            val level = SoundAndLight.setVolume(app, percent)
+            panelUi = panelUi?.copy(volume = level, volumeMuted = SoundAndLight.muted(app), callVolume = SoundAndLight.inCall(app))
+        }
+
+        override fun toggleMute() {
+            SoundAndLight.toggleMute(app)
+            panelUi = panelUi?.copy(volume = SoundAndLight.volumePercent(app), volumeMuted = SoundAndLight.muted(app))
+        }
+
+        override fun setBrightness(percent: Int) {
+            panelUi = panelUi?.copy(brightness = SoundAndLight.setBrightness(app, percent))
+        }
+
+        override fun allowBrightness() {
+            // Android's own page for the grant; the bar shows the level the next time the panel opens.
+            closePanel()
+            SoundAndLight.askBrightnessPermission(app)
         }
 
         override fun setInterfaceSize(size: InterfaceSize) {
