@@ -156,6 +156,10 @@ data class SwitcherUi(
     val callVolume: Boolean = false,
     /** The system brightness in percent; null until "Modify system settings" is granted (the bar then asks for it). */
     val brightness: Int? = null,
+    /** Settings › Sound's "Sound plays": true = through the car's Bluetooth, false = through CarLink. */
+    val soundThroughCarBluetooth: Boolean = false,
+    /** "Sound plays" differs from what the running session started with: it applies at the next connection. */
+    val soundPending: Boolean = false,
     val page: SwitcherPage = SwitcherPage.MAIN,
     /** The phone [SwitcherPage.CONFIRM_SWITCH] asks about. */
     val confirmPhone: PairedPhone? = null,
@@ -177,6 +181,10 @@ interface SwitcherActions {
     fun setBrightness(percent: Int) {}
     /** Opens Android's "Modify system settings" for CarLink, which brightness needs once. */
     fun allowBrightness() {}
+    /** Saves Settings › Sound's "Sound plays" (true = the car's Bluetooth); the engines read it when a session starts. */
+    fun setSoundThroughCarBluetooth(on: Boolean) {}
+    /** Reconnects so a "Sound plays" choice the running session started without is used. */
+    fun reconnectForSound() {}
     fun setInterfaceSize(size: InterfaceSize) {}
     /** Smaller / Larger: [percent] (100 % = Small) as Settings' Custom size, applied live where the session can. */
     fun setSizePercent(percent: Int) {}
@@ -375,8 +383,8 @@ private fun phoneSub(phone: PairedPhone, ui: SwitcherUi): String {
 }
 
 /**
- * The levels and Home's dock cells: Volume and Brightness as two level bars (#161), then two by
- * two Dimmer (its levels inline), Picture size, the stereo's apps, and CarLink.
+ * The levels and Home's dock cells: Volume and Brightness as two level bars (#161), Settings › Sound's
+ * "Sound plays", then two by two Dimmer (its levels inline), Picture size, the stereo's apps, and CarLink.
  */
 @Composable
 private fun MiniDock(ui: SwitcherUi, actions: SwitcherActions) {
@@ -400,6 +408,7 @@ private fun MiniDock(ui: SwitcherUi, actions: SwitcherActions) {
             LevelBar(R.drawable.carlink_ic_brightness_medium, stringResource(R.string.carlink_switcher_brightness), null,
                 stringResource(R.string.carlink_switcher_brightness_allow), onSet = null, onTap = actions::allowBrightness)
         }
+        if (ui.volume != null) SoundPlays(ui, actions)
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             Tile(Modifier.weight(1f)) {
                 Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
@@ -426,6 +435,36 @@ private fun MiniDock(ui: SwitcherUi, actions: SwitcherActions) {
             Tile(Modifier.weight(1f), actions::openHome) {
                 DockCellBody(R.drawable.carlink_ic_home, stringResource(R.string.app_name),
                     stringResource(R.string.carlink_switcher_open), false, Modifier.padding(horizontal = 14.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Settings › Sound's "Sound plays" (#161), the same choice and words: Through CarLink or the car's Bluetooth.
+ * The engines read it when a session starts, so a change says so and offers the reconnect, as Picture size does.
+ */
+@Composable
+private fun SoundPlays(ui: SwitcherUi, actions: SwitcherActions) {
+    val c = flowColors
+    val s = flowSizes
+    Tile(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+            DockCellBody(R.drawable.carlink_ic_graphic_eq, stringResource(R.string.carlink_settings_sound), null, false,
+                Modifier.padding(horizontal = 8.dp))
+            Spacer(Modifier.height(6.dp))
+            FlowSegmented(listOf(false to stringResource(R.string.carlink_settings_sound_carlink),
+                true to stringResource(R.string.carlink_settings_sound_bluetooth_short)),
+                ui.soundThroughCarBluetooth, { on -> if (on != ui.soundThroughCarBluetooth) actions.setSoundThroughCarBluetooth(on) },
+                wrapBelow = 0.dp)
+            if (ui.soundPending) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.carlink_settings_applies_next), style = flowText(s.label), color = c.warn,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                    FlowButton(stringResource(R.string.carlink_switcher_sound_reconnect), ButtonStyle.GHOST, actions::reconnectForSound,
+                        compact = true, sidePadding = 12.dp)
+                }
             }
         }
     }

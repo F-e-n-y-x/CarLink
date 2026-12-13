@@ -193,10 +193,19 @@ object SwitcherController {
     /** A size was saved that the running session could not take live; it waits for the driver's reconnect. */
     private var sizePending = false
 
+    /** Settings › Sound's "Sound plays" when the running session started (engines read it then); null without a picture. */
+    private var startedSoundThroughCarBluetooth: Boolean? = null
+
+    private fun soundPending(settings: com.carlink.core.settings.UnifiedSettings): Boolean =
+        startedSoundThroughCarBluetooth.let { it != null && it != settings.soundThroughCarBluetooth }
+
     private fun trackConnected(state: SessionState) {
         val active = state as? SessionState.Active
         // Any reconnect starts with the saved size, so nothing is waiting any more.
         if (active?.phase != SessionState.Phase.Connected) sizePending = false
+        // Likewise "Sound plays": a new session reads the saved choice.
+        if (active?.phase != SessionState.Phase.Connected) startedSoundThroughCarBluetooth = null
+        else if (startedSoundThroughCarBluetooth == null) startedSoundThroughCarBluetooth = UnifiedSettingsStore(app).load().soundThroughCarBluetooth
         when {
             active?.phase == SessionState.Phase.Connected -> connectedRequest = active.request
             state !is SessionState.Failed && active?.request != connectedRequest -> connectedRequest = null
@@ -373,6 +382,8 @@ object SwitcherController {
             volumeMuted = SoundAndLight.muted(app),
             callVolume = SoundAndLight.inCall(app),
             brightness = SoundAndLight.brightnessPercent(app),
+            soundThroughCarBluetooth = settings.soundThroughCarBluetooth,
+            soundPending = soundPending(settings),
             wheel = wheel,
         )
     }
@@ -513,6 +524,19 @@ object SwitcherController {
             // Android's own page for the grant; the bar shows the level the next time the panel opens.
             closePanel()
             SoundAndLight.askBrightnessPermission(app)
+        }
+
+        override fun setSoundThroughCarBluetooth(on: Boolean) {
+            // The same saved setting Settings › Sound writes; the engines pick it up when the next session starts.
+            val store = UnifiedSettingsStore(app)
+            val next = store.load().copy(soundThroughCarBluetooth = on)
+            store.save(next)
+            panelUi = panelUi?.copy(soundThroughCarBluetooth = on, soundPending = soundPending(next))
+        }
+
+        override fun reconnectForSound() {
+            closePanel()
+            Connection.get(app).retry()
         }
 
         override fun setInterfaceSize(size: InterfaceSize) {

@@ -53,4 +53,6 @@
     <string name="carlink_switcher_brightness">Brightness</string>
     <!-- The Brightness bar before Android's "Modify system settings" is granted to CarLink: tapping it asks. -->
     <string name="carlink_switcher_brightness_allow">Allow</string>
+    <!-- Under "Sound plays" after a change the running session started without: reconnects so it applies. -->
+    <string name="carlink_switcher_sound_reconnect">Reconnect</string>
 </resources>

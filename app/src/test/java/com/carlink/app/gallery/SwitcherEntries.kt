@@ -85,6 +85,11 @@ internal fun switcherEntries(): List<GalleryEntry> = with(HomeFakes) {
                 link = connected.copy(engine = Engine.ANDROID_AUTO, phoneName = "Pixel 9", transport = Transport.USB, path = null),
                 otherPhones = emptyList(), dimmer = 2))
         },
+        // "Sound plays" changed during the session: it applies at the next connection (#161).
+        entry("panel-sound-pending") {
+            val since = remember { minutesAgo(42) }
+            Scene(Engine.CARPLAY, SwitcherStatus.OK, panel = ui(since = since).copy(soundThroughCarBluetooth = true, soundPending = true))
+        },
         entry("panel-several-phones") {
             val since = remember { minutesAgo(42) }
             Scene(Engine.CARPLAY, SwitcherStatus.OK, panel = ui(since = since).copy(otherPhones = listOf(pixel.copy(name = "Pixel 9"),
