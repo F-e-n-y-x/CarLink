@@ -294,6 +294,8 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
                     Uri.parse("package:${context.packageName}"))) { SystemScreens.openOverlaySettings(context) }
                 GrantKind.BATTERY -> launchOr(system, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                     Uri.parse("package:${context.packageName}"))) { SystemScreens.openBatterySettings(context) }
+                GrantKind.SYSTEM_SETTINGS -> launchOr(system, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.parse("package:${context.packageName}"))) { SystemScreens.openAppDetails(context) }
                 // The stereo's own approved adb can allow it with no dialog; Android's dialog otherwise.
                 GrantKind.VPN -> scope.launch {
                     if (withContext(Dispatchers.IO) { AdbVpnConsent.ensure(context) }) reads++

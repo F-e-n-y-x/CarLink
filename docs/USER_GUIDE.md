@@ -112,7 +112,7 @@ public API (with CarLink's version in the user agent).
   HEVC, interface width). **Lab** (seven taps on the version in About) adds experimental and
   debug options at the end of each Advanced view.
 - **A floating switcher** over CarPlay and Android Auto: a small bubble that opens a panel to
-  switch to another paired phone or open CarLink's Home.
+  switch to another paired phone, set the volume and brightness, choose where sound plays, or open CarLink's Home.
 - **Diagnostics.** Device checks with one-tap fixes, the live session, and a connection log
   that merges CarPlay, Android Auto and CarLink's own decisions (addresses hidden), shareable.
 - **One identity.** Engine notifications, media sessions, the name the phone shows for the car

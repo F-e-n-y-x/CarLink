@@ -83,12 +83,13 @@ class SetupFlowTest {
         SetupPermissions.items(sdk).map { (item, names) -> SetupPermission(item, names, granted(item)) }
 
     @Test fun finishCardCountsWhatWasDeferredNotWhatBlocks() {
-        // Nothing allowed: microphone, notifications, background and the overlay; not the cable link or the find-phone items.
-        assertEquals(setOf(SetupItem.MICROPHONE, SetupItem.NOTIFICATIONS, SetupItem.BATTERY, SetupItem.OVERLAY),
+        // Nothing allowed: microphone, notifications, background, brightness and the overlay; not the cable link or the find-phone items.
+        assertEquals(setOf(SetupItem.MICROPHONE, SetupItem.NOTIFICATIONS, SetupItem.BATTERY, SetupItem.BRIGHTNESS, SetupItem.OVERLAY),
             SetupPermissions.deferred(perms(35) { false }).toSet())
-        // Find-phone group and overlay allowed, the rest deferred: the "(3)" of the design.
+        // Find-phone group and overlay allowed, the rest deferred.
         val skipped = perms(35) { it.group == SetupGroup.FIND || it == SetupItem.OVERLAY }
-        assertEquals(listOf(SetupItem.MICROPHONE, SetupItem.NOTIFICATIONS, SetupItem.BATTERY), SetupPermissions.deferred(skipped))
+        assertEquals(listOf(SetupItem.MICROPHONE, SetupItem.NOTIFICATIONS, SetupItem.BATTERY, SetupItem.BRIGHTNESS),
+            SetupPermissions.deferred(skipped))
         assertTrue(SetupPermissions.deferred(perms(35) { true }).isEmpty())
         // Notifications do not exist before Android 13.
         assertFalse(SetupItem.NOTIFICATIONS in SetupPermissions.deferred(perms(30) { false }))
@@ -102,7 +103,7 @@ class SetupFlowTest {
             assertFalse(android.Manifest.permission.RECORD_AUDIO in blocking)
         }
         assertTrue(CarPlayPreflight.ACCESS_LOCAL_NETWORK in SetupPermissions.connectionPermissions(37))
-        assertEquals(setOf(SetupItem.MICROPHONE, SetupItem.NOTIFICATIONS, SetupItem.BATTERY),
+        assertEquals(setOf(SetupItem.MICROPHONE, SetupItem.NOTIFICATIONS, SetupItem.BATTERY, SetupItem.BRIGHTNESS),
             SetupItem.entries.filter { it.group == SetupGroup.LATER }.toSet())
     }
 

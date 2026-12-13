@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,32 +36,43 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.carlink.app.R
 import com.carlink.app.switcher.SafeInsets
@@ -101,6 +113,7 @@ import com.carlink.core.core.Transport
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.settings.InterfaceSize
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /*
  * The floating switcher's panel, built from Home's own Flow Pro parts (ui/home/HomeFlowUi.kt): the
@@ -135,6 +148,18 @@ data class SwitcherUi(
     val sizePending: Boolean = false,
     /** The screen dimmer's step (0 = off), an index into switcher/ScreenDimmer.ALPHAS. */
     val dimmer: Int = 0,
+    /** The playing stream's volume in percent (switcher/SoundAndLight); null hides the Volume bar. */
+    val volume: Int? = null,
+    /** The playing stream is muted (the bar shows Muted; its speaker icon unmutes). */
+    val volumeMuted: Boolean = false,
+    /** A call holds the audio: the Volume bar sets the call's volume. */
+    val callVolume: Boolean = false,
+    /** The system brightness in percent; null until "Modify system settings" is granted (the bar then asks for it). */
+    val brightness: Int? = null,
+    /** Settings › Sound's "Sound plays": true = through the car's Bluetooth, false = through CarLink. */
+    val soundThroughCarBluetooth: Boolean = false,
+    /** "Sound plays" differs from what the running session started with: it applies at the next connection. */
+    val soundPending: Boolean = false,
     val page: SwitcherPage = SwitcherPage.MAIN,
     /** The phone [SwitcherPage.CONFIRM_SWITCH] asks about. */
     val confirmPhone: PairedPhone? = null,
@@ -148,6 +173,18 @@ interface SwitcherActions {
     fun askSwitch(phone: PairedPhone) {}
     fun switchTo(phone: PairedPhone) {}
     fun setDimmer(level: Int) {}
+    /** Sets the playing stream's volume to [percent]. */
+    fun setVolume(percent: Int) {}
+    /** Mutes or unmutes the playing stream. */
+    fun toggleMute() {}
+    /** Sets the system brightness to [percent]. */
+    fun setBrightness(percent: Int) {}
+    /** Opens Android's "Modify system settings" for CarLink, which brightness needs once. */
+    fun allowBrightness() {}
+    /** Saves Settings › Sound's "Sound plays" (true = the car's Bluetooth); the engines read it when a session starts. */
+    fun setSoundThroughCarBluetooth(on: Boolean) {}
+    /** Reconnects so a "Sound plays" choice the running session started without is used. */
+    fun reconnectForSound() {}
     fun setInterfaceSize(size: InterfaceSize) {}
     /** Smaller / Larger: [percent] (100 % = Small) as Settings' Custom size, applied live where the session can. */
     fun setSizePercent(percent: Int) {}
@@ -345,12 +382,33 @@ private fun phoneSub(phone: PairedPhone, ui: SwitcherUi): String {
     return "$kind · ${stringResource(if (plugged) R.string.carlink_transport_usb_cable else R.string.carlink_transport_wireless)}"
 }
 
-/** Home's dock cells, two by two: Dimmer (its levels inline), Picture size, the stereo's apps, and CarLink. */
+/**
+ * The levels and Home's dock cells: Volume and Brightness as two level bars (#161), Settings › Sound's
+ * "Sound plays", then two by two Dimmer (its levels inline), Picture size, the stereo's apps, and CarLink.
+ */
 @Composable
 private fun MiniDock(ui: SwitcherUi, actions: SwitcherActions) {
     val s = flowSizes
     val gap = 8.dp
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        ui.volume?.let { volume ->
+            val shown = if (ui.volumeMuted) 0 else volume
+            LevelBar(R.drawable.carlink_ic_volume_up,
+                stringResource(if (ui.callVolume) R.string.carlink_switcher_call_volume else R.string.carlink_switcher_volume),
+                shown, if (shown == 0) stringResource(R.string.carlink_switcher_volume_muted) else null, actions::setVolume,
+                onIcon = actions::toggleMute,
+                iconLabel = stringResource(if (ui.volumeMuted) R.string.carlink_switcher_unmute else R.string.carlink_switcher_mute))
+        }
+        val brightness = ui.brightness
+        if (brightness != null) {
+            LevelBar(R.drawable.carlink_ic_brightness_medium, stringResource(R.string.carlink_switcher_brightness), brightness, null,
+                actions::setBrightness)
+        } else if (ui.volume != null) {
+            // Brightness needs "Modify system settings" once: the same bar, empty, asks for it instead of failing silently.
+            LevelBar(R.drawable.carlink_ic_brightness_medium, stringResource(R.string.carlink_switcher_brightness), null,
+                stringResource(R.string.carlink_switcher_brightness_allow), onSet = null, onTap = actions::allowBrightness)
+        }
+        if (ui.volume != null) SoundPlays(ui, actions)
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             Tile(Modifier.weight(1f)) {
                 Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
@@ -382,6 +440,36 @@ private fun MiniDock(ui: SwitcherUi, actions: SwitcherActions) {
     }
 }
 
+/**
+ * Settings › Sound's "Sound plays" (#161), the same choice and words: Through CarLink or the car's Bluetooth.
+ * The engines read it when a session starts, so a change says so and offers the reconnect, as Picture size does.
+ */
+@Composable
+private fun SoundPlays(ui: SwitcherUi, actions: SwitcherActions) {
+    val c = flowColors
+    val s = flowSizes
+    Tile(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+            DockCellBody(R.drawable.carlink_ic_graphic_eq, stringResource(R.string.carlink_settings_sound), null, false,
+                Modifier.padding(horizontal = 8.dp))
+            Spacer(Modifier.height(6.dp))
+            FlowSegmented(listOf(false to stringResource(R.string.carlink_settings_sound_carlink),
+                true to stringResource(R.string.carlink_settings_sound_bluetooth_short)),
+                ui.soundThroughCarBluetooth, { on -> if (on != ui.soundThroughCarBluetooth) actions.setSoundThroughCarBluetooth(on) },
+                wrapBelow = 0.dp)
+            if (ui.soundPending) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.carlink_settings_applies_next), style = flowText(s.label), color = c.warn,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                    FlowButton(stringResource(R.string.carlink_switcher_sound_reconnect), ButtonStyle.GHOST, actions::reconnectForSound,
+                        compact = true, sidePadding = 12.dp)
+                }
+            }
+        }
+    }
+}
+
 /** A dock cell on the panel's raised grey, at least a car touch target tall. */
 @Composable
 private fun Tile(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
@@ -394,6 +482,74 @@ private fun Tile(modifier: Modifier, onClick: (() -> Unit)? = null, content: @Co
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         contentAlignment = Alignment.CenterStart,
     ) { content() }
+}
+
+/**
+ * A level bar (#161), the one look of Volume and Brightness: the icon, a row of level steps that light
+ * up in the accent from the start edge, and the value. A tap or a drag along the steps sets the level.
+ * With [onIcon] the icon is its own button (mute). With [onSet] null the steps stay dark and the whole
+ * bar is one button ([onTap]) showing [valueText].
+ */
+@Composable
+private fun LevelBar(@DrawableRes icon: Int, name: String, percent: Int?, valueText: String?, onSet: ((Int) -> Unit)?,
+                     onIcon: (() -> Unit)? = null, iconLabel: String? = null, onTap: (() -> Unit)? = null) {
+    val c = flowColors
+    val s = flowSizes
+    val height = s.kvRow * 1.1f
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // What the bar shows while a finger is on it, ahead of the system's answer.
+    var level by remember(percent) { mutableIntStateOf(percent ?: 0) }
+    val latestSet by rememberUpdatedState(onSet)
+    fun set(value: Int) {
+        val next = value.coerceIn(0, 100)
+        if (next == level) return
+        level = next
+        latestSet?.invoke(next)
+    }
+    fun at(x: Float, width: Int): Int = if (width <= 0) level else (((if (rtl) width - x else x) / width) * 100).roundToInt()
+    val text = valueText ?: stringResource(R.string.carlink_switcher_level_percent, level)
+    Row(
+        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(s.radius)).background(c.hi)
+            .then(if (onSet == null) Modifier.clickable(role = Role.Button, onClick = { onTap?.invoke() }) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(height).then(
+                if (onIcon != null) Modifier.clickable(role = Role.Button, onClickLabel = iconLabel, onClick = onIcon) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), iconLabel ?: name, Modifier.size(s.icon), tint = if (onSet != null && level > 0) c.acc else c.dim)
+        }
+        val steps = if (onSet == null) Modifier else Modifier
+            .pointerInput(rtl) { detectTapGestures { set(at(it.x, size.width)) } }
+            .pointerInput(rtl) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    set(at(change.position.x, size.width))
+                }
+            }
+            .semantics(mergeDescendants = true) {
+                contentDescription = name
+                stateDescription = text
+                progressBarRangeInfo = ProgressBarRangeInfo(level.toFloat(), 0f..100f)
+                setProgress { target -> set(target.roundToInt()); true }
+            }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().then(steps), contentAlignment = Alignment.CenterStart) {
+            val count = (maxWidth / 12.dp).toInt().coerceIn(4, 20)
+            val lit = if (onSet == null) 0 else (level / 100f * count).roundToInt()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(count) { i ->
+                    Box(
+                        Modifier.weight(1f).height(height * 0.46f * (0.55f + 0.45f * (i + 1) / count))
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(if (i < lit) lerp(c.acc.copy(alpha = 0.75f), c.acc, i / count.toFloat()) else c.fg.copy(alpha = 0.12f)),
+                    )
+                }
+            }
+        }
+        Text(text, style = flowText(s.value, FontWeight.Medium), color = if (onSet == null) c.accText else c.dim, maxLines = 1,
+            textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 72.dp).padding(start = 8.dp, end = 16.dp))
+    }
 }
 
 @Composable
