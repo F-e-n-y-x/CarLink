@@ -203,6 +203,10 @@ class AapTransport(
      */
     private val linkGapMonitor = LinkGapMonitor()
 
+    /** CarLink: the head unit's keepalive, sent every [HeadUnitPingPolicy.INTERVAL_MS] on a socket session. */
+    private val headUnitPings = HeadUnitPingPolicy()
+    private val headUnitPingRunnable = Runnable { sendHeadUnitPing() } // CarLink
+
     /** Called for every decrypted inbound message, from [AapMessageHandlerType.handle]. */
     internal fun noteMessageReceived() {
         val now = SystemClock.elapsedRealtime()
@@ -523,6 +527,7 @@ class AapTransport(
         sendHandler?.removeCallbacks(focusCycleGainRunnable)
         sendHandler?.removeCallbacks(unrepairedCheckRunnable)
         sendHandler?.removeCallbacks(releaseClusterFocusRunnable)
+        sendHandler?.removeCallbacks(headUnitPingRunnable) // CarLink
         pollThread?.quit()
         sendThread?.quit()
         aapAudio.releaseAllFocus()
@@ -628,6 +633,35 @@ class AapTransport(
             onAaPlaybackStatus
         )
         pollHandler?.sendEmptyMessage(MSG_POLL)
+        // CarLink: the head unit's keepalive (HeadUnitPingPolicy), from here on, socket sessions only.
+        sendHandler?.removeCallbacks(headUnitPingRunnable)
+        headUnitPings.reset(SystemClock.elapsedRealtime())
+        if (HeadUnitPingPolicy.appliesTo(isWireless)) {
+            sendHandler?.postDelayed(headUnitPingRunnable, HeadUnitPingPolicy.INTERVAL_MS)
+        }
+    }
+
+    /** CarLink: one head unit ping, then the next one is scheduled. Runs on the send thread. */
+    private fun sendHeadUnitPing() {
+        val handler = sendHandler ?: return
+        val now = SystemClock.elapsedRealtime()
+        val request = Control.PingRequest.newBuilder().setTimestamp(headUnitPings.onSent(now)).build()
+        send(AapMessage(Channel.ID_CTR, Control.ControlMsgType.MESSAGE_PING_REQUEST_VALUE, request))
+        headUnitPings.summaryIfDue(now)?.let { AppLog.i("AapTransport: %s", it) }
+        handler.postDelayed(headUnitPingRunnable, HeadUnitPingPolicy.INTERVAL_MS)
+    }
+
+    /** CarLink: the phone answered a head unit ping ([AapControlService]). Debug only: one every 5 s. */
+    internal fun onHeadUnitPingResponse(timestamp: Long) {
+        val now = SystemClock.elapsedRealtime()
+        headUnitPings.onReply(timestamp, now)
+        AppLog.d("AapTransport: ping response after %d ms", now - timestamp)
+    }
+
+    /** CarLink: what the read timeout reports beside its length ([HeadUnitPingPolicy.timeoutDetail]). */
+    internal fun idleTimeoutDetail(): String {
+        val last = lastMessageReceivedMs
+        return headUnitPings.timeoutDetail(if (last == 0L) null else SystemClock.elapsedRealtime() - last)
     }
 
     private fun handshake(connection: AccessoryConnection): Boolean {
