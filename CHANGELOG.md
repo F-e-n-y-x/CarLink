@@ -6,6 +6,7 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 - CarPlay and Android Auto now each keep their own interface size, so switching between an iPhone and an Android phone no longer means changing it every time. Change it from the floating panel's Picture size while connected (it applies to the connected side only), or under Settings › Display. Both start with the size you had (#97).
+- Wireless CarPlay: music and audiobooks lost on Wi-Fi for a moment are now asked for again from the iPhone, so short Wi-Fi dropouts are often no longer heard. It works best with CarPlay audio delay on High (#97).
 - Android Auto: going back to CarLink's Home during a session no longer leaves the video decoder writing to a closed screen.
 - Wireless CarPlay now works through the stereo's own Bluetooth module on ZLink-type stereos that pass the phone's data through a ZJ socket (seen on a Topway/Unisoc Ford head unit with ZLink 5). Until now only Android Auto could go that way there. It is on by default with Settings › Connection › Show advanced › "Wireless through the stereo's Bluetooth module (experimental)"; pair the iPhone with the stereo's own Bluetooth and turn off the stereo's ZLink or TLink app first (#97).
 - Android Auto on this screen: when Android Auto's head unit server takes CarLink's connection and never answers, Home now says so and shows how to restart the server, instead of a general "stopped unexpectedly" that Try again could not fix (#162, reported by fitzysean1123-ux).
