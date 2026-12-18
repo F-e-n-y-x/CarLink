@@ -114,6 +114,8 @@ class SessionManagerTest {
         override fun rememberPhone(phoneAddress: String, kind: PhoneKind?, name: String?) { rememberedKinds += phoneAddress to kind }
         var connected: List<PhoneOption> = emptyList()
         var moduleWait: Long? = null
+        var modulePhone: Pair<String, String?>? = null
+        override fun modulePhone(engine: Engine) = modulePhone
         var serials: (Intent?) -> String? = { null }
         override fun usbSerial(attach: Intent?) = serials(attach)
         override fun modulePhoneWaitMillis(request: SessionRequest) = moduleWait
@@ -170,6 +172,47 @@ class SessionManagerTest {
         assertEquals("a recovery of the same request keeps the arm", 1, perfDecisions)
         m.retry(); idle()
         assertEquals("a new request decides again", 2, perfDecisions)
+    }
+
+    @Test fun anAndroidPhoneTheModuleNeverNamedIsSavedAndShownByItsOwnReport() { // #97
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        env.modulePhone = "MODULE:XIAOMI 1" to "Xiaomi 13T Pro"
+        val m = manager()
+        m.connect(null, PhoneKind.ANDROID, null); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        assertTrue(("MODULE:XIAOMI 1" to PhoneKind.ANDROID) in rememberedKinds)
+        assertEquals("Xiaomi 13T Pro", (m.state.value as SessionState.Active).request.phoneName)
+    }
+
+    /** The module connects whichever phone is there: the phone list marks the running phone by its address. */
+    @Test fun anotherModulePhoneThanTheOneAskedForIsShownAsTheSessionsPhone() { // #97
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        env.modulePhone = "MODULE:XIAOMI 1" to "Xiaomi 13T Pro"
+        val m = manager()
+        m.connect("MODULE:PIXEL 8", PhoneKind.ANDROID, "Pixel 8"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        val request = (m.state.value as SessionState.Active).request
+        assertEquals("MODULE:XIAOMI 1", request.phoneAddress)
+        assertEquals("Xiaomi 13T Pro", request.phoneName)
+    }
+
+    @Test fun aReconnectKeepsTheNameOfTheAndroidPhoneThatAnswered() { // #97
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        env.modulePhone = "MODULE:XIAOMI 1" to "Xiaomi 13T Pro"
+        val m = manager()
+        m.connect(null, PhoneKind.ANDROID, null); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        val connected = (m.state.value as SessionState.Active).request
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "stream timeout")); idle()
+        advance(10_000)
+        assertEquals(2, starts.size)
+        // The floating panel shows "reconnecting" only for the request that was connected.
+        assertEquals(connected, (m.state.value as SessionState.Active).request)
+        // The next connection starts without it.
+        env.modulePhone = null
+        m.disconnect(); idle()
+        m.connect(null, PhoneKind.ANDROID, null); idle()
+        assertEquals(null, (m.state.value as SessionState.Active).request.phoneName)
     }
 
     @Test fun wirelessRecoveryRetriesFourTimesThenOffersTryAgain() {

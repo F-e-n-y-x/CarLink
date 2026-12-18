@@ -295,6 +295,8 @@ class SessionManager(
     private var everConnected = false
     /** The phone connected back (handshake or later) in the current request since its last picture (#109). */
     private var phoneAnswered = false
+    /** The module phone that answered the current request (its key and name); shown through its restarts too. */
+    private var answered: Pair<String, String?>? = null
     /** [AdapterEvent.Stalled] restarts used by the current request ([MAX_QUICK_RETRIES]). */
     private var quickRetries = 0
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
@@ -859,6 +861,7 @@ class SessionManager(
         recoveries.clear()
         everConnected = false
         phoneAnswered = false
+        answered = null
         quickRetries = 0
         wirelessRecoveryCount = 0
         // Before any engine, warm-up or path: a wireless start cannot work on this stereo.
@@ -906,6 +909,11 @@ class SessionManager(
         if (began) note("paging the iPhone over Bluetooth while CarPlay starts")
     }
 
+    /** [request] as the screens show it: as the phone that answered. What is dialled does not change. */
+    private fun shown(request: SessionRequest) = answered?.let { (key, name) ->
+        request.copy(phoneAddress = key, phoneName = name ?: request.phoneName)
+    } ?: request
+
     private fun begin(
         request: SessionRequest,
         paths: List<WirelessPath?>,
@@ -921,7 +929,7 @@ class SessionManager(
         // Direct group is removed (tablet 2026-12-01: the station never left "Home"): look again first.
         if (Problem.SAME_WIFI_NOT_JOINED in problems && clock() - lastGroupReleaseAt < REJOIN_RECHECK_WINDOW_MILLIS) {
             note("Wi-Fi reads as not joined right after the Wi-Fi Direct group went; checking again")
-            _state.value = SessionState.Active(request, path, index + 1, phase, notice)
+            _state.value = SessionState.Active(shown(request), path, index + 1, phase, notice)
             main.postDelayed({
                 if (sessionToken == token) begin(request, paths, index, sessionToken, phase, notice, warm)
             }, REJOIN_RECHECK_MILLIS)
@@ -955,7 +963,7 @@ class SessionManager(
         if (warm) warmUp(request)
         val plan = SessionPlan(request.engine, request.transport, path, request.phoneAddress, request.phoneName,
             request.usbAttach, attempt = index + 1, selfMode = request.selfMode)
-        _state.value = SessionState.Active(request, path, index + 1, phase, notice)
+        _state.value = SessionState.Active(shown(request), path, index + 1, phase, notice)
         running = request.engine
         environment.onEngaged(request.engine)
         main.removeCallbacks(usbGoneCheck)
@@ -1052,10 +1060,13 @@ class SessionManager(
                 val kind = if (plan.engine == Engine.CARPLAY) PhoneKind.IPHONE else PhoneKind.ANDROID
                 request.phoneAddress?.let { environment.rememberPhone(it, kind, request.phoneName) }
                 // A phone reached through the stereo's module is remembered with the module's own report.
-                environment.modulePhone(plan.engine)?.let { (address, name) ->
+                val modulePhone = environment.modulePhone(plan.engine)
+                modulePhone?.let { (address, name) ->
                     if (address != request.phoneAddress) environment.rememberPhone(address, kind, name)
                 }
-                _state.value = current.copy(phase = SessionState.Phase.Connected, notice = null, connectedAt = connectedSince,
+                // Show the phone that answered, not the one asked for (or none): the module connects whichever is there.
+                if (plan.engine == Engine.ANDROID_AUTO) modulePhone?.let { answered = it }
+                _state.value = current.copy(request = shown(current.request), phase = SessionState.Phase.Connected, notice = null, connectedAt = connectedSince,
                     stageMillis = if (current.stageMillis.containsKey(a.stage)) current.stageMillis
                     else current.stageMillis + (a.stage to now - a.stageSince))
             }

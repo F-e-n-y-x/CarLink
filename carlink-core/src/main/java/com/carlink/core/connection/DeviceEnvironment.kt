@@ -152,7 +152,11 @@ class DeviceEnvironment(
 
     /** The iPhone the stereo's module reported for the last CarPlay link (address, name). */
     override fun modulePhone(engine: Engine): Pair<String, String?>? =
-        if (engine == Engine.CARPLAY) com.shilapi.xcertplay.transport.ModuleIap2Route.lastPhone else null
+        if (engine == Engine.CARPLAY) com.shilapi.xcertplay.transport.ModuleIap2Route.lastPhone
+        // Only where the module carries Bluetooth can such a phone be connected again without an address.
+        else com.carlink.core.detect.ModulePhone.current?.takeIf {
+            moduleRoute(effectiveStereo(app), preferences.wirelessOnExternalBluetooth) != null
+        }
 
     override fun usbPhonePresent(engine: Engine): Boolean =
         app.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty().any { device ->

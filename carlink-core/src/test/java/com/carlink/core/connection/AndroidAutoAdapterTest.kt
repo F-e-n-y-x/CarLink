@@ -92,6 +92,28 @@ class AndroidAutoAdapterTest {
         assertEquals(P.COMMAND_START_USB, command(commands.single()))
     }
 
+    @Test fun aPhoneWithoutAnAddressIsKnownByItsMakeAndModel() { // #97: the ZJ module never says the address
+        val a = adapter()
+        alive = true
+        a.start(wirelessPlan().copy(phoneAddress = null)) {}
+        idle()
+        event(EngineEvent.PHONE_INFO.name, "name=Android;brand=Xiaomi+23078PND5G")
+        assertEquals("MODULE:XIAOMI 23078PND5G" to "Xiaomi 23078PND5G", com.carlink.core.detect.ModulePhone.current)
+    }
+
+    @Test fun aModulePhoneKeyIsNeverPokedAsABluetoothAddress() {
+        val a = adapter()
+        a.start(wirelessPlan().copy(phoneAddress = "MODULE:XIAOMI 23078PND5G")) {}
+        assertEquals(null, commands.single().getStringExtra(P.EXTRA_ADDRESS))
+    }
+
+    @Test fun aModulePhoneKeyIsNotSentAsABluetoothAddressOverTheCable() {
+        val a = adapter()
+        a.start(SessionPlan(Engine.ANDROID_AUTO, Transport.USB, null, "MODULE:XIAOMI 23078PND5G", "Xiaomi 13T Pro", usbAttach = Intent())) {}
+        assertEquals(P.COMMAND_START_USB, command(commands.single()))
+        assertEquals(null, commands.single().getStringExtra(P.EXTRA_ADDRESS))
+    }
+
     @Test fun engineReportsBecomeAdapterEvents() {
         started()
         event(EngineEvent.BT_CHANNEL_ACCEPTED.name, "address=AA:BB:CC:DD:EE:FF")

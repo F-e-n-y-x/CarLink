@@ -126,7 +126,13 @@ data class HomeState(
     val connectedSince: Long?,
     /** UI only: the kinds of phone plugged in by USB right now, for "Plugged in (USB)" labels. */
     val usbKinds: Set<PhoneKind> = emptySet(),
-)
+) {
+    /**
+     * [defaultPhone], unless the session runs the other engine: a phone without a name in an Android Auto
+     * session was shown as the driver's iPhone (#97).
+     */
+    val usualPhone: PairedPhone? get() = defaultPhone?.takeIf { link.engine == null || it.kind.engine == link.engine }
+}
 
 /**
  * The single source of truth for every CarLink screen. Screens read the StateFlows and call

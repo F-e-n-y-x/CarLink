@@ -18,6 +18,7 @@ import com.carlink.core.connection.aa.AaProtocol
 import com.carlink.core.connection.aa.AaSessionTracker
 import com.carlink.core.core.Engine
 import com.carlink.core.core.Transport
+import com.carlink.core.detect.ModulePhone
 import com.carlink.core.settings.VehicleProfile
 import java.util.concurrent.atomic.AtomicLong
 
@@ -112,10 +113,22 @@ class AndroidAutoAdapter internal constructor(
      */
     private fun learnPhone(plan: SessionPlan, detail: String?) {
         val d = AaProtocol.parseDetail(detail).mapValues { runCatching { java.net.URLDecoder.decode(it.value, "UTF-8") }.getOrDefault(it.value) }
-        val key = plan.phoneAddress ?: plan.pokeAddress
+        learnModulePhone(plan, d["brand"])
+        val key = plan.phoneAddress?.takeUnless(ModulePhone::isKey) ?: plan.pokeAddress
             ?: plan.usbAttach?.let(::usbDevice)?.let { runCatching { it.serialNumber }.getOrNull() }?.takeIf { it.isNotBlank() }?.let { "usb:$it" }
         Log.i(TAG, "phone says name=${d["name"]} brand=${d["brand"]} (stored under ${if (key == null) "nothing: no address or serial" else "its id"})")
         key?.let { com.carlink.core.detect.KnownPhones(app).learn(it, com.carlink.core.detect.PhoneFacts.fromAndroidAuto(d["name"], d["brand"])) }
+    }
+
+    /** #97: a phone without a Bluetooth address here is known by its own make and model ([ModulePhone]). */
+    private fun learnModulePhone(plan: SessionPlan, brand: String?) {
+        if (plan.selfMode || plan.pokeAddress != null) return
+        val key = ModulePhone.key(brand) ?: return
+        val known = com.carlink.core.detect.KnownPhones(app)
+        // The cable gives the name on the box ("Xiaomi 13T Pro"); Wi-Fi only the model code.
+        val product = plan.usbAttach?.let(::usbDevice)?.let { runCatching { it.productName }.getOrNull() }?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.contains("android", ignoreCase = true) }
+        ModulePhone.current = key to (product ?: known.nameOf(key) ?: brand!!.trim())
     }
 
     private val stoppedReceiver = receiver { intent ->
@@ -233,6 +246,7 @@ class AndroidAutoAdapter internal constructor(
         val s = Session(plan, listener, tracker, now)
         session = s
         sessionOpen = true
+        ModulePhone.current = null
         groupKept = false
         orphanCheck = false
         deadPolls = 0
@@ -249,7 +263,7 @@ class AndroidAutoAdapter internal constructor(
                 evExtras()
             }
             Transport.USB -> send(AaProtocol.COMMAND_START_USB) {
-                putExtra(AaProtocol.EXTRA_ADDRESS, plan.phoneAddress)
+                putExtra(AaProtocol.EXTRA_ADDRESS, plan.pokeAddress)
                 putExtra(AaProtocol.EXTRA_VEHICLE_PROFILE, profile)
                 plan.usbAttach?.let(::usbDevice)?.let { putExtra(AaProtocol.EXTRA_USB_DEVICE, it) }
                 evExtras()
@@ -376,4 +390,4 @@ class AndroidAutoAdapter internal constructor(
 
 /** The phone to wake over Bluetooth; none for the head unit server, which this screen dials over Wi-Fi (#70). */
 private val SessionPlan.pokeAddress: String?
-    get() = if (path == com.carlink.core.settings.WirelessPath.HEADUNIT_SERVER) null else phoneAddress
+    get() = if (path == com.carlink.core.settings.WirelessPath.HEADUNIT_SERVER) null else phoneAddress?.takeUnless(ModulePhone::isKey)

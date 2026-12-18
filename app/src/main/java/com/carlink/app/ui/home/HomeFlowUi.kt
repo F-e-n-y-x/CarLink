@@ -183,7 +183,7 @@ private fun Strip(ui: HomeUi) {
         Spacer(Modifier.weight(1f))
         // The phone in the session (matched by name; a cable session has no address), else the usual one.
         val sessionPhone = ui.home.link.phoneName?.let { n -> ui.home.phones.firstOrNull { it.name == n } }
-        BatteryChips((sessionPhone ?: ui.home.defaultPhone)?.address)
+        BatteryChips((sessionPhone ?: ui.home.usualPhone)?.address)
         Spacer(Modifier.width(s.gap * 1.1f))
         // Bluetooth is a real reading (on, or the stereo's module); Wi-Fi is not known here, so no glyph for it.
         val bluetoothOn = ui.bluetoothViaModule || ui.home.bluetooth == BluetoothAvailability.READY
@@ -527,7 +527,7 @@ private fun LineDot(state: NodeState) {
 @Composable
 private fun lineValueText(stop: LineStop, ui: HomeUi): String {
     val link = ui.home.link
-    val phoneName = link.phoneName ?: ui.home.defaultPhone?.name
+    val phoneName = link.phoneName ?: ui.home.usualPhone?.name
     return when (stop.value) {
         LineValue.ON -> stringResource(R.string.carlink_home_bt_chip_on)
         LineValue.OFF -> stringResource(R.string.carlink_home_bt_chip_off)
