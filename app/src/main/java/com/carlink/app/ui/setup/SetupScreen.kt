@@ -365,7 +365,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         knownPhones = home.phones.filter { it.kind != PhoneKind.UNKNOWN }.take(3),
         cable = cable,
         wirelessUnavailable = wirelessUnavailable,
-        interfaceSize = unified.interfaceSize,
+        interfaceSize = unified.sizeOf(home.link.engine ?: Engine.CARPLAY),
         otherApps = otherApps?.apps.orEmpty(),
         deviceType = device,
         phoneKind = phoneKind?.let { PhoneKind.valueOf(it) },

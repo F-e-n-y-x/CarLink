@@ -113,8 +113,10 @@
     <string name="carlink_settings_picture_best_detail">Sharpest, at 60 frames a second. Needs a fast head unit.</string>
     <string name="carlink_settings_picture_balanced_detail">Sharp at 30 frames a second. Kind to older head units.</string>
     <string name="carlink_settings_picture_light_detail">Lower resolution, for slow Wi-Fi or older hardware.</string>
-    <string name="carlink_settings_interface_size">Interface size</string>
-    <string name="carlink_settings_interface_size_detail">Size of icons and text in CarPlay and Android Auto</string>
+    <string name="carlink_settings_carplay_size">CarPlay size</string>
+    <string name="carlink_settings_carplay_size_detail">Size of icons and text in CarPlay</string>
+    <string name="carlink_settings_android_auto_size">Android Auto size</string>
+    <string name="carlink_settings_android_auto_size_detail">Size of icons and text in Android Auto</string>
     <string name="carlink_settings_size_small">Small</string>
     <string name="carlink_settings_size_medium">Medium</string>
     <string name="carlink_settings_size_large">Large</string>
@@ -368,7 +370,7 @@
     <string name="carlink_restore_error_ok">OK</string>
     <!-- Concept E Settings (ui/settings/SettingsPages.kt). -->
     <string name="carlink_settings_applies_now">Applies now</string>
-    <string name="carlink_settings_advanced_intro">For experienced drivers. Changes apply at the next connection unless marked Applies now. A picture or size value set here turns Picture or Interface size to Custom.</string>
+    <string name="carlink_settings_advanced_intro">For experienced drivers. Changes apply at the next connection unless marked Applies now. A picture or size value set here turns Picture, CarPlay size or Android Auto size to Custom.</string>
     <string name="carlink_settings_advanced_connection">Wi-Fi Direct channel, iPhone charging, the car hotspot, root mode</string>
     <string name="carlink_settings_advanced_sound">Audio delay, call audio, audio streams, buffer, microphone</string>
     <string name="carlink_settings_advanced_car">Session menu gesture, rotary controller, media buttons, Back button</string>

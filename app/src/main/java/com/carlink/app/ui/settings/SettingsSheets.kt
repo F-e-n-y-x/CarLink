@@ -152,20 +152,12 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             ) + customPreset(u.picture == Picture.CUSTOM, Picture.CUSTOM),
             u.picture, onSelect = { p -> select { it.copy(picture = p) } }, onDismiss = onDismiss,
         )
-        EssentialSheet.INTERFACE_SIZE -> ChoiceSheet(
-            stringResource(R.string.carlink_settings_interface_size), stringResource(R.string.carlink_settings_interface_size_detail), true,
-            listOf(
-                Preset(InterfaceSize.SMALL, interfaceSizeLabel(InterfaceSize.SMALL), stringResource(R.string.carlink_settings_size_small_detail),
-                    preview = { ScalePreview(1f) }),
-                Preset(InterfaceSize.MEDIUM, interfaceSizeLabel(InterfaceSize.MEDIUM), stringResource(R.string.carlink_settings_size_medium_detail),
-                    preview = { ScalePreview(1.25f) }),
-                Preset(InterfaceSize.LARGE, interfaceSizeLabel(InterfaceSize.LARGE), stringResource(R.string.carlink_settings_size_large_detail),
-                    preview = { ScalePreview(1.55f) }),
-                Preset(InterfaceSize.EXTRA_LARGE, interfaceSizeLabel(InterfaceSize.EXTRA_LARGE),
-                    stringResource(R.string.carlink_settings_size_extra_large_detail), preview = { ScalePreview(1.85f) }),
-            ) + customPreset(u.interfaceSize == InterfaceSize.CUSTOM, InterfaceSize.CUSTOM),
-            u.interfaceSize, onSelect = { s -> select { it.copy(interfaceSize = s) } }, onDismiss = onDismiss,
-        )
+        EssentialSheet.INTERFACE_SIZE -> SizeSheet(stringResource(R.string.carlink_settings_carplay_size),
+            stringResource(R.string.carlink_settings_carplay_size_detail), u.interfaceSize,
+            { s -> select { it.copy(interfaceSize = s) } }, onDismiss)
+        EssentialSheet.ANDROID_AUTO_SIZE -> SizeSheet(stringResource(R.string.carlink_settings_android_auto_size),
+            stringResource(R.string.carlink_settings_android_auto_size_detail), u.androidAutoSize,
+            { s -> select { it.copy(androidAutoSize = s) } }, onDismiss)
         EssentialSheet.NIGHT_START -> TimeSheet(stringResource(R.string.carlink_settings_night_start), u.nightStartMinute,
             presets = listOf(18, 19, 20, 21).map { it * 60 }, onChange = { m -> actions.update { it.copy(nightStartMinute = m) } },
             onDismiss = onDismiss)
@@ -716,3 +708,19 @@ private fun PicturePreview(level: Int) {
     }
 }
 
+/** One engine's interface size: the same steps for CarPlay and Android Auto. */
+@Composable
+private fun SizeSheet(title: String, detail: String, size: InterfaceSize, onSelect: (InterfaceSize) -> Unit, onDismiss: () -> Unit) =
+    ChoiceSheet(title, detail, true,
+        listOf(
+            Preset(InterfaceSize.SMALL, interfaceSizeLabel(InterfaceSize.SMALL), stringResource(R.string.carlink_settings_size_small_detail),
+                preview = { ScalePreview(1f) }),
+            Preset(InterfaceSize.MEDIUM, interfaceSizeLabel(InterfaceSize.MEDIUM), stringResource(R.string.carlink_settings_size_medium_detail),
+                preview = { ScalePreview(1.25f) }),
+            Preset(InterfaceSize.LARGE, interfaceSizeLabel(InterfaceSize.LARGE), stringResource(R.string.carlink_settings_size_large_detail),
+                preview = { ScalePreview(1.55f) }),
+            Preset(InterfaceSize.EXTRA_LARGE, interfaceSizeLabel(InterfaceSize.EXTRA_LARGE),
+                stringResource(R.string.carlink_settings_size_extra_large_detail), preview = { ScalePreview(1.85f) }),
+        ) + customPreset(size == InterfaceSize.CUSTOM, InterfaceSize.CUSTOM),
+        size, onSelect = onSelect, onDismiss = onDismiss,
+    )

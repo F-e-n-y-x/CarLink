@@ -27,6 +27,7 @@ class SettingsStoresTest {
             homeWifi = WifiDetails("Home \"Net\"", ""),
             picture = Picture.LIGHT,
             interfaceSize = InterfaceSize.CUSTOM,
+            androidAutoSize = InterfaceSize.SMALL,
             dayNight = DayNight.SCHEDULE,
             nightStartMinute = 21 * 60 + 15,
             nightEndMinute = 5 * 60 + 45,
@@ -73,6 +74,15 @@ class SettingsStoresTest {
         InterfaceSize.entries.forEach { store.save(UnifiedSettings(interfaceSize = it)); assertEquals(it, store.load().interfaceSize) }
         DayNight.entries.forEach { store.save(UnifiedSettings(dayNight = it)); assertEquals(it, store.load().dayNight) }
         AudioDelay.entries.forEach { store.save(UnifiedSettings(audioDelay = it)); assertEquals(it, store.load().audioDelay) }
+    }
+
+    @Test fun androidAutoStartsWithTheSizeBothEnginesSharedBefore() {
+        app.getSharedPreferences("carlink_unified", Context.MODE_PRIVATE).edit().putString("interface_size", "LARGE").commit()
+        val store = UnifiedSettingsStore(app)
+        assertEquals(InterfaceSize.LARGE, store.load().androidAutoSize)
+        store.save(store.load().withSize(com.carlink.core.core.Engine.ANDROID_AUTO, InterfaceSize.SMALL))
+        assertEquals(InterfaceSize.SMALL, store.load().androidAutoSize)
+        assertEquals(InterfaceSize.LARGE, store.load().interfaceSize)
     }
 
     @Test fun audioDelayFollowsTheMusicBufferAnEarlierVersionSetUntilSaved() {

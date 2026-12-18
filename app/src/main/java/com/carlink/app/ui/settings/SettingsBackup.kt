@@ -62,6 +62,8 @@ object SettingsBackup {
         Field(UNIFIED, "home_wifis", Type.STRING, secret = true),
         Field(UNIFIED, "picture", Type.STRING, names<Picture>()),
         Field(UNIFIED, "interface_size", Type.STRING, names<InterfaceSize>()),
+        // Not since = 3: a backup without it has one size for both engines, and an absent key reads as that one.
+        Field(UNIFIED, "android_auto_size", Type.STRING, names<InterfaceSize>()),
         Field(UNIFIED, "day_night", Type.STRING, names<DayNight>()),
         Field(UNIFIED, "night_start", Type.INT, range = minutes),
         Field(UNIFIED, "night_end", Type.INT, range = minutes),

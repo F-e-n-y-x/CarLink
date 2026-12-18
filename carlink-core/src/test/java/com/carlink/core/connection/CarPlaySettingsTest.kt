@@ -107,6 +107,10 @@ class CarPlaySettingsTest {
         assertEquals(listOf(220, 180, 150, 120, 165, 179, 172, 159, 154), CarPlayHostIntegration.liveSizeWidthsMm)
     }
 
+    @Test fun androidAutosSizeDoesNotReachCarPlay() { // #97
+        assertEquals(150, map(UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)).widthPhysicalMm)
+    }
+
     @Test fun customSizePercentRoundTrips() {
         assertEquals(100, CarPlaySettingsPolicy.percentForWidth(220))
         assertEquals(220, CarPlaySettingsPolicy.widthForPercent(100))

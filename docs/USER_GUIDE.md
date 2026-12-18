@@ -105,8 +105,9 @@ public API (with CarLink's version in the user agent).
   needed, "Connect &lt;phone&gt;?", a step-by-step Connecting view, the running session with its timer,
   or a plain-language problem with its one-tap fix. A Phones sheet lists paired phones.
 - **Native settings.** Every screen is CarLink's own, never an engine's settings app. Settings
-  shared by both engines (picture, interface size, day/night, driving side, sound routing,
-  location, connection method) are one setting written into each engine before each session.
+  shared by both engines (picture, day/night, driving side, sound routing,
+  location, connection method) are one setting written into each engine before each session; CarPlay and Android Auto each
+  keep their own interface size.
   Each category ends in **Advanced**, every engine-only option with a CarPlay | Android Auto tab;
   **Display › Resolution, frame rate and video** holds the picture settings (resolution, 60 fps,
   HEVC, interface width). **Lab** (seven taps on the version in About) adds experimental and
