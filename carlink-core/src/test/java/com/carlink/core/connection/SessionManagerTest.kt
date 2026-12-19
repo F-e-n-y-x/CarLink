@@ -688,10 +688,12 @@ class SessionManagerTest {
                 assertEquals("$stereo $engine", expected && !auto, DeviceEnvironment.wirelessBlocked(stereo, moduleOn = false, engine))
             }
             assertEquals(stereo.name, false, DeviceEnvironment.wirelessBlocked(stereo, moduleOn = true, Engine.ANDROID_AUTO))
-            // CarPlay through the module: an answering ZLink daemon (#24) or FYT's /dev/rf_serial (#11), only with the opt-in.
-            val zbt = stereo == com.carlink.core.detect.StereoBluetooth.ZLINK_DAEMON ||
-                stereo == com.carlink.core.detect.StereoBluetooth.FYT_MODULE
-            assertEquals(stereo.name, expected && !zbt, DeviceEnvironment.wirelessBlocked(stereo, moduleOn = true, Engine.CARPLAY))
+            // CarPlay through the module: an answering ZLink daemon (#24), FYT's /dev/rf_serial (#11) or a ZJ
+            // daemon's /dev/socket/zj_bt_socket (#97), only with the opt-in.
+            val carried = stereo == com.carlink.core.detect.StereoBluetooth.ZLINK_DAEMON ||
+                stereo == com.carlink.core.detect.StereoBluetooth.FYT_MODULE ||
+                stereo == com.carlink.core.detect.StereoBluetooth.ZJ_SOCKET
+            assertEquals(stereo.name, expected && !carried, DeviceEnvironment.wirelessBlocked(stereo, moduleOn = true, Engine.CARPLAY))
         }
         env.blockedFor = { DeviceEnvironment.wirelessBlocked(com.carlink.core.detect.StereoBluetooth.EXTERNAL_UNKNOWN, moduleOn = true, it) }
         val m = manager()

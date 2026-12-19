@@ -535,8 +535,8 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
 /**
  * Home's headline and sentence for a failure, as string resources (the issue report quotes them
  * too). The engine sentence takes the engine's name as its argument. A stereo that blocks wireless
- * names CarPlay alone when Android Auto still has a way ([androidAutoBlocked] false; ZJ socket
- * stereos, #129). A blocked Android Auto request always means CarPlay is blocked too.
+ * names CarPlay alone when Android Auto still has a way ([androidAutoBlocked] false;
+ * ZLink-type stereos whose daemon has not answered, #129). A blocked Android Auto request always means CarPlay is blocked too.
  */
 internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, androidAutoBlocked: Boolean = false): Pair<Int, Int> = when (problem) {
     LinkProblem.EXTERNAL_BLUETOOTH if engine == Engine.CARPLAY && !androidAutoBlocked ->

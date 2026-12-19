@@ -193,7 +193,7 @@
     <string name="carlink_home_error_external_module_body">Wireless through the stereo’s Bluetooth module is experimental, and it didn’t work here. On an FYT stereo, disable the stereo’s own “Car Link” app first. Otherwise connect your phone with a USB cable.</string>
     <!-- No claim that the cable "works the same": on ZLink units the stock app competes for a wired iPhone (#97). -->
     <string name="carlink_home_error_external_bt_body">This stereo’s Bluetooth is a separate module, so CarPlay and Android Auto can’t start wirelessly through it. Connect your phone with a USB cable, or use this screen’s own Bluetooth if your phone is paired with it.</string>
-    <!-- Only CarPlay is blocked: Android Auto still goes wirelessly through the module (ZJ socket stereos, #129). -->
+    <!-- Only CarPlay is blocked: Android Auto still goes wirelessly through the module (ZLink-type stereos whose daemon has not answered, #129). -->
     <string name="carlink_home_error_external_bt_carplay_title">Wireless CarPlay isn’t available on this stereo yet</string>
     <string name="carlink_home_error_external_bt_carplay_body">This stereo’s Bluetooth is a separate module, and CarPlay can’t start wirelessly through it. Connect your iPhone with a USB cable, or use this screen’s own Bluetooth if your iPhone is paired with it.</string>
     <string name="carlink_home_use_screen_bt">Use this screen’s Bluetooth</string>
