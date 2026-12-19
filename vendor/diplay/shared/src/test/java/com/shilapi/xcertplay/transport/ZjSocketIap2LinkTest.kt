@@ -15,6 +15,7 @@ import java.io.PipedOutputStream
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class ZjSocketIap2LinkTest {
     private val marker = Iap2LinkEngine.IAP2_MARKER
@@ -100,6 +101,23 @@ class ZjSocketIap2LinkTest {
             fail("a closed socket was waited on")
         } catch (_: IOException) {
         }
+    }
+
+    @Test fun closeStillFreesTheSocketOnceAfterTheDaemonDroppedIt() {
+        val freed = AtomicInteger()
+        val saysThenDrops = PipedOutputStream()
+        val dropped = ZjSocketIap2Link(PipedInputStream(saysThenDrops), sent, onClose = { freed.incrementAndGet() })
+        dropped.start()
+        saysThenDrops.close()
+        try {
+            dropped.awaitPhone(5_000)
+            fail("a closed socket was waited on")
+        } catch (_: IOException) {
+        }
+        assertEquals(0, freed.get())
+        dropped.close()
+        dropped.access.close()
+        assertEquals(1, freed.get())
     }
 
     @Test fun classifiesFirstBytesAndStripsMarkers() {

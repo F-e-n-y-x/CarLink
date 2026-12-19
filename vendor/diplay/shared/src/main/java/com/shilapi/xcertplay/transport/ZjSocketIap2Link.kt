@@ -11,6 +11,7 @@ import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -34,7 +35,11 @@ internal class ZjSocketIap2Link(
     /** The daemon does not name the phone on this socket. */
     override val phoneName: String? = null
 
+    /** No more traffic: the daemon dropped the socket, or [close] ran. */
     @Volatile private var closed = false
+
+    /** [onClose] has run. Apart from [closed], so [close] still frees the socket after the daemon dropped it. */
+    private val released = AtomicBoolean(false)
     private val incoming = LinkedBlockingQueue<ByteArray>()
     private val writeLock = Any()
     private val started = CountDownLatch(1)
@@ -151,7 +156,7 @@ internal class ZjSocketIap2Link(
     }
 
     override fun close() {
-        if (closed) return
+        if (!released.compareAndSet(false, true)) return
         closed = true
         incoming.put(END)
         runCatching { onClose() }
@@ -208,7 +213,10 @@ internal class ZjSocketIap2Link(
                 .invoke(null, key, "") as String
         }.getOrNull()
 
-        /** Connects to the daemon's socket and starts reading; fails at once when nothing accepts. */
+        /**
+         * Connects to the daemon's socket and starts reading; fails at once when nothing accepts.
+         * The connect with a deadline follows DiAuto's `ZjSocketConnector` (ported from open-headunit PR #1168).
+         */
         fun open(path: String = SOCKET_PATH): ZjSocketIap2Link {
             val socket = LocalSocket()
             val failure = AtomicReference<Throwable?>(null)
