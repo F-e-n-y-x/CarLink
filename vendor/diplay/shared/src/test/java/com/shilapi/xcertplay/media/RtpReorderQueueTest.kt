@@ -206,7 +206,18 @@ class RtpReorderQueueTest {
     private fun waitingQueue(clock: Clock) =
         RtpReorderQueue<Packet>(192, Packet::sequence, Packet::sample) { clock.nanos }.apply {
             holeWaitNanos = TimeUnit.MILLISECONDS.toNanos(300)
+            holeAwaited = { _, _ -> true }
         }
+
+    @Test fun aHoleNothingWasAskedForIsSkippedAtOnce() {
+        val queue = waitingQueue(Clock())
+        var asked = setOf(6)
+        queue.holeAwaited = { after, before -> asked.any { it > after && it < before } }
+        listOf(0, 3, 4, 7).forEach { queue.insert(packet(it)) } // 1 and 2 were dropped here, 5 and 6 on Wi-Fi
+        assertEquals(listOf(0, 3, 4), generateSequence { queue.poll(0, TimeUnit.MILLISECONDS) }.map { it.sequence }.toList())
+        asked = emptySet() // the iPhone never answered: no more tries
+        assertEquals(7, queue.poll(0, TimeUnit.MILLISECONDS)?.sequence)
+    }
 
     @Test fun aPacketAfterAHoleWaitsForTheResentPackets() {
         val clock = Clock()
@@ -249,12 +260,11 @@ class RtpReorderQueueTest {
         assertEquals((2..5).toList(), generateSequence { queue.poll(0, TimeUnit.MILLISECONDS) }.map { it.sequence }.toList())
     }
 
-    @Test fun musicWaitsAtAHoleOnlyWhereTheIphoneResendsAndTheBufferCanSpareIt() {
-        assertEquals(300L, RtpReorderQueue.resendHoleWaitMillis(resends = true, bufferMillis = 1000))
-        assertEquals(200L, RtpReorderQueue.resendHoleWaitMillis(resends = true, bufferMillis = 500))
-        assertEquals(0L, RtpReorderQueue.resendHoleWaitMillis(resends = true, bufferMillis = 300))
-        assertEquals(0L, RtpReorderQueue.resendHoleWaitMillis(resends = true, bufferMillis = 100))
-        assertEquals(0L, RtpReorderQueue.resendHoleWaitMillis(resends = false, bufferMillis = 1000))
+    @Test fun musicWaitsAtAHoleOnlyForWhatTheBufferCanSpare() {
+        assertEquals(300L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 1000))
+        assertEquals(200L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 500))
+        assertEquals(0L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 300))
+        assertEquals(0L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 100))
     }
 
     @Test fun withoutTheWaitAPacketAfterAHoleIsTakenAtOnce() {
@@ -277,6 +287,7 @@ class RtpReorderQueueTest {
     @Test fun aWaitingPollWakesWhenTheResentPacketArrives() {
         val queue = RtpReorderQueue<Packet>(192, Packet::sequence, Packet::sample).apply {
             holeWaitNanos = TimeUnit.SECONDS.toNanos(5)
+            holeAwaited = { _, _ -> true }
         }
         listOf(0, 2).forEach { queue.insert(packet(it)) }
         assertEquals(0, queue.poll(0, TimeUnit.MILLISECONDS)?.sequence)

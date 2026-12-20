@@ -2,6 +2,7 @@ package com.shilapi.xcertplay.airplay
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -101,5 +102,50 @@ class AudioResendTrackerTest {
         val sync = reply(2).also { it[1] = 0xD4.toByte() }
         assertNull(tracker.takeResent(sync))
         assertNull(tracker.takeResent(byteArrayOf(0x80.toByte(), 0xD6.toByte())))
+    }
+
+    @Test fun aSequenceThatJumpedFarAheadIsFollowedAfterAFewPackets() {
+        val tracker = AudioResendTracker()
+        tracker.onArrived(wire(1000))
+        (50000..50010).forEach { tracker.onArrived(wire(it)) } // more than half the range ahead reads as late
+        assertTrue(tracker.due(0).isEmpty())
+        tracker.onArrived(wire(50015))
+        assertEquals(listOf(50011 to 4), tracker.due(0))
+    }
+
+    @Test fun aFewStrayPacketsFarBehindDoNotRestartTheSequence() {
+        val tracker = AudioResendTracker()
+        tracker.onArrived(wire(50000))
+        listOf(40000, 40001, 40002).forEach { tracker.onArrived(wire(it)) }
+        tracker.onArrived(wire(50002))
+        assertEquals(listOf(50001 to 1), tracker.due(0))
+    }
+
+    @Test fun onlyAHoleThatWasAskedForIsWaitedForUntilItsPacketsAreIn() {
+        val tracker = AudioResendTracker()
+        tracker.onArrived(wire(65534))
+        tracker.onArrived(wire(1)) // 65535 and 0 missing across the wrap
+        tracker.due(0)
+        assertTrue(tracker.awaits(65534, 1))
+        assertFalse("nothing was lost there", tracker.awaits(1, 5))
+        assertFalse("the neighbours are not in the hole", tracker.awaits(65533, 65535))
+        assertNotNull(tracker.takeResent(reply(65535)))
+        tracker.delivered(65535)
+        assertTrue(tracker.awaits(65534, 1))
+        assertNotNull(tracker.takeResent(reply(0)))
+        assertTrue("here, but not with the player yet", tracker.awaits(65534, 1))
+        assertTrue("and not asked for again", tracker.due(1_000).isEmpty())
+        tracker.delivered(0)
+        assertFalse(tracker.awaits(65534, 1))
+    }
+
+    @Test fun theWaitEndsWhenTheTriesRunOut() {
+        val tracker = AudioResendTracker()
+        tracker.onArrived(wire(1))
+        tracker.onArrived(wire(3))
+        listOf(0L, 100L, 200L).forEach { tracker.due(it) }
+        assertTrue(tracker.awaits(1, 3))
+        tracker.due(300)
+        assertFalse(tracker.awaits(1, 3))
     }
 }

@@ -1,5 +1,11 @@
 package com.shilapi.xcertplay.airplay
 
+/** CarLink: #97 tells the player which holes in the music are worth waiting for. */
+interface AudioResendWait {
+    /** Whether a packet between [after] and [before] (both excluded) was asked for and may still come. */
+    fun awaits(after: Int, before: Int): Boolean
+}
+
 /**
  * CarLink: asks the iPhone again for music packets Wi-Fi lost (#97).
  *
@@ -17,11 +23,13 @@ package com.shilapi.xcertplay.airplay
  * [MAX_BEHIND] packets behind the newest arrival is not used (the queue would take it for a restart).
  * One lock guards it; the data and control threads both use it.
  */
-internal class AudioResendTracker {
-    private class Pending(var tries: Int = 0, var askedAtMillis: Long = 0L)
+internal class AudioResendTracker : AudioResendWait {
+    /** [here]: it arrived and is on its way to the player; the player still waits for it, nobody asks for it. */
+    private class Pending(var tries: Int = 0, var askedAtMillis: Long = 0L, var here: Boolean = false)
 
     private val pending = java.util.TreeMap<Int, Pending>(::sequenceOrder)
     private var newest = -1
+    private var lateInARow = 0
     private var header0: Byte = 0x80.toByte()
     private var header1: Byte = 0
     private var headerKnown = false
@@ -40,14 +48,23 @@ internal class AudioResendTracker {
         header0 = wire[0]
         header1 = wire[1]
         headerKnown = true
-        pending.remove(sequence)
+        pending[sequence]?.here = true
         val previous = newest
         if (previous < 0) {
             newest = sequence
             return
         }
         val step = (sequence - previous) and 0xffff
-        if (step == 0 || step >= 0x8000) return // a repeat or a late packet
+        if (step == 0) return // a repeat
+        if (step >= 0x8000) {
+            // A late packet, or the sequence restarted: as RtpSequenceGap, a run of packets far behind is followed.
+            if (0x10000 - step <= MAX_BEHIND || ++lateInARow < RESTART_AFTER_LATE) return
+            lateInARow = 0
+            newest = sequence
+            pending.clear()
+            return
+        }
+        lateInARow = 0
         newest = sequence
         if (step > MAX_GAP) { // a restarted sequence, not a loss
             pending.clear()
@@ -70,14 +87,28 @@ internal class AudioResendTracker {
         val packet = reply.copyOfRange(REPLY_HEADER, reply.size)
         if (packet.size < 4 || !headerKnown) return null
         val sequence = sequenceOf(packet)
-        if (pending.remove(sequence) == null || behind(sequence) > MAX_BEHIND) {
+        val state = pending[sequence]
+        if (state == null || state.here || behind(sequence) > MAX_BEHIND) {
             unused++
             return null
         }
+        state.here = true
         recovered++
         packet[0] = header0
         packet[1] = header1
         return packet
+    }
+
+    /** The packet [sequence] went to the player, or turned out unusable: nothing waits for it any more. */
+    @Synchronized
+    fun delivered(sequence: Int) {
+        pending.remove(sequence)
+    }
+
+    @Synchronized
+    override fun awaits(after: Int, before: Int): Boolean {
+        val span = (before - after) and 0xffff
+        return pending.keys.any { ((it - after) and 0xffff) in 1 until span }
     }
 
     /** The requests due at [nowMillis], one per run of consecutive packets: (first sequence, count). */
@@ -88,6 +119,7 @@ internal class AudioResendTracker {
         while (iterator.hasNext()) {
             val (sequence, state) = iterator.next()
             if (behind(sequence) > MAX_BEHIND) { iterator.remove(); continue }
+            if (state.here) continue
             if (state.tries > 0 && nowMillis - state.askedAtMillis < RETRY_MILLIS) continue
             if (state.tries >= TRIES) { iterator.remove(); continue } // the last answer had its chance
             if (state.tries == 0) asked++
@@ -123,6 +155,7 @@ internal class AudioResendTracker {
         const val MAX_GAP = 1_000
         /** RtpReorderQueue.MAX_REORDER_PACKETS minus a margin. */
         const val MAX_BEHIND = 120
+        const val RESTART_AFTER_LATE = com.shilapi.xcertplay.media.RtpSequenceGap.RESTART_AFTER_LATE
 
         fun request(first: Int, count: Int): ByteArray = byteArrayOf(
             0x80.toByte(), RESEND_REQUEST.toByte(), 0, 1,

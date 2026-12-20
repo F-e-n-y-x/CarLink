@@ -22,8 +22,8 @@ data class AudioFormat(
      * 0x10000000 and 0x20000000 count at 16 and 24 kHz (see [MicrophoneConfig.opusClockRate]).
      */
     val rtpClockRate: Int = sampleRate,
-    /** CarLink: #97 the iPhone sends this stream's lost packets again when asked ([AudioResendTracker]). */
-    val resends: Boolean = false,
+    /** CarLink: #97 the lost packets of this stream the iPhone was asked for again; null when it never is. */
+    val resends: AudioResendWait? = null,
 )
 
 /**
@@ -37,7 +37,7 @@ class AudioStream(
     private val key: ByteArray,
     private val streamType: Int = -1,
     private val onDiagnostic: (String) -> Unit = {},
-    /** CarLink: the iPhone's control port for asking again for lost packets ([AudioResendTracker]); 0 never asks. */
+    /** CarLink: #97 the iPhone's control port for asking again for lost packets ([AudioResendTracker]); 0 never asks. */
     private val resendPort: Int = 0,
 ) : Closeable {
     interface Listener {
@@ -62,9 +62,11 @@ class AudioStream(
     private var started = false
     // CarLink: #97 lost-packet resend; the phone's address comes from its data packets.
     private val resend = if (resendPort > 0) AudioResendTracker() else null
+    /** CarLink: #97 which lost packets are still asked for, for [AudioFormat.resends]. */
+    val resends: AudioResendWait? get() = resend
     @Volatile private var phoneAddress: InetAddress? = null
-    private val deliverLock = Any()
-    private var resendSummaryAtMillis = 0L
+    /** CarLink: #97 packets the iPhone sent again, from the control thread; the data thread plays them in. */
+    private val resentPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
 
     fun listen(listener: Listener, bindAddress: InetAddress = InetAddress.getByName("::")): Pair<Int, Int> { // CarLink: #93 bindAddress
         val data = bindAnyPort(bindAddress)
@@ -82,7 +84,7 @@ class AudioStream(
             isDaemon = true
             start()
         }
-        controlThread = Thread({ runControl(control, listener) }, "airplay-rtcp-rx").apply {
+        controlThread = Thread({ runControl(control) }, "airplay-rtcp-rx").apply {
             isDaemon = true
             start()
         }
@@ -104,132 +106,157 @@ class AudioStream(
         val buffer = ByteArray(DATAGRAM_BYTES)
         try {
             while (!closed.get()) {
+                val resent = nextResent() // CarLink: #97 a packet sent again goes through like one that just arrived
                 val packet = DatagramPacket(buffer, buffer.size)
-                try {
+                if (resent != null) stats.resent() else try { // CarLink: resent
                     stats.reading()
                     socket.receive(packet)
                 } catch (_: Exception) {
                     if (closed.get()) return else continue
                 }
-                stats.received(
+                if (resent == null) stats.received( // CarLink: resent
                     size = packet.length,
                     sequence = if (packet.length >= RTP_HEADER_LEN) {
                         ((buffer[2].toInt() and 0xff) shl 8) or (buffer[3].toInt() and 0xff)
                     } else null,
                     timestamp = if (packet.length >= RTP_HEADER_LEN) readU32Be(buffer, 4) else null,
                 )
-                val wire = packet.data.copyOf(packet.length)
-                if (resend != null) { // CarLink: #97
-                    phoneAddress = packet.address
-                    resend.onArrived(wire)
-                    askForLost()
+                val wire = resent ?: packet.data.copyOf(packet.length) // CarLink: resent
+                if (resent == null) lookForLost(wire, packet.address) // CarLink: #97
+                val packetNumber = if (resent != null) NOT_COUNTED else receivedPackets.incrementAndGet() // CarLink: resent
+                if (wire.size < RTP_HEADER_LEN + TAIL_LEN) {
+                    if (packetNumber == 1) {
+                        android.util.Log.w(
+                            TAG,
+                            "audio stream type=$streamType short packet bytes=${wire.size}",
+                        )
+                    }
+                    listener.onPacket(
+                        wire,
+                        null,
+                        null,
+                        IOException("audio packet shorter than RTP header plus tail"),
+                    )
+                    stats.processed()
+                    continue
                 }
-                deliver(wire, listener)
+
+                val aad = wire.copyOfRange(4, RTP_HEADER_LEN)
+                val sealedEnd = wire.size - NONCE_LEN
+                val sealed = wire.copyOfRange(RTP_HEADER_LEN, sealedEnd)
+                val shortNonce = wire.copyOfRange(sealedEnd, wire.size)
+                val nonce = ByteArray(12).also { shortNonce.copyInto(it, 4) }
+                val sample = readU32Be(wire, 4)
+
+                val payload = try {
+                    AirPlayCrypto.chachaOpen(key, nonce, sealed, aad)
+                } catch (error: Exception) {
+                    val failureNumber = authenticationFailures.incrementAndGet()
+                    if (failureNumber == 1) {
+                        android.util.Log.w(
+                            TAG,
+                            "audio stream type=$streamType first decrypt failure " +
+                                "wire=${wire.toHexString()}",
+                            error,
+                        )
+                    }
+                    listener.onPacket(wire, null, sample, error)
+                    stats.processed()
+                    continue
+                }
+                val rtp = wire.copyOf(RTP_HEADER_LEN) + payload
+                val decryptedNumber = if (resent != null) NOT_COUNTED else decryptedPackets.incrementAndGet() // CarLink: resent
+                if (decryptedNumber <= FIRST_PACKET_LOG_COUNT) {
+                    android.util.Log.i(
+                        TAG,
+                        "audio stream type=$streamType packet=$decryptedNumber sample=$sample " +
+                            "wireBytes=${wire.size} payloadBytes=${payload.size} " +
+                            "payloadHead=${payload.copyOf(minOf(payload.size, 16)).toHexString()}",
+                    )
+                } else if (decryptedNumber % PACKET_LOG_INTERVAL == 0) {
+                    android.util.Log.i(
+                        TAG,
+                        "audio stream type=$streamType decrypted=$decryptedNumber " +
+                            "authFailures=${authenticationFailures.get()}",
+                    )
+                }
+                listener.onPacket(wire, rtp, sample, null)
+                if (!started) {
+                    started = true
+                    listener.onStarted(sample)
+                }
+                listener.onRtp(rtp, sample)
                 stats.processed()
             }
         } finally { stats.flush(ended = true) }
     }
 
-    /** Decrypts one packet, from the data port or resent, and hands it on; one at a time. */
-    private fun deliver(wire: ByteArray, listener: Listener) = synchronized(deliverLock) {
-        val packetNumber = receivedPackets.incrementAndGet()
-        if (wire.size < RTP_HEADER_LEN + TAIL_LEN) {
-            if (packetNumber == 1) {
-                android.util.Log.w(
-                    TAG,
-                    "audio stream type=$streamType short packet bytes=${wire.size}",
-                )
-            }
-            listener.onPacket(
-                wire,
-                null,
-                null,
-                IOException("audio packet shorter than RTP header plus tail"),
-            )
-            return@synchronized
-        }
+    private var inHand = -1 // CarLink: #97 the packet the data thread is on
 
-        val aad = wire.copyOfRange(4, RTP_HEADER_LEN)
-        val sealedEnd = wire.size - NONCE_LEN
-        val sealed = wire.copyOfRange(RTP_HEADER_LEN, sealedEnd)
-        val shortNonce = wire.copyOfRange(sealedEnd, wire.size)
-        val nonce = ByteArray(12).also { shortNonce.copyInto(it, 4) }
-        val sample = readU32Be(wire, 4)
-
-        val payload = try {
-            AirPlayCrypto.chachaOpen(key, nonce, sealed, aad)
-        } catch (error: Exception) {
-            val failureNumber = authenticationFailures.incrementAndGet()
-            if (failureNumber == 1) {
-                android.util.Log.w(
-                    TAG,
-                    "audio stream type=$streamType first decrypt failure " +
-                        "wire=${wire.toHexString()}",
-                    error,
-                )
-            }
-            listener.onPacket(wire, null, sample, error)
-            return@synchronized
-        }
-        val rtp = wire.copyOf(RTP_HEADER_LEN) + payload
-        val decryptedNumber = decryptedPackets.incrementAndGet()
-        if (decryptedNumber <= FIRST_PACKET_LOG_COUNT) {
-            android.util.Log.i(
-                TAG,
-                "audio stream type=$streamType packet=$decryptedNumber sample=$sample " +
-                    "wireBytes=${wire.size} payloadBytes=${payload.size} " +
-                    "payloadHead=${payload.copyOf(minOf(payload.size, 16)).toHexString()}",
-            )
-        } else if (decryptedNumber % PACKET_LOG_INTERVAL == 0) {
-            android.util.Log.i(
-                TAG,
-                "audio stream type=$streamType decrypted=$decryptedNumber " +
-                    "authFailures=${authenticationFailures.get()}",
-            )
-        }
-        listener.onPacket(wire, rtp, sample, null)
-        if (!started) {
-            started = true
-            listener.onStarted(sample)
-        }
-        listener.onRtp(rtp, sample)
+    /** CarLink: #97 the next packet the iPhone sent again, or null to read the socket. The packet before it is done now. */
+    private fun nextResent(): ByteArray? {
+        val tracker = resend ?: return null
+        if (inHand >= 0) tracker.delivered(inHand)
+        return resentPackets.poll().also { inHand = it?.let(AudioResendTracker::sequenceOf) ?: -1 }
     }
 
-    /** CarLink: #97 sends the requests that are due to the phone's control port, and now and then a summary. */
-    private fun askForLost() {
+    /** CarLink: #97 asks at once for the packets missing before [wire], which just arrived from [phone]. */
+    private fun lookForLost(wire: ByteArray, phone: InetAddress?) {
         val tracker = resend ?: return
+        if (wire.size < RTP_HEADER_LEN) return
+        phoneAddress = phone
+        inHand = AudioResendTracker.sequenceOf(wire)
+        tracker.onArrived(wire)
+        askForLost(tracker)
+    }
+
+    /** CarLink: #97 sends the requests that are due to the phone's control port. */
+    private fun askForLost(tracker: AudioResendTracker) {
         val phone = phoneAddress ?: return
         val socket = controlSocket ?: return
-        val now = android.os.SystemClock.elapsedRealtime()
-        for ((first, count) in tracker.due(now)) {
+        for ((first, count) in tracker.due(android.os.SystemClock.elapsedRealtime())) {
             val request = AudioResendTracker.request(first, count)
             runCatching { socket.send(DatagramPacket(request, request.size, InetSocketAddress(phone, resendPort))) }
         }
-        if (now - resendSummaryAtMillis >= RESEND_SUMMARY_MILLIS) {
-            if (resendSummaryAtMillis != 0L) onDiagnostic("Audio resend type=$streamType ${tracker.summary()}")
-            resendSummaryAtMillis = now
+    }
+
+    /** CarLink: #97 [runControl] for a stream whose lost packets are asked for again. */
+    private fun runResendControl(socket: DatagramSocket, tracker: AudioResendTracker) {
+        val buffer = ByteArray(DATAGRAM_BYTES)
+        // Wakes often enough to ask again for packets that did not come back.
+        runCatching { socket.soTimeout = RESEND_TICK_MILLIS }
+        var summaryAt = android.os.SystemClock.elapsedRealtime()
+        try {
+            while (!closed.get()) {
+                val packet = DatagramPacket(buffer, buffer.size)
+                try {
+                    socket.receive(packet)
+                    tracker.takeResent(packet.data.copyOf(packet.length))?.let(resentPackets::add)
+                } catch (_: Exception) {
+                    if (closed.get()) return
+                }
+                askForLost(tracker)
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - summaryAt >= RESEND_SUMMARY_MILLIS) {
+                    summaryAt = now
+                    onDiagnostic("Audio resend type=$streamType ${tracker.summary()}")
+                }
+            }
+        } finally {
+            runCatching { onDiagnostic("Audio resend type=$streamType ended ${tracker.summary()}") }
         }
     }
 
-    private fun runControl(socket: DatagramSocket, listener: Listener) {
+    private fun runControl(socket: DatagramSocket) {
+        resend?.let { return runResendControl(socket, it) } // CarLink: #97
         val buffer = ByteArray(DATAGRAM_BYTES)
-        val tracker = resend
-        // CarLink: #97 wakes often enough to ask again for packets that did not come back.
-        if (tracker != null) runCatching { socket.soTimeout = RESEND_TICK_MILLIS }
         while (!closed.get()) {
-            val packet = DatagramPacket(buffer, buffer.size)
-            val received = try {
-                socket.receive(packet)
-                true
+            try {
+                socket.receive(DatagramPacket(buffer, buffer.size))
             } catch (_: Exception) {
                 if (closed.get()) return
-                false
             }
-            if (tracker == null) continue
-            if (received) tracker.takeResent(packet.data.copyOf(packet.length))?.let { deliver(it, listener) }
-            askForLost()
         }
-        if (tracker != null) onDiagnostic("Audio resend type=$streamType ended ${tracker.summary()}")
     }
 
     private fun bindAnyPort(bindAddress: InetAddress): DatagramSocket {
@@ -258,8 +285,11 @@ class AudioStream(
         const val TAIL_LEN = TAG_LEN + NONCE_LEN
         const val FIRST_PACKET_LOG_COUNT = 3
         const val PACKET_LOG_INTERVAL = 100
+        // CarLink: #97
         const val RESEND_TICK_MILLIS = 50
         const val RESEND_SUMMARY_MILLIS = 60_000L
+        /** The packet number of a resent packet: not counted, and none of those the log lines look for. */
+        const val NOT_COUNTED = Int.MAX_VALUE
     }
 }
 
