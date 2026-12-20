@@ -181,6 +181,7 @@ class SessionManagerTest {
         m.connect(null, PhoneKind.ANDROID, null); idle()
         androidAuto.emit(AdapterEvent.Connected); idle()
         assertTrue(("MODULE:XIAOMI 1" to PhoneKind.ANDROID) in rememberedKinds)
+        assertTrue("listed as a wireless phone", ("MODULE:XIAOMI 1" to WirelessPath.WIFI_DIRECT) in remembered)
         assertEquals("Xiaomi 13T Pro", (m.state.value as SessionState.Active).request.phoneName)
     }
 

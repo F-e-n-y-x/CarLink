@@ -413,7 +413,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             return session.retry()
         }
         val state = link.value
-        val phone = home.value.phones.firstOrNull { PhonesRepository.isSessionPhone(it, state) } ?: home.value.defaultPhone
+        val phone = home.value.phones.firstOrNull { PhonesRepository.isSessionPhone(it, state) } ?: home.value.usualPhone
         when {
             state.transport == Transport.USB && state.engine != null ->
                 connectUsb(if (state.engine == Engine.CARPLAY) PhoneKind.IPHONE else PhoneKind.ANDROID)

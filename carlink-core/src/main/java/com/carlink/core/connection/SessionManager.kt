@@ -909,7 +909,11 @@ class SessionManager(
         if (began) note("paging the iPhone over Bluetooth while CarPlay starts")
     }
 
-    /** [request] as the screens show it: as the phone that answered. What is dialled does not change. */
+    /**
+     * [request] as the screens show it while the session is [SessionState.Active]: as the phone that answered.
+     * This attempt and its restarts still dial what was asked for, and a failure names that phone again. Only
+     * [retry] during an active session starts with the phone shown.
+     */
     private fun shown(request: SessionRequest) = answered?.let { (key, name) ->
         request.copy(phoneAddress = key, phoneName = name ?: request.phoneName)
     } ?: request
@@ -1062,7 +1066,11 @@ class SessionManager(
                 // A phone reached through the stereo's module is remembered with the module's own report.
                 val modulePhone = environment.modulePhone(plan.engine)
                 modulePhone?.let { (address, name) ->
-                    if (address != request.phoneAddress) environment.rememberPhone(address, kind, name)
+                    if (address != request.phoneAddress) {
+                        // Its path too: without one the phone list took it for a phone on the cable (#97).
+                        if (plan.engine == Engine.ANDROID_AUTO && plan.path != null) environment.rememberWorkingPath(plan.engine, address, plan.path)
+                        environment.rememberPhone(address, kind, name)
+                    }
                 }
                 // Show the phone that answered, not the one asked for (or none): the module connects whichever is there.
                 if (plan.engine == Engine.ANDROID_AUTO) modulePhone?.let { answered = it }

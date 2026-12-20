@@ -113,7 +113,7 @@ class AndroidAutoAdapter internal constructor(
      */
     private fun learnPhone(plan: SessionPlan, detail: String?) {
         val d = AaProtocol.parseDetail(detail).mapValues { runCatching { java.net.URLDecoder.decode(it.value, "UTF-8") }.getOrDefault(it.value) }
-        learnModulePhone(plan, d["brand"])
+        learnModulePhone(plan, d["name"], d["brand"])
         val key = plan.phoneAddress?.takeUnless(ModulePhone::isKey) ?: plan.pokeAddress
             ?: plan.usbAttach?.let(::usbDevice)?.let { runCatching { it.serialNumber }.getOrNull() }?.takeIf { it.isNotBlank() }?.let { "usb:$it" }
         Log.i(TAG, "phone says name=${d["name"]} brand=${d["brand"]} (stored under ${if (key == null) "nothing: no address or serial" else "its id"})")
@@ -121,15 +121,31 @@ class AndroidAutoAdapter internal constructor(
     }
 
     /** #97: a phone without a Bluetooth address here is known by its own make and model ([ModulePhone]). */
-    private fun learnModulePhone(plan: SessionPlan, brand: String?) {
-        if (plan.selfMode || plan.pokeAddress != null) return
+    private fun learnModulePhone(plan: SessionPlan, name: String?, brand: String?) {
+        // A phone asked for by its address is saved under that; the head unit server never goes through the module.
+        if (plan.selfMode || plan.path == com.carlink.core.settings.WirelessPath.HEADUNIT_SERVER ||
+            plan.phoneAddress?.takeUnless(ModulePhone::isKey) != null) return
         val key = ModulePhone.key(brand) ?: return
         val known = com.carlink.core.detect.KnownPhones(app)
         // The cable gives the name on the box ("Xiaomi 13T Pro"); Wi-Fi only the model code.
-        val product = plan.usbAttach?.let(::usbDevice)?.let { runCatching { it.productName }.getOrNull() }?.trim()
-            ?.takeIf { it.isNotEmpty() && !it.contains("android", ignoreCase = true) }
+        val product = ModulePhone.productName(plan.usbAttach?.let(::usbDevice)?.let { runCatching { it.productName }.getOrNull() })
+        // A phone Android's own Bluetooth knows is in the list already, under its address.
+        bondedPhones().firstOrNull { (address, bluetoothName) ->
+            known.kindOf(address) != com.carlink.core.core.PhoneKind.IPHONE &&
+                ModulePhone.isSame(bluetoothName, known.factsOf(address).model?.value, product, name, brand)
+        }?.let { (address, _) ->
+            Log.i(TAG, "the phone is one paired with this screen; not saved a second time")
+            // Its model code too: over Wi-Fi that is all a phone says about itself.
+            return known.learn(address, com.carlink.core.detect.PhoneFacts.fromAndroidAuto(name, brand))
+        }
         ModulePhone.current = key to (product ?: known.nameOf(key) ?: brand!!.trim())
     }
+
+    /** Address and name of the devices paired with Android's own Bluetooth; none without the permission. */
+    private fun bondedPhones(): List<Pair<String, String?>> = runCatching {
+        app.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty()
+            .map { it.address to it.name }
+    }.getOrDefault(emptyList())
 
     private val stoppedReceiver = receiver { intent ->
         val token = intent.getLongExtra(AaProtocol.EXTRA_TOKEN, -1)

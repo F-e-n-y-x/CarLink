@@ -101,6 +101,37 @@ class AndroidAutoAdapterTest {
         assertEquals("MODULE:XIAOMI 23078PND5G" to "Xiaomi 23078PND5G", com.carlink.core.detect.ModulePhone.current)
     }
 
+    /** The phone the engine reports for [plan], as ModulePhone keeps it. */
+    private fun reported(plan: SessionPlan, detail: String = "name=Android;brand=Xiaomi+23078PND5G"): Pair<String, String>? {
+        alive = false // no engine left over from the session before
+        val a = adapter()
+        alive = true
+        a.start(plan) {}
+        idle()
+        event(EngineEvent.PHONE_INFO.name, detail)
+        return com.carlink.core.detect.ModulePhone.current.also { a.release(); adapters -= a }
+    }
+
+    @Test fun aPhoneAskedForByItsAddressGetsNoSecondEntryOnAnyPath() { // the head unit server pokes no address
+        assertEquals(null, reported(wirelessPlan()))
+        assertEquals(null, reported(wirelessPlan().copy(path = WirelessPath.HEADUNIT_SERVER)))
+        assertEquals(null, reported(wirelessPlan().copy(path = WirelessPath.HEADUNIT_SERVER, phoneAddress = null)))
+    }
+
+    @Test fun aPhonePairedWithThisScreenGetsNoSecondEntry() {
+        val known = com.carlink.core.detect.KnownPhones(app)
+        val paired = org.robolectric.shadows.ShadowBluetoothDevice.newInstance("AA:BB:CC:DD:EE:01")
+        shadowOf(paired).setName("Sam's phone")
+        val adapter = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        shadowOf(adapter).setBondedDevices(setOf(paired))
+        val unnamed = wirelessPlan().copy(phoneAddress = null)
+        assertEquals("another phone is saved", "MODULE:XIAOMI 23078PND5G", reported(unnamed)?.first)
+        assertEquals(null, reported(unnamed, "name=Sam%27s+phone;brand=Xiaomi+23078PND5G"))
+        // From then on its model is known, so a start that says only that finds it too.
+        assertEquals("Xiaomi 23078PND5G", known.factsOf(paired.address).model?.value)
+        assertEquals(null, reported(unnamed))
+    }
+
     @Test fun aModulePhoneKeyIsNeverPokedAsABluetoothAddress() {
         val a = adapter()
         a.start(wirelessPlan().copy(phoneAddress = "MODULE:XIAOMI 23078PND5G")) {}
