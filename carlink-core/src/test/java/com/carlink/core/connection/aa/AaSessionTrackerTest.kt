@@ -396,6 +396,19 @@ class AaSessionTrackerTest {
         assertEquals(com.carlink.core.core.LinkProblem.HEAD_UNIT_SERVER_STUCK, failure.reason.toLinkProblem())
     }
 
+    @Test fun aStuckHeadUnitServerFailsEvenAfterTheEngineReportedConnecting() { // #162
+        val t = self()
+        t.state(P.CONNECTION_CONNECTING)
+        assertEquals(FailureReason.HEAD_UNIT_SERVER_STUCK,
+            t.event(EngineEvent.HEAD_UNIT_SERVER_STUCK, "endpoint=127.0.0.1:5277;count=3").failure().reason)
+    }
+
+    @Test fun aStuckReportDuringAPictureIsIgnored() {
+        val t = self()
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        assertEquals(emptyList<AdapterEvent>(), t.event(EngineEvent.HEAD_UNIT_SERVER_STUCK, "endpoint=127.0.0.1:5277;count=1"))
+    }
+
     @Test fun stableWirelessProjectionResetsTheLossStreak() {
         val t = wireless()
         repeat(2) {
