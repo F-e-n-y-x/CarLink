@@ -46,6 +46,7 @@ import com.carlink.app.ui.theme.UiProfile
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.PairedPhone
+import com.carlink.core.detect.PhonesRepository
 
 /** Paired phones: tap to connect (or switch, with a confirmation while another phone projects). */
 @Composable
@@ -63,7 +64,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
     fun choose(phone: PairedPhone) {
         when {
             phone.kind == PhoneKind.UNKNOWN -> askKind = phone
-            live && phone.name != ui.home.link.phoneName -> confirmSwitch = phone
+            live && !PhonesRepository.isSessionPhone(phone, ui.home.link) -> confirmSwitch = phone
             live -> { actions.returnToProjection(); onDismiss() }
             else -> { actions.connect(phone); onDismiss() }
         }
@@ -96,7 +97,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
                             Text(type, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2)
                             // How this phone can connect now: the running session's transport, plugged in, or wireless.
                             val link = ui.home.link
-                            val current = link.isActive && link.phoneName == phone.name && link.transport != null
+                            val current = link.isActive && PhonesRepository.isSessionPhone(phone, link) && link.transport != null
                             // A wired session's own phone is the plugged-in one of its kind.
                             val sessionKind = when (link.engine) {
                                 com.carlink.core.core.Engine.CARPLAY -> PhoneKind.IPHONE

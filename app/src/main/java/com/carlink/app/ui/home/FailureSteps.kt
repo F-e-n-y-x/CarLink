@@ -113,7 +113,7 @@ internal fun ForgetRepairDialog(phones: List<PairedPhone>, initial: PairedPhone?
 
 /** The phone a failure was about: the paired phone of that name, else Home's default one. */
 internal fun failedPhone(ui: HomeUi): PairedPhone? =
-    ui.home.phones.firstOrNull { it.name == ui.home.link.phoneName } ?: ui.home.defaultPhone
+    ui.home.phones.firstOrNull { com.carlink.core.detect.PhonesRepository.isSessionPhone(it, ui.home.link) } ?: ui.home.defaultPhone
 
 /** A "Forget and re-pair" glass button that asks first. */
 @Composable

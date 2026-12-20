@@ -420,7 +420,7 @@ object SwitcherController {
             is SessionState.Failed -> s.request
             else -> return emptyList()
         }
-        return switchCandidates(allPhones, request.phoneAddress, request.phoneName)
+        return switchCandidates(allPhones, request.phoneAddress, request.phoneName, request.engine)
     }
 
     /** The session moved on (a reconnect, a failure, a new phone in the list): the open panel follows it. */

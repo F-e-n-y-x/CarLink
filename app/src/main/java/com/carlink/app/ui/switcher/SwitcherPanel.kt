@@ -625,10 +625,9 @@ private fun statusColor(status: SwitcherStatus): Color = with(flowColors) {
 }
 
 /** The phones the panel offers: paired, of a known kind, and not the one projecting. */
-fun switchCandidates(phones: List<PairedPhone>, currentAddress: String?, currentName: String?): List<PairedPhone> =
+fun switchCandidates(phones: List<PairedPhone>, currentAddress: String?, currentName: String?, currentEngine: Engine? = null): List<PairedPhone> =
     phones.filter { phone ->
+        // USB sessions have no address; their name (before the list's address ending) is all CarLink knows.
         phone.kind != PhoneKind.UNKNOWN &&
-            !(currentAddress != null && phone.address.equals(currentAddress, ignoreCase = true)) &&
-            // USB sessions have no address; the name is all CarLink knows.
-            !(currentAddress == null && currentName != null && phone.name == currentName)
+            !com.carlink.core.detect.PhonesRepository.isSessionPhone(phone, currentAddress, currentName, currentEngine)
     }
