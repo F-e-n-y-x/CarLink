@@ -574,6 +574,24 @@ class VideoDecoder(
     }
 
     /**
+     * CarLink: stops the decoder and detaches [surface] in one critical section, so a frame
+     * thread blocked on this lock cannot rebuild the codec on a surface about to be released.
+     * Same compare-and-stop as [stopIfCurrentSurface]; [mSurface] is cleared only when this
+     * surface still owned the decoder.
+     *
+     * @return whether the decoder was actually stopped and detached.
+     */
+    fun stopAndDetachIfCurrentSurface(surface: Surface): Boolean = synchronized(this) { // CarLink
+        if (mSurface !== surface) {
+            AppLog.i("Decoder stop (${DecoderStopPolicy.REASON_SURFACE_DESTROYED}) skipped: surface is no longer current")
+            return false
+        }
+        stop(DecoderStopPolicy.REASON_SURFACE_DESTROYED)
+        mSurface = null
+        true
+    }
+
+    /**
      * Stops the decoder, terminates the output thread, and releases hardware resources.
      */
     fun stop(reason: String = "unknown") {
