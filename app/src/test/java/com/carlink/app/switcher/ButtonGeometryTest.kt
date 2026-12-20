@@ -52,6 +52,37 @@ class ButtonGeometryTest {
         }
     }
 
+    // A 1920×1080 stereo with a 40px status bar on top and a 90px navigation bar on the left.
+    private val stereoBars = ScreenBars(statusBar = SafeInsets(top = 40), navigationBar = SafeInsets(left = 90))
+
+    @Test fun overAFullScreenProjectionTheButtonGoesUpToTheTop() {
+        // #130: CarPlay / Android Auto hid both bars, so only the edge is kept.
+        val hidden = stereoBars.copy(statusBarShown = false, navigationBarShown = false)
+        assertEquals(SafeInsets(), hidden.keepClear(projectionInFront = true))
+        val immersive = lhd.copy(insets = hidden.keepClear(projectionInFront = true))
+        assertEquals(Spot(10, 10), immersive.snapClear(0, 0))
+        assertEquals(Spot(10, 10), immersive.fromFraction(0f, 0f))
+    }
+
+    @Test fun barsOnScreenStillCountOverAProjection() {
+        // Android Auto's "Keep the status bar": only the hidden navigation bar is dropped.
+        val statusKept = stereoBars.copy(navigationBarShown = false)
+        assertEquals(SafeInsets(top = 40), statusKept.keepClear(projectionInFront = true))
+        assertEquals(SafeInsets(left = 90, top = 40), stereoBars.keepClear(projectionInFront = true))
+    }
+
+    @Test fun carLinksScreensKeepEveryBarClear() {
+        // On Home (or with the bars merely swiped away) the button stays below the status bar, as before.
+        val hidden = stereoBars.copy(statusBarShown = false, navigationBarShown = false)
+        assertEquals(SafeInsets(left = 90, top = 40), hidden.keepClear(projectionInFront = false))
+        assertEquals(40 + 10, lhd.copy(insets = hidden.keepClear(projectionInFront = false)).snapClear(900, 0).y)
+    }
+
+    @Test fun theCutOutAlwaysCounts() {
+        val notch = ScreenBars(statusBar = SafeInsets(top = 40), cutout = SafeInsets(top = 60), statusBarShown = false)
+        assertEquals(SafeInsets(top = 60), notch.keepClear(projectionInFront = true))
+    }
+
     @Test fun dragIsKeptOnScreen() {
         assertEquals(Spot(0, 0), lhd.clampDrag(-40, -40))
         assertEquals(Spot(1920 - 100, 1080 - 100), lhd.clampDrag(9999, 9999))
