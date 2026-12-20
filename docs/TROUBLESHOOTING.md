@@ -92,6 +92,13 @@ and add its name and password once (**Add password** on Home), or plug your phon
 **"The wireless link was too weak".** Keep the phone close to the screen and try again, or use a
 cable.
 
+**Wireless CarPlay freezes or stutters for a moment every couple of minutes.** On stereos with
+Google Play services, the Google Location Accuracy setting makes the stereo scan for Wi-Fi
+networks about every 2 minutes, even with nothing to join. On a stereo with one Wi-Fi radio, each
+scan interrupts the wireless link for a moment. On the stereo, open Android's Settings › Location ›
+Location services › **Google Location Accuracy** and turn it off. Location itself stays on, which
+wireless connections need (found by thehijacker, #97).
+
 **The phone has no internet during wireless Android Auto.** Expected: the phone joins the
 screen's Wi-Fi link, which has no internet, so its apps use mobile data. Allow Android Auto to use
 mobile data on the phone.
