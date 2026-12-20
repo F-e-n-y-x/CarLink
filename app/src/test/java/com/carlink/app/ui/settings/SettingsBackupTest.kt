@@ -42,7 +42,7 @@ class SettingsBackupTest {
         connectionMethod = ConnectionMethod.CAR_HOTSPOT,
         carHotspot = WifiDetails("Car", "hotspot-pass"), homeWifi = WifiDetails("Home", "home-pass"),
         moreWifis = listOf(WifiDetails("Office", "office-pass", "OPEN", lastUsed = 5)),
-        picture = Picture.BEST, interfaceSize = InterfaceSize.LARGE, dayNight = DayNight.SCHEDULE,
+        picture = Picture.BEST, interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL, dayNight = DayNight.SCHEDULE,
         nightStartMinute = 20 * 60, nightEndMinute = 6 * 60, rightHandDrive = true, soundThroughCarBluetooth = true,
         audioDelay = AudioDelay.HIGH, sendCarLocation = false, bydDirections = false, showAdvanced = true, labUnlocked = true,
         wheelKeys = mapOf(WheelAction.VOICE to 231), mediaLevelDb = -3, navigationLevelDb = 9, callLevelDb = 3,
@@ -181,7 +181,9 @@ class SettingsBackupTest {
         val older = """{"format":"carlink-settings","version":1,"settings":{"carlink_unified":
             {"right_hand_drive":false,"interface_size":"LARGE"}}}"""
         SettingsBackup.applyPreferences(app, SettingsBackup.parse(older))
-        assertEquals(before.copy(interfaceSize = InterfaceSize.LARGE), UnifiedSettingsStore(app).load())
+        // Its one size was for both engines, so Android Auto gets it too.
+        assertEquals(before.copy(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.LARGE),
+            UnifiedSettingsStore(app).load())
 
         // A backup made with them ("fields": 2) and without a value still resets it, as every other field.
         val newer = """{"format":"carlink-settings","version":1,"fields":2,"settings":{"carlink_unified":{}}}"""

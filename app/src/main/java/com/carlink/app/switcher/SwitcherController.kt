@@ -368,9 +368,9 @@ object SwitcherController {
             reconnecting = active != null && active.phase != SessionState.Phase.Connected && active.request == connectedRequest,
             otherPhones = candidates(),
             usbKinds = com.carlink.app.ui.premium.usbPhoneKinds(app),
-            interfaceSize = settings.interfaceSize,
+            interfaceSize = settings.sizeOf(engine),
             sizesThatGrow = sizesThatGrow(engine),
-            sizePercent = sizePercent(engine, settings.interfaceSize, settings.customSizePercent),
+            sizePercent = sizePercent(engine, settings.sizeOf(engine), settings.customSizePercent),
             sizeRange = if (engine == Engine.CARPLAY) CarPlaySettingsPolicy.CUSTOM_PERCENT_RANGE else AaSessionSettings.CUSTOM_PERCENT_RANGE,
             sizePending = sizePending,
             dimmer = ScreenDimmer.level,
@@ -497,10 +497,10 @@ object SwitcherController {
         }
 
         override fun setInterfaceSize(size: InterfaceSize) {
+            val engine = panelUi?.engineOrNull() ?: return
             val store = UnifiedSettingsStore(app)
             val settings = store.load()
-            store.save(settings.copy(interfaceSize = size))
-            val engine = panelUi?.engineOrNull() ?: return
+            store.save(settings.withSize(engine, size)) // each engine keeps its own size
             panelUi = panelUi?.copy(interfaceSize = size, sizePercent = sizePercent(engine, size, settings.customSizePercent))
             // The size is agreed when the session starts. A session that can take it live (Android Auto
             // on a turning screen; CarPlay up to the width it started with) switches now; otherwise the
@@ -518,16 +518,18 @@ object SwitcherController {
             val store = UnifiedSettingsStore(app)
             val settings = store.load()
             val carPlay = engine == Engine.CARPLAY
-            // The same Custom size Settings uses (DiPlay's width; Android Auto's percent with Automatic DPI), and
-            // the matching size for the other engine, so Custom looks alike on both.
-            val widthMm = if (carPlay) CarPlaySettingsPolicy.widthForPercent(percent) else AaSessionSettings.carPlayWidthForPercent(percent)
-            val aaPercent = if (carPlay) AaSessionSettings.percentForCarPlayWidth(widthMm) else percent
-            AirPlayPersistence.saveWidthPhysicalMm(app, widthMm)
-            store.save(settings.copy(interfaceSize = InterfaceSize.CUSTOM, customSizePercent = aaPercent))
-            if (!carPlay) com.carlink.core.engine.AndroidAutoSettings.write(app, android.os.Bundle().apply { putInt("dpi-pixel-density", 0) })
+            // The same Custom size Settings uses: DiPlay's width, or Android Auto's percent with Automatic DPI.
+            val widthMm = CarPlaySettingsPolicy.widthForPercent(percent)
+            if (carPlay) {
+                AirPlayPersistence.saveWidthPhysicalMm(app, widthMm)
+                store.save(settings.withSize(engine, InterfaceSize.CUSTOM))
+            } else {
+                store.save(settings.withSize(engine, InterfaceSize.CUSTOM).copy(customSizePercent = percent))
+                com.carlink.core.engine.AndroidAutoSettings.write(app, android.os.Bundle().apply { putInt("dpi-pixel-density", 0) })
+            }
             panelUi = panelUi?.copy(interfaceSize = InterfaceSize.CUSTOM, sizePercent = percent)
             if (carPlay) applied(CarPlayHostIntegration.setInterfaceSizeLive(widthMm))
-            else AaLiveSize.request(app, aaPercent, ::applied)
+            else AaLiveSize.request(app, percent, ::applied)
         }
 
         override fun reconnectForSize() {

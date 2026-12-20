@@ -137,7 +137,7 @@ class AaSessionSettingsTest {
         assertEquals(30, v["fps-limit"])
         assertEquals(0, v["dpi-pixel-density"])
         for ((size, percent) in listOf(InterfaceSize.SMALL to 100, InterfaceSize.MEDIUM to 135, InterfaceSize.LARGE to 165, InterfaceSize.EXTRA_LARGE to 200)) {
-            val sized = values(settings = base.copy(interfaceSize = size)).values
+            val sized = values(settings = base.copy(androidAutoSize = size)).values
             assertEquals(0, sized["dpi-pixel-density"])
             assertEquals(percent, sized[AaSessionSettings.SIZE_PERCENT_KEY])
         }
@@ -200,18 +200,16 @@ class AaSessionSettingsTest {
         assertEquals(false, normal[AaSessionSettings.RESUME_MUSIC_KEY])
     }
 
-    /** The switcher's Custom size (#83): Android Auto's own percent, and the same size for both engines. */
-    @Test fun customSizeUsesItsPercentAndMatchesCarPlaysWidth() {
-        val v = values(UnifiedSettings(interfaceSize = InterfaceSize.CUSTOM, customSizePercent = 150)).values
+    /** The switcher's Custom size (#83): Android Auto's own percent. */
+    @Test fun customSizeUsesItsPercent() {
+        val v = values(UnifiedSettings(androidAutoSize = InterfaceSize.CUSTOM, customSizePercent = 150)).values
         assertEquals(150, v[AaSessionSettings.SIZE_PERCENT_KEY])
         assertEquals(false, v.containsKey("dpi-pixel-density")) // an Advanced DPI still wins
-        // The presets map onto each other exactly; between them it is linear.
-        assertEquals(135, AaSessionSettings.percentForCarPlayWidth(180))
-        assertEquals(150, AaSessionSettings.percentForCarPlayWidth(165))
-        assertEquals(165, AaSessionSettings.carPlayWidthForPercent(150))
-        assertEquals(120, AaSessionSettings.carPlayWidthForPercent(200))
-        assertEquals(245, AaSessionSettings.carPlayWidthForPercent(80)) // beyond Small, along the end segment
-        assertTrue(AaSessionSettings.percentForCarPlayWidth(100) in AaSessionSettings.CUSTOM_PERCENT_RANGE) // the narrowest CarPlay width still fits
+    }
+
+    @Test fun carPlaysSizeDoesNotReachAndroidAuto() { // #97
+        val v = values(UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)).values
+        assertEquals(100, v[AaSessionSettings.SIZE_PERCENT_KEY])
     }
 
     @Test fun joyingStreamsUseDiAutosCarVolumeGroups() {

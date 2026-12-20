@@ -278,8 +278,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      * take it live (the switcher's rules: CarPlay up to the width it started with, Android Auto on a turning screen).
      */
     fun setInterfaceSizeLive(size: com.carlink.core.settings.InterfaceSize) {
-        updateSettings { it.copy(interfaceSize = size) }
-        when (link.value.engine) {
+        val engine = link.value.engine
+        updateSettings { it.withSize(engine, size) }
+        when (engine) {
             Engine.CARPLAY -> com.carlink.core.connection.CarPlaySettingsPolicy.widthMm(size)
                 ?.let { com.shilapi.xcertplay.CarPlayHostIntegration.setInterfaceSizeLive(it) }
             Engine.ANDROID_AUTO -> com.carlink.core.connection.aa.AaLiveSize.request(app,

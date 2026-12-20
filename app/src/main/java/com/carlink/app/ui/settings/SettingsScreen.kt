@@ -208,7 +208,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
                 // the settings applier stops writing the preset over it.
                 when (setting.overrides) {
                     Overrides.PICTURE -> vm.updateSettings { it.copy(picture = Picture.CUSTOM) }
-                    Overrides.INTERFACE_SIZE -> vm.updateSettings { it.copy(interfaceSize = InterfaceSize.CUSTOM) }
+                    Overrides.INTERFACE_SIZE -> vm.updateSettings { it.withSize(setting.engine, InterfaceSize.CUSTOM) }
                     null -> Unit
                 }
                 engineValues.value = engineValues.value.orEmpty() + (setting.id to value)
