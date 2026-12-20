@@ -194,6 +194,12 @@ class SessionManager(
          */
         fun recheckStereo(engine: Engine, changed: () -> Unit) {}
 
+        /**
+         * Calls [changed] (any thread) whenever a Wi-Fi or Ethernet network comes up or its
+         * addresses change, until the returned call stops watching (#144).
+         */
+        fun watchNetworks(changed: () -> Unit): () -> Unit = {}
+
         /** Problems that prevent [request] on [path] (pre-flight; does not open anything). */
         fun preflight(request: SessionRequest, path: WirelessPath?): List<Problem>
         /** Wireless paths to try for [request], in order (see [WirelessPolicy]). */
@@ -304,6 +310,13 @@ class SessionManager(
     private var wirelessRecovery: Runnable? = null
     /** When the last session failed for good ([QUIET_AFTER_FAILURE_MILLIS]). */
     private var lastFailedAt = Long.MIN_VALUE / 2
+    /** Stops watching for a network while a start is blocked on one ([watchForNetwork]); null when not watching. */
+    private var networkWatch: (() -> Unit)? = null
+    private var networkRecheck: Runnable? = null
+    private val networkWaitOver = Runnable {
+        if (networkWatch != null) note("no network came within ${NETWORK_WAIT_MILLIS / 1000} s; no longer watching")
+        unwatchNetwork()
+    }
 
     /** A minute of working projection starts a fresh recovery budget after a later drop. */
     private fun recordProjectionLoss() {
@@ -789,6 +802,7 @@ class SessionManager(
     }
 
     private fun stopSession(driver: Boolean) {
+        unwatchNetwork()
         wirelessRecovery?.let(main::removeCallbacks)
         wirelessRecovery = null
         connectedSince = null
@@ -932,8 +946,10 @@ class SessionManager(
                 }
                 if (trying) note("switching the car hotspot on") else _state.value = SessionState.Blocked(request, problems)
             }
+            if (problems.all { it in NETWORK_PROBLEMS }) watchForNetwork(request, paths, index, sessionToken) else unwatchNetwork()
             return
         }
+        unwatchNetwork()
         // Only past the preflight: paging a blocked iPhone brought its Bluetooth link up, which
         // started the same blocked session again, several times a second (issue #20).
         if (warm) warmUp(request)
@@ -1377,6 +1393,44 @@ class SessionManager(
         return true
     }
 
+    /**
+     * The start is blocked only because this screen has no usable network yet: after a wake, a
+     * stereo's Ethernet gets its address from DHCP seconds after CarLink is on screen, and the start
+     * stayed blocked until the driver tapped (#144). A Wi-Fi or Ethernet network coming up checks it
+     * again, for at most [NETWORK_WAIT_MILLIS]. Ends with the blocked state (any stop or start).
+     */
+    private fun watchForNetwork(request: SessionRequest, paths: List<WirelessPath?>, index: Int, sessionToken: Int) {
+        if (networkWatch != null) return // a re-check that is still blocked keeps the same watch and limit
+        note("waiting for a Wi-Fi or Ethernet network to check the blocked start again")
+        val recheck = Runnable {
+            networkRecheck = null
+            val blocked = _state.value as? SessionState.Blocked
+            if (sessionToken != token || blocked == null || blocked.request !== request || !blocked.problems.all { it in NETWORK_PROBLEMS } ||
+                environment.autoConnectPaused) return@Runnable unwatchNetwork()
+            note("a network changed; checking the blocked start again")
+            begin(request, paths, index, sessionToken, warm = true)
+        }
+        networkWatch = environment.watchNetworks {
+            main.post {
+                if (networkWatch == null) return@post
+                // A network that comes up reports several changes within a second: one re-check for them.
+                networkRecheck?.let(main::removeCallbacks)
+                networkRecheck = recheck
+                main.postDelayed(recheck, NETWORK_SETTLE_MILLIS)
+            }
+        }
+        main.postDelayed(networkWaitOver, NETWORK_WAIT_MILLIS)
+    }
+
+    private fun unwatchNetwork() {
+        main.removeCallbacks(networkWaitOver)
+        networkRecheck?.let(main::removeCallbacks)
+        networkRecheck = null
+        val stop = networkWatch ?: return
+        networkWatch = null
+        runCatching(stop).onFailure { Log.w(TAG, "could not stop watching networks", it) }
+    }
+
     private fun recoveringWireless(a: Attempt): Boolean = everConnected &&
         a.request.transport == Transport.WIRELESS && !a.request.selfMode
 
@@ -1457,6 +1511,13 @@ class SessionManager(
          * stuck twice (no StartSession, then no TCP) and the third try connected in 4.0 s.
          */
         const val MAX_QUICK_RETRIES = 2
+
+        /** Problems a network coming up can fix by itself (#144). */
+        private val NETWORK_PROBLEMS = setOf(Problem.WIFI_OFF, Problem.SAME_WIFI_NOT_JOINED)
+        /** How long a start blocked on [NETWORK_PROBLEMS] watches for a network: a wake's DHCP took 20-30 s. */
+        const val NETWORK_WAIT_MILLIS = 180_000L
+        /** Network changes this close together are one re-check. */
+        const val NETWORK_SETTLE_MILLIS = 1_000L
 
         private const val MAX_WIRELESS_RECOVERIES = 4
         private const val WIRELESS_RECOVERY_DELAY_MILLIS = 10_000L

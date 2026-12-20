@@ -98,6 +98,14 @@ class SessionManagerTest {
         override fun wirelessUnavailable(engine: Engine) = blockedFor?.invoke(engine) ?: wirelessUnavailable
         var stereoChanged: (() -> Unit)? = null
         override fun recheckStereo(engine: Engine, changed: () -> Unit) { stereoChanged = changed }
+        /** The network watch while one is registered; [networkWatches] counts registrations. */
+        var networkChanged: (() -> Unit)? = null
+        var networkWatches = 0
+        override fun watchNetworks(changed: () -> Unit): () -> Unit {
+            networkWatches++
+            networkChanged = changed
+            return { networkChanged = null }
+        }
         override fun preflight(request: SessionRequest, path: WirelessPath?) = problems(request, path)
         override fun wirelessPaths(request: SessionRequest) = paths
         var noPictures = 0
@@ -494,6 +502,65 @@ class SessionManagerTest {
         problems = { _, _ -> listOf(Problem.SAME_WIFI_NOT_JOINED) }
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
         assertTrue(m.state.value is SessionState.Blocked)
+    }
+
+    // --- #144: a start blocked because the network is not up yet ------------------------------
+
+    @Test fun aStartBlockedOnTheNetworkStartsWhenANetworkComesUp() {
+        paths = listOf(WirelessPath.SAME_WIFI)
+        var wired = false // the stereo's Ethernet has no DHCP address yet after the wake
+        problems = { _, _ -> if (wired) emptyList() else listOf(Problem.SAME_WIFI_NOT_JOINED) }
+        val m = manager()
+        m.onHomeShown("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertTrue("watching for a network", env.networkChanged != null)
+        env.networkChanged!!(); advance(SessionManager.NETWORK_SETTLE_MILLIS)
+        assertTrue("an unrelated change: still blocked", m.state.value is SessionState.Blocked)
+        assertEquals("the same watch is kept", 1, env.networkWatches)
+        assertTrue(starts.isEmpty())
+        wired = true
+        repeat(3) { env.networkChanged!!() } // available, then the address: one re-check
+        advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(listOf("CARPLAY start WIRELESS SAME_WIFI"), starts)
+        assertTrue(m.state.value is SessionState.Active)
+        assertTrue("the watch ends once the start went ahead", env.networkChanged == null)
+    }
+
+    @Test fun aStartBlockedOnSomethingElseDoesNotWatchTheNetwork() {
+        paths = listOf(WirelessPath.SAME_WIFI)
+        problems = { _, _ -> listOf(Problem.SAME_WIFI_NOT_JOINED, Problem.LOCATION_OFF) }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        problems = { _, _ -> listOf(Problem.SAME_WIFI_DETAILS) }
+        m.retry(); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertEquals(0, env.networkWatches)
+    }
+
+    @Test fun leavingTheBlockedStartStopsWatchingTheNetwork() {
+        paths = listOf(WirelessPath.SAME_WIFI)
+        problems = { _, _ -> listOf(Problem.SAME_WIFI_NOT_JOINED) }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        val changed = env.networkChanged!!
+        m.disconnect(); idle()
+        assertTrue("Disconnect ends the watch", env.networkChanged == null)
+        problems = { _, _ -> emptyList() }
+        changed(); advance(SessionManager.NETWORK_SETTLE_MILLIS)
+        assertTrue("a late network change after Disconnect starts nothing", starts.isEmpty())
+        assertEquals(SessionState.Idle, m.state.value)
+
+        problems = { _, _ -> listOf(Problem.SAME_WIFI_NOT_JOINED) }
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        m.dismissFailure(); idle()
+        assertTrue("Back ends the watch", env.networkChanged == null)
+
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        advance(SessionManager.NETWORK_WAIT_MILLIS)
+        assertTrue("the watch gives up after its limit", env.networkChanged == null)
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertEquals(3, env.networkWatches)
     }
 
     @Test fun reconnectingOnTheSamePathReusesTheKeptGroupAndKeepsTheNormalDeadlines() {

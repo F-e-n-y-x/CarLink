@@ -71,6 +71,8 @@ class DeviceEnvironment(
         }, "carlink-stereo-recheck").apply { isDaemon = true }.start()
     }
 
+    override fun watchNetworks(changed: () -> Unit): () -> Unit = NetworkArrival.watch(app, changed)
+
     override fun preflight(request: SessionRequest, path: WirelessPath?): List<Problem> {
         val settings = unified.load()
         val wifi = WifiEnvironmentReader.read(app, settings)
