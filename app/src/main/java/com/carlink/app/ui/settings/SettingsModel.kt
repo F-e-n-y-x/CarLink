@@ -203,7 +203,16 @@ internal fun engineRows(category: SettingsCategory, tier: Tier): List<Pair<Engin
 /** The label of an Advanced row's current value, or null when it is not known yet. */
 internal fun advancedValueLabel(setting: AdvancedSetting, value: String?): String? {
     val control = setting.control as? Control.Choice ?: return null
-    return value?.let { v -> control.options.firstOrNull { it.value == v }?.label ?: v }
+    return value?.let { v -> control.labelOf(v) ?: v }
+}
+
+/** An Advanced choice's options, plus its current value when that is a valid one off the list (a Custom width). */
+internal fun advancedOptions(control: Control.Choice, current: String?): List<com.carlink.core.settings.SettingOption> {
+    if (current == null || control.options.any { it.value == current }) return control.options
+    val label = control.offList?.invoke(current) ?: return control.options
+    val all = control.options + com.carlink.core.settings.SettingOption(current, label)
+    // Numbers (widths) stay in order, so the custom one sits between its neighbours.
+    return if (all.all { it.value.toIntOrNull() != null }) all.sortedBy { it.value.toInt() } else all
 }
 
 // ---- Labels -------------------------------------------------------------------------------

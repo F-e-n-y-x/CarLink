@@ -356,7 +356,7 @@
     <string name="carlink_restore_title">Restore settings?</string>
     <string name="carlink_restore_body">CarLink\'s settings are replaced by the %1$s in this backup. Your phones and their pairing stay as they are.</string>
     <string name="carlink_restore_body_dated">CarLink\'s settings are replaced by the %1$s in the backup from %2$s. Your phones and their pairing stay as they are.</string>
-    <string name="carlink_restore_passwords_kept">The backup has no Wi-Fi passwords: the ones saved here are kept.</string>
+    <string name="carlink_restore_passwords_kept">The backup has no Wi-Fi passwords: a network saved here keeps its password; a new one asks for it.</string>
     <plurals name="carlink_restore_count">
         <item quantity="one">%d setting</item>
         <item quantity="other">%d settings</item>
