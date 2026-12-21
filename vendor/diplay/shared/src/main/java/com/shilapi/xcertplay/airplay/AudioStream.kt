@@ -104,13 +104,21 @@ class AudioStream(
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
         val stats = StreamReceiveStats("audio type=$streamType", onDiagnostic)
         val buffer = ByteArray(DATAGRAM_BYTES)
+        // CarLink: #97 the read wakes now and then to play in packets the iPhone sent again: between its bursts
+        // (one every 0.4 s on a Ford/ZLink stereo) they would otherwise wait for the next one, past the player's wait.
+        if (resend != null) runCatching { socket.soTimeout = RESENT_LOOK_MILLIS }
+        var stillReading = false // CarLink: #97 a read that woke for nothing goes on, timed from its start
         try {
             while (!closed.get()) {
                 val resent = nextResent() // CarLink: #97 a packet sent again goes through like one that just arrived
                 val packet = DatagramPacket(buffer, buffer.size)
                 if (resent != null) stats.resent() else try { // CarLink: resent
-                    stats.reading()
+                    if (!stillReading) stats.reading()
+                    stillReading = false
                     socket.receive(packet)
+                } catch (_: java.net.SocketTimeoutException) { // CarLink: #97
+                    stillReading = true
+                    continue
                 } catch (_: Exception) {
                     if (closed.get()) return else continue
                 }
@@ -287,6 +295,7 @@ class AudioStream(
         const val PACKET_LOG_INTERVAL = 100
         // CarLink: #97
         const val RESEND_TICK_MILLIS = 50
+        const val RESENT_LOOK_MILLIS = 10
         const val RESEND_SUMMARY_MILLIS = 60_000L
         /** The packet number of a resent packet: not counted, and none of those the log lines look for. */
         const val NOT_COUNTED = Int.MAX_VALUE

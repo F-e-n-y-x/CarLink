@@ -73,6 +73,27 @@ class AudioStreamResendTest {
         assertEquals("each packet once", played.size, played.toSet().size)
     }
 
+    @Test fun aPacketSentAgainIsPlayedAtOnceEvenWhileNoMusicArrives() {
+        DatagramSocket(0, here).use { phone ->
+            phone.soTimeout = 5_000
+            val stream = AudioStream(key, 102, { log += it }, resendPort = phone.localPort)
+            val (data, control) = stream.listen(listener, here)
+            stream.use {
+                phone.sendTo(data, wire(1))
+                phone.sendTo(data, wire(4))
+                phone.receive(DatagramPacket(ByteArray(64), 64))
+                waitFor("the packets around the hole") { played.size == 2 }
+                val sent = System.nanoTime()
+                phone.sendTo(control, reply(2))
+                phone.sendTo(control, reply(3))
+                // The iPhone sends music in bursts 0.4 s apart: the answer must not wait for the next one.
+                waitFor("the packets sent again, with no music after them") { played.containsAll(listOf(2, 3)) }
+                val millis = (System.nanoTime() - sent) / 1_000_000
+                assertTrue("played after $millis ms", millis < 250)
+            }
+        }
+    }
+
     @Test fun withoutAControlPortNothingIsAskedOrWaitedFor() {
         DatagramSocket(0, here).use { phone ->
             AudioStream(key, 102, { log += it }).use { stream ->
