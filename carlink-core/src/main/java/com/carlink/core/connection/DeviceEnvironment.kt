@@ -152,7 +152,8 @@ class DeviceEnvironment(
 
     /** The iPhone the stereo's module reported for the last CarPlay link (address, name). */
     override fun modulePhone(engine: Engine): Pair<String, String?>? =
-        if (engine == Engine.CARPLAY) com.shilapi.xcertplay.transport.ModuleIap2Route.lastPhone else null
+        if (engine == Engine.CARPLAY) com.shilapi.xcertplay.transport.ModuleIap2Route.lastPhone
+        else androidModulePhone(effectiveStereo(app), preferences.wirelessOnExternalBluetooth, com.carlink.core.detect.ModulePhone.current)
 
     override fun usbPhonePresent(engine: Engine): Boolean =
         app.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty().any { device ->
@@ -311,6 +312,10 @@ class DeviceEnvironment(
             stereo == StereoBluetooth.FYT_MODULE -> ExternalBtTransportPolicy.Route.BLINK
             else -> null
         }
+
+        /** [phone], only where the module carries Bluetooth: elsewhere it can't be connected again without an address (#97). */
+        fun androidModulePhone(stereo: StereoBluetooth, moduleOn: Boolean, phone: Pair<String, String>?): Pair<String, String>? =
+            phone?.takeIf { moduleRoute(stereo, moduleOn) != null }
 
         /**
          * One line for the shared log and the issue report: Home's Bluetooth choice, both module

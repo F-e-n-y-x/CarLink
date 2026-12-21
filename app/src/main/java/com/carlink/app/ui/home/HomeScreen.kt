@@ -495,8 +495,9 @@ internal fun stepNames() = listOf(
 internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
     val link = ui.home.link
     val engine = link.engine?.let { engineName(it) } ?: ""
-    val phone = ui.home.defaultPhone
-    val phoneName = isolate(link.phoneName ?: phone?.name ?: stringResource(R.string.carlink_home_kind_iphone))
+    val phone = ui.home.usualPhone
+    val phoneName = isolate(link.phoneName ?: phone?.name ?: stringResource(
+        if (link.engine == Engine.ANDROID_AUTO) R.string.carlink_home_kind_android else R.string.carlink_home_kind_iphone))
     return when (mode) {
         HomeMode.PERMISSION -> stringResource(R.string.carlink_home_permission_title) to stringResource(R.string.carlink_home_permission_body)
         HomeMode.BLUETOOTH_OFF -> stringResource(R.string.carlink_home_bt_off_title) to stringResource(R.string.carlink_home_bt_off_body)

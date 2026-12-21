@@ -31,6 +31,15 @@ class EffectiveStereoTest {
         assertEquals(StereoBluetooth.ZLINK_DAEMON, DeviceEnvironment.effective(false, true, report(true)))
         assertEquals(StereoBluetooth.NONE, DeviceEnvironment.effective(true, false, report(true)))
     }
+
+    @Test fun anAndroidPhoneIsKeptByItsModelOnlyWhereTheModuleCarriesIt() { // #97
+        val phone = "MODULE:XIAOMI 1" to "Xiaomi 13T Pro"
+        assertEquals(phone, DeviceEnvironment.androidModulePhone(StereoBluetooth.ZJ_SOCKET, true, phone))
+        assertEquals("module switch off", null, DeviceEnvironment.androidModulePhone(StereoBluetooth.ZJ_SOCKET, false, phone))
+        assertEquals("no module", null, DeviceEnvironment.androidModulePhone(StereoBluetooth.NONE, true, phone))
+        val thisScreen = DeviceEnvironment.effective(true, false, report(false))
+        assertEquals("Home: this screen's Bluetooth", null, DeviceEnvironment.androidModulePhone(thisScreen, true, phone))
+    }
 }
 
 /** The shared log's Bluetooth line names the choice and the route the next session takes, with why (#109). */
