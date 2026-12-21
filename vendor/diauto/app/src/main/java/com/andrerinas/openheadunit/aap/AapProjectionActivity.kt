@@ -1869,11 +1869,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         // Logic check: When forcedScale is active, the visual behavior of 'stretchToFill'
         // is inverted (True = Aspect Ratio Centered, False = Stretched to Screen).
         // We adjust the touch mapping to match this visual reality.
-        val isStretch = if (HeadUnitScreenConfig.forcedScale) {
-            !settings.stretchToFill
-        } else {
-            settings.stretchToFill
-        }
+        // CarLink (#174): outside forced scale the canvas always fills the view (getScaleX/Y), whatever the setting.
+        val isStretch = TouchCoordinateMapper.canvasFillsView(HeadUnitScreenConfig.forcedScale, settings.stretchToFill) // CarLink
 
         val pointerData = mutableListOf<Triple<Int, Int, Int>>()
         repeat(event.pointerCount) { pointerIndex ->

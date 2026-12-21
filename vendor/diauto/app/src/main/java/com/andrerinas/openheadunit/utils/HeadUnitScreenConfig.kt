@@ -594,19 +594,23 @@ object HeadUnitScreenConfig {
         return if (denominator == 0.0f) 1.0f else numerator / denominator
     }
 
+    /**
+     * CarLink (#174): the view stretches the negotiated frame over the window, so the phone's canvas (the
+     * frame less its margins, which recalculate() gives the window's shape) fills the window at
+     * negotiated / canvas on each axis. The old per-case formulas mixed one axis's rule with the other's
+     * when the frame was narrower than the window but taller (1080x1920 on a 1200x1576 portrait window):
+     * the picture came out 11 % too wide with bars above and below. Port of the scale half of open-headunit
+     * (andreknieriem/headunit-revived) 4f06d09c ("the scale measures the visible canvas").
+     */
+    private fun canvasScale(negotiated: Int, margin: Int): Float =
+        divideOrOne(negotiated.toFloat(), (negotiated - margin).coerceAtLeast(1).toFloat())
+
     fun getScaleX(): Float {
         if (forcedScale) {
             return 1.0f
         }
         if (turning() && turnRegionW > 0) return getNegotiatedWidth().toFloat() / turnRegionW // CarLink
-
-        if (getNegotiatedWidth() > screenWidthPx) {
-            return divideOrOne(getNegotiatedWidth().toFloat(), screenWidthPx.toFloat())
-        }
-        if (isPortraitScaled) {
-            return divideOrOne(getAspectRatio(), (screenWidthPx.toFloat() / screenHeightPx.toFloat()))
-        }
-        return 1.0f
+        return canvasScale(getNegotiatedWidth(), getWidthMargin()) // CarLink: #174, see canvasScale
     }
         // Stretch option PR #259
     fun getScaleY(): Float {
@@ -614,22 +618,7 @@ object HeadUnitScreenConfig {
             return 1.0f
         }
         if (turning() && turnRegionH > 0) return getNegotiatedHeight().toFloat() / turnRegionH // CarLink
-
-        if (getNegotiatedHeight() > screenHeightPx) {
-            return if (stretchToFill) {
-                // Before PR #233 Fix scaler Y
-                divideOrOne(getNegotiatedHeight().toFloat(), screenHeightPx.toFloat())
-            } else {
-                // After PR #233 Fix scaler Y
-                divideOrOne((screenWidthPx.toFloat() / screenHeightPx.toFloat()), getAspectRatio())
-            }
-        }
-
-        if (isPortraitScaled) {
-            return 1.0f
-        }
-
-        return divideOrOne((screenWidthPx.toFloat() / screenHeightPx.toFloat()), getAspectRatio())
+        return canvasScale(getNegotiatedHeight(), getHeightMargin()) // CarLink: #174, see canvasScale
     }
 
     fun getDensityDpi(): Int {
