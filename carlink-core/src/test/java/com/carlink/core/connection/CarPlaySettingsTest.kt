@@ -73,6 +73,7 @@ class CarPlaySettingsTest {
         assertEquals(100 to 300, buffers(AudioDelay.LOW))
         assertEquals(300 to 300, buffers(AudioDelay.NORMAL))
         assertEquals(500 to 1000, buffers(AudioDelay.HIGH))
+        assertEquals(500 to 3000, buffers(AudioDelay.VERY_HIGH))
         // Every value is one DiPlay keeps (MediaAudioBuffer presets), and it reaches DiPlay's preferences.
         CarPlaySettingsPolicy.apply(app, map(UnifiedSettings(audioDelay = AudioDelay.LOW)))
         assertEquals(100, AirPlayPersistence.loadMediaBufferMillis(app, wireless = false))
@@ -80,6 +81,9 @@ class CarPlaySettingsTest {
         CarPlaySettingsPolicy.apply(app, map(UnifiedSettings(audioDelay = AudioDelay.HIGH)))
         assertEquals(500, AirPlayPersistence.loadMediaBufferMillis(app, wireless = false))
         assertEquals(1000, AirPlayPersistence.loadMediaBufferMillis(app, wireless = true))
+        CarPlaySettingsPolicy.apply(app, map(UnifiedSettings(audioDelay = AudioDelay.VERY_HIGH)))
+        assertEquals(500, AirPlayPersistence.loadMediaBufferMillis(app, wireless = false))
+        assertEquals(3000, AirPlayPersistence.loadMediaBufferMillis(app, wireless = true))
     }
 
     @Test fun soundSettingsReachDiPlaysAudioHooks() {

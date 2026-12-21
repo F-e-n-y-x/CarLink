@@ -281,6 +281,7 @@ internal fun audioDelayLabel(delay: AudioDelay): String = stringResource(
         AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low
         AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal
         AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high
+        AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_very_high
     },
 )
 

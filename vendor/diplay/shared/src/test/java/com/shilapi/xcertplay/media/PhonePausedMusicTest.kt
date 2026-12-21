@@ -1,0 +1,106 @@
+package com.shilapi.xcertplay.media
+
+import android.media.AudioAttributes
+import android.media.AudioTrack
+import com.shilapi.xcertplay.airplay.AudioCodecKind
+import com.shilapi.xcertplay.airplay.AudioFormat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+
+/** CarLink: #97 a pause on the iPhone drops a long music buffer at once. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], manifest = Config.NONE, shadows = [PhonePausedMusicTest.FlushTrack::class])
+class PhonePausedMusicTest {
+    private val reports = mutableListOf<String>()
+    private val type = Class.forName("com.shilapi.xcertplay.media.AudioRenderer")
+
+    private fun renderer(bufferMillis: Int, audioType: String = "media"): Any = type.declaredConstructors
+        .single { it.parameterCount == 13 }.apply { isAccessible = true }
+        .newInstance(
+            AudioFormat(AudioCodecKind.LPCM, 48_000, 2, 96, audioType),
+            false, false, 0, 0, AudioFocusCoordinator(null, false, false),
+            0, bufferMillis, { line: String -> reports.add(line) }, 0L, false, null, false,
+        )
+
+    private fun Any.set(name: String, value: Any?) = type.getDeclaredField(name).apply { isAccessible = true }.set(this, value)
+    private fun Any.get(name: String): Any? = type.getDeclaredField(name).apply { isAccessible = true }.get(this)
+    private fun Any.dropMusicOnPause() = type.getDeclaredMethod("dropMusicOnPause").apply { isAccessible = true }.invoke(this)
+
+    /** A playing renderer holding [queuedBytes] of music in its track. */
+    private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media"): Pair<Any, AudioTrack> {
+        FlushTrack.flushes = 0
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().build())
+            .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(48_000)
+                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
+            .setBufferSizeInBytes(614_400)
+            .build()
+        val renderer = renderer(bufferMillis, audioType)
+        renderer.set("track", track)
+        renderer.set("mappedChannel", AudioChannel.MEDIA)
+        renderer.set("playbackStarted", true)
+        renderer.set("bytesPerSecond", 48_000 * 4)
+        (renderer.get("bufferProgress") as AudioBufferProgress).written(queuedBytes)
+        return renderer to track
+    }
+
+    @Test fun aPauseDropsTheVeryHighBufferAtOnce() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 * 2)
+        try {
+            renderer.dropMusicOnPause()
+            assertEquals("nothing paused yet", 0, FlushTrack.flushes)
+            PhonePausedMusic.paused()
+            renderer.dropMusicOnPause()
+            assertEquals(1, FlushTrack.flushes)
+            assertFalse(renderer.get("playbackStarted") as Boolean)
+            assertEquals(0L, (renderer.get("bufferProgress") as AudioBufferProgress).queuedBytes(0))
+            assertTrue(reports.toString(), reports.any { "Audio: phone paused, music buffer dropped audioType=media droppedMs=2000" in it })
+            renderer.dropMusicOnPause()
+            assertEquals("one pause, one drop", 1, FlushTrack.flushes)
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aBufferOfOneSecondOrLessIsLeftAsItWas() {
+        val (renderer, track) = playing(MediaAudioBuffer.MOST_STABLE_MILLIS, 48_000 * 4 / 2)
+        try {
+            PhonePausedMusic.paused()
+            renderer.dropMusicOnPause()
+            assertEquals(0, FlushTrack.flushes)
+            assertTrue(renderer.get("playbackStarted") as Boolean)
+            assertTrue(reports.none { "phone paused" in it })
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun promptsAndCallsAreLeftAsTheyWere() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 / 2, audioType = "telephony")
+        try {
+            PhonePausedMusic.paused()
+            renderer.dropMusicOnPause()
+            assertEquals(0, FlushTrack.flushes)
+            assertTrue(renderer.get("playbackStarted") as Boolean)
+        } finally {
+            track.release()
+        }
+    }
+
+    @Implements(AudioTrack::class)
+    class FlushTrack {
+        @Implementation fun getPlaybackHeadPosition() = 0
+        @Implementation fun pause() {}
+        @Implementation fun play() {}
+        @Implementation fun flush() { flushes++ }
+        companion object { var flushes = 0 }
+    }
+}

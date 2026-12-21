@@ -92,7 +92,7 @@ enum class InterfaceSize { SMALL, MEDIUM, LARGE, EXTRA_LARGE, CUSTOM }
 enum class DayNight { AUTOMATIC, DAY, NIGHT, SCHEDULE }
 
 /** CarPlay's music buffer: lower keeps sound in step with the picture, higher rides out Wi-Fi gaps. */
-enum class AudioDelay { LOW, NORMAL, HIGH }
+enum class AudioDelay { LOW, NORMAL, HIGH, VERY_HIGH }
 
 /** Main-process storage for [UnifiedSettings]. */
 class UnifiedSettingsStore(context: Context) {

@@ -108,6 +108,22 @@ class CarPlayControllerReportEvidenceTest {
         assertTrue(logs.contains("video in car gear=unknown adb=NOT_APPROVED; video stays off until the gear reads P"))
     }
 
+    @Test fun aPauseOnTheIphoneReachesTheMusicBuffer() { // CarLink: #97
+        val controller = controller(CarPlayTransport.WIRELESS)
+        val onRouteFrame = controller.javaClass.getDeclaredMethod("onRouteFrame", Iap2Frame::class.java)
+            .apply { isAccessible = true }
+        fun status(code: Int) = com.shilapi.xcertplay.iap2.message.Iap2Messages.buildRaw(
+            com.shilapi.xcertplay.media.CarPlayPlaybackStatus.NOW_PLAYING_UPDATE) { group(1) { u8(0, code) } }
+        val before = com.shilapi.xcertplay.media.PhonePausedMusic.pauses
+        onRouteFrame.invoke(controller, status(1)) // playing
+        assertEquals(before, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
+        onRouteFrame.invoke(controller, status(2)) // paused
+        assertEquals(before + 1, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
+        onRouteFrame.invoke(controller, status(2)) // still paused: no second drop
+        assertEquals(before + 1, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
+        controller.close()
+    }
+
     @Test fun anEndedSessionSummarizesItsRouteGuidanceOnce() {
         val controller = controller(CarPlayTransport.WIRED)
         val session = AirPlaySession(Socket(), airPlayConfig(), AirPlayIdentity.generate(), PairingStore(), null,

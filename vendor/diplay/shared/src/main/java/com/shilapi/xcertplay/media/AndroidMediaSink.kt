@@ -1953,6 +1953,8 @@ private class AudioRenderer(
     private val lostMusicFill = if (format.audioType == "media") LostMusicFill(format.sampleRate) else null
     private val sequenceGap = if (lostMusicFill != null) RtpSequenceGap() else null
     private var underrunsAfterLastWrite = 0
+    /** CarLink: #97 the iPhone's pauses this renderer has handled ([PhonePausedMusic]). */
+    private var pausesSeen = PhonePausedMusic.pauses
     private var silence = ByteArray(0)
     private var lostFramesFilled = 0L
     @Volatile private var running = true
@@ -2172,6 +2174,7 @@ private class AudioRenderer(
                 // Waiting for the next UDP packet can strand decoded sound for hundreds of ms.
                 diagnosticStage = "decoder-output"
                 codec?.let(::drainCodec)
+                dropMusicOnPause() // CarLink: #97
                 recoverStalledTrack()
                 restartRefusedStart()
                 reportMediaStart()
@@ -2877,6 +2880,34 @@ private class AudioRenderer(
         val line = MediaAudioLines.startNotAccepted(due.zeroWrites, due.number)
         Log.w(TAG, line)
         runCatching { report(line) }
+    }
+
+    /**
+     * CarLink: #97 the iPhone paused its music: a buffer longer than [MediaAudioBuffer.MOST_STABLE_MILLIS] drops
+     * the music it still holds, so it stops now and not seconds later. Like [rebuildTrack] on the same track.
+     */
+    private fun dropMusicOnPause() {
+        val pauses = PhonePausedMusic.pauses
+        if (pauses == pausesSeen) return
+        pausesSeen = pauses
+        if (format.audioType != "media" || mappedChannel != AudioChannel.MEDIA ||
+            mediaBufferMillis <= MediaAudioBuffer.MOST_STABLE_MILLIS) return
+        val track = track ?: return
+        val droppedMs = if (bytesPerSecond > 0) bufferProgress.queuedBytes(track.playbackHeadPosition) * 1000L / bytesPerSecond else 0L
+        val droppedPackets = queue.size
+        diagnosticStage = "pause-drop"
+        queue.clear()
+        runCatching { track.pause() }
+        runCatching { track.flush() }
+        // A flushed track counts its frames from zero.
+        playbackStarted = false
+        prebufferBytes = 0
+        totalWrittenFrames = 0L
+        bufferProgress = AudioBufferProgress(frameBytes)
+        lastPlaybackHeadFrames = null
+        fadeApplied = false
+        trackStall?.clear()
+        runCatching { report("Audio: phone paused, music buffer dropped audioType=${format.audioType} droppedMs=$droppedMs droppedPackets=$droppedPackets") }
     }
 
     private fun rebuildTrack() {

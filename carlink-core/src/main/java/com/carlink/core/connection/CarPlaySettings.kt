@@ -248,11 +248,13 @@ object CarPlaySettingsPolicy {
             wiredMediaBufferMillis = when (settings.audioDelay) {
                 AudioDelay.LOW -> 100
                 AudioDelay.NORMAL -> MediaAudioBuffer.DEFAULT_MILLIS
-                AudioDelay.HIGH -> 500
+                AudioDelay.HIGH, AudioDelay.VERY_HIGH -> 500
             },
             wirelessMediaBufferMillis = when (settings.audioDelay) {
                 AudioDelay.LOW, AudioDelay.NORMAL -> MediaAudioBuffer.DEFAULT_MILLIS
                 AudioDelay.HIGH -> MediaAudioBuffer.MOST_STABLE_MILLIS
+                // Wi-Fi that stops for more than a second (#97); a pause on the iPhone still stops music at once.
+                AudioDelay.VERY_HIGH -> MediaAudioBuffer.VERY_HIGH_MILLIS
             },
             // F17: CarLink defaults this on, DiPlay off; without the permission the host would ask
             // before every start and save false, and CarLink would write true again.
