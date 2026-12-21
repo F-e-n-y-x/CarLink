@@ -1937,7 +1937,13 @@ private class AudioRenderer(
     private val navigationPlaybackToken = NavigationPlayback.open()
     private var actualLegacyStreamType: Int? = null
     private val queue = RtpReorderQueue<AudioPacket>(MAX_QUEUED_PACKETS,
-        { RtpReorderQueue.rtpSequence(it.rtp) }, AudioPacket::sample)
+        { RtpReorderQueue.rtpSequence(it.rtp) }, AudioPacket::sample).apply {
+        // CarLink: #97 music waits briefly at a hole for the packets the iPhone sends again (AudioResendTracker).
+        format.resends?.takeIf { format.audioType == "media" }?.let { resends ->
+            holeAwaited = resends::awaits
+            holeWaitNanos = TimeUnit.MILLISECONDS.toNanos(RtpReorderQueue.resendHoleWaitMillis(mediaBufferMillis))
+        }
+    }
     /** Music with sustained decoder backpressure must not keep playing minutes-old packets. */
     private val mediaLagGuard = if (format.audioType == "media") MediaPacketLagGuard(format.rtpClockRate) else null
     // The newest RTP time that arrived; a reordered, late or duplicate packet does not move it back.

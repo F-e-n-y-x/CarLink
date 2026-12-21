@@ -22,6 +22,8 @@ data class AudioFormat(
      * 0x10000000 and 0x20000000 count at 16 and 24 kHz (see [MicrophoneConfig.opusClockRate]).
      */
     val rtpClockRate: Int = sampleRate,
+    /** CarLink: #97 the lost packets of this stream the iPhone was asked for again; null when it never is. */
+    val resends: AudioResendWait? = null,
 )
 
 /**
@@ -35,6 +37,8 @@ class AudioStream(
     private val key: ByteArray,
     private val streamType: Int = -1,
     private val onDiagnostic: (String) -> Unit = {},
+    /** CarLink: #97 the iPhone's control port for asking again for lost packets ([AudioResendTracker]); 0 never asks. */
+    private val resendPort: Int = 0,
 ) : Closeable {
     interface Listener {
         fun onStarted(firstSample: Int) {}
@@ -56,6 +60,13 @@ class AudioStream(
     private var dataThread: Thread? = null
     private var controlThread: Thread? = null
     private var started = false
+    // CarLink: #97 lost-packet resend; the phone's address comes from its data packets.
+    private val resend = if (resendPort > 0) AudioResendTracker() else null
+    /** CarLink: #97 which lost packets are still asked for, for [AudioFormat.resends]. */
+    val resends: AudioResendWait? get() = resend
+    @Volatile private var phoneAddress: InetAddress? = null
+    /** CarLink: #97 packets the iPhone sent again, from the control thread; the data thread plays them in. */
+    private val resentPackets = java.util.concurrent.ConcurrentLinkedQueue<ByteArray>()
 
     fun listen(listener: Listener, bindAddress: InetAddress = InetAddress.getByName("::")): Pair<Int, Int> { // CarLink: #93 bindAddress
         val data = bindAnyPort(bindAddress)
@@ -93,24 +104,34 @@ class AudioStream(
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
         val stats = StreamReceiveStats("audio type=$streamType", onDiagnostic)
         val buffer = ByteArray(DATAGRAM_BYTES)
+        // CarLink: #97 the read wakes now and then to play in packets the iPhone sent again: between its bursts
+        // (one every 0.4 s on a Ford/ZLink stereo) they would otherwise wait for the next one, past the player's wait.
+        if (resend != null) runCatching { socket.soTimeout = RESENT_LOOK_MILLIS }
+        var stillReading = false // CarLink: #97 a read that woke for nothing goes on, timed from its start
         try {
             while (!closed.get()) {
+                val resent = nextResent() // CarLink: #97 a packet sent again goes through like one that just arrived
                 val packet = DatagramPacket(buffer, buffer.size)
-                try {
-                    stats.reading()
+                if (resent != null) stats.resent() else try { // CarLink: resent
+                    if (!stillReading) stats.reading()
+                    stillReading = false
                     socket.receive(packet)
+                } catch (_: java.net.SocketTimeoutException) { // CarLink: #97
+                    stillReading = true
+                    continue
                 } catch (_: Exception) {
                     if (closed.get()) return else continue
                 }
-                stats.received(
+                if (resent == null) stats.received( // CarLink: resent
                     size = packet.length,
                     sequence = if (packet.length >= RTP_HEADER_LEN) {
                         ((buffer[2].toInt() and 0xff) shl 8) or (buffer[3].toInt() and 0xff)
                     } else null,
                     timestamp = if (packet.length >= RTP_HEADER_LEN) readU32Be(buffer, 4) else null,
                 )
-                val wire = packet.data.copyOf(packet.length)
-                val packetNumber = receivedPackets.incrementAndGet()
+                val wire = resent ?: packet.data.copyOf(packet.length) // CarLink: resent
+                if (resent == null) lookForLost(wire, packet.address) // CarLink: #97
+                val packetNumber = if (resent != null) NOT_COUNTED else receivedPackets.incrementAndGet() // CarLink: resent
                 if (wire.size < RTP_HEADER_LEN + TAIL_LEN) {
                     if (packetNumber == 1) {
                         android.util.Log.w(
@@ -152,7 +173,7 @@ class AudioStream(
                     continue
                 }
                 val rtp = wire.copyOf(RTP_HEADER_LEN) + payload
-                val decryptedNumber = decryptedPackets.incrementAndGet()
+                val decryptedNumber = if (resent != null) NOT_COUNTED else decryptedPackets.incrementAndGet() // CarLink: resent
                 if (decryptedNumber <= FIRST_PACKET_LOG_COUNT) {
                     android.util.Log.i(
                         TAG,
@@ -178,7 +199,64 @@ class AudioStream(
         } finally { stats.flush(ended = true) }
     }
 
+    private var inHand = -1 // CarLink: #97 the packet the data thread is on
+
+    /** CarLink: #97 the next packet the iPhone sent again, or null to read the socket. The packet before it is done now. */
+    private fun nextResent(): ByteArray? {
+        val tracker = resend ?: return null
+        if (inHand >= 0) tracker.delivered(inHand)
+        return resentPackets.poll().also { inHand = it?.let(AudioResendTracker::sequenceOf) ?: -1 }
+    }
+
+    /** CarLink: #97 asks at once for the packets missing before [wire], which just arrived from [phone]. */
+    private fun lookForLost(wire: ByteArray, phone: InetAddress?) {
+        val tracker = resend ?: return
+        if (wire.size < RTP_HEADER_LEN) return
+        phoneAddress = phone
+        inHand = AudioResendTracker.sequenceOf(wire)
+        tracker.onArrived(wire)
+        askForLost(tracker)
+    }
+
+    /** CarLink: #97 sends the requests that are due to the phone's control port. */
+    private fun askForLost(tracker: AudioResendTracker) {
+        val phone = phoneAddress ?: return
+        val socket = controlSocket ?: return
+        for ((first, count) in tracker.due(android.os.SystemClock.elapsedRealtime())) {
+            val request = AudioResendTracker.request(first, count)
+            runCatching { socket.send(DatagramPacket(request, request.size, InetSocketAddress(phone, resendPort))) }
+        }
+    }
+
+    /** CarLink: #97 [runControl] for a stream whose lost packets are asked for again. */
+    private fun runResendControl(socket: DatagramSocket, tracker: AudioResendTracker) {
+        val buffer = ByteArray(DATAGRAM_BYTES)
+        // Wakes often enough to ask again for packets that did not come back.
+        runCatching { socket.soTimeout = RESEND_TICK_MILLIS }
+        var summaryAt = android.os.SystemClock.elapsedRealtime()
+        try {
+            while (!closed.get()) {
+                val packet = DatagramPacket(buffer, buffer.size)
+                try {
+                    socket.receive(packet)
+                    tracker.takeResent(packet.data.copyOf(packet.length))?.let(resentPackets::add)
+                } catch (_: Exception) {
+                    if (closed.get()) return
+                }
+                askForLost(tracker)
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - summaryAt >= RESEND_SUMMARY_MILLIS) {
+                    summaryAt = now
+                    onDiagnostic("Audio resend type=$streamType ${tracker.summary()}")
+                }
+            }
+        } finally {
+            runCatching { onDiagnostic("Audio resend type=$streamType ended ${tracker.summary()}") }
+        }
+    }
+
     private fun runControl(socket: DatagramSocket) {
+        resend?.let { return runResendControl(socket, it) } // CarLink: #97
         val buffer = ByteArray(DATAGRAM_BYTES)
         while (!closed.get()) {
             try {
@@ -215,6 +293,12 @@ class AudioStream(
         const val TAIL_LEN = TAG_LEN + NONCE_LEN
         const val FIRST_PACKET_LOG_COUNT = 3
         const val PACKET_LOG_INTERVAL = 100
+        // CarLink: #97
+        const val RESEND_TICK_MILLIS = 50
+        const val RESENT_LOOK_MILLIS = 10
+        const val RESEND_SUMMARY_MILLIS = 60_000L
+        /** The packet number of a resent packet: not counted, and none of those the log lines look for. */
+        const val NOT_COUNTED = Int.MAX_VALUE
     }
 }
 

@@ -17,6 +17,7 @@ internal class RtpReorderQueue<T : Any>(
     private val capacity: Int,
     private val sequenceOf: (T) -> Int,
     private val timestampOf: (T) -> Int,
+    private val nanoTime: () -> Long = System::nanoTime, // CarLink: #97 the hole wait's clock; tests replace it
 ) : AbstractQueue<T>() {
     enum class Placement { APPENDED, REORDERED, LATE, FULL }
 
@@ -29,6 +30,17 @@ internal class RtpReorderQueue<T : Any>(
     private var run = 0
     private var newest: Entry<T>? = null
     private var lastTaken: Entry<T>? = null
+
+    /**
+     * CarLink: #97 how long [poll] holds the packet after a hole, so the packets the iPhone sends again
+     * (AudioResendTracker) can still go in before it. 0 takes it at once, and so does a hole [holeAwaited]
+     * has nothing coming for. The wait counts from when the hole reached the head of the queue, and ends when
+     * a packet is taken.
+     */
+    @Volatile var holeWaitNanos = 0L
+    /** CarLink: #97 whether a packet between these two sequence numbers was asked for and may still come. */
+    @Volatile var holeAwaited: (after: Int, before: Int) -> Boolean = { _, _ -> false }
+    private var holeSinceNs = NO_HOLE
 
     fun insert(item: T): Placement {
         val sequence = sequenceOf(item)
@@ -56,12 +68,29 @@ internal class RtpReorderQueue<T : Any>(
     fun poll(timeout: Long, unit: TimeUnit): T? {
         var nanos = unit.toNanos(timeout)
         lock.withLock {
-            while (entries.isEmpty()) {
+            while (true) {
+                val holeWait = if (entries.isEmpty()) Long.MAX_VALUE else holeWaitLeft() // CarLink: #97
+                if (holeWait <= 0L) return takeFirst()
                 if (nanos <= 0L) return null
-                nanos = notEmpty.awaitNanos(nanos)
+                val waited = minOf(nanos, holeWait)
+                nanos -= waited - notEmpty.awaitNanos(waited)
             }
-            return takeFirst()
         }
+    }
+
+    /** CarLink: #97 the time the head packet still waits for the packets missing before it, or 0. */
+    private fun holeWaitLeft(): Long {
+        val wait = holeWaitNanos
+        val head = entries.peekFirst() ?: return 0L
+        val last = lastTaken
+        if (wait <= 0L || last == null || head.run != run || head.sequence < 0 || last.sequence < 0 ||
+            sequenceDelta(head.sequence, last.sequence) <= 1
+        ) return 0L
+        // A packet dropped here, one that failed to decrypt or the old part of a long run never comes: no wait.
+        if (!holeAwaited(last.sequence, head.sequence)) return 0L
+        val now = nanoTime()
+        if (holeSinceNs == NO_HOLE) holeSinceNs = now
+        return (holeSinceNs + wait - now).coerceAtLeast(0L)
     }
 
     fun remainingCapacity(): Int = lock.withLock { capacity - entries.size }
@@ -92,10 +121,12 @@ internal class RtpReorderQueue<T : Any>(
         run++
         newest = null
         lastTaken = null
+        holeSinceNs = NO_HOLE // CarLink: #97
     }
 
     private fun takeFirst(): T? {
         val entry = entries.pollFirst() ?: return null
+        holeSinceNs = NO_HOLE // CarLink: #97
         if (entry.run == run) lastTaken = entry
         return entry.item
     }
@@ -136,8 +167,21 @@ internal class RtpReorderQueue<T : Any>(
 
     internal companion object {
         const val NO_SEQUENCE = -1
+        private const val NO_HOLE = Long.MIN_VALUE // CarLink: #97
+
+        /** CarLink: #97 the longest wait for the iPhone to send a hole in the music again: 3 requests 100 ms apart. */
+        const val RESEND_HOLE_WAIT_MILLIS = 300L
+
+        /**
+         * CarLink: #97 how long music waits at a hole the iPhone was asked to fill: only for what
+         * the music buffer holds beyond the default [MediaAudioBuffer.DEFAULT_MILLIS]: there the wait would drain
+         * the buffer, and a hole that stays empty would end in a stop to refill instead of a short silence.
+         */
+        fun resendHoleWaitMillis(bufferMillis: Int): Long =
+            (bufferMillis - MediaAudioBuffer.DEFAULT_MILLIS).toLong().coerceIn(0L, RESEND_HOLE_WAIT_MILLIS)
+
         /** Further behind, a packet is taken as a restarted sequence rather than a late one. */
-        const val MAX_REORDER_PACKETS = 64
+        const val MAX_REORDER_PACKETS = 128 // CarLink: #97 room for packets the iPhone sends again (AudioResendTracker)
 
         /** The 16-bit sequence number of an RTP packet, or [NO_SEQUENCE] when the header is incomplete. */
         fun rtpSequence(rtp: ByteArray): Int =

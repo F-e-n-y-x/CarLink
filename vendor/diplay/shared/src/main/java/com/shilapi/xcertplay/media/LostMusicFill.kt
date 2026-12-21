@@ -69,6 +69,8 @@ internal class RtpSequenceGap {
         val step = (sequence - previous) and 0xffff
         if (step == 0) return 0
         if (step >= 0x8000) {
+            // CarLink: #97 packets the iPhone sent again arrive late in runs; close behind they are not a restart.
+            if (0x10000 - step <= RtpReorderQueue.MAX_REORDER_PACKETS) return 0
             // Reordering makes one or two packets late. A run of them means the sequence restarted, so follow it.
             if (++lateInARow < RESTART_AFTER_LATE) return 0
             lateInARow = 0
