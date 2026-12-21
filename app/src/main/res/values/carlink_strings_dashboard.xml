@@ -183,6 +183,9 @@
     <string name="carlink_home_error_bt_unusable_body">Android’s Bluetooth on this unit isn’t answering, so wireless can’t start. Connect your phone with a USB cable instead. To get wireless added for this unit, scan the code to send a report.</string>
     <string name="carlink_home_error_weak_title">The connection was interrupted</string>
     <string name="carlink_home_error_weak_body">Try again. If it keeps happening, keep your phone close to the screen, check the connection log in Diagnostics, or plug in with a cable.</string>
+    <!-- #126: the screen's video decoder failed on every try: the picture is too big for it, the connection is fine. -->
+    <string name="carlink_home_error_decoder_title">This screen couldn’t show the picture</string>
+    <string name="carlink_home_error_decoder_body">The phone connected, but this screen’s video decoder couldn’t play the picture. In Settings, set Picture to Automatic or Light, then try again.</string>
     <string name="carlink_home_error_no_answer_title">Your phone didn’t answer</string>
     <string name="carlink_home_error_no_answer_body">Unlock your phone, make sure its Bluetooth is on and connected to this screen, then try again.</string>
     <string name="carlink_home_error_bluetooth_title">Bluetooth connection failed</string>
@@ -250,6 +253,7 @@
     <string name="carlink_notice_retry_refused">Trying again: the %1$s didn’t accept the car’s Wi-Fi</string>
     <string name="carlink_notice_retry_unreached">Trying again: the %1$s didn’t connect over the car’s Wi-Fi</string>
     <string name="carlink_notice_retry_dropped">Trying again: the connection dropped</string>
+    <string name="carlink_notice_retry_decoder">Trying again: this screen couldn’t show the picture</string>
     <string name="carlink_notice_retry_usb">Trying again: the USB link restarted</string>
     <string name="carlink_notice_retry_plain">Trying again…</string>
     <!-- A known phone's record under Home's headline: "Usually connects in 5 s by Wi-Fi Direct". -->

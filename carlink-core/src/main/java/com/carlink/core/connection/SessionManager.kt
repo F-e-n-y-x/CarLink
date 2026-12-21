@@ -368,6 +368,10 @@ class SessionManager(
         var hostDeferred = false
         /** The engine's last progress or retry report: its dial may have just started. */
         var engineMovedAt = now
+        /** CarPlay video decoder failures before the first frame ([AdapterEvent.PictureDecoderFailed], #126). */
+        var decoderFailures = 0
+        /** The decoder failed again and again without a frame: the picture, not the link, is why none came. */
+        val decoderBroken: Boolean get() = !connectedOnce && decoderFailures >= DECODER_FAILURES
     }
 
     /**
@@ -1008,6 +1012,11 @@ class SessionManager(
 
     private fun onEvent(a: Attempt, event: AdapterEvent) {
         if (attempt !== a) return
+        // Not progress: the engine keeps reconfiguring a decoder that cannot open the picture (#126).
+        if (event is AdapterEvent.PictureDecoderFailed) {
+            if (++a.decoderFailures == DECODER_FAILURES) note("${a.plan.engine}: the video decoder failed $DECODER_FAILURES times without a picture (${event.detail})")
+            return
+        }
         val current = _state.value as? SessionState.Active ?: return
         val request = a.request
         val plan = a.plan
@@ -1118,6 +1127,7 @@ class SessionManager(
                 if (event.byUser || phoneNearby) stopSession(driver = true) else stop()
                 if (!event.byUser) restartReturnedUsbPhone(request)
             }
+            is AdapterEvent.PictureDecoderFailed -> Unit // handled above
             is AdapterEvent.Failed -> {
                 profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
                 // A link that worked before is retried on the same path first (bounded).
@@ -1262,8 +1272,9 @@ class SessionManager(
         if ((request.selfMode || plan.path == WirelessPath.HEADUNIT_SERVER) && stage != null)
             return note("stall: ${where(plan.path, request.selfMode)}, ${StallPlaybook.phaseName(stage).lowercase()} has taken $waited ms; still waiting")
         val key = a.index to stage
+        // Another path has the same decoder: a picture it cannot open is not worth a second Wi-Fi link (#126).
         val (action, used) = StallPlaybook.next(StallPlaybook.actions(plan.engine, plan.transport, stage),
-            recoveries[key] ?: 0, a.index + 1 < a.paths.size)
+            recoveries[key] ?: 0, a.index + 1 < a.paths.size && !a.decoderBroken)
         recoveries[key] = used
         val usual = profiles.usualMillis(request, plan.path, stage)
         val phaseName = StallPlaybook.phaseName(stage)
@@ -1310,6 +1321,7 @@ class SessionManager(
      * then went quiet after our handshake failed did answer (#109): it is the handshake's failure.
      */
     private fun stallFailure(a: Attempt, stage: ProgressStage?, waited: Long): Pair<FailureReason, String> {
+        if (stage == ProgressStage.STARTING_PROJECTION && a.decoderBroken) return StallPlaybook.decoderFailure(a.decoderFailures, waited)
         val failure = StallPlaybook.failure(a.plan.engine, a.plan.transport, stage, waited)
         return if (phoneAnswered && failure.first == FailureReason.PHONE_DID_NOT_ANSWER)
             StallPlaybook.failure(a.plan.engine, a.plan.transport, ProgressStage.HANDSHAKE, waited)
@@ -1531,6 +1543,9 @@ class SessionManager(
          */
         const val MAX_QUICK_RETRIES = 2
 
+        /** Decoder failures before the first frame (failed configure rounds or failures of an opened decoder; one refused candidate is not counted) that make a picture stall the decoder's fault (#126: about one a second). */
+        const val DECODER_FAILURES = 3
+
         /** Problems a network coming up can fix by itself (#144). */
         private val NETWORK_PROBLEMS = setOf(Problem.WIFI_OFF, Problem.SAME_WIFI_NOT_JOINED)
         /** How long a start blocked on [NETWORK_PROBLEMS] watches for a network: a wake's DHCP took 20-30 s. */
@@ -1571,6 +1586,7 @@ fun FailureReason.retryText(engine: Engine): String {
         FailureReason.WIFI_OFF -> "Wi-Fi is off"
         FailureReason.BLUETOOTH_UNUSABLE -> "this unit's Bluetooth cannot reach phones"
         FailureReason.LINK_TOO_WEAK -> "the connection dropped"
+        FailureReason.PICTURE_DECODER -> "this screen's video decoder could not show the picture"
         FailureReason.WIFI_SETUP_FAILED -> "the car's Wi-Fi link could not be set up"
         FailureReason.BLUETOOTH -> "the $phone did not answer over Bluetooth"
         FailureReason.EXTERNAL_BLUETOOTH -> "this stereo's Bluetooth cannot be used for wireless"

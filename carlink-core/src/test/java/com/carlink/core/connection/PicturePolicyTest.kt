@@ -273,6 +273,71 @@ class PicturePolicyTest {
         }
     }
 
+    // ---- Picture presets are capped at what the decoder carries (#126) -------------------------
+
+    /** #126: FYT UIS7862S, 2000x1200 panel; its decoders carry 75 % (1500x900) but not the full panel. */
+    private val fyt = VideoSize(2000, 1200)
+    private val fyt75 = fyt.scaled(75).pixels
+
+    private fun preset(picture: Picture, caps: DeviceCapabilities?) = CarPlaySettingsPolicy.map(UnifiedSettings(picture = picture),
+        WirelessPath.WIFI_DIRECT, VehicleProfile.GENERIC, true, decoder = caps)
+
+    @Test fun bestOnADecoderThatCannotCarryTheFullPanelIsCapped() {
+        val avc = decoder(fyt, fyt75)
+        val caps = DeviceCapabilities(fyt, strong, avc, avc.copy(name = "OMX.sprd.hevc.decoder"))
+        assertEquals(75, PicturePolicy.carPlayCeiling(caps))
+        val best = preset(Picture.BEST, caps)
+        assertEquals(75, best.displayScalePercent)
+        assertEquals(60, best.fps)
+        assertNull("HEVC carries the capped size: the engine's codec is left alone", best.hevc)
+        assertTrue(best.pictureNote!!, best.pictureNote!!.contains("75%"))
+        val balanced = preset(Picture.BALANCED, caps)
+        assertEquals(75, balanced.displayScalePercent)
+        assertEquals(30, balanced.fps)
+        // Light (75 %) on a decoder that carries only 50 %.
+        val small = decoder(fyt, fyt.scaled(50).pixels)
+        assertEquals(50, preset(Picture.LIGHT, DeviceCapabilities(fyt, strong, small, null)).displayScalePercent)
+        // Custom writes no size and no codec: the driver's own values stay.
+        val custom = preset(Picture.CUSTOM, caps)
+        assertNull(custom.displayScalePercent)
+        assertNull(custom.hevc)
+    }
+
+    @Test fun bestOnADecoderThatCarriesTheFullPanelIsUnchanged() {
+        val avc = decoder(fyt, fyt.pixels)
+        val caps = DeviceCapabilities(fyt, strong, avc, avc.copy(name = "c2.vendor.hevc"))
+        assertEquals(100, PicturePolicy.carPlayCeiling(caps))
+        val best = preset(Picture.BEST, caps)
+        assertEquals(100, best.displayScalePercent)
+        assertEquals(60, best.fps)
+        assertNull(best.hevc)
+        assertNull(best.pictureNote)
+        // Without a probe the presets are what they always were.
+        val unknown = preset(Picture.BEST, null)
+        assertEquals(100, unknown.displayScalePercent)
+        assertEquals(60, unknown.fps)
+        assertNull(unknown.hevc)
+    }
+
+    @Test fun bestStepsDownTo30FpsWhere60IsNotCarried() {
+        val avc = decoder(fyt, maxPixels = fyt75, fps = 60, maxPixels30 = fyt.pixels)
+        val best = preset(Picture.BEST, DeviceCapabilities(fyt, strong, avc, null))
+        assertEquals(100, best.displayScalePercent)
+        assertEquals(30, best.fps)
+        assertTrue(best.pictureNote!!, best.pictureNote!!.contains("30 fps"))
+    }
+
+    @Test fun aPresetSendsH264WhenHevcCannotCarryItsSize() {
+        // H.264 carries the full panel, HEVC only 75 % (#126's stale HEVC switch from Automatic).
+        val avc = decoder(fyt, fyt.pixels)
+        val hevc = decoder(fyt, fyt75).copy(name = "OMX.sprd.hevc.decoder")
+        val best = preset(Picture.BEST, DeviceCapabilities(fyt, strong, avc, hevc))
+        assertEquals(100, best.displayScalePercent)
+        assertEquals(60, best.fps)
+        assertEquals(false, best.hevc)
+        assertTrue(best.pictureNote!!, best.pictureNote!!.contains("H.264"))
+    }
+
     @Test fun carPlayWritesTheChoiceForAutomaticOnly() {
         fun cp(picture: Picture) = CarPlaySettingsPolicy.map(UnifiedSettings(picture = picture), WirelessPath.WIFI_DIRECT,
             VehicleProfile.GENERIC, true, picture = weakChoice)

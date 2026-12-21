@@ -89,6 +89,18 @@ class CarPlayEventMappingTest {
         assertTrue(tracker.finished)
     }
 
+    /** #126: DiPlay's decoder failing at configure or on frames reaches the session before the first frame only. */
+    @Test fun decoderFailuresBeforeTheFirstFrameAreReported() {
+        val tracker = CarPlaySessionTracker(Transport.WIRELESS)
+        tracker.started()
+        val detail = "decoder failed api=29 stage=Config error=IllegalStateException"
+        assertEquals(listOf(AdapterEvent.PictureDecoderFailed(detail)), tracker.onDecoderFailed(detail))
+        assertFalse(tracker.finished)
+        tracker.onHostState(HostState.FirstFrame)
+        assertEquals("a picture on screen is not a failed one", emptyList<AdapterEvent>(),
+            tracker.onDecoderFailed(detail))
+    }
+
     @Test fun connectedOnlyAtTheFirstFrame() {
         val tracker = CarPlaySessionTracker(Transport.USB)
         tracker.started()

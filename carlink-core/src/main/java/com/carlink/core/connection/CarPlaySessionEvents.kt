@@ -313,6 +313,13 @@ class CarPlaySessionTracker(
         }
     }
 
+    /**
+     * DiPlay's main-screen decoder failed ([com.shilapi.xcertplay.media.HostVideo]). Before the first
+     * frame it may be why no picture comes (#126); once projecting, DiPlay's own recovery handles it.
+     */
+    fun onDecoderFailed(detail: String): List<AdapterEvent> =
+        if (finished || projecting) emptyList() else listOf(AdapterEvent.PictureDecoderFailed(detail))
+
     /** CarLink itself found the session cannot work ([CarPlayLinkWatch]): no retry can fix [reason]. */
     fun fail(reason: FailureReason, detail: String): List<AdapterEvent> =
         if (finished) emptyList() else finish(failed(CarPlayFailure(reason, hard = true, message = detail)))

@@ -68,6 +68,7 @@ internal fun noticeText(link: LinkState): String? {
             LinkProblem.PHONE_REFUSED_WIFI -> stringResource(R.string.carlink_notice_retry_refused, phone)
             LinkProblem.PHONE_NEVER_REACHED_CAR -> stringResource(R.string.carlink_notice_retry_unreached, phone)
             LinkProblem.LINK_TOO_WEAK -> stringResource(R.string.carlink_notice_retry_dropped)
+            LinkProblem.PICTURE_DECODER -> stringResource(R.string.carlink_notice_retry_decoder)
             LinkProblem.USB -> stringResource(R.string.carlink_notice_retry_usb)
             else -> stringResource(R.string.carlink_notice_retry_plain)
         }

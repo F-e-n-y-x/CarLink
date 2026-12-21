@@ -209,6 +209,7 @@ private fun problemName(record: ProblemRecord): String = stringResource(when (re
     FailureReason.NOT_PAIRED.name -> R.string.carlink_diag_problem_bluetooth
     FailureReason.VPN_CONSENT_DENIED.name, FailureReason.LOCATION_OFF.name, FailureReason.BLUETOOTH_OFF.name, FailureReason.WIFI_OFF.name -> R.string.carlink_diag_problem_blocked
     FailureReason.LINK_TOO_WEAK.name -> R.string.carlink_diag_problem_dropped
+    FailureReason.PICTURE_DECODER.name -> R.string.carlink_diag_problem_decoder
     FailureReason.WIFI_SETUP_FAILED.name -> R.string.carlink_diag_problem_wifi_setup
     FailureReason.USB.name -> R.string.carlink_diag_problem_usb
     FailureReason.BLOCKED.name -> R.string.carlink_diag_problem_blocked

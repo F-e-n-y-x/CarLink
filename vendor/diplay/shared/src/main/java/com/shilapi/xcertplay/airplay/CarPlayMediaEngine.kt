@@ -173,6 +173,9 @@ class CarPlayMediaEngine(
             if (type == STREAM_TYPE_MAIN_SCREEN && streams[streamKey] === screen && it == "first frame rendered") {
                 session.videoFrameRendered()
             }
+            if (type == STREAM_TYPE_MAIN_SCREEN && streams[streamKey] === screen && com.shilapi.xcertplay.media.HostVideo.isDecoderFailure(it)) { // CarLink: #126
+                com.shilapi.xcertplay.media.HostVideo.mainDecoderFailed?.invoke(it) // CarLink: #126
+            } // CarLink: #126
             session.logDebug("Video: $it")
         }
         sink.setVideoRecoveryHandler(type) {

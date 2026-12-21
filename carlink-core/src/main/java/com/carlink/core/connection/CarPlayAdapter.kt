@@ -72,6 +72,7 @@ class CarPlayAdapter internal constructor(
     private val hostStateListener: (HostState) -> Unit = { state -> main.post { onHostState(state) } }
     private val milestoneListener: (WirelessStartupTimeline.Phase) -> Unit = { phase -> main.post { onMilestone(phase) } }
     private val wiredStartListener: () -> Unit = { main.post { onWiredStartSession() } }
+    private val decoderListener: (String) -> Unit = { detail -> main.post { onDecoderFailed(detail) } }
 
     /** Wireless CarPlay on Wi-Fi Direct only: stuck starts and a departed iPhone ([CarPlayLinkWatch]). */
     private val linkWatch = CarPlayLinkWatch()
@@ -112,6 +113,7 @@ class CarPlayAdapter internal constructor(
         hooks.addStatusListener(statusListener)
         hooks.setMilestoneListener(milestoneListener)
         hooks.setWiredStartSessionListener(wiredStartListener)
+        hooks.setDecoderFailureListener(decoderListener)
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} attempt=${plan.attempt} " +
             "phone=${plan.phoneAddress != null} usb=${plan.usbAttach != null}")
         // DiPlay reads the transport and the iPhone from its preferences when the host opens (§6).
@@ -200,6 +202,12 @@ class CarPlayAdapter internal constructor(
         deliver(tracker.onWiredStartSession())
     }
 
+    private fun onDecoderFailed(detail: String) {
+        val tracker = tracker ?: return
+        if (listener == null) return
+        deliver(tracker.onDecoderFailed(detail))
+    }
+
     private fun onHostState(state: HostState) {
         val tracker = tracker ?: return
         if (listener == null) return
@@ -256,6 +264,7 @@ class CarPlayAdapter internal constructor(
         hooks.removeHostStateListener(hostStateListener)
         hooks.setMilestoneListener(null)
         hooks.setWiredStartSessionListener(null)
+        hooks.setDecoderFailureListener(null)
         hooks.setHostWaitListener(null)
     }
 
@@ -343,6 +352,9 @@ interface CarPlayEngineHooks {
     fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) {}
     fun setWiredStartSessionListener(listener: (() -> Unit)?) {}
 
+    /** DiPlay's main-screen decoder failures (any thread); null stops them. */
+    fun setDecoderFailureListener(listener: ((String) -> Unit)?) {}
+
     /** DiPlay's iAP2 thread asks it whether to send StartSession once more; null: never. */
     fun setStartSessionAgain(hook: (() -> Boolean)?) {}
 
@@ -404,6 +416,10 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
 
     override fun setWiredStartSessionListener(listener: (() -> Unit)?) {
         WiredStartupTimeline.startSessionListener = listener
+    }
+
+    override fun setDecoderFailureListener(listener: ((String) -> Unit)?) {
+        com.shilapi.xcertplay.media.HostVideo.mainDecoderFailed = listener
     }
 
     override fun setStartSessionAgain(hook: (() -> Boolean)?) {

@@ -330,6 +330,7 @@
     <string name="carlink_diag_problem_unreached">Phone didn’t connect over the car’s Wi-Fi</string>
     <string name="carlink_diag_problem_wifi_off">iPhone didn’t join the car’s Wi-Fi</string>
     <string name="carlink_diag_problem_dropped">Connection dropped</string>
+    <string name="carlink_diag_problem_decoder">Screen couldn’t show the picture</string>
     <string name="carlink_diag_problem_wifi_setup">Car Wi-Fi link didn’t start</string>
     <string name="carlink_diag_problem_usb">USB link failed</string>
     <string name="carlink_diag_problem_blocked">A permission or switch was missing</string>

@@ -1208,6 +1208,36 @@ class SessionManagerTest {
         assertEquals(AttemptOutcome.STALL_PICTURE, health.lastProblems.first().kind)
     }
 
+    /**
+     * #126: Picture = Best sent a size the screen's decoder could not open; every configure failed and
+     * the playbook called it a weak link ("check Wi-Fi"). A decoder that keeps failing is the picture's fault.
+     */
+    @Test fun aPictureTheDecoderKeepsFailingOnFailsAsAPictureProblem() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        val detail = "decoder failed api=29 stage=Config error=IllegalStateException"
+        carPlay.emit(AdapterEvent.Progress(4, 4, ProgressStage.STARTING_PROJECTION)); idle()
+        repeat(3) { carPlay.emit(AdapterEvent.PictureDecoderFailed(detail)); idle() }
+        advance(20_001)
+        assertEquals("retried once on the same path", listOf("CARPLAY start WIRELESS WIFI_DIRECT", "CARPLAY start WIRELESS WIFI_DIRECT"), starts)
+        carPlay.emit(AdapterEvent.Progress(4, 4, ProgressStage.STARTING_PROJECTION)); idle()
+        repeat(3) { carPlay.emit(AdapterEvent.PictureDecoderFailed(detail)); idle() }
+        advance(20_001)
+        val failed = m.state.value as SessionState.Failed
+        assertEquals(FailureReason.PICTURE_DECODER, failed.reason)
+        assertEquals("another Wi-Fi path has the same decoder", 2, starts.size)
+        assertEquals(LinkProblem.PICTURE_DECODER, failed.toLinkState().problem)
+    }
+
+    @Test fun oneDecoderHiccupIsNotAPictureProblem() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Progress(4, 4, ProgressStage.STARTING_PROJECTION)); idle()
+        carPlay.emit(AdapterEvent.PictureDecoderFailed("decoder failed stage=Frame")); idle()
+        advance(20_001)
+        assertEquals(FailureReason.LINK_TOO_WEAK, (active(m).phase as SessionState.Phase.Retrying).reason)
+    }
+
     @Test fun onlyACarPlayPictureStallCountsAsNoPicture() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
