@@ -215,7 +215,7 @@ class RtpReorderQueueTest {
         queue.holeAwaited = { after, before -> asked.any { it > after && it < before } }
         listOf(0, 3, 4, 7).forEach { queue.insert(packet(it)) } // 1 and 2 were dropped here, 5 and 6 on Wi-Fi
         assertEquals(listOf(0, 3, 4), generateSequence { queue.poll(0, TimeUnit.MILLISECONDS) }.map { it.sequence }.toList())
-        asked = emptySet() // the iPhone never answered: no more tries
+        asked = emptySet() // 6 is no longer awaited (it fell far behind)
         assertEquals(7, queue.poll(0, TimeUnit.MILLISECONDS)?.sequence)
     }
 

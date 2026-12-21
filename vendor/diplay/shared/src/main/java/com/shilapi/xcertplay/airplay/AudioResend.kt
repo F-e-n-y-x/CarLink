@@ -19,12 +19,16 @@ interface AudioResendWait {
  *
  * With the 1 s music buffer the answer arrives well before the gap would be played; DiPlay's reorder queue
  * puts it back in its place. A run is asked for at once, then again every [RETRY_MILLIS] up to [TRIES]
- * times; only the newest [MAX_RUN] packets of a longer run are asked for, and an answer more than
+ * times (the player still waits for an answer after that); only the newest [MAX_RUN] packets of a longer run are asked for, and an answer more than
  * [MAX_BEHIND] packets behind the newest arrival is not used (the queue would take it for a restart).
  * One lock guards it; the data and control threads both use it.
  */
 internal class AudioResendTracker : AudioResendWait {
-    /** [here]: it arrived and is on its way to the player; the player still waits for it, nobody asks for it. */
+    /**
+     * [here]: it arrived and is on its way to the player; the player still waits for it, nobody asks for it.
+     * After the last try it is not asked for again, but an answer may still be on its way: the player keeps
+     * waiting at its hole (for its own limited time) until it falls [MAX_BEHIND] behind.
+     */
     private class Pending(var tries: Int = 0, var askedAtMillis: Long = 0L, var here: Boolean = false)
 
     private val pending = java.util.TreeMap<Int, Pending>(::sequenceOrder)
@@ -121,7 +125,7 @@ internal class AudioResendTracker : AudioResendWait {
             if (behind(sequence) > MAX_BEHIND) { iterator.remove(); continue }
             if (state.here) continue
             if (state.tries > 0 && nowMillis - state.askedAtMillis < RETRY_MILLIS) continue
-            if (state.tries >= TRIES) { iterator.remove(); continue } // the last answer had its chance
+            if (state.tries >= TRIES) continue // asked often enough; its answer may still come
             if (state.tries == 0) asked++
             state.tries++
             state.askedAtMillis = nowMillis

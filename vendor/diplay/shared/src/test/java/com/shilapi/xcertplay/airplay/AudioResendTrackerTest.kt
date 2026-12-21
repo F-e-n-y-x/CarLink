@@ -139,13 +139,45 @@ class AudioResendTrackerTest {
         assertFalse(tracker.awaits(65534, 1))
     }
 
-    @Test fun theWaitEndsWhenTheTriesRunOut() {
+    @Test fun afterTheLastTryTheHoleIsStillAwaitedUntilItFallsFarBehind() {
         val tracker = AudioResendTracker()
         tracker.onArrived(wire(1))
         tracker.onArrived(wire(3))
-        listOf(0L, 100L, 200L).forEach { tracker.due(it) }
-        assertTrue(tracker.awaits(1, 3))
-        tracker.due(300)
+        listOf(0L, 100L, 200L).forEach { assertEquals(listOf(2 to 1), tracker.due(it)) }
+        assertTrue("not asked a fourth time", tracker.due(300).isEmpty())
+        assertTrue("an answer may still come", tracker.awaits(1, 3))
+        assertNotNull("and is used", tracker.takeResent(reply(2)))
+        tracker.onArrived(wire(3 + AudioResendTracker.MAX_BEHIND + 1))
         assertFalse(tracker.awaits(1, 3))
+    }
+
+    /**
+     * #97 drive 2026-12-21: a 36-packet hole was asked for at once, but reached the player only after the
+     * packets before it had played; the tracker had stopped waiting at its third try, the player took the
+     * packet after the hole, and the iPhone's answers were dropped as late.
+     */
+    @Test fun aSlowAnswerStillFillsAHoleThatReachesThePlayerAfterTheLastTry() {
+        val tracker = AudioResendTracker()
+        var nanos = 0L
+        val queue = com.shilapi.xcertplay.media.RtpReorderQueue<ByteArray>(192,
+            AudioResendTracker::sequenceOf, { AudioResendTracker.sequenceOf(it) * 1024 }) { nanos }.apply {
+            holeWaitNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(300)
+            holeAwaited = tracker::awaits
+        }
+        fun arrive(sequence: Int) { tracker.onArrived(wire(sequence)); queue.insert(wire(sequence)) }
+        fun take() = queue.poll(0, java.util.concurrent.TimeUnit.MILLISECONDS)?.let(AudioResendTracker::sequenceOf)
+        (0..9).forEach(::arrive)
+        arrive(46) // 10..45 lost
+        listOf(0L, 100L, 200L, 300L).forEach { tracker.due(it) }
+        nanos = 400_000_000L
+        assertEquals((0..9).toList(), generateSequence(::take).take(10).toList())
+        assertNull("waits at the hole", take())
+        nanos = 450_000_000L
+        (10..45).forEach { sequence ->
+            assertNotNull(tracker.takeResent(reply(sequence)))
+            assertEquals(com.shilapi.xcertplay.media.RtpReorderQueue.Placement.REORDERED, queue.insert(wire(sequence)))
+            tracker.delivered(sequence)
+        }
+        assertEquals((10..46).toList(), generateSequence(::take).toList())
     }
 }
