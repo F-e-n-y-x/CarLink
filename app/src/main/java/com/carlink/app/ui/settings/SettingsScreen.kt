@@ -82,7 +82,6 @@ import com.carlink.core.settings.Control
 import com.carlink.core.settings.EngineAccess
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.Overrides
-import com.carlink.core.settings.Picture
 import com.carlink.core.settings.SettingsCategory
 import com.carlink.core.settings.UnifiedSettings
 import kotlinx.coroutines.Dispatchers
@@ -205,15 +204,21 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
 
             override fun setAdvanced(setting: AdvancedSetting, value: String) {
                 // An exact per-engine value replaces the unified preset: mark it Custom first so
-                // the settings applier stops writing the preset over it.
-                when (setting.overrides) {
-                    Overrides.PICTURE -> vm.updateSettings { it.copy(picture = Picture.CUSTOM) }
-                    Overrides.INTERFACE_SIZE -> vm.updateSettings { it.withSize(setting.engine, InterfaceSize.CUSTOM) }
-                    null -> Unit
+                // the settings applier stops writing the preset over it. From Automatic, its values
+                // are stored first (vm.overridePicture), and the edit is written after them.
+                val seeding = when (setting.overrides) {
+                    Overrides.PICTURE -> vm.overridePicture()
+                    Overrides.INTERFACE_SIZE -> { vm.updateSettings { it.withSize(setting.engine, InterfaceSize.CUSTOM) }; null }
+                    null -> null
                 }
                 engineValues.value = engineValues.value.orEmpty() + (setting.id to value)
                 // The ViewModel's scope, so leaving Settings never cancels a pending write.
-                vm.viewModelScope.launch(Dispatchers.IO) { runCatching { writeEngineValue(access, setting, value) } }
+                vm.viewModelScope.launch(Dispatchers.IO) {
+                    seeding?.join()
+                    runCatching { writeEngineValue(access, setting, value) }
+                    // The other picture rows now show Automatic's values.
+                    if (seeding != null) runCatching { engineValues.value = readEngineValues(access) }
+                }
             }
         }
     }

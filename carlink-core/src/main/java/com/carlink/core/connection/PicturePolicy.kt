@@ -54,7 +54,7 @@ data class PictureChoice(
  *    is not low-end ([DeviceSignals.lowEnd]); otherwise 30.
  * 4. CarPlay size: the panel at 100 %, 75 % or 50 %, the first the decoder carries at 30 fps
  *    ([carPlayCeiling]; a software decoder no more than 1280×720 pixels; slow hardware no more than
- *    1600×900). Best, Balanced and Light stay within the same ceiling ([fitCarPlay], #126).
+ *    1600×900). Best, Balanced, Light and Custom stay within the same ceiling ([fitCarPlay], #126).
  *    CarPlay frame rate: 60 fps by the Android Auto rule above on hardware that is not slow, else 30. Qualcomm decoders hold
  *    about two frames, so 30 fps cost ~70 ms of lag on a phone used as the screen (2026-11-10).
  * 5. CarPlay video output: on slow hardware ([DeviceSignals.liteRendering]: ≤ 3 GB, weak GPU, slow

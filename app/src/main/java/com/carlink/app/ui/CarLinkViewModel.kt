@@ -546,6 +546,18 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun saveCarHotspot(ssid: String, password: String) = saveCarHotspot(com.carlink.core.settings.WifiDetails(ssid, password))
 
     /**
+     * An Advanced picture value replaces the Picture preset: Custom from now on. From Automatic, its
+     * current choice is stored in both engines first (#126: Custom kept DiPlay's stale 100 % / HEVC from an
+     * earlier preset, a black screen); the returned job finishes that write, and the edit waits for it.
+     */
+    fun overridePicture(): kotlinx.coroutines.Job? {
+        val fromAutomatic = _unified.value.picture == com.carlink.core.settings.Picture.AUTOMATIC
+        updateSettings { it.copy(picture = com.carlink.core.settings.Picture.CUSTOM) }
+        if (!fromAutomatic) return null
+        return viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { Connection.keepAutomaticPicture(app) } }
+    }
+
+    /**
      * Saves a change to the unified settings and writes it into both engines. A blocked start
      * checks again, so a password or connection type the driver just gave takes effect at once.
      */

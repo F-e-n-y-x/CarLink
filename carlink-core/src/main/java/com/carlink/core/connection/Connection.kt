@@ -316,7 +316,10 @@ object Connection {
                 val fineLocation = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 CarPlaySettingsPolicy.apply(app, CarPlaySettingsPolicy.map(settings, plan.path, profile, fineLocation,
                     brandName = CarLinkCore.config.accessoryName, picture = picture, audioStreams = QzdHeadUnit.audioStreams(app),
-                    decoder = presetDecoder(app, settings)))
+                    decoder = presetDecoder(app, settings),
+                    customPicture = if (settings.picture == com.carlink.core.settings.Picture.CUSTOM) {
+                        CustomPictureSeed.storedCarPlay(app)
+                    } else null))
             }
             Engine.ANDROID_AUTO -> {
                 val moduleRoute = DeviceEnvironment.moduleRoute(DeviceEnvironment.effectiveStereo(app),
@@ -336,11 +339,26 @@ object Connection {
         }
     }
 
-    /** This device's decoders for a Picture preset, which is cut to what they carry ([PicturePolicy.fitCarPlay], #126). */
+    /** This device's decoders for a Picture preset or Custom, which are cut to what they carry ([PicturePolicy.fitCarPlay], #126). */
     private fun presetDecoder(app: Context, settings: UnifiedSettings): DeviceCapabilities? = when (settings.picture) {
-        com.carlink.core.settings.Picture.BEST, com.carlink.core.settings.Picture.BALANCED, com.carlink.core.settings.Picture.LIGHT ->
-            runCatching { DeviceCapabilities.read(app) }.getOrNull()
-        else -> null
+        com.carlink.core.settings.Picture.AUTOMATIC -> null
+        else -> runCatching { DeviceCapabilities.read(app) }.getOrNull()
+    }
+
+    /**
+     * An Advanced picture edit is turning Automatic into Custom: stores Automatic's current choice for
+     * this device in both engines first, so Custom starts from what worked, not from values an older
+     * preset left (#126). Call off the main thread, before the edit is written.
+     */
+    fun keepAutomaticPicture(app: Context) {
+        val settings = UnifiedSettingsStore(app).load().copy(picture = com.carlink.core.settings.Picture.AUTOMATIC)
+        val values = CustomPictureSeed.values(automaticPicture(app, settings), CarPlayHevcMemory(app).failed)
+        CustomPictureSeed.write(app, values)
+        com.carlink.core.diagnostics.EventLog.add("CarLink", "Picture custom: starts from Automatic's " +
+            "CarPlay ${values.carPlayScalePercent}% ${values.carPlayFps} fps" +
+            (values.carPlayHevc?.let { if (it) " HEVC" else " H.264" } ?: "") +
+            (if (values.carPlayDirectVideo == true) " direct video output" else "") +
+            ", Android Auto ${values.androidAuto}")
     }
 
     /** Automatic picture from this device's decoders ([PicturePolicy]); probed once, on the session worker. */

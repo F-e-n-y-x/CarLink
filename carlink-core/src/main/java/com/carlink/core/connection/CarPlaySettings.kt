@@ -81,6 +81,9 @@ data class CarPlayEngineSettings(
     val pictureNote: String? = null,
 )
 
+/** DiPlay's stored picture (size, frame rate, HEVC switch), which Custom keeps unless the decoder cannot carry it (#126). */
+data class StoredCarPlayPicture(val scalePercent: Int, val fps: Int, val hevc: Boolean)
+
 /** The vehicle-profile part of [CarPlayEngineSettings] (DIPLAY.md §12, F5). */
 data class CarPlayVehicleSettings(
     /** `CarPlayHostIntegration.vehicleIntegrations`: BYD bridges, wheel codes, adb helpers. */
@@ -179,8 +182,10 @@ object CarPlaySettingsPolicy {
         picture: PictureChoice = PicturePolicy.ENGINE_DEFAULTS,
         appearance: CarLinkAppearance = runCatching { this.appearance() }.getOrDefault(CarLinkAppearance.DARK),
         audioStreams: Map<String, Int> = emptyMap(),
-        /** This screen's decoders, so a Picture preset never asks for more than they carry (#126); null: no probe. */
+        /** This screen's decoders, so a Picture preset or Custom never asks for more than they carry (#126); null: no probe. */
         decoder: DeviceCapabilities? = null,
+        /** DiPlay's stored picture under Custom, cut to [decoder] where it asks for more ([customCut]); null leaves it. */
+        customPicture: StoredCarPlayPicture? = null,
     ): CarPlayEngineSettings {
         // Picture and size: v1's settings mapping (verified correct, F17); Automatic follows the
         // device's decoder ([PicturePolicy]: DiPlay's own 100 % / 30 fps unless the decoder needs less).
@@ -191,8 +196,10 @@ object CarPlaySettingsPolicy {
             Picture.BALANCED -> PicturePolicy.fitCarPlay(decoder, 100, 30)
             Picture.LIGHT -> PicturePolicy.fitCarPlay(decoder, 75, 30)
         }
+        val custom = if (settings.picture == Picture.CUSTOM) customPicture?.let { customCut(decoder, it) } else null
         val (scale, fps) = when (settings.picture) {
             Picture.AUTOMATIC -> picture.carPlayScalePercent to picture.carPlayFps
+            Picture.CUSTOM -> custom?.scalePercent to custom?.fps
             else -> preset?.scalePercent to preset?.fps
         }
         val widthMm = widthMm(settings.interfaceSize)
@@ -206,7 +213,11 @@ object CarPlaySettingsPolicy {
             },
             displayScalePercent = scale,
             fps = fps,
-            hevc = if (settings.picture == Picture.AUTOMATIC) picture.carPlayHevc else preset?.hevc,
+            hevc = when (settings.picture) {
+                Picture.AUTOMATIC -> picture.carPlayHevc
+                Picture.CUSTOM -> custom?.hevc
+                else -> preset?.hevc
+            },
             directVideoOutput = if (settings.picture == Picture.AUTOMATIC) picture.carPlayDirectVideo else null,
             widthPhysicalMm = widthMm,
             nightModeKey = when (settings.dayNight) {
@@ -265,8 +276,28 @@ object CarPlaySettingsPolicy {
             duckMusicForDirections = settings.duckMusicForDirections,
             sameWifiWired = settings.sameWifiWired,
             legacyStreamTypes = audioStreams,
-            pictureNote = preset?.note?.let { "Picture ${settings.picture.name.lowercase()}: $it" },
+            pictureNote = custom?.note ?: preset?.note?.let { "Picture ${settings.picture.name.lowercase()}: $it" },
         )
+    }
+
+    /** Only what Custom must change: null fields keep DiPlay's stored value. */
+    private data class CustomCut(val scalePercent: Int?, val fps: Int?, val hevc: Boolean?, val note: String?)
+
+    /**
+     * Custom keeps DiPlay's stored picture, cut the way the presets are ([PicturePolicy.fitCarPlay]) where
+     * the decoder cannot carry it (#126: an Advanced edit made Custom from a stale 100 % / HEVC, which the
+     * FYT unit's decoder could not open). Values it carries are not written, so the driver's stay.
+     */
+    private fun customCut(decoder: DeviceCapabilities?, stored: StoredCarPlayPicture): CustomCut? {
+        val fit = PicturePolicy.fitCarPlay(decoder, stored.scalePercent, stored.fps)
+        val scale = fit.scalePercent.takeIf { it != stored.scalePercent }
+        val fps = fit.fps.takeIf { it != stored.fps }
+        val hevc = false.takeIf { stored.hevc && fit.hevc == false }
+        if (scale == null && fps == null && hevc == null) return null
+        val cut = listOfNotNull(scale?.let { "$it% instead of ${stored.scalePercent}%" },
+            fps?.let { "$it fps instead of ${stored.fps}" }, hevc?.let { "H.264 instead of HEVC" })
+        val name = decoder?.h264?.name
+        return CustomCut(scale, fps, hevc, "Picture custom: cut to ${cut.joinToString(", ")}: the most decoder $name carries")
     }
 
     /**

@@ -359,4 +359,80 @@ class PicturePolicyTest {
         assertEquals(30, plain.fps)
         assertNull(plain.hevc)
     }
+
+    // ---- Custom is capped too, and starts from Automatic's values (#126, wipika's retest) ----------
+
+    private fun custom(stored: StoredCarPlayPicture?, caps: DeviceCapabilities?) = CarPlaySettingsPolicy.map(
+        UnifiedSettings(picture = Picture.CUSTOM), WirelessPath.WIFI_DIRECT, VehicleProfile.GENERIC, true,
+        decoder = caps, customPicture = stored)
+
+    @Test fun customAboveTheDecoderCeilingIsCut() {
+        // DiPlay kept 100 % / 30 fps / HEVC from an earlier Balanced; an Advanced edit made it Custom: black.
+        val avc = decoder(fyt, fyt75)
+        val caps = DeviceCapabilities(fyt, strong, avc, avc.copy(name = "OMX.sprd.hevc.decoder"))
+        val cut = custom(StoredCarPlayPicture(100, 30, hevc = true), caps)
+        assertEquals(75, cut.displayScalePercent)
+        assertNull("30 fps is carried: the stored rate stays", cut.fps)
+        assertNull("HEVC carries 75 %: the driver's codec stays", cut.hevc)
+        assertTrue(cut.pictureNote!!, cut.pictureNote!!.startsWith("Picture custom: cut to"))
+        assertTrue(cut.pictureNote!!, cut.pictureNote!!.contains("75%"))
+        // HEVC that cannot carry even the cut size goes to H.264.
+        val weakHevc = decoder(fyt, fyt.scaled(50).pixels).copy(name = "OMX.sprd.hevc.decoder")
+        val h264 = custom(StoredCarPlayPicture(100, 30, hevc = true), DeviceCapabilities(fyt, strong, avc, weakHevc))
+        assertEquals(75, h264.displayScalePercent)
+        assertEquals(false, h264.hevc)
+        // 60 fps the decoder does not carry at the stored size drops to 30.
+        val slow60 = decoder(fyt, maxPixels = fyt.scaled(50).pixels, fps = 60, maxPixels30 = fyt75)
+        val rate = custom(StoredCarPlayPicture(75, 60, hevc = false), DeviceCapabilities(fyt, strong, slow60, null))
+        assertNull(rate.displayScalePercent)
+        assertEquals(30, rate.fps)
+        assertNull("H.264 stays H.264", rate.hevc)
+    }
+
+    @Test fun customWithinTheDecoderCeilingIsUntouched() {
+        val avc = decoder(fyt, fyt75)
+        val caps = DeviceCapabilities(fyt, strong, avc, avc.copy(name = "OMX.sprd.hevc.decoder"))
+        val kept = custom(StoredCarPlayPicture(75, 30, hevc = true), caps)
+        assertNull(kept.displayScalePercent)
+        assertNull(kept.fps)
+        assertNull(kept.hevc)
+        assertNull(kept.directVideoOutput)
+        assertNull(kept.pictureNote)
+        val smaller = custom(StoredCarPlayPicture(50, 60, hevc = false), caps)
+        assertNull(smaller.displayScalePercent)
+        assertNull(smaller.fps)
+        assertNull(smaller.pictureNote)
+    }
+
+    @Test fun customWithoutAProbeIsUntouched() {
+        val unknown = custom(StoredCarPlayPicture(100, 60, hevc = true), null)
+        assertNull(unknown.displayScalePercent)
+        assertNull(unknown.fps)
+        assertNull(unknown.hevc)
+        assertNull(unknown.pictureNote)
+    }
+
+    @Test fun automaticTurnedCustomKeepsAutomaticsValuesForBothEngines() {
+        // wipika's unit: Automatic picked 75 % / 30 fps / HEVC for CarPlay, 1080p 30 fps for Android Auto.
+        val choice = PicturePolicy.ENGINE_DEFAULTS.copy(aaResolutionId = PicturePolicy.AA_AUTOMATIC, aaFps = 30,
+            carPlayScalePercent = 75, carPlayFps = 30, carPlayHevc = true, carPlayDirectVideo = true)
+        val seed = CustomPictureSeed.values(choice, hevcFailed = false)
+        assertEquals(75, seed.carPlayScalePercent)
+        assertEquals(30, seed.carPlayFps)
+        assertEquals(true, seed.carPlayHevc)
+        assertEquals(true, seed.carPlayDirectVideo)
+        assertEquals(mapOf<String, Any>("resolutionId" to 0, "fps-limit" to 30), seed.androidAuto)
+        // A screen where CarPlay HEVC gave no picture: Automatic sends H.264, so Custom starts there too.
+        assertEquals(false, CustomPictureSeed.values(choice, hevcFailed = true).carPlayHevc)
+        // What Automatic leaves to the engines stays the engines' (codec, view mode, direct output).
+        val engines = CustomPictureSeed.values(PicturePolicy.ENGINE_DEFAULTS, hevcFailed = false)
+        assertNull(engines.carPlayHevc)
+        assertNull(engines.carPlayDirectVideo)
+        assertEquals(mapOf<String, Any>("resolutionId" to 0, "fps-limit" to 60), engines.androidAuto)
+        // A constrained unit: H.264 and SurfaceView for Android Auto, as Automatic writes them each session.
+        val constrained = CustomPictureSeed.values(PicturePolicy.ENGINE_DEFAULTS.copy(aaResolutionId = 1, aaFps = 30,
+            aaCodec = PicturePolicy.H264, aaSurfaceView = true), hevcFailed = false)
+        assertEquals(mapOf<String, Any>("resolutionId" to 1, "fps-limit" to 30, "video-codec" to "H.264", "view-mode" to 0),
+            constrained.androidAuto)
+    }
 }

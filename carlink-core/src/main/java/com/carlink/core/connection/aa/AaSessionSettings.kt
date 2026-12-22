@@ -207,15 +207,21 @@ object AaSessionSettings {
         return AaSessionValues(values, problem)
     }
 
+    /**
+     * Automatic picture's DiAuto values; null fields of [picture] stay the engine's. Also stored when an
+     * Advanced edit turns Automatic into Custom ([com.carlink.core.connection.CustomPictureSeed], #126).
+     */
+    fun automaticPicture(picture: PictureChoice): Map<String, Any> = buildMap {
+        put("resolutionId", picture.aaResolutionId)
+        put("fps-limit", picture.aaFps)
+        picture.aaCodec?.let { put("video-codec", it) }
+        if (picture.aaSurfaceView == true) put("view-mode", 0) // SurfaceView: no GPU pass per frame
+    }
+
     private fun MutableMap<String, Any>.putPicture(settings: UnifiedSettings, panelDensityDpi: Int, picture: PictureChoice) {
         when (settings.picture) {
             // The device's decoder decides ([PicturePolicy]): DiAuto's own Automatic at 60 fps unless it needs less.
-            Picture.AUTOMATIC -> {
-                put("resolutionId", picture.aaResolutionId)
-                put("fps-limit", picture.aaFps)
-                picture.aaCodec?.let { put("video-codec", it) }
-                if (picture.aaSurfaceView == true) put("view-mode", 0) // SurfaceView: no GPU pass per frame
-            }
+            Picture.AUTOMATIC -> putAll(automaticPicture(picture))
             Picture.BEST -> { put("resolutionId", 3); put("fps-limit", 60) }
             Picture.BALANCED -> { put("resolutionId", 2); put("fps-limit", 30) }
             Picture.LIGHT -> { put("resolutionId", 1); put("fps-limit", 30) }
