@@ -119,8 +119,13 @@ class CarPlayControllerReportEvidenceTest {
         assertEquals(before, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
         onRouteFrame.invoke(controller, status(2)) // paused
         assertEquals(before + 1, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
+        assertTrue(com.shilapi.xcertplay.media.PhonePausedMusic.isPaused)
         onRouteFrame.invoke(controller, status(2)) // still paused: no second drop
         assertEquals(before + 1, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
+        onRouteFrame.invoke(controller, status(1)) // playing again
+        assertFalse(com.shilapi.xcertplay.media.PhonePausedMusic.isPaused)
+        assertEquals(listOf("Audio: phone playing (NowPlaying)", "Audio: phone paused (NowPlaying)", "Audio: phone playing (NowPlaying)"),
+            logs.filter { it.startsWith("Audio: phone ") })
         controller.close()
     }
 

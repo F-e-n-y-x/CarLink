@@ -32,6 +32,9 @@ class PhonePausedMusicTest {
     private fun Any.set(name: String, value: Any?) = type.getDeclaredField(name).apply { isAccessible = true }.set(this, value)
     private fun Any.get(name: String): Any? = type.getDeclaredField(name).apply { isAccessible = true }.get(this)
     private fun Any.dropMusicOnPause() = type.getDeclaredMethod("dropMusicOnPause").apply { isAccessible = true }.invoke(this)
+    private fun Any.heldForPause() = type.getDeclaredMethod("heldForPause").apply { isAccessible = true }.invoke(this) as Boolean
+
+    @org.junit.After fun playAgain() = PhonePausedMusic.playing()
 
     /** A playing renderer holding [queuedBytes] of music in its track. */
     private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media"): Pair<Any, AudioTrack> {
@@ -70,6 +73,38 @@ class PhonePausedMusicTest {
         }
     }
 
+    @Test fun musicSentAfterThePauseIsHeldBackUntilThePhonePlaysAgain() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4)
+        try {
+            assertFalse("no pause yet", renderer.heldForPause())
+            PhonePausedMusic.paused()
+            renderer.dropMusicOnPause()
+            repeat(3) { assertTrue("the iPhone's tail after the pause", renderer.heldForPause()) }
+            PhonePausedMusic.playing()
+            assertFalse("playing again", renderer.heldForPause())
+            assertTrue(reports.toString(), reports.any { "Audio: music after the pause held back audioType=media packets=3" in it })
+            assertFalse(renderer.heldForPause())
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aLostPlayReportHoldsMusicBackForFourSecondsAtMost() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4)
+        var now = 1_000_000_000L
+        type.getDeclaredField("nanoTime").apply { isAccessible = true }.set(renderer, { now })
+        try {
+            PhonePausedMusic.paused()
+            renderer.dropMusicOnPause()
+            now += 3_999_000_000L
+            assertTrue(renderer.heldForPause())
+            now += 1_000_000L
+            assertFalse(renderer.heldForPause())
+        } finally {
+            track.release()
+        }
+    }
+
     @Test fun aBufferOfOneSecondOrLessIsLeftAsItWas() {
         val (renderer, track) = playing(MediaAudioBuffer.MOST_STABLE_MILLIS, 48_000 * 4 / 2)
         try {
@@ -78,6 +113,7 @@ class PhonePausedMusicTest {
             assertEquals(0, FlushTrack.flushes)
             assertTrue(renderer.get("playbackStarted") as Boolean)
             assertTrue(reports.none { "phone paused" in it })
+            assertFalse("nothing held back either", renderer.heldForPause())
         } finally {
             track.release()
         }

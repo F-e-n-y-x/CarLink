@@ -1955,6 +1955,9 @@ private class AudioRenderer(
     private var underrunsAfterLastWrite = 0
     /** CarLink: #97 the iPhone's pauses this renderer has handled ([PhonePausedMusic]). */
     private var pausesSeen = PhonePausedMusic.pauses
+    /** CarLink: #97 since a pause dropped the buffer: the music still sent after it is held back. 0 when not. */
+    private var pauseHoldSinceNs = 0L
+    private var pauseHeldPackets = 0
     private var silence = ByteArray(0)
     private var lostFramesFilled = 0L
     @Volatile private var running = true
@@ -2169,7 +2172,7 @@ private class AudioRenderer(
                 applyNavigationAttenuation()
                 applyCallAttenuation()
                 diagnosticStage = "packet"
-                queue.poll(AUDIO_POLL_MILLIS, TimeUnit.MILLISECONDS)?.let(::handle)
+                queue.poll(AUDIO_POLL_MILLIS, TimeUnit.MILLISECONDS)?.let { if (!heldForPause()) handle(it) } // CarLink: #97
                 // Output becomes ready asynchronously, including after the last packet of a burst.
                 // Waiting for the next UDP packet can strand decoded sound for hundreds of ms.
                 diagnosticStage = "decoder-output"
@@ -2907,7 +2910,26 @@ private class AudioRenderer(
         lastPlaybackHeadFrames = null
         fadeApplied = false
         trackStall?.clear()
+        pauseHoldSinceNs = nanoTime().coerceAtLeast(1L)
+        pauseHeldPackets = 0
         runCatching { report("Audio: phone paused, music buffer dropped audioType=${format.audioType} droppedMs=$droppedMs droppedPackets=$droppedPackets") }
+    }
+
+    /**
+     * CarLink: #97 after a pause the iPhone still sends up to about 2 s of the music it had queued, then
+     * silence. Buffered, it was heard as a short burst seconds after the pause, so it is dropped until the
+     * iPhone plays again, for at most [PAUSE_HOLD_NS] in case that report is late or lost.
+     */
+    private fun heldForPause(): Boolean {
+        if (pauseHoldSinceNs == 0L) return false
+        if (PhonePausedMusic.isPaused && nanoTime() - pauseHoldSinceNs < PAUSE_HOLD_NS) {
+            pauseHeldPackets++
+            return true
+        }
+        runCatching { report("Audio: music after the pause held back audioType=${format.audioType} packets=$pauseHeldPackets") }
+        pauseHoldSinceNs = 0L
+        pauseHeldPackets = 0
+        return false
     }
 
     private fun rebuildTrack() {
@@ -3217,6 +3239,8 @@ private class AudioRenderer(
         const val OPUS_CODEC_DELAY_NANOS = 6_500_000L
         const val OPUS_SEEK_PRE_ROLL_NANOS = 80_000_000L
         const val INPUT_TIMEOUT_US = 10_000L
+        /** CarLink: #97 the longest [heldForPause] drops music after a pause. */
+        const val PAUSE_HOLD_NS = 4_000_000_000L
         const val AUDIO_INPUT_WAIT_NS = 100_000_000L
         const val AUDIO_POLL_MILLIS = 10L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L

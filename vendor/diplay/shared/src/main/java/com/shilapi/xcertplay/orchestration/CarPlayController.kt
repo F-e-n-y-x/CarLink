@@ -1077,7 +1077,11 @@ class CarPlayController(
             nowPlayingListener?.invoke(update)
             if (playingChanged) playbackListener?.invoke(update.playing)
             if (playingChanged) onPhonePlaying?.invoke(update.playing) // CarLink
-            if (playingChanged && !update.playing) com.shilapi.xcertplay.media.PhonePausedMusic.paused() // CarLink: #97
+            if (playingChanged) { // CarLink: #97
+                if (update.playing) com.shilapi.xcertplay.media.PhonePausedMusic.playing()
+                else com.shilapi.xcertplay.media.PhonePausedMusic.paused()
+                runCatching { sessionListener.onDebugLog("Audio: phone ${if (update.playing) "playing" else "paused"} (NowPlaying)") }
+            }
         }
     }
 
