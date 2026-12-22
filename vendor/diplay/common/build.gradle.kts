@@ -48,6 +48,6 @@ dependencies {
     implementation(libs.zxing.core)
     testImplementation(libs.junit)
     testImplementation("org.robolectric:robolectric:4.17")
-    testImplementation("org.mockito:mockito-core:5.20.0")
+    testImplementation("org.mockito:mockito-core:5.25.0") // CarLink: 5.20.0 → 5.25.0
     testImplementation(libs.jmdns)
 }
