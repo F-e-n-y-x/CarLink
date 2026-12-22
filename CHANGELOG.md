@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Mazda can now be chosen as the car brand during setup or in Settings › Car › Car brand. Like every make except BYD it is a label: the phone and both engines see the same generic profile as before (by eyeslow, #178).
 - CarPlay with Picture set to Best, Balanced or Light no longer asks for a bigger picture than the screen's video decoder can play. On a stereo whose decoder can't carry the full screen (seen on a FYT UIS7862S with a 2000x1200 screen), Best stayed black; it now uses the largest size the decoder carries, at 30 frames a second where 60 is too much, as Automatic already did. If the decoder still keeps failing on wireless CarPlay, Home now says the screen couldn't show the picture and suggests Picture: Automatic, instead of "The connection was interrupted" and advice about Wi-Fi (reported by wipika (#126)).
 - CarPlay and Android Auto now each keep their own interface size, so switching between an iPhone and an Android phone no longer means changing it every time. Change it from the floating panel's Picture size while connected (it applies to the connected side only), or under Settings › Display. Both start with the size you had (#97).
 - Android phones that connect through a stereo's own Bluetooth module (ZLink-type) are now saved in your phone list under their own name, and an Android Auto session no longer shows your iPhone's name (#97, by thehijacker).
