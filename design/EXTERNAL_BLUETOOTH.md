@@ -292,3 +292,14 @@ did not cover. CarPlay audio delay High (1 s) played without a gap.
   handshake. The vendored engine already has this client mode (`NetworkDiscovery`, `CommManager`).
   Android Auto only, the phone and stereo must share a Wi-Fi network, and the driver has to start the
   server on the phone for every drive. Not yet exposed or evaluated in CarLink.
+
+## Stereos confirmed on a module route
+
+Reported by testers on real units. "Rooted" means the tester's unit was rooted; CarLink's root
+mode was off in every row unless it says otherwise.
+
+| Stereo | Android | Route | Android Auto | CarPlay | Notes | Reported |
+|---|---|---|---|---|---|---|
+| Topway, Allwinner T3-P1 (sun8iw11p1), external OEM Bluetooth module (gocsdk) | 8.1 (API 27) | `ZJ_SOCKET` (`/dev/socket/zj_bt_socket`), stereo link mode 2 (`persist.sys.tw.link=2`) | wireless works | wireless works | One mode serves both phones; no `/dev/auto_serial` alias needed. Unit rooted, SELinux permissive; a stock unrooted unit is not yet confirmed. Test build 2026-12-20. | BARDIA156, #154 |
+| Ford-type head unit, Topway/Unisoc ums512, ZLink 5 | – | `ZJ_SOCKET` | wireless works | wireless works | Android phones saved by model (#171); lost-music re-asks (#172). | thehijacker, #97 |
+

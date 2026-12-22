@@ -36,12 +36,15 @@ of module it is. Details: [design/EXTERNAL_BLUETOOTH.md](../design/EXTERNAL_BLUE
 **Trying wireless Android Auto through the stereo's module (experimental).** Settings ›
 Connection › **Advanced** › **Wireless through the stereo's Bluetooth module (experimental)**
 (shown only on such stereos) lets Android Auto talk to the phone through the stereo's own module
-instead. It is off by default and not yet tested on a real stereo. On an FYT stereo, first disable
+instead. It is off by default. It works on some stereos (see
+[stereos confirmed on a module route](../design/EXTERNAL_BLUETOOTH.md#stereos-confirmed-on-a-module-route));
+others are still untested. On an FYT stereo, first disable
 the stereo's own **Car Link** app (`com.syu.carlink`) in Android Settings › Apps; CarLink does not
 do it for you. Then pair the phone with the stereo as usual, tap **Connect**, and afterwards send
 **Report on GitHub** from Diagnostics, whether it worked or not: the log shows the last step reached
-([step by step](../design/EXTERNAL_BLUETOOTH.md#trying-it-on-a-stereo-step-by-step)). CarPlay is not
-covered.
+([step by step](../design/EXTERNAL_BLUETOOTH.md#trying-it-on-a-stereo-step-by-step)). Wireless
+CarPlay also goes through the module on stereos that pass the phone's data through a ZJ socket
+(Topway units), and experimentally through `/dev/rf_serial` on FYT units.
 
 **"Couldn't reach the stereo's Bluetooth module".** The experimental setting above is on, but the
 module did not answer: on an FYT stereo the stereo's own Car Link app is usually still enabled;
