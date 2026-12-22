@@ -161,6 +161,18 @@ class FytPhoneLinkCutTest {
         assertEquals(2, h.sent.size)
     }
 
+    @Test fun aConnectThatArrivesWhileARestoreFailsIsCutAtOnce() {
+        val h = Harness(stored = true, answer = false)
+        h.cut.onState(SessionState.Idle, enabled = true) // restore fails, retry on a timer
+        h.hold = true
+        h.cut.retryNow() // ACC on: the restore goes out again and waits for the stereo
+        h.cut.onState(connected, enabled = true) // CarPlay connects meanwhile
+        h.hold = false
+        h.held!!.invoke(false) // the restore fails
+        assertEquals(listOf(false, false, true), h.sent)
+        assertTrue(h.timers.isEmpty())
+    }
+
     @Test fun aNewSessionStopsTheRetries() {
         val h = Harness(stored = true, answer = false)
         h.cut.onState(SessionState.Idle, enabled = true)

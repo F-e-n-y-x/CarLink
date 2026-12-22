@@ -76,6 +76,10 @@ internal class FytPhoneLinkCut(
                         retries = 0
                         log("FYT: stereo phone link restored")
                         again()
+                    } else if (latest?.let { (s, e) -> decide(s, true, sentThisConnection, e) } == Command.CUT) {
+                        // CarPlay connected while the restore was on its way: cut now, not after the backoff.
+                        log("FYT: stereo phone link restore failed; CarPlay connected meanwhile, cutting")
+                        again()
                     } else {
                         val delay = RETRY_MILLIS[minOf(retries, RETRY_MILLIS.lastIndex)]
                         retries++
