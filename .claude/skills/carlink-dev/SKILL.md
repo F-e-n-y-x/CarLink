@@ -185,9 +185,11 @@ it has its own `.sha256`, else the universal one. Do not publish or tag unless t
 
 `SmoothVideoHostLifecycleTest` (DiPlay) is a known flaky timing test: rerun when it is the only
 failure. Environment facts: the Gradle daemon needs JDK 25 (registered in
-`~/.gradle/gradle.properties`); the SDK is the writable overlay `~/android-sdk` (if the shell
-also exports `ANDROID_SDK_ROOT=/opt/android-sdk`, Gradle refuses to configure: run with
-`ANDROID_SDK_ROOT=$HOME/android-sdk`); CarPlay authentication files live only in
+`~/.gradle/gradle.properties`); the JDK and SDK live on the data drive (`/DATA/blue/toolchains/jdk-25`,
+`/DATA/blue/toolchains/android-sdk`, symlinked as `~/android-sdk`). Tool shells do not load the
+profile, so run `. /etc/profile.d/android-toolchain.sh && export PATH=/usr/bin:$PATH` before
+`dev.sh` or `gradlew` (it sets `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the same
+path; never export a different `ANDROID_SDK_ROOT` by hand, Gradle refuses two SDK paths); CarPlay authentication files live only in
 `~/.carlink-private/offline-mfi/` and must never be committed (`.gitignore` blocks `*.pk8`,
 `*.p7b`).
 
