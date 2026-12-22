@@ -52,8 +52,15 @@ object Connection {
                         if (intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1) == android.bluetooth.BluetoothAdapter.STATE_TURNING_OFF)
                             sessions.releaseKeptGroup("Bluetooth off")
                     android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION ->
-                        if (intent.getIntExtra(android.net.wifi.WifiManager.EXTRA_WIFI_STATE, -1) == android.net.wifi.WifiManager.WIFI_STATE_DISABLING)
-                            sessions.releaseKeptGroup("Wi-Fi off")
+                        when (intent.getIntExtra(android.net.wifi.WifiManager.EXTRA_WIFI_STATE, -1)) {
+                            android.net.wifi.WifiManager.WIFI_STATE_DISABLING, android.net.wifi.WifiManager.WIFI_STATE_DISABLED -> {
+                                sessions.releaseKeptGroup("Wi-Fi off")
+                                // A wireless session waits for Wi-Fi instead of failing (stereos turn it off at ACC off, #167).
+                                sessions.onWifiOff()
+                            }
+                            // A session held for Wi-Fi starts again; any other blocked start checks again at once.
+                            android.net.wifi.WifiManager.WIFI_STATE_ENABLED -> sessions.onWifiOn()
+                        }
                     android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED ->
                         androidx.core.content.IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
                             ?.address?.let { sessions.releaseKeptGroup("phone Bluetooth disconnected", it) }
@@ -64,8 +71,6 @@ object Connection {
                             ?.let(androidx.core.location.LocationManagerCompat::isLocationEnabled) == true
                     android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED ->
                         intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1) == android.bluetooth.BluetoothAdapter.STATE_ON
-                    android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION ->
-                        intent.getIntExtra(android.net.wifi.WifiManager.EXTRA_WIFI_STATE, -1) == android.net.wifi.WifiManager.WIFI_STATE_ENABLED
                     else -> false
                 }
                 if (turnedOn) sessions.onSettingsChanged()

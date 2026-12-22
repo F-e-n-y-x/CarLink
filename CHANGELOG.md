@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Wireless CarPlay and Android Auto on stereos that switch Wi-Fi off when the car is turned off: CarLink now waits for Wi-Fi instead of reporting "the connection dropped" and using up its retries while Wi-Fi is off. When Wi-Fi comes back after the car starts, it connects again at once on a fresh connection, instead of waiting about 30 seconds first (#167, reported by matytakacs).
 - Mazda can now be chosen as the car brand during setup or in Settings › Car › Car brand. Like every make except BYD it is a label: the phone and both engines see the same generic profile as before (by eyeslow, #178).
 - Opening CarLink from the stereo's app list or a steering-wheel button while CarPlay or Android Auto is connected now goes straight back to CarPlay or Android Auto, instead of stopping on Home with "Return to CarPlay". Home is still one tap away on the CarLink button in CarPlay or Android Auto, or on the floating CarLink button (#176, requested by wipika).
 - Diagnostics and Home now say plainly when the stereo's Bluetooth module has a socket but Android blocks apps from it, instead of reading as if nothing answered (#154, reported by BARDIA156).

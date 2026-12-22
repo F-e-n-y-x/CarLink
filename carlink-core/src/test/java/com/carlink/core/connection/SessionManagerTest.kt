@@ -570,6 +570,154 @@ class SessionManagerTest {
         assertTrue("the watch ends once the start went ahead", env.networkChanged == null)
     }
 
+    // --- #167: the stereo switches its radios off at ACC off ----------------------------------
+
+    /** A connected wireless CarPlay session; [wifiOn] drives the Wi-Fi preflight. */
+    private var wifiOn = true
+    private fun connectedWirelessCarPlay(): SessionManager {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        problems = { _, _ -> if (wifiOn) emptyList() else listOf(Problem.WIFI_OFF) }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        return m
+    }
+
+    @Test fun aDropAsWifiTurnsOffHoldsTheSessionWithoutAFailure() {
+        val m = connectedWirelessCarPlay()
+        // The engine saw the link drop in the same second as the stereo's Wi-Fi went off (tablet log 16:02:21).
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.LINK_TOO_WEAK, "the connection dropped")); idle()
+        wifiOn = false
+        m.onWifiOff(); idle()
+        val held = m.state.value as SessionState.Blocked
+        assertEquals(listOf(Problem.WIFI_OFF), held.problems)
+        assertEquals("CC:DD", held.request.phoneAddress)
+        assertTrue("the engine is stopped, not left retrying", "CARPLAY stop" in log)
+        assertFalse(carPlay.session)
+        // The engine's own retries while the radio is off are not this manager's any more.
+        carPlay.emit(AdapterEvent.Failed(FailureReason.WIFI_SETUP_FAILED, "no Wi-Fi")); idle()
+        advance(30_000)
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertEquals("no restarts while Wi-Fi is off", 1, starts.size)
+        val health = m.health.value.single()
+        assertEquals("no failure counted", 1, health.attempts)
+        assertTrue(health.lastProblems.isEmpty())
+    }
+
+    @Test fun wifiOffBeforeTheDropHoldsTheSessionToo() {
+        val m = connectedWirelessCarPlay()
+        wifiOn = false
+        m.onWifiOff(); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the connection dropped")); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertEquals(1, m.health.value.single().attempts)
+    }
+
+    @Test fun aFailureJustBeforeWifiOffIsHeldButAnOlderOneStays() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        problems = { _, _ -> if (wifiOn) emptyList() else listOf(Problem.WIFI_OFF) }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the connection dropped")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        advance(1_000)
+        wifiOn = false
+        m.onWifiOff(); idle()
+        assertTrue("the drop was the radios going off", m.state.value is SessionState.Blocked)
+
+        m.stop(); idle()
+        wifiOn = true
+        m.onWifiOn(); idle()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the connection dropped")); idle()
+        advance(5_000)
+        wifiOn = false
+        m.onWifiOff(); idle()
+        assertTrue("a failure seconds before Wi-Fi went off stays a failure", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun wifiBackRestartsTheHeldSessionAtAttemptOne() {
+        val m = connectedWirelessCarPlay()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "the connection dropped")); idle()
+        assertTrue("a wireless recovery is pending", m.state.value.isActive)
+        wifiOn = false
+        m.onWifiOff(); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        advance(60_000)
+        assertEquals("the pending recovery does not start on a dead radio", 1, starts.size)
+        wifiOn = true
+        m.onWifiOn(); idle()
+        assertEquals("the radio settles first", 1, starts.size)
+        advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(listOf("CARPLAY start WIRELESS WIFI_DIRECT", "CARPLAY start WIRELESS WIFI_DIRECT"), starts)
+        val active = m.state.value as SessionState.Active
+        assertEquals(1, active.attempt)
+        assertEquals(SessionState.Phase.Starting, active.phase)
+        assertEquals(1, carPlay.plan!!.attempt)
+        assertEquals("CC:DD", carPlay.plan!!.phoneAddress)
+        // Only one start for Wi-Fi's broadcast and the network watch together.
+        env.networkChanged?.invoke(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun aNetworkChangeWhileWifiIsStillOffDoesNotStartTheHeldSession() {
+        paths = listOf(WirelessPath.CAR_HOTSPOT) // its preflight does not ask for Wi-Fi
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        m.onWifiOff(); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        env.networkChanged!!(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(1, starts.size)
+        m.onWifiOn(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun wifiOffWithNoSessionDoesNothing() {
+        val m = manager()
+        m.onWifiOff(); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+        m.onWifiOn(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+        assertTrue(log.isEmpty())
+    }
+
+    @Test fun wifiOffDoesNotTouchAUsbSession() {
+        usbPresent = true
+        val m = manager()
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        m.onWifiOff(); idle()
+        assertEquals(SessionState.Phase.Connected, (m.state.value as SessionState.Active).phase)
+        assertFalse("CARPLAY stop" in log)
+    }
+
+    @Test fun disconnectDuringTheWifiHoldEndsItCleanly() {
+        val m = connectedWirelessCarPlay()
+        wifiOn = false
+        m.onWifiOff(); idle()
+        m.disconnect(); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+        assertTrue("the network watch ends", env.networkChanged == null)
+        wifiOn = true
+        m.onWifiOn(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals("Wi-Fi coming back starts nothing after Disconnect", 1, starts.size)
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun stopBetweenWifiBackAndTheSettleStartsNothing() {
+        val m = connectedWirelessCarPlay()
+        wifiOn = false
+        m.onWifiOff(); idle()
+        wifiOn = true
+        m.onWifiOn(); idle()
+        m.stop(); idle()
+        advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(1, starts.size)
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
     @Test fun aStartBlockedOnSomethingElseDoesNotWatchTheNetwork() {
         paths = listOf(WirelessPath.SAME_WIFI)
         problems = { _, _ -> listOf(Problem.SAME_WIFI_NOT_JOINED, Problem.LOCATION_OFF) }
