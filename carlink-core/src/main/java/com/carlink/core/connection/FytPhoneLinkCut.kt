@@ -17,70 +17,114 @@ import com.carlink.core.core.Engine
  * same call screen, and MainServer cuts for zLink's carplay_wired as well. Never for Android Auto: wireless
  * Android Auto needs the phone's hands-free link to this screen.
  *
- * The cut is persisted ([Flag]) before it is sent, so a restore is still owed after a crash or a kill:
- * the next start (or the next session end) restores it while no CarPlay session runs. A restore that
- * fails keeps the flag and is tried again at the next session change or start.
+ * Two facts, kept apart because com.syu.ps relinks the phone by itself at every ACC-on and after a link loss
+ * (fyt-system-apps.md §4), so CarLink never knows whether the link is cut right now:
+ * - [Flag.cut], persisted: a restore is owed. Set before [1] is sent, so a kill or crash still owes it; cleared
+ *   only by a [0] the stereo took. While owed and no CarPlay session runs, [0] is sent, and a failed one is
+ *   tried again on a backoff ([RETRY_MILLIS]) or at once on ACC on ([retryNow]).
+ * - [sentThisConnection], in memory: [1] went out since the session last entered Connected. Every new entry
+ *   into Connected (a new session, or a reconnect after a link loss) sends [1] again; repeating it is harmless.
  */
 internal class FytPhoneLinkCut(
     private val flag: Flag,
     /** Sends cmd 13 [1] (cut = true) or [0]; calls back once with whether the stereo took it. */
     private val send: (cut: Boolean, done: (Boolean) -> Unit) -> Unit,
     private val log: (String) -> Unit,
+    /** Runs the block after the delay on the main thread; returns a cancel. */
+    private val schedule: (delayMillis: Long, block: () -> Unit) -> () -> Unit,
 ) {
     interface Flag {
+        /** A restore is owed (not: the link is cut now). */
         var cut: Boolean
     }
 
     enum class Command { CUT, RESTORE }
 
     private var sending = false
+    private var sentThisConnection = false
     private var latest: Pair<SessionState, Boolean>? = null
+    private var retries = 0
+    private var cancelRetry: (() -> Unit)? = null
 
     /** Every session state (main thread), and once at start-up; [enabled] is "Act as zLink for the stereo". */
     fun onState(state: SessionState, enabled: Boolean) {
         latest = state to enabled
+        if (!enabled || !connectedCarPlay(state)) sentThisConnection = false
         if (sending) return
-        when (decide(state, flag.cut, enabled)) {
+        when (decide(state, flag.cut, sentThisConnection, enabled)) {
             Command.CUT -> {
+                cancelRetries()
+                val wasOwed = flag.cut
                 flag.cut = true // first, so a kill between the send and its answer still owes a restore
+                sentThisConnection = true
                 sending = true
                 send(true) { ok ->
                     sending = false
-                    if (!ok) flag.cut = false
+                    // The stereo did not take it: nothing new is owed (an earlier cut still is).
+                    if (!ok && !wasOwed) flag.cut = false
                     log("FYT: stereo phone link cut: ${if (ok) "ok" else "failed"}")
-                    if (ok) again()
+                    again()
                 }
             }
             Command.RESTORE -> {
+                cancelRetries(keepCount = true)
                 sending = true
                 send(false) { ok ->
                     sending = false
-                    if (ok) flag.cut = false
-                    log("FYT: stereo phone link ${if (ok) "restored" else "restore failed; tried again later"}")
-                    if (ok) again()
+                    if (ok) {
+                        flag.cut = false
+                        retries = 0
+                        log("FYT: stereo phone link restored")
+                        again()
+                    } else {
+                        val delay = RETRY_MILLIS[minOf(retries, RETRY_MILLIS.lastIndex)]
+                        retries++
+                        log("FYT: stereo phone link restore failed; trying again in ${delay / 1000} s")
+                        cancelRetry = schedule(delay) { cancelRetry = null; again() }
+                    }
                 }
             }
             null -> Unit
         }
     }
 
-    /** A state that came while a command was on its way. */
+    /** ACC on: an owed restore is tried at once instead of waiting for its timer. */
+    fun retryNow() {
+        if (cancelRetry == null) return
+        cancelRetries(keepCount = true)
+        again()
+    }
+
+    private fun cancelRetries(keepCount: Boolean = false) {
+        cancelRetry?.invoke()
+        cancelRetry = null
+        if (!keepCount) retries = 0
+    }
+
+    /** The latest state again: one that came while a command was on its way, or a retry. */
     private fun again() {
         latest?.let { (state, enabled) -> onState(state, enabled) }
     }
 
     companion object {
+        /** Backoff for a failed restore: 10 s, 30 s, then every 60 s while it is owed. */
+        val RETRY_MILLIS = longArrayOf(10_000, 30_000, 60_000)
+
+        private fun carPlay(state: SessionState) =
+            (state as? SessionState.Active)?.takeIf { it.request.engine == Engine.CARPLAY }
+
+        private fun connectedCarPlay(state: SessionState) = carPlay(state)?.phase == SessionState.Phase.Connected
+
         /**
-         * Cut once a CarPlay session is connected (not at Starting: attempts that fail would toggle the phone's
-         * Bluetooth each time); keep it through that session's reconnects; restore when no CarPlay session runs
-         * or the driver turned the switch off.
+         * Cut on each entry into Connected (not at Starting: attempts that fail would toggle the phone's
+         * Bluetooth each time); leave it alone while that session reconnects; restore when owed and no CarPlay
+         * session runs, or the driver turned the switch off.
          */
-        fun decide(state: SessionState, cut: Boolean, enabled: Boolean): Command? {
-            val carPlay = (state as? SessionState.Active)?.takeIf { it.request.engine == Engine.CARPLAY }
-            val wanted = enabled && carPlay != null && (cut || carPlay.phase == SessionState.Phase.Connected)
+        fun decide(state: SessionState, owed: Boolean, sentThisConnection: Boolean, enabled: Boolean): Command? {
+            val session = enabled && carPlay(state) != null
             return when {
-                wanted && !cut -> Command.CUT
-                !wanted && cut -> Command.RESTORE
+                enabled && connectedCarPlay(state) && !sentThisConnection -> Command.CUT
+                !session && owed -> Command.RESTORE
                 else -> null
             }
         }

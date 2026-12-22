@@ -15,42 +15,68 @@ class FytPhoneLinkCutTest {
     private val connected = carPlay(SessionState.Phase.Connected)
     private val starting = carPlay(SessionState.Phase.Starting)
 
+    private val retrying = carPlay(SessionState.Phase.Retrying(1, FailureReason.BLUETOOTH))
+    private val failed = SessionState.Failed(iphone, null, FailureReason.BLUETOOTH, null)
+
     private class Stored(override var cut: Boolean = false) : FytPhoneLinkCut.Flag
 
-    private class Harness(stored: Boolean = false, val answer: Boolean = true) {
+    private class Harness(stored: Boolean = false, var answer: Boolean = true) {
         val flag = Stored(stored)
         val sent = mutableListOf<Boolean>()
         val lines = mutableListOf<String>()
         var held: ((Boolean) -> Unit)? = null
         var hold = false
-        val cut = FytPhoneLinkCut(flag, { cut, done -> sent += cut; if (hold) held = done else done(answer) }, { lines += it })
+        /** The fake scheduler: delays asked for, and the blocks waiting. */
+        val delays = mutableListOf<Long>()
+        val timers = mutableListOf<() -> Unit>()
+        val cut = FytPhoneLinkCut(flag, { cut, done -> sent += cut; if (hold) held = done else done(answer) }, { lines += it },
+            { delay, block -> delays += delay; timers += block; { timers.remove(block) } })
+        fun fireTimer() = timers.removeAt(0).invoke()
     }
 
-    @Test fun cutsOnceCarPlayIsConnectedWiredOrWireless() {
-        assertNull(FytPhoneLinkCut.decide(starting, cut = false, enabled = true))
-        assertEquals(FytPhoneLinkCut.Command.CUT, FytPhoneLinkCut.decide(connected, cut = false, enabled = true))
+    @Test fun cutsOnEachEntryIntoConnectedWiredOrWireless() {
+        assertNull(FytPhoneLinkCut.decide(starting, owed = false, sentThisConnection = false, enabled = true))
+        assertEquals(FytPhoneLinkCut.Command.CUT, FytPhoneLinkCut.decide(connected, false, false, true))
         assertEquals(FytPhoneLinkCut.Command.CUT,
-            FytPhoneLinkCut.decide(carPlay(SessionState.Phase.Connected, Transport.USB), cut = false, enabled = true))
-        assertNull(FytPhoneLinkCut.decide(connected, cut = true, enabled = true))
+            FytPhoneLinkCut.decide(carPlay(SessionState.Phase.Connected, Transport.USB), false, false, true))
+        assertNull(FytPhoneLinkCut.decide(connected, owed = true, sentThisConnection = true, enabled = true))
     }
 
     @Test fun neverForAndroidAutoOrWhenTheSwitchIsOff() {
         val aa = SessionState.Active(iphone.copy(engine = Engine.ANDROID_AUTO), null, 1, SessionState.Phase.Connected)
-        assertNull(FytPhoneLinkCut.decide(aa, cut = false, enabled = true))
-        assertNull(FytPhoneLinkCut.decide(connected, cut = false, enabled = false))
-        assertEquals(FytPhoneLinkCut.Command.RESTORE, FytPhoneLinkCut.decide(connected, cut = true, enabled = false))
+        assertNull(FytPhoneLinkCut.decide(aa, false, false, true))
+        assertNull(FytPhoneLinkCut.decide(connected, false, false, enabled = false))
+        assertEquals(FytPhoneLinkCut.Command.RESTORE, FytPhoneLinkCut.decide(connected, owed = true, sentThisConnection = true, enabled = false))
     }
 
-    @Test fun keepsTheCutThroughTheSessionsReconnects() {
-        assertNull(FytPhoneLinkCut.decide(starting, cut = true, enabled = true))
-        assertNull(FytPhoneLinkCut.decide(
-            carPlay(SessionState.Phase.Retrying(1, FailureReason.BLUETOOTH)), cut = true, enabled = true))
+    @Test fun leavesTheLinkAloneWhileTheSessionReconnects() {
+        assertNull(FytPhoneLinkCut.decide(starting, owed = true, sentThisConnection = false, enabled = true))
+        assertNull(FytPhoneLinkCut.decide(retrying, owed = true, sentThisConnection = false, enabled = true))
+    }
+
+    @Test fun aStaleOwedRestoreFromAnEarlierProcessStillCutsTheNextSession() {
+        // CarLink was killed mid-session; ACC-on relinked the phone before this process started.
+        val h = Harness(stored = true)
+        h.cut.onState(starting, enabled = true)
+        assertTrue(h.sent.isEmpty())
+        h.cut.onState(connected, enabled = true)
+        assertEquals(listOf(true), h.sent)
+        assertTrue(h.flag.cut)
+    }
+
+    @Test fun reconnectAfterALinkLossCutsAgain() {
+        val h = Harness()
+        h.cut.onState(connected, enabled = true)
+        h.cut.onState(connected.copy(notice = null, connectedAt = 5L), enabled = true) // same connection: once
+        h.cut.onState(retrying, enabled = true)
+        h.cut.onState(connected, enabled = true)
+        assertEquals(listOf(true, true), h.sent)
     }
 
     @Test fun restoresOnEveryEndOfTheSession() {
         val ends = listOf(
             SessionState.Idle,
-            SessionState.Failed(iphone, null, FailureReason.BLUETOOTH, null),
+            failed,
             SessionState.Blocked(iphone, listOf(Problem.CAR_HOTSPOT_OFF)),
             SessionState.Active(iphone.copy(engine = Engine.ANDROID_AUTO), null, 1, SessionState.Phase.Starting),
         )
@@ -63,7 +89,15 @@ class FytPhoneLinkCutTest {
         }
     }
 
-    @Test fun aCutLeftByAKilledProcessIsRestoredAtStart() {
+    @Test fun turningTheSwitchOffAndOnAgainRestoresThenCutsAgain() {
+        val h = Harness()
+        h.cut.onState(connected, enabled = true)
+        h.cut.onState(connected, enabled = false)
+        h.cut.onState(connected, enabled = true)
+        assertEquals(listOf(true, false, true), h.sent)
+    }
+
+    @Test fun anOwedRestoreFromAKilledProcessIsSentAtStart() {
         val h = Harness(stored = true)
         h.cut.onState(SessionState.Idle, enabled = true)
         assertEquals(listOf(false), h.sent)
@@ -71,13 +105,14 @@ class FytPhoneLinkCutTest {
         assertTrue(h.lines.single().contains("restored"))
     }
 
-    @Test fun nothingIsSentAtStartWithoutAStoredCut() {
+    @Test fun nothingIsSentAtStartWithoutAnOwedRestore() {
         val h = Harness()
         h.cut.onState(SessionState.Idle, enabled = true)
         assertTrue(h.sent.isEmpty())
+        assertTrue(h.timers.isEmpty())
     }
 
-    @Test fun theCutIsStoredBeforeTheStereoAnswers() {
+    @Test fun theRestoreIsOwedBeforeTheStereoAnswers() {
         val h = Harness().apply { hold = true }
         h.cut.onState(connected, enabled = true)
         assertTrue(h.flag.cut) // a kill now still owes a restore
@@ -89,17 +124,50 @@ class FytPhoneLinkCutTest {
         assertFalse(h.flag.cut)
     }
 
-    @Test fun aFailedCutOwesNothingAndAFailedRestoreIsTriedAgain() {
-        val failing = Harness(answer = false)
-        failing.cut.onState(connected, enabled = true)
-        assertFalse(failing.flag.cut)
-        assertTrue(failing.lines.single().endsWith("cut: failed"))
+    @Test fun aFailedCutOwesNothingNew() {
+        val h = Harness(answer = false)
+        h.cut.onState(connected, enabled = true)
+        assertFalse(h.flag.cut)
+        assertTrue(h.lines.single().endsWith("cut: failed"))
+        h.cut.onState(SessionState.Idle, enabled = true)
+        assertEquals(listOf(true), h.sent)
+    }
 
+    @Test fun aFailedRestoreIsRetriedOnABackoffWithoutANewState() {
         val h = Harness(stored = true, answer = false)
         h.cut.onState(SessionState.Idle, enabled = true)
-        assertTrue(h.flag.cut)
-        h.cut.onState(SessionState.Failed(iphone, null, FailureReason.BLUETOOTH, null), enabled = true)
+        assertEquals(listOf(10_000L), h.delays)
+        h.fireTimer()
+        h.fireTimer()
+        h.fireTimer()
+        assertEquals(listOf(10_000L, 30_000L, 60_000L, 60_000L), h.delays)
+        assertEquals(listOf(false, false, false, false), h.sent)
+        h.answer = true
+        h.fireTimer()
+        assertFalse(h.flag.cut)
+        assertTrue(h.timers.isEmpty())
+        assertTrue(h.lines.last().contains("restored"))
+    }
+
+    @Test fun accOnRetriesAnOwedRestoreAtOnce() {
+        val h = Harness(stored = true, answer = false)
+        h.cut.onState(SessionState.Idle, enabled = true)
+        h.answer = true
+        h.cut.retryNow()
         assertEquals(listOf(false, false), h.sent)
+        assertFalse(h.flag.cut)
+        assertTrue(h.timers.isEmpty())
+        h.cut.retryNow() // nothing owed: nothing sent
+        assertEquals(2, h.sent.size)
+    }
+
+    @Test fun aNewSessionStopsTheRetries() {
+        val h = Harness(stored = true, answer = false)
+        h.cut.onState(SessionState.Idle, enabled = true)
+        h.answer = true
+        h.cut.onState(connected, enabled = true)
+        assertTrue(h.timers.isEmpty())
+        assertEquals(listOf(false, true), h.sent)
     }
 
     @Test fun nonFytUnitsGetNoLinkCut() {
