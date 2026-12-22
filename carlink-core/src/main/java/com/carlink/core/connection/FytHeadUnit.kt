@@ -293,7 +293,13 @@ internal class FytHeadUnit(context: Context) {
             flag: FytPhoneLinkCut.Flag,
             send: (Boolean, (Boolean) -> Unit) -> Unit,
             log: (String) -> Unit = {},
-        ): FytPhoneLinkCut? = if (fyt && mainServer) FytPhoneLinkCut(flag, send, log) else null
+            schedule: (Long, () -> Unit) -> () -> Unit = { delay, block ->
+                val main = Handler(Looper.getMainLooper())
+                val run = Runnable(block)
+                main.postDelayed(run, delay)
+                ({ main.removeCallbacks(run) })
+            },
+        ): FytPhoneLinkCut? = if (fyt && mainServer) FytPhoneLinkCut(flag, send, log, schedule) else null
     }
 }
 

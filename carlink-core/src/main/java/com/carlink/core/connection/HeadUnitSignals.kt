@@ -69,6 +69,7 @@ internal object HeadUnitSignals {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 EventLog.add("CarLink", "stereo: ACC on (${intent.action})")
+                if (intent.action == FYT_ACC_ON) FytZLinkBridge.onAccOn()
                 Connection.onCarStarted(app)
             }
         }

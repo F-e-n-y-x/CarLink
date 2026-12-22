@@ -74,7 +74,16 @@ object FytZLinkBridge {
                     get() = preferences.fytPhoneLinkCut
                     set(value) { preferences.fytPhoneLinkCut = value }
             },
-            send = fyt::sendPhoneLinkCut,
+            send = { cut, done ->
+                // FYT's module carries wireless CarPlay's iAP2 link itself; if cutting Android's phone link
+                // makes it wait for a reconnect, a tester's log should show that both happened.
+                val route = com.shilapi.xcertplay.transport.ModuleIap2Route
+                if (cut && route.enabled && route.kind == com.shilapi.xcertplay.transport.ModuleIap2Route.Kind.FYT_RF_SERIAL) {
+                    EventLog.add("CarLink", "FYT: cutting the stereo phone link while CarPlay uses the FYT module route " +
+                        "(FYT_RF_SERIAL); a reconnect may wait on it")
+                }
+                fyt.sendPhoneLinkCut(cut, done)
+            },
             log = { EventLog.add("CarLink", it) },
         )
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
@@ -88,6 +97,11 @@ object FytZLinkBridge {
 
     /** Main thread only. */
     private var linkCut: FytPhoneLinkCut? = null
+
+    /** FYT ACC on ([HeadUnitSignals]): an owed restore of the stereo's phone link is tried at once. */
+    fun onAccOn() {
+        linkCut?.retryNow()
+    }
 
     private fun zLinkPresent(context: Context): Boolean =
         runCatching { context.packageManager.getApplicationInfo(ZLINK_PACKAGE, 0) }.isSuccess
