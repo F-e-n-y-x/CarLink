@@ -3684,11 +3684,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         AirPlayPersistence.saveAutoStartOnBoot(this, autoStartOnBoot)
         AirPlayPersistence.saveAdvancedAudioChannelMapping(this, advancedAudioChannelMapping)
         AirPlayPersistence.saveDisplayScaleTenths(this, displayScaleTenths)
-        AirPlayPersistence.saveDisplayScalePercent(this, displayScalePercent)
-        AirPlayPersistence.saveFps(this, fps)
+        val sessionCut = CarPlayHostIntegration.sessionPicture // CarLink: #126 a session cut is never saved as the driver's values
+        if (sessionCut?.scalePercent == null) AirPlayPersistence.saveDisplayScalePercent(this, displayScalePercent) // CarLink: #126
+        if (sessionCut?.fps == null) AirPlayPersistence.saveFps(this, fps) // CarLink: #126
         AirPlayPersistence.saveWidthPhysicalMm(this, widthPhysicalMm)
         AirPlayPersistence.savePhysicalSizeBasis(this, physicalSizeBasis)
-        AirPlayPersistence.saveHevcEnabled(this, hevcEnabled)
+        if (sessionCut?.hevc == null) AirPlayPersistence.saveHevcEnabled(this, hevcEnabled) // CarLink: #126
         AirPlayPersistence.saveHevcSoftwareDecoderEnabled(this, hevcSoftwareDecoderEnabled)
         AirPlayPersistence.saveManufacturer(this, manufacturer)
         AirPlayPersistence.saveModel(this, model)
