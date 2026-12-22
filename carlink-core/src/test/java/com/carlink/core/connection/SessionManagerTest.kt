@@ -433,7 +433,7 @@ class SessionManagerTest {
     }
 
     /** #126 review: a wireless recovery keeps the stereo's audio source, so its radio does not play for 10 s. */
-    @Test fun aWirelessRecoveryThatReconnectsNeitherReleasesNorClaimsAgain() {
+    @Test fun aWirelessRecoveryThatReconnectsKeepsTheSourceThroughThePause() {
         paths = listOf(WirelessPath.WIFI_DIRECT)
         val m = manager()
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
@@ -473,6 +473,42 @@ class SessionManagerTest {
         assertTrue(m.state.value is SessionState.Blocked)
         assertEquals("release", env.audio.last())
         assertEquals(null, engaged.last())
+    }
+
+    /**
+     * #126 re-review: a session started before start-up decided on a kept projection stops that
+     * projection itself (begin); it is no projection "left" from then on. A recovery pause shows Home
+     * and the stopped engine reports no session: that is not the kept projection ending.
+     */
+    @Test fun aKeptProjectionTakenOverByANewSessionIsNotReleasedDuringItsRecovery() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        carPlay.session = true
+        carPlay.orphanProjecting = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone") // before start-up's decision is posted
+        idle()
+        assertTrue("begin stopped the kept projection", "CARPLAY stop" in log)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "stream timeout")); idle()
+        assertTrue(m.state.value is SessionState.Active)
+        m.onHomeShown(emptyList(), null); idle()
+        assertEquals(0, env.nothingKept)
+        assertTrue(env.audio.none { it == "release" })
+    }
+
+    @Test fun aKeptProjectionEndingDuringAnotherSessionReleasesNothingMidSession() { // #126 re-review
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        androidAuto.session = true
+        androidAuto.orphanProjecting = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone")
+        idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        androidAuto.session = false // the kept Android Auto ended on the phone
+        m.onHomeShown(emptyList(), null); idle()
+        assertEquals("CarPlay plays: its own end gives the source back", 0, env.nothingKept)
+        m.disconnect(); idle()
+        assertEquals("release", env.audio.last())
     }
 
     @Test fun aWifiHoldStillReleases() { // it can last long: the radio plays meanwhile

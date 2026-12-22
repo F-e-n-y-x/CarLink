@@ -40,8 +40,23 @@ class FytAudioSourceTest {
      * BT phone; the source recorded at the claim is the radio.
      */
     @Test fun aCallDuringTheSessionStillRestoresTheSourceFromBeforeTheClaim() {
-        source.connected(current = 1)
-        assertEquals(1, sent(source.ended(current = 10)))
+        assertEquals(10, sent(source.connected(current = 1))) // radio playing
+        // The BT call takes the source (2) and ms's own go-back after it ends returns it to 10:
+        // ms's "previous" is now 2, which CarLink never sees. The session ends with the source at 10.
+        assertEquals("the radio, not ms's previous (the BT phone)", 1, sent(source.ended(current = 10)))
+    }
+
+    /**
+     * A call holds the source when the session connects: radio (1) → BT call (2, previous 1) → claim
+     * (ms forces 2 while the call runs) → call ends, ms goes back to its previous. Restoring 2 would
+     * leave the radio silent; ms's own previous is the right one.
+     */
+    @Test fun aClaimDuringACallRecordsNothingToRestore() {
+        for (call in listOf(2, 15, 16)) { // BT phone, projected call, ms's special source
+            source.connected(current = call)
+            assertNull("APPID $call", store.restore)
+            assertEquals("APPID $call", FytAudioSource.PREVIOUS, sent(source.ended(current = 10)))
+        }
     }
 
     @Test fun withNoSourceRecordedTheReleaseFallsBackToThePreviousOne() {

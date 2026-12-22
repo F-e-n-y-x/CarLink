@@ -28,12 +28,13 @@ internal class FytAudioSource(private val store: Store) {
     /** [current] = `sys.app_id` before the claim (null: unreadable). */
     fun connected(current: Int?): Step {
         if (store.owed) return Step.None
-        val restore = current?.takeIf { it != THIRD_PARTY_PLAYER && it in VALID_IDS }
+        val restore = current?.takeIf { it in VALID_IDS && it !in NOT_RESTORED }
         store.restore = restore
         store.owed = true
         val note = when {
             restore != null -> "APPID $restore to restore"
             current == THIRD_PARTY_PLAYER -> "already 10 (ms switched itself): its previous will be restored"
+            current in NOT_RESTORED -> "APPID $current is a call or a passing source: ms's previous will be restored"
             else -> "the current APPID is ${current ?: "unknown"}: ms's previous will be restored"
         }
         return Step.Send(THIRD_PARTY_PLAYER, note)
@@ -65,5 +66,13 @@ internal class FytAudioSource(private val store: Store) {
 
         /** The APPIDs ms switches to directly (p0/a.java: `i2 >= 0 && i2 < 20`). */
         private val VALID_IDS = 0 until 20
+
+        /**
+         * Never recorded as the source to restore: CarLink's own 10; the BT phone 2 and a projected
+         * call 15, which ms leaves by itself when the call ends (p0/i.java:847-848), so restoring them
+         * would silence the radio that was on before the call; 16, ms's special unmute source
+         * (fyt-system-apps.md §2). ms's own previous (-1) is used instead.
+         */
+        private val NOT_RESTORED = setOf(THIRD_PARTY_PLAYER, 2, 15, 16)
     }
 }

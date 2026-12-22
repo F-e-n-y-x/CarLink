@@ -437,9 +437,11 @@ class SessionManager(
         // system killed on a small stereo: it is kept, not cut off mid-drive (lifecycle audit #1).
         val orphans = adapters.values.filter { it.hasSession() }
         var undecided = orphans.size
-        // #126: once no kept projection plays, what the previous process left claimed is given back.
-        fun decided() { if (--undecided == 0 && keptOrphan == null) environment.onNoProjectionLeft() }
-        if (orphans.isEmpty()) main.post { environment.onNoProjectionLeft() }
+        // #126: once no kept projection plays, what the previous process left claimed is given back;
+        // not while a session already started (it took the kept engine over): its own end does that.
+        fun noProjectionLeft() { if (keptOrphan == null && running == null && !_state.value.isActive) environment.onNoProjectionLeft() }
+        fun decided() { if (--undecided == 0) noProjectionLeft() }
+        if (orphans.isEmpty()) main.post { noProjectionLeft() }
         orphans.forEach { adapter ->
             stopping++
             adapter.whenOrphanKnown { projecting ->
@@ -675,6 +677,8 @@ class SessionManager(
      */
     private fun keptProjectionEnded() {
         val kept = keptOrphan ?: return
+        // A session runs (or pauses to recover): its own end gives the source back, not this.
+        if (running != null || _state.value.isActive) return
         if (adapters.getValue(kept).hasSession()) return
         keptOrphan = null
         note("the $kept session kept from before this process restarted has ended")
@@ -1071,7 +1075,9 @@ class SessionManager(
         }
         if (problems.isNotEmpty()) {
             note("${request.engine} blocked on ${where(path, request.selfMode)}: $problems")
-            if (running == null) environment.onEngaged(null) // a path switch that ended here left the engine engaged
+            // A path switch that ended here left the engine engaged; a recovery resume blocked after the
+            // not-joined re-check still has running set, and must give the stereo's audio source back (#126).
+            environment.onEngaged(null)
             _state.value = SessionState.Blocked(request, problems)
             // The hotspot was the only thing missing: switch it on and start again (once per start).
             if (problems == listOf(Problem.CAR_HOTSPOT_OFF) && hotspotTriedFor !== request) {
@@ -1110,6 +1116,7 @@ class SessionManager(
             // (init) that this manager never adopted. Starting over it threw in the adapter; stop it first, once.
             if (!releasedKept && adapters.getValue(plan.engine).hasSession()) {
                 releasedKept = true
+                if (keptOrphan == plan.engine) keptOrphan = null // this session owns it now (#126)
                 note("stopping the ${plan.engine} session kept from before this process restarted")
                 stopEngine(plan.engine)
                 return@whenEnginesStopped Unit.also { restart.invoke() }
