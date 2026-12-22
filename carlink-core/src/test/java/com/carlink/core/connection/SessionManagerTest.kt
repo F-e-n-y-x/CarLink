@@ -36,6 +36,7 @@ class SessionManagerTest {
     private var paths = listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)
     private var usbPresent = false
     private val engaged = mutableListOf<Engine?>()
+    private val connectedEngines = mutableListOf<Engine>()
 
     private inner class FakeAdapter(override val engine: Engine) : EngineAdapter {
         var listener: ((AdapterEvent) -> Unit)? = null
@@ -126,6 +127,9 @@ class SessionManagerTest {
         override fun connectedPhones() = connected
         override fun usbPhonePresent(engine: Engine) = usbPresent
         override fun onEngaged(engine: Engine?) { engaged += engine }
+        override fun onConnected(engine: Engine) { connectedEngines += engine }
+        var nothingKept = 0
+        override fun onNothingKeptAtStart() { nothingKept++ }
         override fun returnHome() { log += "home" }
         var screenIsOn = true
         override fun screenOn() = screenIsOn
@@ -176,6 +180,22 @@ class SessionManagerTest {
         assertEquals("a recovery of the same request keeps the arm", 1, perfDecisions)
         m.retry(); idle()
         assertEquals("a new request decides again", 2, perfDecisions)
+    }
+
+    /** #126: the stereo's audio source is claimed at the picture, not when a session that may be refused starts. */
+    @Test fun onlyASessionThatReachedItsPictureIsReportedConnected() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(Engine.CARPLAY, engaged.last())
+        carPlay.emit(AdapterEvent.Failed(FailureReason.EXTERNAL_MODULE, "com.syu.carlink reads the same port")); idle()
+        assertTrue("refused before connecting", connectedEngines.isEmpty())
+        assertEquals(null, engaged.last())
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        assertEquals(listOf(Engine.CARPLAY), connectedEngines)
+        m.disconnect(); idle()
+        assertEquals("the end path still disengages, which releases it", null, engaged.last())
     }
 
     @Test fun anAndroidPhoneTheModuleNeverNamedIsSavedAndShownByItsOwnReport() { // #97
@@ -364,6 +384,26 @@ class SessionManagerTest {
         manager(); idle()
         assertTrue(log.none { "stop" in it })
         assertTrue(notes.none { "orphaned" in it })
+    }
+
+    /** #126: a claim the previous process left is released at start-up, never under a kept projection. */
+    @Test fun startUpReportsWhenNoProjectionWasKept() {
+        manager(); idle()
+        assertEquals("nothing ran", 1, env.nothingKept)
+    }
+
+    @Test fun startUpReportsNothingKeptAfterStoppingAnOrphan() {
+        androidAuto.session = true
+        manager(); idle()
+        assertTrue(notes.any { "orphaned" in it })
+        assertEquals(1, env.nothingKept)
+    }
+
+    @Test fun startUpDoesNotReportNothingKeptUnderAKeptProjection() {
+        carPlay.session = true
+        carPlay.orphanProjecting = true
+        manager(); idle()
+        assertEquals(0, env.nothingKept)
     }
 
     @Test fun connectingTheSamePhoneAgainKeepsTheRunningAttempt() {

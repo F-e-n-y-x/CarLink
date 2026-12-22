@@ -244,6 +244,17 @@ class SessionManager(
         fun screenOn(): Boolean = true
         /** Called when an engine becomes engaged or none is (DiAuto's key receivers follow this). */
         fun onEngaged(engine: Engine?)
+        /**
+         * [engine]'s session reached its picture ([AdapterEvent.Connected]), so its audio can play: the
+         * stereo's audio source is claimed here, not at [onEngaged] (#126). Released by [onEngaged] (null).
+         */
+        fun onConnected(engine: Engine) {}
+        /**
+         * Start-up found no projection to keep (none ran, or each orphan was stopped or idle): what a
+         * session of the previous process left claimed can be given back (#126). Not called while a
+         * kept projection still plays.
+         */
+        fun onNothingKeptAtStart() {}
         /** An attempt is about to start on [path] (null: USB): WifiDirectCrashGuard marks a Wi-Fi Direct one. */
         fun onStarting(path: WirelessPath?) {}
         fun log(message: String)
@@ -418,7 +429,12 @@ class SessionManager(
         // restarted) is stopped: the driver must always see what runs (DA§10.6.1).
         // One still showing a picture is the driver's projection, outliving a main process the
         // system killed on a small stereo: it is kept, not cut off mid-drive (lifecycle audit #1).
-        adapters.values.filter { it.hasSession() }.forEach { adapter ->
+        val orphans = adapters.values.filter { it.hasSession() }
+        var undecided = orphans.size
+        // #126: once no kept projection plays, what the previous process left claimed is given back.
+        fun decided() { if (--undecided == 0 && keptOrphan == null) environment.onNothingKeptAtStart() }
+        if (orphans.isEmpty()) main.post { environment.onNothingKeptAtStart() }
+        orphans.forEach { adapter ->
             stopping++
             adapter.whenOrphanKnown { projecting ->
                 main.post {
@@ -433,6 +449,7 @@ class SessionManager(
                         note("stopping an orphaned ${adapter.engine} session")
                         adapter.stop { stopping--; drainAfterStop() }
                     }
+                    decided()
                 }
             }
         }
@@ -1153,6 +1170,7 @@ class SessionManager(
                 phoneAnswered = false
                 if (connectedSince == null) connectedSince = now
                 note("${plan.engine} connected on ${where(plan.path, plan.selfMode)} in $took ms")
+                environment.onConnected(plan.engine) // its audio can play from here (#126)
                 if (plan.path != null && request.phoneAddress != null) {
                     environment.rememberWorkingPath(plan.engine, request.phoneAddress, plan.path)
                 }

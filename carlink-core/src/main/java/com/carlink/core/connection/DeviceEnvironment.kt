@@ -188,6 +188,11 @@ class DeviceEnvironment(
         }
     }
 
+    // #126: FYT's audio source is taken only once a session has its picture, and given back at its end.
+    override fun onConnected(engine: Engine) { fyt?.connected(engine) }
+
+    override fun onNothingKeptAtStart() { fyt?.processStarted() }
+
     override fun warmUp(request: SessionRequest, done: () -> Unit): Boolean {
         // The stereo's module reaches the phone itself; paging it on Android's radio only cost 6 s.
         val stereo = effectiveStereo(app)

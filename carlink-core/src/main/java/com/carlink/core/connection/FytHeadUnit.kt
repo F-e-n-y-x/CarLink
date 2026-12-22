@@ -14,6 +14,7 @@ import com.andrerinas.openheadunit.connection.carkey.fyt.RemoteModule
 import com.andrerinas.openheadunit.connection.carkey.fyt.RemoteToolkit
 import com.carlink.core.core.Engine
 import com.carlink.core.detect.HeadUnitDetector
+import com.carlink.core.detect.SystemProps
 import com.carlink.core.diagnostics.EventLog
 
 /**
@@ -22,39 +23,75 @@ import com.carlink.core.diagnostics.EventLog
  * - FYT's own projection app releases the phone on `com.syu.carlink.disconnect` (exported, no permission);
  * - toolkit module 0 cmd 0 [10] makes the "third-party player" (APPID 10) FYT's audio source, so FYT
  *   stops its radio/BT music and sends wheel media keys and the knob to the active MediaSession;
+ *   cmd 0 [-1] switches back to the previous source. [FytAudioSource] decides when (#126): claimed
+ *   once the session has its picture, given back when it ends or at the next process start;
  * - FYT's floating button covers the projection; `android.fyt.action.HIDE`/`SHOW` toggles it.
  * Every call is best effort: on other firmware the targets are missing and nothing happens.
  */
 internal class FytHeadUnit(context: Context) {
     private val app = context.applicationContext
-    private var toolkit: ServiceConnection? = null
+    private val source = FytAudioSource(object : FytAudioSource.Owed {
+        private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        override var value: Boolean
+            get() = prefs.getBoolean(KEY_OWED, false)
+            set(v) { prefs.edit().putBoolean(KEY_OWED, v).commit() } // before the command: a kill right after must still owe it
+    })
 
     fun engaged(engine: Engine?) {
-        if (engine != null) start(engine) else stop()
+        if (engine != null) start() else stop()
     }
 
-    private fun start(engine: Engine) {
+    /** The session has its picture, so its audio can play: take the source (#126). */
+    fun connected(engine: Engine) = apply(source.connected(), "${engine.name} connected")
+
+    /** No projection survived this process's start: give back a source the previous process still held. */
+    fun processStarted() = apply(source.processStarted(), "left claimed by the previous process")
+
+    private fun start() {
         runCatching { app.startService(Intent(STOCK_DISCONNECT).setPackage(STOCK_APP)) }
         floatingButton(show = false)
-        if (toolkit != null) return
-        val connection = object : ServiceConnection {
+    }
+
+    private fun stop() {
+        floatingButton(show = true)
+        apply(source.ended(), "the session ended")
+    }
+
+    private fun apply(action: FytAudioSource.Action, why: String) {
+        if (action == FytAudioSource.Action.NONE) return
+        val current = SystemProps.get(PROP_APP_ID)?.trim()?.toIntOrNull()
+        val value = FytAudioSource.command(action, current)
+        if (value == null) {
+            EventLog.add("CarLink", "FYT: audio source not given back ($why): the current APPID is ${current ?: "unknown"}, not CarLink's 10")
+            return
+        }
+        sendAppId(value) { ok ->
+            val what = if (value == FytAudioSource.PREVIOUS) "previous audio source restored (APPID -1)" else "set as the audio source (APPID 10)"
+            EventLog.add("CarLink", "FYT: $what, $why: $ok")
+        }
+    }
+
+    /** One toolkit binding per command: bind, send module 0 cmd 0 [value], unbind (ms keeps the APPID). */
+    private fun sendAppId(value: Int, done: (Boolean) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        var finished = false
+        lateinit var connection: ServiceConnection
+        fun finish(ok: Boolean) {
+            if (finished) return
+            finished = true
+            runCatching { app.unbindService(connection) }
+            done(ok)
+        }
+        connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-                val ok = runCatching { mainCmd(binder, CMD_APP_ID, APP_ID_THIRD_PARTY_PLAYER) }
-                    .onFailure { Log.w(TAG, "toolkit cmd failed", it) }.isSuccess
-                EventLog.add("CarLink", "FYT: ${engine.name} set as the audio source (APPID 10): $ok")
+                finish(runCatching { mainCmd(binder, CMD_APP_ID, value) }.onFailure { Log.w(TAG, "toolkit cmd failed", it) }.isSuccess)
             }
             override fun onServiceDisconnected(name: ComponentName) = Unit
         }
         val bound = runCatching {
             app.bindService(Intent().setClassName(MS_PACKAGE, MS_TOOLKIT), connection, Context.BIND_AUTO_CREATE)
         }.getOrDefault(false)
-        if (bound) toolkit = connection else runCatching { app.unbindService(connection) }
-    }
-
-    private fun stop() {
-        floatingButton(show = true)
-        toolkit?.let { runCatching { app.unbindService(it) } }
-        toolkit = null
+        if (bound) main.postDelayed({ finish(false) }, READ_WINDOW_MILLIS) else finish(false)
     }
 
     /**
@@ -137,7 +174,9 @@ internal class FytHeadUnit(context: Context) {
         private const val MODULE_DESCRIPTOR = "com.syu.ipc.IRemoteModule"
         private const val MODULE_MAIN = 0
         private const val CMD_APP_ID = 0
-        private const val APP_ID_THIRD_PARTY_PLAYER = 10
+        private const val PROP_APP_ID = "sys.app_id" // ms writes the current APPID here (p0/d.java:3755)
+        private const val PREFS = "carlink_fyt"
+        private const val KEY_OWED = "audio_source_owed"
         private const val MODULE_CANBUS = 7
         private const val UPDATE_DRIVER_ON_RIGHT = 1003
         private const val READ_WINDOW_MILLIS = 5_000L
