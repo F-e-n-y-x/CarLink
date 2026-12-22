@@ -197,12 +197,16 @@
     <!-- No claim that the cable "works the same": on ZLink units the stock app competes for a wired iPhone (#97). -->
     <string name="carlink_home_error_external_bt_body">This stereo’s Bluetooth is a separate module, so CarPlay and Android Auto can’t start wirelessly through it. Connect your phone with a USB cable, or use this screen’s own Bluetooth if your phone is paired with it.</string>
     <!-- Only CarPlay is blocked: Android Auto still goes wirelessly through the module (ZLink-type stereos whose daemon has not answered, #129). -->
+    <!-- #154: the same, where the module's socket exists but Android blocks apps from it. -->
+    <string name="carlink_home_error_external_bt_denied_body">This stereo’s Bluetooth is a separate module, and Android blocks apps from its Bluetooth socket, so CarPlay and Android Auto can’t start wirelessly through it. Connect your phone with a USB cable, or use this screen’s own Bluetooth if your phone is paired with it.</string>
     <string name="carlink_home_error_external_bt_carplay_title">Wireless CarPlay isn’t available on this stereo yet</string>
     <string name="carlink_home_error_external_bt_carplay_body">This stereo’s Bluetooth is a separate module, and CarPlay can’t start wirelessly through it. Connect your iPhone with a USB cable, or use this screen’s own Bluetooth if your iPhone is paired with it.</string>
+    <string name="carlink_home_error_external_bt_carplay_denied_body">This stereo’s Bluetooth is a separate module, and Android blocks apps from its Bluetooth socket, so CarPlay can’t start wirelessly through it. Connect your iPhone with a USB cable, or use this screen’s own Bluetooth if your iPhone is paired with it.</string>
     <string name="carlink_home_use_screen_bt">Use this screen’s Bluetooth</string>
     <string name="carlink_home_how_to_connect">How to connect with a cable</string>
     <string name="carlink_home_cable_only_title">Plug in your phone</string>
     <string name="carlink_home_cable_only_body">Wireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use, so connect with a USB cable\u00A0— CarPlay or Android Auto starts by itself.</string>
+    <string name="carlink_home_cable_only_denied_body">Wireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module, and Android blocks apps from its Bluetooth socket, so connect with a USB cable\u00A0— CarPlay or Android Auto starts by itself.</string>
     <string name="carlink_home_direct_restarted_title">Wi-Fi Direct restarted this stereo</string>
     <string name="carlink_home_direct_restarted_body">This stereo’s system restarts when a phone connects over Wi-Fi Direct. Connect over your car’s hotspot instead: its name and password go in Settings › Connection.</string>
     <string name="carlink_home_direct_restarted_use_hotspot">Use car hotspot</string>

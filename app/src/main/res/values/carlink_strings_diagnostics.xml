@@ -64,6 +64,8 @@
     <string name="carlink_diag_stereo_bt_external">Car stereo Bluetooth is a separate module</string>
     <!-- %1$s: the evidence, e.g. "a Bluetooth module service is running, the module's serial port". -->
     <string name="carlink_diag_stereo_bt_external_body">Found: %1$s. Apps can’t use this module, so wireless CarPlay and Android Auto can’t start on this stereo yet. A USB cable works.</string>
+    <!-- #154: the module's socket exists, but SELinux keeps apps from it (PortState.DENIED). -->
+    <string name="carlink_diag_stereo_bt_external_denied_body">Found: %1$s. The module’s Bluetooth socket is there, but Android blocks apps from using it, so wireless CarPlay and Android Auto can’t start through it on this stereo. A USB cable works.</string>
     <string name="carlink_diag_stereo_bt_maybe">Car stereo Bluetooth may be a separate module</string>
     <string name="carlink_diag_stereo_bt_maybe_body">Found: %1$s. Your phone is paired with this stereo’s Android Bluetooth, so wireless may still work. If it doesn’t, a USB cable works.</string>
     <string name="carlink_diag_stereo_bt_override_note">“Wireless through the stereo’s Bluetooth module (experimental)” is on in Settings.</string>

@@ -127,4 +127,16 @@ class FailureActionsTest {
             failureCopyRes(LinkProblem.EXTERNAL_BLUETOOTH, Engine.CARPLAY))
         assertEquals(both, failureCopyRes(LinkProblem.EXTERNAL_BLUETOOTH, null))
     }
+
+    /** #154: where Android keeps apps from the stereo's Bluetooth socket, the blocked card and Home say so. */
+    @Test fun aDeniedModuleSocketIsNamedOnTheBlockedCard() {
+        assertEquals(R.string.carlink_home_error_external_bt_title to R.string.carlink_home_error_external_bt_denied_body,
+            failureCopyRes(LinkProblem.EXTERNAL_BLUETOOTH, null, socketDenied = true))
+        assertEquals(R.string.carlink_home_error_external_bt_carplay_title to R.string.carlink_home_error_external_bt_carplay_denied_body,
+            failureCopyRes(LinkProblem.EXTERNAL_BLUETOOTH, Engine.CARPLAY, socketDenied = true))
+        // Other problems ignore it.
+        assertEquals(failureCopyRes(LinkProblem.USB, null), failureCopyRes(LinkProblem.USB, null, socketDenied = true))
+        assertEquals(R.string.carlink_home_cable_only_denied_body, cableOnlyBodyRes(socketDenied = true))
+        assertEquals(R.string.carlink_home_cable_only_body, cableOnlyBodyRes(socketDenied = false))
+    }
 }

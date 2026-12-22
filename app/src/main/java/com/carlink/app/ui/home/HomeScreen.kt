@@ -126,6 +126,8 @@ internal data class HomeUi(
     val reportPending: Boolean = false,
     /** Skipped or refused setup items Home's "Finish setup" card counts; 0 hides it. */
     val finishCount: Int = 0,
+    /** The stereo's module socket exists but Android blocks apps from it (#154; StereoBluetoothReport.socketDenied). */
+    val stereoSocketDenied: Boolean = false,
 ) {
     /**
      * Wireless cannot start for the default phone's engine here (for either engine when no phone is
@@ -255,7 +257,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     }
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
     HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
-        attemptStartedAt, reportPending && failureReport == null, finishCount), actions)
+        attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true), actions)
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
     val pendingSwitch by vm.pendingSwitch.collectAsStateWithLifecycle()
@@ -503,7 +505,7 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
         HomeMode.BLUETOOTH_OFF -> stringResource(R.string.carlink_home_bt_off_title) to stringResource(R.string.carlink_home_bt_off_body)
         HomeMode.READY_EMPTY -> stringResource(R.string.carlink_home_ready_title) to
             stringResource(if (ui.bluetoothViaModule) R.string.carlink_home_ready_module_body else R.string.carlink_home_ready_body)
-        HomeMode.CABLE_ONLY -> stringResource(R.string.carlink_home_cable_only_title) to stringResource(R.string.carlink_home_cable_only_body)
+        HomeMode.CABLE_ONLY -> stringResource(R.string.carlink_home_cable_only_title) to stringResource(cableOnlyBodyRes(ui.stereoSocketDenied))
         HomeMode.READY_PHONE -> stringResource(R.string.carlink_home_ready_phone_title, phoneName) to
             stringResource(R.string.carlink_home_ready_phone_body, phone?.kind?.engine?.let { engineName(it) } ?: "",
                 pathName(ui.network?.path, Transport.WIRELESS))
@@ -529,7 +531,7 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
         // "Sara's iPhone · Wi-Fi Direct": what runs and how (the panel has the time).
         HomeMode.CONNECTED -> stringResource(R.string.carlink_home_connected_title, engine) to
             listOfNotNull(phoneName, sessionPathLabel(ui)).joinToString(" · ")
-        HomeMode.FAILED -> failureCopy(link, ui.network, ui.wirelessUnavailable(Engine.ANDROID_AUTO))
+        HomeMode.FAILED -> failureCopy(link, ui.network, ui.wirelessUnavailable(Engine.ANDROID_AUTO), ui.stereoSocketDenied)
     }
 }
 
@@ -539,9 +541,15 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
  * names CarPlay alone when Android Auto still has a way ([androidAutoBlocked] false;
  * ZLink-type stereos whose daemon has not answered, #129). A blocked Android Auto request always means CarPlay is blocked too.
  */
-internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, androidAutoBlocked: Boolean = false): Pair<Int, Int> = when (problem) {
+internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, androidAutoBlocked: Boolean = false,
+                            socketDenied: Boolean = false): Pair<Int, Int> = when (problem) {
+    // #154: the module's socket exists, but Android blocks apps from it; say so.
+    LinkProblem.EXTERNAL_BLUETOOTH if engine == Engine.CARPLAY && !androidAutoBlocked && socketDenied ->
+        R.string.carlink_home_error_external_bt_carplay_title to R.string.carlink_home_error_external_bt_carplay_denied_body
     LinkProblem.EXTERNAL_BLUETOOTH if engine == Engine.CARPLAY && !androidAutoBlocked ->
         R.string.carlink_home_error_external_bt_carplay_title to R.string.carlink_home_error_external_bt_carplay_body
+    LinkProblem.EXTERNAL_BLUETOOTH if socketDenied ->
+        R.string.carlink_home_error_external_bt_title to R.string.carlink_home_error_external_bt_denied_body
     LinkProblem.CARPLAY_AUTH_MISSING -> R.string.carlink_home_error_auth_title to R.string.carlink_home_error_auth_body
     LinkProblem.NO_IPHONE_SELECTED -> R.string.carlink_home_error_iphone_title to R.string.carlink_home_error_iphone_body
     LinkProblem.CAR_HOTSPOT_DETAILS_MISSING -> R.string.carlink_home_error_hotspot_details_title to R.string.carlink_home_error_hotspot_details_body
@@ -576,14 +584,18 @@ internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, andro
     LinkProblem.ENGINE, null -> R.string.carlink_home_error_engine_title to R.string.carlink_home_error_engine_body
 }
 
+/** "Plug in your phone"'s sentence; names the blocked socket where that is the reason (#154). */
+internal fun cableOnlyBodyRes(socketDenied: Boolean): Int =
+    if (socketDenied) R.string.carlink_home_cable_only_denied_body else R.string.carlink_home_cable_only_body
+
 @Composable
 internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPreview? = null,
-                         androidAutoBlocked: Boolean = false): Pair<String, String> {
+                         androidAutoBlocked: Boolean = false, socketDenied: Boolean = false): Pair<String, String> {
     if (link.problem == LinkProblem.SAME_WIFI_NOT_JOINED) wifiMismatch(network)?.let { (joined, saved) ->
         return stringResource(R.string.carlink_home_error_wifi_other_title, isolate(saved)) to
             stringResource(R.string.carlink_home_error_wifi_other_body, isolate(joined), isolate(saved))
     }
-    val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked)
+    val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked, socketDenied)
     // A screen with no Wi-Fi Direct (#11): the hotspot is the only wireless way, so don't offer Wi-Fi Direct.
     val body = when {
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && wifiDirectCrashesStereo() -> R.string.carlink_home_error_hotspot_off_body_direct_crashes

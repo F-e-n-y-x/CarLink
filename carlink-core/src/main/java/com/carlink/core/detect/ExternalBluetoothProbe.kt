@@ -71,8 +71,11 @@ enum class StereoBluetoothSignal {
     MODULE_SETTING,
 }
 
-/** Whether a TCP port accepted a connection. */
-enum class PortState { OPEN, CLOSED, TIMEOUT, ERROR, NOT_CHECKED }
+/**
+ * Whether a TCP port or Unix socket accepted a connection. DENIED: it exists, but Android
+ * (SELinux) keeps apps from connecting to it (#154: Topway's `zj_bt_socket` belongs to `gocsdk`).
+ */
+enum class PortState { OPEN, CLOSED, DENIED, TIMEOUT, ERROR, NOT_CHECKED }
 
 /** An installed app that matters for the module routes: its name, version and whether it is enabled (null: unknown). */
 data class InstalledApp(val packageName: String, val versionName: String?, val versionCode: Long, val enabled: Boolean? = null) {
@@ -130,6 +133,9 @@ data class StereoBluetoothReport(
      * module's own type where [classification] is [StereoBluetooth.LIKELY_FALSE_POSITIVE].
      */
     val moduleOnly: StereoBluetooth get() = ExternalBluetoothProbe.classify(signals, adapter, emptyList(), zjSocket)
+
+    /** The module's Bluetooth socket (`zj_bt_socket`) is there, but Android blocks apps from it (#154). */
+    val socketDenied: Boolean get() = zjSocket == PortState.DENIED
 
     /** One structured block for carlink.log and the shared log. Never holds a hardware address. */
     fun format(): String = buildString {
@@ -195,7 +201,7 @@ object ExternalBluetoothProbe {
     fun interface FileCheck { fun exists(path: String): Boolean }
     fun interface PropertyReader { fun get(key: String): String? }
     fun interface PortCheck { fun check(host: String, port: Int, timeoutMillis: Int): PortState }
-    /** Whether a Unix socket accepts a connect (OPEN), refuses (CLOSED) or does not answer (TIMEOUT). */
+    /** Whether a Unix socket accepts a connect (OPEN), refuses (CLOSED), is kept from apps (DENIED) or does not answer (TIMEOUT). */
     fun interface SocketCheck { fun check(path: String): PortState }
     fun interface PackageSource { fun installed(): List<InstalledApp> }
     interface BluetoothSource {
@@ -397,20 +403,30 @@ object ExternalBluetoothProbe {
         PortState.CLOSED
     } catch (e: SocketTimeoutException) {
         PortState.TIMEOUT
+    } catch (e: SecurityException) {
+        PortState.DENIED
     } catch (e: Exception) {
-        PortState.ERROR
+        if (e.message?.contains("Permission denied", ignoreCase = true) == true) PortState.DENIED else PortState.ERROR
     }
 
-    /** One connect with DiAuto's 2 s deadline, closed at once; nothing is sent. */
+    /**
+     * One connect with DiAuto's 2 s deadline, closed at once; nothing is sent. No `exists()` check
+     * first: where SELinux hides the socket from apps it reads as absent, and only the connect
+     * says "Permission denied" (a missing socket is refused, so it still reads CLOSED).
+     */
     private fun checkZjSocket(path: String): PortState {
-        if (!File(path).exists()) return PortState.CLOSED
         val attempt = com.andrerinas.openheadunit.connection.zjsocket.ZjSocketConnector.connect(path)
         attempt.socket?.let(com.andrerinas.openheadunit.connection.zjsocket.ZjSocketConnector::close)
-        return when (attempt.outcome) {
-            com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.CONNECTS -> PortState.OPEN
-            com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.TIMED_OUT -> PortState.TIMEOUT
-            else -> PortState.CLOSED
-        }
+        return zjSocketState(attempt.outcome)
+    }
+
+    /** The connector's answer as the report says it: a denied connect is DENIED, not CLOSED (#154). */
+    fun zjSocketState(outcome: com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome): PortState = when (outcome) {
+        com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.CONNECTS -> PortState.OPEN
+        com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.DENIED -> PortState.DENIED
+        com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.TIMED_OUT -> PortState.TIMEOUT
+        com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.REFUSED,
+        com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.MISSING -> PortState.CLOSED
     }
 
     @Suppress("DEPRECATION")

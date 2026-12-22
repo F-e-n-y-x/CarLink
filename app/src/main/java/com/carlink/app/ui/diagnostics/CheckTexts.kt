@@ -113,17 +113,25 @@ private fun stereoText(result: CheckResult): CheckText {
     val report = result.stereo
     val classification = report?.classification ?: StereoBluetooth.NONE
     if (classification == StereoBluetooth.NONE) {
-        return CheckText(stringResource(R.string.carlink_diag_stereo_bt_ok), stringResource(R.string.carlink_diag_stereo_bt_ok_body))
+        return CheckText(stringResource(R.string.carlink_diag_stereo_bt_ok), stringResource(stereoBodyRes(classification, false)))
     }
     val evidence = report!!.signals.map { stringResource(signalText(it)) }
         .joinToString(stringResource(R.string.carlink_diag_stereo_signal_separator))
     val note = if (result.overridden) stringResource(R.string.carlink_diag_stereo_bt_override_note) else null
+    val body = stringResource(stereoBodyRes(classification, report.socketDenied), evidence)
     return if (classification == StereoBluetooth.LIKELY_FALSE_POSITIVE) {
-        CheckText(stringResource(R.string.carlink_diag_stereo_bt_maybe), stringResource(R.string.carlink_diag_stereo_bt_maybe_body, evidence), note)
+        CheckText(stringResource(R.string.carlink_diag_stereo_bt_maybe), body, note)
     } else {
-        CheckText(stringResource(R.string.carlink_diag_stereo_bt_external),
-            stringResource(R.string.carlink_diag_stereo_bt_external_body, evidence), note)
+        CheckText(stringResource(R.string.carlink_diag_stereo_bt_external), body, note)
     }
+}
+
+/** The check's sentence; a module socket Android keeps apps from is said plainly (#154). */
+internal fun stereoBodyRes(classification: StereoBluetooth, socketDenied: Boolean): Int = when {
+    classification == StereoBluetooth.NONE -> R.string.carlink_diag_stereo_bt_ok_body
+    classification == StereoBluetooth.LIKELY_FALSE_POSITIVE -> R.string.carlink_diag_stereo_bt_maybe_body
+    socketDenied -> R.string.carlink_diag_stereo_bt_external_denied_body
+    else -> R.string.carlink_diag_stereo_bt_external_body
 }
 
 private fun signalText(signal: StereoBluetoothSignal): Int = when (signal) {

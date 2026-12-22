@@ -132,6 +132,27 @@ class ExternalBluetoothProbeTest {
         assertEquals(StereoBluetooth.EXTERNAL_UNKNOWN, Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.TIMEOUT).probe().classification)
     }
 
+    /** #154: a socket that exists but SELinux keeps apps from is its own answer, not "refused". */
+    @Test fun aZjSocketThatAndroidBlocksIsReportedAsDenied() {
+        val report = Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.DENIED).probe()
+        assertEquals(PortState.DENIED, report.zjSocket)
+        assertTrue(report.socketDenied)
+        assertEquals(StereoBluetooth.EXTERNAL_UNKNOWN, report.classification)
+        assertTrue("socket /dev/socket/zj_bt_socket=DENIED" in report.format())
+        assertFalse(Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.CLOSED).probe().socketDenied)
+        assertFalse(Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.OPEN).probe().socketDenied)
+    }
+
+    /** The connector's outcomes as the probe reports them: a denied connect stays DENIED (it was CLOSED). */
+    @Test fun zjSocketOutcomesMapToPortStates() {
+        val o = com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.entries.associateWith(ExternalBluetoothProbe::zjSocketState)
+        assertEquals(PortState.OPEN, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.CONNECTS])
+        assertEquals(PortState.DENIED, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.DENIED])
+        assertEquals(PortState.TIMEOUT, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.TIMED_OUT])
+        assertEquals(PortState.CLOSED, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.REFUSED])
+        assertEquals(PortState.CLOSED, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.MISSING])
+    }
+
     @Test fun theZjSocketIsAskedOnlyWhereZbtAndFytHaveNoAnswer() {
         // A daemon on 3152 wins and the socket is never dialled.
         val daemon = Stereo(nodes = setOf("/dev/zj_bt_serial"), port = PortState.OPEN, socket = PortState.OPEN)
