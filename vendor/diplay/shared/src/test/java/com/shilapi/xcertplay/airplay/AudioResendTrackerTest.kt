@@ -30,6 +30,22 @@ class AudioResendTrackerTest {
         )
     }
 
+    @Test fun answersAreLookedForOnlyForAWhileAfterTheLastRequest() { // #172 review
+        val tracker = AudioResendTracker()
+        tracker.onArrived(wire(1))
+        assertFalse("no hole", tracker.expectsAnswers(0))
+        tracker.onArrived(wire(4))
+        assertTrue("not asked yet", tracker.expectsAnswers(0))
+        tracker.due(1_000)
+        assertTrue(tracker.expectsAnswers(1_000 + AudioResendTracker.ANSWER_MILLIS - 1))
+        assertFalse("the music stopped with its holes", tracker.expectsAnswers(1_000 + AudioResendTracker.ANSWER_MILLIS))
+        tracker.due(1_100)
+        assertTrue("asked again", tracker.expectsAnswers(1_000 + AudioResendTracker.ANSWER_MILLIS))
+        assertNotNull(tracker.takeResent(reply(2)))
+        assertNotNull(tracker.takeResent(reply(3)))
+        assertFalse("all answered", tracker.expectsAnswers(1_100))
+    }
+
     @Test fun nothingIsAskedWithoutAGap() {
         val tracker = AudioResendTracker()
         listOf(7, 8, 9).forEach { tracker.onArrived(wire(it)) }

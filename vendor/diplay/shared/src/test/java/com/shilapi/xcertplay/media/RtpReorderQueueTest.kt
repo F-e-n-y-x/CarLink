@@ -260,6 +260,63 @@ class RtpReorderQueueTest {
         assertEquals((2..5).toList(), generateSequence { queue.poll(0, TimeUnit.MILLISECONDS) }.map { it.sequence }.toList())
     }
 
+    /** As AudioResendTracker: [asked] until a packet goes into the queue. */
+    private fun askingQueue(clock: Clock, asked: MutableSet<Int>) = waitingQueue(clock).apply {
+        holeAwaited = { after, before -> asked.any { ((it - after) and 0xffff) in 1 until ((before - after) and 0xffff) } }
+    }
+
+    private fun RtpReorderQueue<Packet>.answer(asked: MutableSet<Int>, vararg sequences: Int) =
+        sequences.forEach { asked -= it; assertEquals(Placement.REORDERED, insert(packet(it))) }
+
+    private fun RtpReorderQueue<Packet>.ready(): List<Int> =
+        generateSequence { poll(0, TimeUnit.MILLISECONDS) }.map { it.sequence }.toList()
+
+    @Test fun answersForEveryOtherPacketShareOneWait() { // #172 review: was 300 ms per hole, 2 s in all
+        val clock = Clock()
+        val asked = (10..19).toMutableSet()
+        val queue = askingQueue(clock, asked)
+        ((0..9) + 20).forEach { queue.insert(packet(it)) }
+        assertEquals((0..9).toList(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(150)
+        queue.answer(asked, 11, 13, 15, 17, 19)
+        assertEquals(emptyList<Int>(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(150)
+        assertEquals(listOf(11, 13, 15, 17, 19, 20), queue.ready())
+    }
+
+    @Test fun aRunAnsweredInPartWaitsOnceForTheRest() {
+        val clock = Clock()
+        val asked = (10..19).toMutableSet()
+        val queue = askingQueue(clock, asked)
+        ((0..9) + 20).forEach { queue.insert(packet(it)) }
+        assertEquals((0..9).toList(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(100)
+        queue.answer(asked, 10, 11, 12, 13, 14)
+        assertEquals((10..14).toList(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(199)
+        assertEquals(emptyList<Int>(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(1)
+        assertEquals(listOf(20), queue.ready())
+    }
+
+    @Test fun aLaterLossGetsItsOwnWaitOnceTheFirstIsAnswered() {
+        val clock = Clock()
+        val asked = mutableSetOf(3, 4)
+        val queue = askingQueue(clock, asked)
+        listOf(0, 1, 2, 5).forEach { queue.insert(packet(it)) }
+        assertEquals(listOf(0, 1, 2), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(250)
+        queue.answer(asked, 3, 4)
+        assertEquals(listOf(3, 4, 5), queue.ready())
+        asked += setOf(7, 8)
+        listOf(6, 9).forEach { queue.insert(packet(it)) }
+        assertEquals(listOf(6), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(299)
+        assertEquals(emptyList<Int>(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(1)
+        assertEquals(listOf(9), queue.ready())
+    }
+
     @Test fun musicWaitsAtAHoleOnlyForWhatTheBufferCanSpare() {
         assertEquals(300L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 1000))
         assertEquals(200L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 500))

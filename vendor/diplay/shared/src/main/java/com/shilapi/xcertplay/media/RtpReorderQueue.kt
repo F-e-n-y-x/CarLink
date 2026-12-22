@@ -35,7 +35,7 @@ internal class RtpReorderQueue<T : Any>(
      * CarLink: #97 how long [poll] holds the packet after a hole, so the packets the iPhone sends again
      * (AudioResendTracker) can still go in before it. 0 takes it at once, and so does a hole [holeAwaited]
      * has nothing coming for. The wait counts from when the hole reached the head of the queue, and ends when
-     * a packet is taken.
+     * a packet is taken with nothing asked for still missing after it; until then later holes share it.
      */
     @Volatile var holeWaitNanos = 0L
     /** CarLink: #97 whether a packet between these two sequence numbers was asked for and may still come. */
@@ -76,6 +76,18 @@ internal class RtpReorderQueue<T : Any>(
                 nanos -= waited - notEmpty.awaitNanos(waited)
             }
         }
+    }
+
+    /**
+     * CarLink: #97 whether a packet asked for is still missing between [taken] and the newest packet. Then the
+     * wait already begun goes on: one lost run gets one wait, not one per hole the answers left (#172 review:
+     * every other packet sent back made 300 ms per hole, 2 s in all, and drained the buffer).
+     */
+    private fun stillLosing(taken: Entry<T>): Boolean {
+        if (holeSinceNs == NO_HOLE) return false
+        val latest = newest ?: return false
+        if (taken.run != run || taken.sequence < 0 || latest.sequence < 0) return false
+        return holeAwaited(taken.sequence, (latest.sequence + 1) and 0xffff)
     }
 
     /** CarLink: #97 the time the head packet still waits for the packets missing before it, or 0. */
@@ -126,7 +138,7 @@ internal class RtpReorderQueue<T : Any>(
 
     private fun takeFirst(): T? {
         val entry = entries.pollFirst() ?: return null
-        holeSinceNs = NO_HOLE // CarLink: #97
+        if (!stillLosing(entry)) holeSinceNs = NO_HOLE // CarLink: #97
         if (entry.run == run) lastTaken = entry
         return entry.item
     }

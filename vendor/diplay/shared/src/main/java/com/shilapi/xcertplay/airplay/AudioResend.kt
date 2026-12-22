@@ -140,6 +140,14 @@ internal class AudioResendTracker : AudioResendWait {
         return runs
     }
 
+    /**
+     * Whether an answer may still come at [nowMillis]: a packet not asked for yet, or asked for less than
+     * [ANSWER_MILLIS] ago. A stream that stops keeps its last holes, so time ends this, not arrivals.
+     */
+    @Synchronized
+    fun expectsAnswers(nowMillis: Long): Boolean =
+        pending.values.any { !it.here && (it.tries == 0 || nowMillis - it.askedAtMillis < ANSWER_MILLIS) }
+
     @Synchronized
     fun summary(): String = "lost=$lost asked=$asked recovered=$recovered requests=$requests unused=$unused"
 
@@ -159,6 +167,8 @@ internal class AudioResendTracker : AudioResendWait {
         const val MAX_GAP = 1_000
         /** RtpReorderQueue.MAX_REORDER_PACKETS minus a margin. */
         const val MAX_BEHIND = 120
+        /** How long after its last request an answer is still looked for: the iPhone answered within 0.5 s. */
+        const val ANSWER_MILLIS = 3_000L
         const val RESTART_AFTER_LATE = com.shilapi.xcertplay.media.RtpSequenceGap.RESTART_AFTER_LATE
 
         fun request(first: Int, count: Int): ByteArray = byteArrayOf(
