@@ -3124,7 +3124,6 @@ class CarPlayController(
     }
 
     private fun checkWiredStuck(device: UsbDevice) {
-        val ncm = wiredNcm.also { wiredNcm = null } // CarLink: #175 (only this check reads it)
         val reset = resetWiredUsb ?: return
         if (closed ||
             !WiredStuckReset.shouldReset(System.nanoTime(), wiredSessionActive, wiredTcpAccepted, wiredNewPairing)) return
@@ -3132,7 +3131,7 @@ class CarPlayController(
             "wired start: no CarPlay session ${WiredStuckReset.STUCK_AFTER_MILLIS / 1000} s after the USB data paths " +
                 "opened (phase=$phase startSessionSent=${wiredStartSentAtNanos != null}); resetting the iPhone's USB once",
         )
-        logWiredStuckNcm(ncm) // CarLink: #175
+        logWiredStuckNcm(wiredNcm) // CarLink: #175 (read, never cleared here: an older attempt's check must not take a newer one's)
         val done = runCatching { reset(device) }.getOrDefault(false)
         debugLog("wired USB reset done=$done")
         if (done && !closed) fail(IphoneUsbException.TimedOut("The iPhone did not start CarPlay over USB; its USB was reset"))
