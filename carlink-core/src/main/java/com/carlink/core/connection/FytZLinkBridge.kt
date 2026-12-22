@@ -23,13 +23,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Beside [FytHeadUnit]: while a CarPlay session is connected on an FYT unit, CarLink tells MainServer
- * (com.syu.ms) "CarPlay connected" the way the stereo's zLink does (status CONNECTED, phoneType
- * ios_carplay, phoneMode carplay_wired/wireless, then MAIN_PAGE_SHOW; withdrawn with MAIN_PAGE_HIDDEN
- * and DISCONNECT). MainServer then drops its own Bluetooth hands-free link to the iPhone and sends
- * the wheel's voice, answer and hang-up keys as zLink's REQ_SPEC_FUNC_CMD 1500 / 5 / 6, which come
- * back here as Siri and CarPlay's call controls (re-headunit-apps joying-qcm6125.md, speedplay.md §7).
- * Off: Settings › Connection › "Act as zLink for the stereo". From the j0hann3sk/CarLink-ZLINK_fix fork.
+ * Beside [FytHeadUnit], while a CarPlay session is connected on an FYT unit (Settings › Connection ›
+ * "Act as zLink for the stereo", on by default):
+ * - CarLink cuts the stereo's own Bluetooth phone link and restores it afterwards ([FytPhoneLinkCut],
+ *   toolkit module 2 cmd 13), so FYT's call screen no longer covers CarPlay during a call (#126);
+ * - it tells MainServer (com.syu.ms) "CarPlay connected" the way the stereo's zLink does (status CONNECTED,
+ *   phoneType ios_carplay, phoneMode carplay_wired/wireless, then MAIN_PAGE_SHOW; withdrawn with
+ *   MAIN_PAGE_HIDDEN and DISCONNECT).
+ *
+ * The announcement only works where com.zjinnova.zlink is installed: MainServer registers its zLink
+ * receiver only then (UIS7862 Android 10 ms g/l.java), and only then cuts its own link and sends the
+ * wheel's voice, answer and hang-up keys as zLink's REQ_SPEC_FUNC_CMD 1500 / 5 / 6. Those key commands
+ * are sent with setPackage("com.zjinnova.zlink"), so they reach CarLink only on firmware that broadcasts
+ * them without a package (seen in the j0hann3sk/CarLink-ZLINK_fix fork's unit); [action] handles them
+ * when they do come. On other units the learned wheel keys ([WheelKeyBroadcasts]) are the way.
  */
 object FytZLinkBridge {
     private const val TAG = "CarLink-ZLinkBridge"
@@ -41,6 +48,7 @@ object FytZLinkBridge {
     /** What CarLink last told MainServer; null when nothing is announced. */
     @Volatile private var announced: Transport? = null
     @Volatile private var installed = false
+    private const val ZLINK_PACKAGE = "com.zjinnova.zlink"
 
     /** Main process, FYT units with MainServer only; idempotent. */
     fun install(context: Context) {
@@ -52,15 +60,45 @@ object FytZLinkBridge {
                 onStereoCommand(intent, UnifiedSettingsStore(context).load().wheelKeys)
             }
         }, IntentFilter(ACTION), ContextCompat.RECEIVER_EXPORTED) // MainServer is another app
+        if (!zLinkPresent(app)) {
+            EventLog.add("CarLink", "FYT: MainServer zLink plugin inactive ($ZLINK_PACKAGE not installed); " +
+                "the CarPlay announcement and its wheel keys have no effect here")
+        }
+        val preferences = CarLinkPreferences(app)
+        val fyt = FytHeadUnit(app)
+        linkCut = FytHeadUnit.phoneLinkCutIf(
+            fyt = HeadUnitDetector.isFyt,
+            mainServer = mainServerPresent(app),
+            flag = object : FytPhoneLinkCut.Flag {
+                override var cut: Boolean
+                    get() = preferences.fytPhoneLinkCut
+                    set(value) { preferences.fytPhoneLinkCut = value }
+            },
+            send = fyt::sendPhoneLinkCut,
+            log = { EventLog.add("CarLink", it) },
+        )
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             Connection.get(app).state.map(::connectedCarPlay).distinctUntilChanged().collect { follow(app, it) }
         }
+        // Also at start-up: a cut left by a killed process is restored while no CarPlay session runs.
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            Connection.get(app).state.collect { linkCut?.onState(it, preferences.actAsZLink) }
+        }
     }
 
-    /** The driver's switch: withdraws at once when off, announces a running CarPlay session when on. */
+    /** Main thread only. */
+    private var linkCut: FytPhoneLinkCut? = null
+
+    private fun zLinkPresent(context: Context): Boolean =
+        runCatching { context.packageManager.getApplicationInfo(ZLINK_PACKAGE, 0) }.isSuccess
+
+    /** The driver's switch: withdraws and restores the phone link at once when off; announces and cuts for a connected CarPlay session when on. */
     fun setEnabled(context: Context, on: Boolean) {
         CarLinkPreferences(context).actAsZLink = on
-        if (installed) follow(context.applicationContext, connectedCarPlay(Connection.get(context).state.value))
+        if (!installed) return
+        val state = Connection.get(context).state.value
+        follow(context.applicationContext, connectedCarPlay(state))
+        linkCut?.onState(state, on)
     }
 
     fun mainServerPresent(context: Context): Boolean =

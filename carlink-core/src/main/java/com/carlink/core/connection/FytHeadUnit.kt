@@ -22,12 +22,20 @@ import com.carlink.core.diagnostics.EventLog
  * - FYT's own projection app releases the phone on `com.syu.carlink.disconnect` (exported, no permission);
  * - toolkit module 0 cmd 0 [10] makes the "third-party player" (APPID 10) FYT's audio source, so FYT
  *   stops its radio/BT music and sends wheel media keys and the knob to the active MediaSession;
- * - FYT's floating button covers the projection; `android.fyt.action.HIDE`/`SHOW` toggles it.
+ * - FYT's floating button covers the projection; `android.fyt.action.HIDE`/`SHOW` toggles it;
+ * - module 2 (Bluetooth) cmd 13 cuts and restores the stereo's own phone link ([sendPhoneLinkCut],
+ *   [FytPhoneLinkCut]); its updates 9 (phone state) and 13 (play state) are logged during sessions.
  * Every call is best effort: on other firmware the targets are missing and nothing happens.
  */
 internal class FytHeadUnit(context: Context) {
     private val app = context.applicationContext
     private var toolkit: ServiceConnection? = null
+    private var btModule: RemoteModule? = null
+    private val btLog = BtUpdateLog { EventLog.add("CarLink", it) }
+    private val btWatch = object : ModuleCallback.Stub() {
+        override fun update(updateCode: Int, ints: IntArray?, floats: FloatArray?, strings: Array<String>?) =
+            btLog.update(updateCode, ints)
+    }
 
     fun engaged(engine: Engine?) {
         if (engine != null) start(engine) else stop()
@@ -42,6 +50,7 @@ internal class FytHeadUnit(context: Context) {
                 val ok = runCatching { mainCmd(binder, CMD_APP_ID, APP_ID_THIRD_PARTY_PLAYER) }
                     .onFailure { Log.w(TAG, "toolkit cmd failed", it) }.isSuccess
                 EventLog.add("CarLink", "FYT: ${engine.name} set as the audio source (APPID 10): $ok")
+                watchBluetooth(binder)
             }
             override fun onServiceDisconnected(name: ComponentName) = Unit
         }
@@ -51,8 +60,20 @@ internal class FytHeadUnit(context: Context) {
         if (bound) toolkit = connection else runCatching { app.unbindService(connection) }
     }
 
+    /** Logs whether the stereo's own Bluetooth saw a call or plays music while a session runs (#126). */
+    private fun watchBluetooth(binder: IBinder) {
+        btLog.reset()
+        runCatching {
+            val module = RemoteToolkit.Stub.asInterface(binder).getRemoteModule(MODULE_BT) ?: error("no Bluetooth module")
+            BT_WATCHED.forEach { module.register(btWatch, it, 1) }
+            btModule = module
+        }.onFailure { Log.w(TAG, "Bluetooth module register failed", it) }
+    }
+
     private fun stop() {
         floatingButton(show = true)
+        btModule?.let { module -> BT_WATCHED.forEach { runCatching { module.unregister(btWatch, it) } } }
+        btModule = null
         toolkit?.let { runCatching { app.unbindService(it) } }
         toolkit = null
     }
@@ -89,6 +110,41 @@ internal class FytHeadUnit(context: Context) {
             runCatching { module?.unregister(callback, UPDATE_DRIVER_ON_RIGHT) }
             runCatching { app.unbindService(connection) }
         }, if (bound) READ_WINDOW_MILLIS else 0L)
+    }
+
+    /**
+     * Module 2 (Bluetooth) cmd 13 [1] cuts the stereo's own HFP and A2DP link to the phone without unpairing it;
+     * [0] reconnects the last phone (com.syu.ps ModuleBt C_LINK_CUT; fyt-system-apps.md §4). Its own short
+     * binding, so it also works with no session (the restore at start-up). [done] runs once, on the main thread.
+     */
+    fun sendPhoneLinkCut(cut: Boolean, done: (Boolean) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        var answered = false
+        fun answer(ok: Boolean) = main.post { if (!answered) { answered = true; done(ok) } }
+        lateinit var connection: ServiceConnection
+        connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+                val ok = runCatching {
+                    (RemoteToolkit.Stub.asInterface(binder).getRemoteModule(MODULE_BT) ?: error("no Bluetooth module"))
+                        .cmd(CMD_LINK_CUT, intArrayOf(if (cut) 1 else 0))
+                }.onFailure { Log.w(TAG, "link cut cmd failed", it) }.isSuccess
+                answer(ok)
+                main.post { runCatching { app.unbindService(connection) } }
+            }
+            override fun onServiceDisconnected(name: ComponentName) = Unit
+        }
+        val bound = runCatching {
+            app.bindService(Intent().setClassName(MS_PACKAGE, MS_TOOLKIT), connection, Context.BIND_AUTO_CREATE)
+        }.getOrDefault(false)
+        if (!bound) {
+            runCatching { app.unbindService(connection) }
+            answer(false)
+            return
+        }
+        main.postDelayed({
+            if (!answered) runCatching { app.unbindService(connection) }
+            answer(false)
+        }, LINK_CUT_TIMEOUT_MILLIS)
     }
 
     private fun floatingButton(show: Boolean) {
@@ -142,8 +198,56 @@ internal class FytHeadUnit(context: Context) {
         private const val MODULE_CANBUS = 7
         private const val UPDATE_DRIVER_ON_RIGHT = 1003
         private const val READ_WINDOW_MILLIS = 5_000L
+        private const val MODULE_BT = 2
+        /** com.syu.ps C_LINK_CUT: [1] cut the phone's HFP/A2DP, [0] reconnect the last phone. */
+        private const val CMD_LINK_CUT = 13
+        private const val LINK_CUT_TIMEOUT_MILLIS = 5_000L
+        /** Module 2 updates: 9 the hands-free phone state, 13 the play state (fyt-carlink.md §4b). */
+        private val BT_WATCHED = intArrayOf(BtUpdateLog.PHONE_STATE, BtUpdateLog.PLAY_STATE)
 
         /** Null off FYT firmware, so other head units never see these calls. */
         fun createIfFyt(context: Context): FytHeadUnit? = if (HeadUnitDetector.isFyt) FytHeadUnit(context) else null
+
+        /** The phone-link cut, only on FYT units with MainServer (cmd 13 goes through its toolkit). */
+        fun phoneLinkCutIf(
+            fyt: Boolean,
+            mainServer: Boolean,
+            flag: FytPhoneLinkCut.Flag,
+            send: (Boolean, (Boolean) -> Unit) -> Unit,
+            log: (String) -> Unit = {},
+        ): FytPhoneLinkCut? = if (fyt && mainServer) FytPhoneLinkCut(flag, send, log) else null
+    }
+}
+
+/**
+ * Module 2 updates in the log, rate-limited: a value only when it changes, and at most [MAX_LINES] lines per
+ * code per session (the play state can flicker).
+ */
+internal class BtUpdateLog(private val log: (String) -> Unit) {
+    private val last = HashMap<Int, String>()
+    private val lines = HashMap<Int, Int>()
+
+    @Synchronized fun reset() {
+        last.clear()
+        lines.clear()
+    }
+
+    @Synchronized fun update(code: Int, ints: IntArray?) {
+        val name = NAMES[code] ?: return
+        val value = ints?.joinToString(",", "[", "]") ?: "[]"
+        if (last.put(code, value) == value) return
+        val count = (lines[code] ?: 0) + 1
+        lines[code] = count
+        when {
+            count < MAX_LINES -> log("FYT: stereo Bluetooth $name (2/$code) = $value")
+            count == MAX_LINES -> log("FYT: stereo Bluetooth $name (2/$code) = $value; further changes not logged")
+        }
+    }
+
+    companion object {
+        const val PHONE_STATE = 9
+        const val PLAY_STATE = 13
+        const val MAX_LINES = 20
+        private val NAMES = mapOf(PHONE_STATE to "phone state", PLAY_STATE to "play state")
     }
 }

@@ -384,7 +384,7 @@
     <string name="carlink_settings_pause_zlink">Pause the stereo’s zLink</string>
     <string name="carlink_settings_pause_zlink_detail">zLink takes the USB port when a phone is plugged in, so wired CarPlay drops. This sends zLink its own pause command, which it keeps after a restart. Turn it off before uninstalling CarLink if you want zLink back. Applies now.</string>
     <string name="carlink_settings_act_as_zlink">Act as zLink for the stereo</string>
-    <string name="carlink_settings_act_as_zlink_detail">While CarPlay runs, the stereo treats CarLink like its own zLink: the wheel’s voice key opens Siri, its call keys answer and hang up, and the stereo’s own Bluetooth phone link stays out of the way. Applies now.</string>
+    <string name="carlink_settings_act_as_zlink_detail">While CarPlay runs, CarLink disconnects the stereo’s own Bluetooth phone link, so the stereo’s call screen stays off CarPlay, and reconnects it when CarPlay ends. Where the stereo has zLink installed, it also tells the stereo CarPlay runs like zLink, which can send the wheel’s voice and call keys to CarPlay. Applies now.</string>
     <string name="carlink_settings_other_apps_detail">It takes the phone before CarLink can. In its app info, choose Disable, or Force stop.</string>
     <string name="carlink_settings_daynight_projection">CarPlay and Android Auto</string>
     <string name="carlink_settings_appearance_carlink">CarLink’s own screens</string>

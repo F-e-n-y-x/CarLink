@@ -29,7 +29,7 @@ object WheelKeyBroadcasts {
     /**
      * The receiver's actions without the system media button, which reaches media sessions (Learn's, CarPlay's)
      * on its own, plus this unit's own key actions (CoagentUnit) and FYT MainServer's zLink key commands
-     * ([FytZLinkBridge.keyCode], sent while CarPlay is announced).
+     * ([FytZLinkBridge.keyCode], sent while CarPlay is announced, where firmware broadcasts them without zLink's package).
      */
     val ACTIONS: List<String>
         get() = CarKeyBroadcastReceiver.ACTIONS.filter { it != Intent.ACTION_MEDIA_BUTTON } + HostIntegration.extraKeyActions +

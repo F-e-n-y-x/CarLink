@@ -129,7 +129,7 @@ The hooks CarLink sets (where):
 | DiPlay `HostAudio` | `playbackPcm` (Sound levels), `microphonePcm`, `duckMediaForPrompts` (#83), `legacyStreamTypes` (Joying streams, `QzdHeadUnit.audioStreams`) | `CarPlaySettingsPolicy.apply` (also writes upstream's `call_media_output` for "Call audio plays as: Media") |
 | DiPlay `CarPlayHostIntegration` | `keyRemap`, `knobKeys` (learned wheel buttons, incl. navigation) | `CarPlaySettingsPolicy.apply` |
 | | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not CarPlay; asked by the CarPlay screen's key dispatch and by its media session's buttons; first drops a press the stereo also broadcast, `WheelKeyBroadcasts.duplicateOnCarPlay`) | `switcher/SwitcherController.install` |
-| | `requestSiri`, `answerCall`, `endCall` (calls: the stereo's voice intent, FYT MainServer's zLink keys) | `connection/StereoVoiceKey`, `connection/FytZLinkBridge` |
+| | `requestSiri`, `answerCall`, `endCall` (calls: the stereo's voice intent, FYT MainServer's zLink keys, where they reach CarLink at all) | `connection/StereoVoiceKey`, `connection/FytZLinkBridge` |
 | | `keepSessionOnStereoBars` (FYT: a full window up to a fifth taller scales instead of reconnecting) | `CarPlayAdapter.install` |
 | DiPlay `CarPlayController` / `CarPlayHostIntegration` | `onPhonePlaying` / `pressPlay` (resume music, `connection/ResumeMusic`) | `CarPlayAdapter.install` |
 | DiPlay `WirelessStartupTimeline` | `milestoneListener` (wireless milestones as progress) | `CarPlayAdapter` |
