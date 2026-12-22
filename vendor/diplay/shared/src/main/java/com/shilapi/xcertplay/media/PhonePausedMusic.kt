@@ -19,15 +19,15 @@ object PhonePausedMusic {
     @Volatile var isPaused = false
         private set
 
-    /** Called on the thread that reports the pause, before [pauses] counts it, so a renderer can stop its sound at once. */
+    /** Called on the thread that reports the pause, once [pauses] counts it, so a renderer can stop its sound at once. */
     fun listen(listener: () -> Unit) { listeners.add(listener) }
 
     fun unlisten(listener: () -> Unit) { listeners.remove(listener) }
 
     fun paused() {
         isPaused = true
-        listeners.forEach { runCatching { it() } }
         count.incrementAndGet()
+        listeners.forEach { runCatching { it() } }
     }
 
     fun playing() {

@@ -144,6 +144,36 @@ class PhonePausedMusicTest {
         }
     }
 
+    @Test fun aPauseTheWorkerAlreadyDroppedIsNotStoppedAgain() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 * 2)
+        try {
+            PhonePausedMusic.paused()
+            renderer.dropMusicOnPause()
+            assertEquals("the worker's own drop", 1, FlushTrack.pauses)
+            renderer.listener().invoke() // the report's thread comes second
+            assertEquals(1, FlushTrack.pauses)
+            assertFalse(renderer.get("pauseDropPending") as Boolean)
+            renderer.dropMusicOnPause()
+            assertEquals("one pause, one drop", 1, FlushTrack.flushes)
+            assertEquals(1, reports.count { "music buffer dropped" in it })
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun whatTheDecoderStillHeldAfterThePauseIsNotPlayed() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4)
+        try {
+            PhonePausedMusic.paused()
+            renderer.dropMusicOnPause()
+            type.getDeclaredMethod("writePcm", ByteArray::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(renderer, ByteArray(4096), 0, 4096)
+            assertEquals(0, renderer.get("prebufferBytes"))
+        } finally {
+            track.release()
+        }
+    }
+
     @Test fun aDropThatComesAfterPlayLeavesTheMusicPlaying() {
         val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 * 2)
         try {

@@ -1954,7 +1954,7 @@ private class AudioRenderer(
     private val sequenceGap = if (lostMusicFill != null) RtpSequenceGap() else null
     private var underrunsAfterLastWrite = 0
     /** CarLink: #97 the iPhone's pauses this renderer has handled ([PhonePausedMusic]). */
-    private var pausesSeen = PhonePausedMusic.pauses
+    @Volatile private var pausesSeen = PhonePausedMusic.pauses
     /** CarLink: #97 since a pause dropped the buffer: the music still sent after it is held back. 0 when not. */
     private var pauseHoldSinceNs = 0L
     private var pauseHeldPackets = 0
@@ -2726,6 +2726,8 @@ private class AudioRenderer(
         val track = track ?: return
         // What is left of the stalled track's music; the rebuilt track starts with what comes next.
         if (rebuildPending || pauseDropPending) return
+        // CarLink: #97 what the decoder still held after a pause drop; started late, it was heard as a blip.
+        if (pauseHoldSinceNs != 0L && PhonePausedMusic.isPaused) return
         diagnosticStage = "track-write"
         if (!firstPcmLogged && length > 0) {
             firstPcmLogged = true
@@ -2934,6 +2936,7 @@ private class AudioRenderer(
      */
     private fun stopForPause() {
         if (!running || !dropsMusicOnPause() || mappedChannel == null) return
+        if (pausesSeen == PhonePausedMusic.pauses) return // the worker already dropped it
         pauseDropPending = true
         runCatching { track?.pause() }
     }

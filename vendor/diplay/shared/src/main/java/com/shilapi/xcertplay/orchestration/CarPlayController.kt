@@ -291,6 +291,9 @@ class CarPlayController(
     @Volatile private var dashboardMapOutputVisible = false
     private val dashboardMapEpoch = AtomicInteger()
     private val playbackStatus = com.shilapi.xcertplay.media.CarPlayPlaybackStatus()
+    /** CarLink: #97 the iPhone's last reported position and when it came, to log skips. */
+    private var positionMillis: Long? = null
+    private var positionAtMillis = 0L
 
     private val albumReplayLock = Any()
     private var initialArtworkReplay: com.shilapi.xcertplay.transport.Iap2ArtworkTransfer? = null
@@ -1082,6 +1085,30 @@ class CarPlayController(
                 else com.shilapi.xcertplay.media.PhonePausedMusic.paused()
                 runCatching { sessionListener.onDebugLog("Audio: phone ${if (update.playing) "playing" else "paused"} (NowPlaying)") }
             }
+            reportPositionJump(update, playingChanged) // CarLink: #97
+        }
+    }
+
+    /**
+     * CarLink: #97 logs a skip: the iPhone reports its position when it changes other than by playing on. A
+     * position that moved more than [POSITION_JUMP_MILLIS] from where playing on would put it is logged.
+     */
+    private fun reportPositionJump(update: com.shilapi.xcertplay.media.CarPlayNowPlaying, playingChanged: Boolean) {
+        val position = update.elapsedMillis ?: return
+        val now = SystemClock.elapsedRealtime()
+        val previous = positionMillis
+        val previousAt = positionAtMillis
+        if (previous == position && !playingChanged) return
+        positionMillis = position
+        positionAtMillis = now
+        if (previous == null) return
+        // Paused before this update: the position stood still; playing: it moved on with the clock.
+        val wasPlaying = update.playing != playingChanged
+        val expected = previous + if (wasPlaying) now - previousAt else 0L
+        val jump = position - expected
+        if (kotlin.math.abs(jump) < POSITION_JUMP_MILLIS) return
+        runCatching {
+            sessionListener.onDebugLog("Audio: phone position jumped jumpMs=$jump positionMs=$position playing=${update.playing}")
         }
     }
 
@@ -4034,6 +4061,8 @@ class CarPlayController(
     }
 
     companion object {
+        /** CarLink: #97 a smaller change of the iPhone's position is not logged as a skip. */
+        const val POSITION_JUMP_MILLIS = 2_000L
         /** CarLink: opens the host's own screen when the iPhone's car tile asks for the car UI; null opens the launcher. */
         @Volatile
         @JvmStatic

@@ -129,6 +129,25 @@ class CarPlayControllerReportEvidenceTest {
         controller.close()
     }
 
+    @Test fun aSkipOnTheIphoneIsLogged() { // CarLink: #97
+        val controller = controller(CarPlayTransport.WIRELESS)
+        val onRouteFrame = controller.javaClass.getDeclaredMethod("onRouteFrame", Iap2Frame::class.java)
+            .apply { isAccessible = true }
+        fun status(code: Int, elapsed: Long) = com.shilapi.xcertplay.iap2.message.Iap2Messages.buildRaw(
+            com.shilapi.xcertplay.media.CarPlayPlaybackStatus.NOW_PLAYING_UPDATE) { group(1) { u8(0, code); u32(1, elapsed) } }
+        onRouteFrame.invoke(controller, status(2, 60_000)) // paused at 1:00
+        onRouteFrame.invoke(controller, status(1, 60_000)) // plays on from there
+        onRouteFrame.invoke(controller, status(1, 50_000)) // skipped back 10 s
+        onRouteFrame.invoke(controller, status(2, 50_000)) // paused at once
+        onRouteFrame.invoke(controller, status(2, 80_000)) // skipped forward while paused
+        val jumps = logs.filter { it.startsWith("Audio: phone position") }
+        assertEquals(jumps.toString(), 2, jumps.size)
+        // Playing on for the few ms the test takes moves the expected position on as well.
+        assertTrue(jumps[0], Regex("Audio: phone position jumped jumpMs=-100\\d\\d positionMs=50000 playing=true").matches(jumps[0]))
+        assertEquals("Audio: phone position jumped jumpMs=30000 positionMs=80000 playing=false", jumps[1])
+        controller.close()
+    }
+
     @Test fun anEndedSessionSummarizesItsRouteGuidanceOnce() {
         val controller = controller(CarPlayTransport.WIRED)
         val session = AirPlaySession(Socket(), airPlayConfig(), AirPlayIdentity.generate(), PairingStore(), null,
