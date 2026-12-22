@@ -1933,7 +1933,7 @@ private class AudioRenderer(
     private val voiceFilter = if (voiceFilter && format.sampleRate > 0) VoiceFilter(format.sampleRate, pcmChannels) else null
 
     private var trackAttributes: AudioAttributes? = null
-    private var mappedChannel: AudioChannel? = null
+    @Volatile private var mappedChannel: AudioChannel? = null
     private val navigationPlaybackToken = NavigationPlayback.open()
     private var actualLegacyStreamType: Int? = null
     private val queue = RtpReorderQueue<AudioPacket>(MAX_QUEUED_PACKETS,
@@ -1958,6 +1958,9 @@ private class AudioRenderer(
     /** CarLink: #97 since a pause dropped the buffer: the music still sent after it is held back. 0 when not. */
     private var pauseHoldSinceNs = 0L
     private var pauseHeldPackets = 0
+    /** CarLink: #97 the pause report's thread paused the track; the worker drops what it holds. */
+    @Volatile private var pauseDropPending = false
+    private val onPhonePaused: () -> Unit = ::stopForPause
     private var silence = ByteArray(0)
     private var lostFramesFilled = 0L
     @Volatile private var running = true
@@ -2063,6 +2066,7 @@ private class AudioRenderer(
         newestRtpSampleKnown = false // CarLink: a restarted stream must not keep the old newest RTP time for the lag guard
         if (started) return
         started = true
+        if (dropsMusicOnPause()) PhonePausedMusic.listen(onPhonePaused) // CarLink: #97
         thread.start()
     }
 
@@ -2120,6 +2124,7 @@ private class AudioRenderer(
 
     override fun close() {
         AmbientMusicController.closeRenderer(ambientRendererToken)
+        PhonePausedMusic.unlisten(onPhonePaused) // CarLink: #97
         running = false
         // Drop packets queued for this track. They belong to the song playing
         // before a skip or pause. Nothing replays them: the worker stops
@@ -2720,7 +2725,7 @@ private class AudioRenderer(
     private fun writePcm(data: ByteArray, offset: Int = 0, length: Int = data.size) {
         val track = track ?: return
         // What is left of the stalled track's music; the rebuilt track starts with what comes next.
-        if (rebuildPending) return
+        if (rebuildPending || pauseDropPending) return
         diagnosticStage = "track-write"
         if (!firstPcmLogged && length > 0) {
             firstPcmLogged = true
@@ -2740,7 +2745,7 @@ private class AudioRenderer(
             fadeApplied = true
         }
         var written = 0
-        while (written < length && running && !rebuildPending) {
+        while (written < length && running && !rebuildPending && !pauseDropPending) {
             val writeLength = if (playbackStarted) {
                 length - written
             } else {
@@ -2803,6 +2808,7 @@ private class AudioRenderer(
     }
 
     private fun startPlayback(track: AudioTrack) {
+        if (pauseDropPending) return // CarLink: #97 the worker drops the music first
         diagnosticStage = "track-play"
         underrunsAtPlaybackStart = track.underrunCount
         headAtPlaybackStart = track.playbackHeadPosition
@@ -2891,10 +2897,13 @@ private class AudioRenderer(
      */
     private fun dropMusicOnPause() {
         val pauses = PhonePausedMusic.pauses
-        if (pauses == pausesSeen) return
+        val stopped = pauseDropPending
+        if (pauses == pausesSeen && !stopped) return
         pausesSeen = pauses
-        if (format.audioType != "media" || mappedChannel != AudioChannel.MEDIA ||
-            mediaBufferMillis <= MediaAudioBuffer.MOST_STABLE_MILLIS) return
+        pauseDropPending = false
+        if (!dropsMusicOnPause()) return
+        // Playing again before the drop came: the music held is what plays next (only when the track still plays).
+        if (!stopped && !PhonePausedMusic.isPaused) return
         val track = track ?: return
         val droppedMs = if (bytesPerSecond > 0) bufferProgress.queuedBytes(track.playbackHeadPosition) * 1000L / bytesPerSecond else 0L
         val droppedPackets = queue.size
@@ -2913,6 +2922,20 @@ private class AudioRenderer(
         pauseHoldSinceNs = nanoTime().coerceAtLeast(1L)
         pauseHeldPackets = 0
         runCatching { report("Audio: phone paused, music buffer dropped audioType=${format.audioType} droppedMs=$droppedMs droppedPackets=$droppedPackets") }
+    }
+
+    private fun dropsMusicOnPause() = format.audioType == "media" && mediaBufferMillis > MediaAudioBuffer.MOST_STABLE_MILLIS &&
+        mappedChannel.let { it == null || it == AudioChannel.MEDIA }
+
+    /**
+     * CarLink: #97 the pause report's thread. A blocking write into a full 3 s buffer can keep the worker for more
+     * than a second, so the track is paused here, as [interruptBlockedWrite] does, which also makes that write
+     * return; the worker then drops the music in [dropMusicOnPause].
+     */
+    private fun stopForPause() {
+        if (!running || !dropsMusicOnPause() || mappedChannel == null) return
+        pauseDropPending = true
+        runCatching { track?.pause() }
     }
 
     /**

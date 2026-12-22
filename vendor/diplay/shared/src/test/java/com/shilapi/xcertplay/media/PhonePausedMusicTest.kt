@@ -39,6 +39,7 @@ class PhonePausedMusicTest {
     /** A playing renderer holding [queuedBytes] of music in its track. */
     private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media"): Pair<Any, AudioTrack> {
         FlushTrack.flushes = 0
+        FlushTrack.pauses = 0
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().build())
             .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(48_000)
@@ -105,6 +106,73 @@ class PhonePausedMusicTest {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun Any.listener() = get("onPhonePaused") as () -> Unit
+
+    @Test fun thePauseReportStopsTheTrackAtOnceAndTheWorkerDropsTheRest() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 * 2)
+        PhonePausedMusic.listen(renderer.listener())
+        try {
+            PhonePausedMusic.paused()
+            assertEquals("paused on the reporting thread", 1, FlushTrack.pauses)
+            assertTrue(renderer.get("pauseDropPending") as Boolean)
+            assertEquals("the worker flushes", 0, FlushTrack.flushes)
+            renderer.dropMusicOnPause()
+            assertEquals(1, FlushTrack.flushes)
+            assertFalse(renderer.get("pauseDropPending") as Boolean)
+            assertTrue(reports.toString(), reports.any { "Audio: phone paused, music buffer dropped audioType=media droppedMs=2000" in it })
+            renderer.dropMusicOnPause()
+            assertEquals("one pause, one drop", 1, FlushTrack.flushes)
+        } finally {
+            PhonePausedMusic.unlisten(renderer.listener())
+            track.release()
+        }
+    }
+
+    @Test fun aStoppedTrackIsDroppedEvenWhenPlayCameFirst() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 * 2)
+        PhonePausedMusic.listen(renderer.listener())
+        try {
+            PhonePausedMusic.paused()
+            PhonePausedMusic.playing()
+            renderer.dropMusicOnPause()
+            assertEquals(1, FlushTrack.flushes)
+            assertFalse("playing: nothing held back", renderer.heldForPause())
+        } finally {
+            PhonePausedMusic.unlisten(renderer.listener())
+            track.release()
+        }
+    }
+
+    @Test fun aDropThatComesAfterPlayLeavesTheMusicPlaying() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 * 2)
+        try {
+            PhonePausedMusic.paused()
+            PhonePausedMusic.playing()
+            renderer.dropMusicOnPause()
+            assertEquals(0, FlushTrack.flushes)
+            assertTrue(renderer.get("playbackStarted") as Boolean)
+            assertTrue(reports.none { "phone paused" in it })
+            renderer.dropMusicOnPause()
+            assertEquals("that pause is done with", 0, FlushTrack.flushes)
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aShortBufferDoesNotStopOnThePauseReport() {
+        val (renderer, track) = playing(MediaAudioBuffer.MOST_STABLE_MILLIS, 48_000 * 4 / 2)
+        PhonePausedMusic.listen(renderer.listener())
+        try {
+            PhonePausedMusic.paused()
+            assertEquals(0, FlushTrack.pauses)
+            assertFalse(renderer.get("pauseDropPending") as Boolean)
+        } finally {
+            PhonePausedMusic.unlisten(renderer.listener())
+            track.release()
+        }
+    }
+
     @Test fun aBufferOfOneSecondOrLessIsLeftAsItWas() {
         val (renderer, track) = playing(MediaAudioBuffer.MOST_STABLE_MILLIS, 48_000 * 4 / 2)
         try {
@@ -134,9 +202,9 @@ class PhonePausedMusicTest {
     @Implements(AudioTrack::class)
     class FlushTrack {
         @Implementation fun getPlaybackHeadPosition() = 0
-        @Implementation fun pause() {}
+        @Implementation fun pause() { pauses++ }
         @Implementation fun play() {}
         @Implementation fun flush() { flushes++ }
-        companion object { var flushes = 0 }
+        companion object { var flushes = 0; var pauses = 0 }
     }
 }

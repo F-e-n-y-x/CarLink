@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.media
 
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -9,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 object PhonePausedMusic {
     private val count = AtomicInteger()
+    private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
     /** How many pauses were reported; a renderer compares it with the number it last saw. */
     val pauses: Int get() = count.get()
@@ -17,8 +19,14 @@ object PhonePausedMusic {
     @Volatile var isPaused = false
         private set
 
+    /** Called on the thread that reports the pause, before [pauses] counts it, so a renderer can stop its sound at once. */
+    fun listen(listener: () -> Unit) { listeners.add(listener) }
+
+    fun unlisten(listener: () -> Unit) { listeners.remove(listener) }
+
     fun paused() {
         isPaused = true
+        listeners.forEach { runCatching { it() } }
         count.incrementAndGet()
     }
 
