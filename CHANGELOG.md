@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Wired CarPlay: when the iPhone's USB network is already up before CarLink asks it to start CarPlay and the iPhone then stays silent, CarLink now asks once more after 10 seconds instead of waiting out the 30-second limit (upstream DiPlay 23788bd3, PR #1463).
 - CarPlay: before the iPhone has proved its pairing, CarLink now refuses only the requests that would change the session, as upstream DiPlay does since PR #1425. CarLink used to refuse every other request as well, which could keep an older iPhone that asks for the accessory's authentication early from connecting. Two narrow cases are now refused too: a plaintext request slipped in behind the last pairing message, or begun before encryption and finished after it (upstream DiPlay PR #1425).
 - Wireless CarPlay and Android Auto on stereos that switch Wi-Fi off when the car is turned off: CarLink now waits for Wi-Fi instead of reporting "the connection dropped" and using up its retries while Wi-Fi is off. When Wi-Fi comes back after the car starts, it connects again at once on a fresh connection, instead of waiting about 30 seconds first (#167, reported by matytakacs).
 - Mazda can now be chosen as the car brand during setup or in Settings › Car › Car brand. Like every make except BYD it is a label: the phone and both engines see the same generic profile as before (by eyeslow, #178).
