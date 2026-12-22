@@ -78,7 +78,7 @@ object LaunchIntoProjection {
 
     private fun openedByDriver(launch: Launch): Boolean = when (launch.action) {
         Intent.ACTION_MAIN -> Intent.CATEGORY_CAR_DOCK !in launch.categories
-        null -> launch.referrer != null && launch.ownPackage != null && launch.referrer != launch.ownPackage
+        null -> launch.referrer != null && launch.ownPackage != null && launch.referrer != launch.ownPackage && launch.referrer != "android" // the system itself is not the driver
         else -> false
     }
 

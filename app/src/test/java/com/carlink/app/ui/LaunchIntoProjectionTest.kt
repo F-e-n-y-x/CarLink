@@ -145,6 +145,7 @@ class LaunchIntoProjectionTest {
             "CarPlay page" to internal.copy(hasPage = true, extraKeys = listOf("page")),
             // No action and Android did not say who sent it: not known to be the driver.
             "unknown sender" to internal.copy(referrer = null),
+            "the system itself" to internal.copy(referrer = "android"),
         )
         paths.forEach { (name, launch) ->
             assertFalse(name, opens(connected(carPlay), launch))
