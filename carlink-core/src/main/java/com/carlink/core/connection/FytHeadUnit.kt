@@ -23,51 +23,55 @@ import com.carlink.core.diagnostics.EventLog
  * - FYT's own projection app releases the phone on `com.syu.carlink.disconnect` (exported, no permission);
  * - toolkit module 0 cmd 0 [10] makes the "third-party player" (APPID 10) FYT's audio source, so FYT
  *   stops its radio/BT music and sends wheel media keys and the knob to the active MediaSession;
- *   cmd 0 [-1] switches back to the previous source. [FytAudioSource] decides when (#126): claimed
- *   once the session has its picture, given back when it ends or at the next process start;
+ *   cmd 0 [n] switches to source n, [-1] back to ms's previous one. [FytAudioSource] decides when and
+ *   to what (#126): claimed once the session has its picture, given back to the source it replaced
+ *   when the session ends (not for a wireless recovery pause) or once no projection is left;
  * - FYT's floating button covers the projection; `android.fyt.action.HIDE`/`SHOW` toggles it.
  * Every call is best effort: on other firmware the targets are missing and nothing happens.
  */
 internal class FytHeadUnit(context: Context) {
     private val app = context.applicationContext
-    private val source = FytAudioSource(object : FytAudioSource.Owed {
+    private val source = FytAudioSource(object : FytAudioSource.Store {
         private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        override var value: Boolean
+        // Written before the command (commit): a kill right after must still owe the release.
+        override var owed: Boolean
             get() = prefs.getBoolean(KEY_OWED, false)
-            set(v) { prefs.edit().putBoolean(KEY_OWED, v).commit() } // before the command: a kill right after must still owe it
+            set(v) { prefs.edit().putBoolean(KEY_OWED, v).commit() }
+        override var restore: Int?
+            get() = prefs.getInt(KEY_RESTORE, -1).takeIf { it >= 0 }
+            set(v) { prefs.edit().apply { if (v == null) remove(KEY_RESTORE) else putInt(KEY_RESTORE, v) }.commit() }
     })
 
-    fun engaged(engine: Engine?) {
-        if (engine != null) start() else stop()
+    /** [keepSource]: a wireless recovery pause, the session goes on and keeps the audio source. */
+    fun engaged(engine: Engine?, keepSource: Boolean = false) {
+        if (engine != null) start() else stop(keepSource)
     }
 
     /** The session has its picture, so its audio can play: take the source (#126). */
-    fun connected(engine: Engine) = apply(source.connected(), "${engine.name} connected")
+    fun connected(engine: Engine) = apply(source.connected(currentAppId()), "${engine.name} connected")
 
-    /** No projection survived this process's start: give back a source the previous process still held. */
-    fun processStarted() = apply(source.processStarted(), "left claimed by the previous process")
+    /** No projection from before this process's start remains: give back a source it still held. */
+    fun noProjectionLeft() = apply(source.ended(currentAppId()), "no projection left from before this process started")
 
     private fun start() {
         runCatching { app.startService(Intent(STOCK_DISCONNECT).setPackage(STOCK_APP)) }
         floatingButton(show = false)
     }
 
-    private fun stop() {
+    private fun stop(keepSource: Boolean) {
         floatingButton(show = true)
-        apply(source.ended(), "the session ended")
+        if (!keepSource) apply(source.ended(currentAppId()), "the session ended")
     }
 
-    private fun apply(action: FytAudioSource.Action, why: String) {
-        if (action == FytAudioSource.Action.NONE) return
-        val current = SystemProps.get(PROP_APP_ID)?.trim()?.toIntOrNull()
-        val value = FytAudioSource.command(action, current)
-        if (value == null) {
-            EventLog.add("CarLink", "FYT: audio source not given back ($why): the current APPID is ${current ?: "unknown"}, not CarLink's 10")
-            return
-        }
-        sendAppId(value) { ok ->
-            val what = if (value == FytAudioSource.PREVIOUS) "previous audio source restored (APPID -1)" else "set as the audio source (APPID 10)"
-            EventLog.add("CarLink", "FYT: $what, $why: $ok")
+    private fun currentAppId(): Int? = SystemProps.get(PROP_APP_ID)?.trim()?.toIntOrNull()
+
+    private fun apply(step: FytAudioSource.Step, why: String) {
+        when (step) {
+            FytAudioSource.Step.None -> Unit
+            is FytAudioSource.Step.Skip -> EventLog.add("CarLink", "FYT: audio source not given back ($why): ${step.note}")
+            is FytAudioSource.Step.Send -> sendAppId(step.value) { ok ->
+                EventLog.add("CarLink", "FYT: APPID ${step.value} requested ($why; ${step.note}): $ok")
+            }
         }
     }
 
@@ -177,6 +181,7 @@ internal class FytHeadUnit(context: Context) {
         private const val PROP_APP_ID = "sys.app_id" // ms writes the current APPID here (p0/d.java:3755)
         private const val PREFS = "carlink_fyt"
         private const val KEY_OWED = "audio_source_owed"
+        private const val KEY_RESTORE = "audio_source_restore"
         private const val MODULE_CANBUS = 7
         private const val UPDATE_DRIVER_ON_RIGHT = 1003
         private const val READ_WINDOW_MILLIS = 5_000L

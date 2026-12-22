@@ -250,11 +250,17 @@ class SessionManager(
          */
         fun onConnected(engine: Engine) {}
         /**
-         * Start-up found no projection to keep (none ran, or each orphan was stopped or idle): what a
-         * session of the previous process left claimed can be given back (#126). Not called while a
-         * kept projection still plays.
+         * No projection from before this process's start remains: none was kept at start-up (none ran,
+         * or each orphan was stopped or idle), or the kept one was stopped or has ended. What a session
+         * of the previous process left claimed can be given back (#126).
          */
-        fun onNothingKeptAtStart() {}
+        fun onNoProjectionLeft() {}
+        /**
+         * [engine] stopped for a wireless recovery pause; the session goes on and reconnects. Like
+         * [onEngaged] (null), except the stereo's audio source stays claimed, so its radio does not play
+         * for the pause and then cut out again (#126).
+         */
+        fun onRecoveryPause(engine: Engine) = onEngaged(null)
         /** An attempt is about to start on [path] (null: USB): WifiDirectCrashGuard marks a Wi-Fi Direct one. */
         fun onStarting(path: WirelessPath?) {}
         fun log(message: String)
@@ -432,8 +438,8 @@ class SessionManager(
         val orphans = adapters.values.filter { it.hasSession() }
         var undecided = orphans.size
         // #126: once no kept projection plays, what the previous process left claimed is given back.
-        fun decided() { if (--undecided == 0 && keptOrphan == null) environment.onNothingKeptAtStart() }
-        if (orphans.isEmpty()) main.post { environment.onNothingKeptAtStart() }
+        fun decided() { if (--undecided == 0 && keptOrphan == null) environment.onNoProjectionLeft() }
+        if (orphans.isEmpty()) main.post { environment.onNoProjectionLeft() }
         orphans.forEach { adapter ->
             stopping++
             adapter.whenOrphanKnown { projecting ->
@@ -640,6 +646,7 @@ class SessionManager(
      * Bluetooth wake, plus: only from idle, at most once per [HOME_AUTO_START_COOLDOWN_MILLIS].
      */
     fun onHomeShown(address: String?, kind: PhoneKind?, phoneName: String?) {
+        keptProjectionEnded()
         val engine = kind?.engine ?: return
         if (address == null) return
         val now = SystemClock.uptimeMillis()
@@ -662,6 +669,18 @@ class SessionManager(
         }
     }
 
+    /**
+     * A projection kept at start-up reports no event when it ends (the driver ended it on the phone):
+     * Home coming back is when that is noticed, and what it held is given back (#126).
+     */
+    private fun keptProjectionEnded() {
+        val kept = keptOrphan ?: return
+        if (adapters.getValue(kept).hasSession()) return
+        keptOrphan = null
+        note("the $kept session kept from before this process restarted has ended")
+        environment.onNoProjectionLeft()
+    }
+
     private val _pendingChoice = MutableStateFlow<List<PhoneOption>?>(null)
 
     /** Phones of both kinds could connect: Home asks the driver which one (PhoneChoice). */
@@ -672,6 +691,7 @@ class SessionManager(
      * as in [onHomeShown]; an iPhone and an Android phone both in reach make Home ask instead.
      */
     fun onHomeShown(options: List<PhoneOption>, lastPhone: String?) {
+        keptProjectionEnded()
         val now = SystemClock.uptimeMillis()
         if (!environment.autoConnectBluetooth || environment.autoConnectPaused || _state.value !is SessionState.Idle) return
         if (!environment.screenOn()) return note("Home shown: the screen is off; not connecting until it wakes")
@@ -923,8 +943,12 @@ class SessionManager(
         main.removeCallbacks(usbGoneCheck)
         val engine = running
         _state.value = SessionState.Idle
-        keptOrphan?.takeIf { it != engine }?.let { stopEngine(it) } // else the adapter refuses the next start
-        keptOrphan = null
+        keptOrphan?.let { kept ->
+            if (kept != engine) stopEngine(kept) // else the adapter refuses the next start
+            keptOrphan = null
+            // #126: what it held is given back; a running session's engine gives it back below.
+            if (engine == null) environment.onNoProjectionLeft()
+        }
         if (engine != null) {
             running = null
             environment.onEngaged(null)
@@ -1501,7 +1525,7 @@ class SessionManager(
         // Retain cleanup ownership during the pause: Disconnect must release a kept P2P group
         // even when the adapter has already finished stopping its service.
         running = a.plan.engine
-        environment.onEngaged(null)
+        environment.onRecoveryPause(a.plan.engine) // keeps the stereo's audio source for the pause (#126)
         // Give the phone its known network back on the first recovery. A repeated failure
         // gets a fresh group, after the old engine has completely stopped.
         stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 && a.plan.engine == Engine.ANDROID_AUTO &&
@@ -1520,6 +1544,7 @@ class SessionManager(
             begin(a.request, a.paths, a.index, sessionToken, phase)
             if (_state.value is SessionState.Blocked) {
                 running = null
+                environment.onEngaged(null) // the pause kept the stereo's audio source; the session ends here (#126)
                 stopEngine(a.plan.engine)
             }
         }

@@ -126,10 +126,13 @@ class SessionManagerTest {
         override fun modulePhoneWaitMillis(request: SessionRequest) = moduleWait
         override fun connectedPhones() = connected
         override fun usbPhonePresent(engine: Engine) = usbPresent
-        override fun onEngaged(engine: Engine?) { engaged += engine }
-        override fun onConnected(engine: Engine) { connectedEngines += engine }
+        override fun onEngaged(engine: Engine?) { engaged += engine; if (engine == null) audio += "release" }
+        override fun onConnected(engine: Engine) { connectedEngines += engine; audio += "connected" }
         var nothingKept = 0
-        override fun onNothingKeptAtStart() { nothingKept++ }
+        override fun onNoProjectionLeft() { nothingKept++ }
+        /** What the stereo's audio source would see: connected (claim), release (disengaged) or pause (kept). */
+        val audio = mutableListOf<String>()
+        override fun onRecoveryPause(engine: Engine) { audio += "pause"; engaged += null }
         override fun returnHome() { log += "home" }
         var screenIsOn = true
         override fun screenOn() = screenIsOn
@@ -404,6 +407,82 @@ class SessionManagerTest {
         carPlay.orphanProjecting = true
         manager(); idle()
         assertEquals(0, env.nothingKept)
+    }
+
+    @Test fun aKeptProjectionStoppedByTheDriverLeavesNoProjection() { // #126 review: its claim was never released
+        carPlay.session = true
+        carPlay.orphanProjecting = true
+        val m = manager(); idle()
+        assertEquals(0, env.nothingKept)
+        m.disconnect(); idle()
+        assertTrue("CARPLAY stop" in log)
+        assertEquals(1, env.nothingKept)
+    }
+
+    @Test fun aKeptProjectionThatEndedByItselfIsNoticedWhenHomeIsShown() { // #126 review
+        carPlay.session = true
+        carPlay.orphanProjecting = true
+        val m = manager(); idle()
+        m.onHomeShown(emptyList(), null); idle()
+        assertEquals("still projecting", 0, env.nothingKept)
+        carPlay.session = false // the driver ended it on the phone
+        m.onHomeShown(emptyList(), null); idle()
+        assertEquals(1, env.nothingKept)
+        m.onHomeShown(emptyList(), null); idle()
+        assertEquals("once", 1, env.nothingKept)
+    }
+
+    /** #126 review: a wireless recovery keeps the stereo's audio source, so its radio does not play for 10 s. */
+    @Test fun aWirelessRecoveryThatReconnectsNeitherReleasesNorClaimsAgain() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "stream timeout")); idle()
+        assertEquals(null, engaged.last()) // the key receivers still follow the stopped engine
+        advance(10_000)
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        assertEquals(listOf("connected", "pause", "connected"), env.audio)
+        m.disconnect(); idle()
+        assertEquals("release", env.audio.last())
+    }
+
+    @Test fun aWirelessRecoveryThatGivesUpReleases() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        repeat(4) {
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "stream timeout")); idle()
+            advance(10_000)
+        }
+        assertTrue(env.audio.none { it == "release" })
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        assertEquals("release", env.audio.last())
+    }
+
+    @Test fun aWirelessRecoveryThatResumesIntoABlockReleases() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "stream timeout")); idle()
+        problems = { _, _ -> listOf(Problem.BLUETOOTH_OFF) }
+        advance(10_000)
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertEquals("release", env.audio.last())
+        assertEquals(null, engaged.last())
+    }
+
+    @Test fun aWifiHoldStillReleases() { // it can last long: the radio plays meanwhile
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        m.onWifiOff(); idle()
+        assertTrue(m.state.value is SessionState.Blocked)
+        assertEquals("release", env.audio.last())
     }
 
     @Test fun connectingTheSamePhoneAgainKeepsTheRunningAttempt() {

@@ -170,10 +170,14 @@ class DeviceEnvironment(
      * DiAuto's key and media receivers abort ordered key broadcasts; they are declared disabled
      * and enabled only while Android Auto is engaged, so CarPlay keeps the steering-wheel keys.
      */
-    override fun onEngaged(engine: Engine?) {
+    override fun onEngaged(engine: Engine?) = engage(engine, keepAudioSource = false)
+
+    override fun onRecoveryPause(engine: Engine) = engage(null, keepAudioSource = true)
+
+    private fun engage(engine: Engine?, keepAudioSource: Boolean) {
         if (engine == null) WifiDirectCrashGuard.ended(app)
         callMicrophone.setWatching(engine != null)
-        fyt?.engaged(engine)
+        fyt?.engaged(engine, keepSource = keepAudioSource)
         qzd?.engaged(engine != null)
         if (preferences.rootMode) kotlin.concurrent.thread(name = "carlink-root") { com.carlink.core.settings.RootMode.projecting(engine != null) }
         val state = if (engine == Engine.ANDROID_AUTO) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
@@ -191,7 +195,7 @@ class DeviceEnvironment(
     // #126: FYT's audio source is taken only once a session has its picture, and given back at its end.
     override fun onConnected(engine: Engine) { fyt?.connected(engine) }
 
-    override fun onNothingKeptAtStart() { fyt?.processStarted() }
+    override fun onNoProjectionLeft() { fyt?.noProjectionLeft() }
 
     override fun warmUp(request: SessionRequest, done: () -> Unit): Boolean {
         // The stereo's module reaches the phone itself; paging it on Android's radio only cost 6 s.
