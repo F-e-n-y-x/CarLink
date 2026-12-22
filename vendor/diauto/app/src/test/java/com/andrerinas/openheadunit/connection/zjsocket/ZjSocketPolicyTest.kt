@@ -90,4 +90,96 @@ class ZjSocketPolicyTest {
         assertTrue(ZjSocketPolicy.cancellationEndsCarrier(stopped = false, carrierActive = false))
         assertTrue(ZjSocketPolicy.cancellationEndsCarrier(stopped = true, carrierActive = false))
     }
+
+    // CarLink (#154): a repeat of the opener that fails with a broken pipe ends the attempt, and the
+    // carrier redials at once instead of waiting out the phone's 15 s.
+    @Test
+    fun `a broken pipe ends the attempt and anything else does not`() {
+        assertTrue(ZjSocketPolicy.writeEndsAttempt("Broken pipe"))
+        assertTrue(ZjSocketPolicy.writeEndsAttempt("write failed: EPIPE (Broken pipe)"))
+        assertFalse(ZjSocketPolicy.writeEndsAttempt("Try again"))
+        assertFalse(ZjSocketPolicy.writeEndsAttempt(null))
+    }
+
+    @Test
+    fun `a link that carried data and then broke is redialled at once, once per streak`() {
+        val fast = ZjSocketPolicy.REDIAL_AFTER_BROKEN_PIPE_MS
+        assertTrue(fast < 500)
+        assertEquals(fast, ZjSocketPolicy.servedRetryDelayMs(pipeBroke = true, wroteBeforeBreak = true, previousBroke = false))
+        // A second break in a row waits the base gap.
+        assertEquals(ZjSocketPolicy.BASE_RETRY_MS, ZjSocketPolicy.servedRetryDelayMs(pipeBroke = true, wroteBeforeBreak = true, previousBroke = true))
+        // Nothing ever went through: the daemon accepts and closes; no fast redial.
+        assertEquals(ZjSocketPolicy.BASE_RETRY_MS, ZjSocketPolicy.servedRetryDelayMs(pipeBroke = true, wroteBeforeBreak = false, previousBroke = false))
+        assertEquals(ZjSocketPolicy.BASE_RETRY_MS, ZjSocketPolicy.servedRetryDelayMs(pipeBroke = false, wroteBeforeBreak = true, previousBroke = false))
+    }
+
+    @Test
+    fun `a daemon that accepts and then closes is not redialled in a tight loop`() {
+        // Every link breaks on its first write, or after one write: gaps over a minute of dials.
+        for (wrote in listOf(false, true)) {
+            var previousBroke = false
+            var elapsed = 0L
+            var dials = 0
+            while (elapsed < 60_000L) {
+                elapsed += ZjSocketPolicy.servedRetryDelayMs(pipeBroke = true, wroteBeforeBreak = wrote, previousBroke = previousBroke)
+                previousBroke = true
+                dials++
+            }
+            assertTrue("wrote=$wrote dials=$dials", dials <= 21)
+        }
+    }
+
+    @Test
+    fun `a link that never opened its output reads as not broken and does not open it`() {
+        // ZjSocketCarrier asks after the socket is closed; LocalSocket.getOutputStream() then throws.
+        var opened = 0
+        val watch = LazyPipeWatch { opened++; throw java.io.IOException("socket not created") }
+        assertFalse(watch.broke)
+        assertFalse(watch.wroteBeforeBreak)
+        assertEquals(0, opened)
+    }
+
+    @Test
+    fun `the lazy watch tells a write that went through before the break`() {
+        var fail = false
+        val watch = LazyPipeWatch {
+            object : java.io.OutputStream() {
+                override fun write(b: Int) { if (fail) throw java.io.IOException("Broken pipe") }
+            }
+        }
+        watch.output.write(byteArrayOf(1, 2), 0, 2)
+        fail = true
+        runCatching { watch.output.write(3) }
+        assertTrue(watch.broke)
+        assertTrue(watch.wroteBeforeBreak)
+
+        val never = LazyPipeWatch { object : java.io.OutputStream() { override fun write(b: Int) = throw java.io.IOException("Broken pipe") } }
+        runCatching { never.output.write(1) }
+        assertTrue(never.broke)
+        assertFalse(never.wroteBeforeBreak)
+    }
+
+    @Test
+    fun `the pipe watch notes a broken pipe and passes everything else through`() {
+        val sink = java.io.ByteArrayOutputStream()
+        val ok = PipeWatchOutputStream(sink)
+        ok.write(byteArrayOf(1, 2, 3), 0, 3)
+        ok.write(4)
+        ok.flush()
+        assertEquals(listOf<Byte>(1, 2, 3, 4), sink.toByteArray().toList())
+        assertFalse(ok.broke)
+
+        val broken = PipeWatchOutputStream(object : java.io.OutputStream() {
+            override fun write(b: Int) = throw java.io.IOException("Broken pipe")
+        })
+        val thrown = runCatching { broken.write(byteArrayOf(1), 0, 1) }.exceptionOrNull()
+        assertTrue("the failure still reaches the writer", thrown is java.io.IOException)
+        assertTrue(broken.broke)
+
+        val other = PipeWatchOutputStream(object : java.io.OutputStream() {
+            override fun write(b: Int) = throw java.io.IOException("Try again")
+        })
+        runCatching { other.write(1) }
+        assertFalse(other.broke)
+    }
 }
