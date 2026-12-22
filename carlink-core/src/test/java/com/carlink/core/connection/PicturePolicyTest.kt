@@ -366,27 +366,45 @@ class PicturePolicyTest {
         UnifiedSettings(picture = Picture.CUSTOM), WirelessPath.WIFI_DIRECT, VehicleProfile.GENERIC, true,
         decoder = caps, customPicture = stored)
 
-    @Test fun customAboveTheDecoderCeilingIsCut() {
+    @Test fun customAboveWhatTheDecoderReportsIsCutForTheSessionOnly() {
         // DiPlay kept 100 % / 30 fps / HEVC from an earlier Balanced; an Advanced edit made it Custom: black.
         val avc = decoder(fyt, fyt75)
         val caps = DeviceCapabilities(fyt, strong, avc, avc.copy(name = "OMX.sprd.hevc.decoder"))
         val cut = custom(StoredCarPlayPicture(100, 30, hevc = true), caps)
-        assertEquals(75, cut.displayScalePercent)
-        assertNull("30 fps is carried: the stored rate stays", cut.fps)
-        assertNull("HEVC carries 75 %: the driver's codec stays", cut.hevc)
+        assertNull("nothing is saved: the stored Custom stays the driver's", cut.displayScalePercent)
+        assertNull(cut.fps)
+        assertNull(cut.hevc)
+        assertEquals(75, cut.sessionPicture!!.scalePercent)
+        assertNull("30 fps is carried: the stored rate stays", cut.sessionPicture!!.fps)
+        assertNull("HEVC carries 75 %: the driver's codec stays", cut.sessionPicture!!.hevc)
         assertTrue(cut.pictureNote!!, cut.pictureNote!!.startsWith("Picture custom: cut to"))
         assertTrue(cut.pictureNote!!, cut.pictureNote!!.contains("75%"))
         // HEVC that cannot carry even the cut size goes to H.264.
         val weakHevc = decoder(fyt, fyt.scaled(50).pixels).copy(name = "OMX.sprd.hevc.decoder")
         val h264 = custom(StoredCarPlayPicture(100, 30, hevc = true), DeviceCapabilities(fyt, strong, avc, weakHevc))
-        assertEquals(75, h264.displayScalePercent)
-        assertEquals(false, h264.hevc)
+        assertEquals(75, h264.sessionPicture!!.scalePercent)
+        assertEquals(false, h264.sessionPicture!!.hevc)
+        assertNull(h264.hevc)
         // 60 fps the decoder does not carry at the stored size drops to 30.
         val slow60 = decoder(fyt, maxPixels = fyt.scaled(50).pixels, fps = 60, maxPixels30 = fyt75)
         val rate = custom(StoredCarPlayPicture(75, 60, hevc = false), DeviceCapabilities(fyt, strong, slow60, null))
-        assertNull(rate.displayScalePercent)
-        assertEquals(30, rate.fps)
-        assertNull("H.264 stays H.264", rate.hevc)
+        assertNull(rate.sessionPicture!!.scalePercent)
+        assertEquals(30, rate.sessionPicture!!.fps)
+        assertNull("H.264 stays H.264", rate.sessionPicture!!.hevc)
+        assertNull(rate.fps)
+    }
+
+    @Test fun customIsCappedOnlyAtTheReportedLimitNotTheSoftwareRuleOfThumb() {
+        // A software H.264 decoder that reports the full panel: Best is held to 1280x720 (50 %), Custom is not.
+        val soft = decoder(fyt, fyt.pixels, hardware = false)
+        val caps = DeviceCapabilities(fyt, strong, soft, null)
+        assertEquals(50, PicturePolicy.carPlayCeiling(caps))
+        assertEquals(50, preset(Picture.BEST, caps).displayScalePercent)
+        val kept = custom(StoredCarPlayPicture(100, 60, hevc = false), caps)
+        assertNull(kept.sessionPicture)
+        assertNull(kept.pictureNote)
+        // A size between the probed steps counts as carried when a larger probed one is.
+        assertNull(custom(StoredCarPlayPicture(90, 30, hevc = false), caps).sessionPicture)
     }
 
     @Test fun customWithinTheDecoderCeilingIsUntouched() {
@@ -397,10 +415,10 @@ class PicturePolicyTest {
         assertNull(kept.fps)
         assertNull(kept.hevc)
         assertNull(kept.directVideoOutput)
+        assertNull(kept.sessionPicture)
         assertNull(kept.pictureNote)
         val smaller = custom(StoredCarPlayPicture(50, 60, hevc = false), caps)
-        assertNull(smaller.displayScalePercent)
-        assertNull(smaller.fps)
+        assertNull(smaller.sessionPicture)
         assertNull(smaller.pictureNote)
     }
 
@@ -409,6 +427,7 @@ class PicturePolicyTest {
         assertNull(unknown.displayScalePercent)
         assertNull(unknown.fps)
         assertNull(unknown.hevc)
+        assertNull(unknown.sessionPicture)
         assertNull(unknown.pictureNote)
     }
 

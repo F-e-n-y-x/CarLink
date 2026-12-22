@@ -236,6 +236,17 @@ object CarPlayHostIntegration {
     var liveSizeWidthsMm: List<Int> = emptyList()
 
     /**
+     * CarLink: this session's picture where the host cut the saved one to what the screen's decoder
+     * carries (#126). The host reads it in place of the saved size, frame rate and HEVC switch; null
+     * fields (or a null value) keep the saved ones, which it never changes. Set before each start.
+     */
+    data class SessionPicture(val scalePercent: Int? = null, val fps: Int? = null, val hevc: Boolean? = null)
+
+    @Volatile
+    @JvmStatic
+    var sessionPicture: SessionPicture? = null
+
+    /**
      * CarLink: shows CarPlay as if the screen were [widthMm] wide, without reconnecting, by moving it to
      * the matching area of [liveSizeWidthsMm] (or back to the session's own). False when the session cannot
      * (a width above the session's, no such area, CarPlay in split screen or beside the side panel, no

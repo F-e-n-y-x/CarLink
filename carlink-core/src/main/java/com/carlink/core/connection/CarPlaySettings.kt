@@ -79,6 +79,12 @@ data class CarPlayEngineSettings(
     val legacyStreamTypes: Map<String, Int> = emptyMap(),
     /** Why a Picture preset was cut to what this screen's decoder carries ([PicturePolicy.fitCarPlay], #126); logged when written. */
     val pictureNote: String? = null,
+    /**
+     * Custom's cut for this session only (`CarPlayHostIntegration.sessionPicture`, #126): the stored
+     * values stay the driver's. Null when nothing is cut; [CarPlaySettingsPolicy.apply] always sets it,
+     * so a cut never outlives its session's write.
+     */
+    val sessionPicture: CarPlayHostIntegration.SessionPicture? = null,
 )
 
 /** DiPlay's stored picture (size, frame rate, HEVC switch), which Custom keeps unless the decoder cannot carry it (#126). */
@@ -184,7 +190,7 @@ object CarPlaySettingsPolicy {
         audioStreams: Map<String, Int> = emptyMap(),
         /** This screen's decoders, so a Picture preset or Custom never asks for more than they carry (#126); null: no probe. */
         decoder: DeviceCapabilities? = null,
-        /** DiPlay's stored picture under Custom, cut to [decoder] where it asks for more ([customCut]); null leaves it. */
+        /** DiPlay's stored picture under Custom, cut for this session where [decoder] reports less ([customCut]); null leaves it. */
         customPicture: StoredCarPlayPicture? = null,
     ): CarPlayEngineSettings {
         // Picture and size: v1's settings mapping (verified correct, F17); Automatic follows the
@@ -199,7 +205,7 @@ object CarPlaySettingsPolicy {
         val custom = if (settings.picture == Picture.CUSTOM) customPicture?.let { customCut(decoder, it) } else null
         val (scale, fps) = when (settings.picture) {
             Picture.AUTOMATIC -> picture.carPlayScalePercent to picture.carPlayFps
-            Picture.CUSTOM -> custom?.scalePercent to custom?.fps
+            Picture.CUSTOM -> null to null // never saved: a cut goes to sessionPicture
             else -> preset?.scalePercent to preset?.fps
         }
         val widthMm = widthMm(settings.interfaceSize)
@@ -215,7 +221,7 @@ object CarPlaySettingsPolicy {
             fps = fps,
             hevc = when (settings.picture) {
                 Picture.AUTOMATIC -> picture.carPlayHevc
-                Picture.CUSTOM -> custom?.hevc
+                Picture.CUSTOM -> null
                 else -> preset?.hevc
             },
             directVideoOutput = if (settings.picture == Picture.AUTOMATIC) picture.carPlayDirectVideo else null,
@@ -277,27 +283,24 @@ object CarPlaySettingsPolicy {
             sameWifiWired = settings.sameWifiWired,
             legacyStreamTypes = audioStreams,
             pictureNote = custom?.note ?: preset?.note?.let { "Picture ${settings.picture.name.lowercase()}: $it" },
+            sessionPicture = custom?.let { CarPlayHostIntegration.SessionPicture(it.scalePercent, it.fps, it.hevc) },
         )
     }
 
-    /** Only what Custom must change: null fields keep DiPlay's stored value. */
-    private data class CustomCut(val scalePercent: Int?, val fps: Int?, val hevc: Boolean?, val note: String?)
+    /** Only what Custom must change this session: null fields keep DiPlay's stored value. */
+    private data class CustomCut(val scalePercent: Int?, val fps: Int?, val hevc: Boolean?, val note: String)
 
     /**
-     * Custom keeps DiPlay's stored picture, cut the way the presets are ([PicturePolicy.fitCarPlay]) where
-     * the decoder cannot carry it (#126: an Advanced edit made Custom from a stale 100 % / HEVC, which the
-     * FYT unit's decoder could not open). Values it carries are not written, so the driver's stay.
+     * Custom keeps DiPlay's stored picture; where the decoder reports less ([PicturePolicy.fitCustomCarPlay])
+     * this session runs at what it reports (#126: an Advanced edit made Custom from a stale 100 % / HEVC,
+     * which the FYT unit's decoder could not open). The stored values are never changed, so the driver's
+     * choice stays theirs to keep or change.
      */
     private fun customCut(decoder: DeviceCapabilities?, stored: StoredCarPlayPicture): CustomCut? {
-        val fit = PicturePolicy.fitCarPlay(decoder, stored.scalePercent, stored.fps)
-        val scale = fit.scalePercent.takeIf { it != stored.scalePercent }
-        val fps = fit.fps.takeIf { it != stored.fps }
-        val hevc = false.takeIf { stored.hevc && fit.hevc == false }
-        if (scale == null && fps == null && hevc == null) return null
-        val cut = listOfNotNull(scale?.let { "$it% instead of ${stored.scalePercent}%" },
-            fps?.let { "$it fps instead of ${stored.fps}" }, hevc?.let { "H.264 instead of HEVC" })
-        val name = decoder?.h264?.name
-        return CustomCut(scale, fps, hevc, "Picture custom: cut to ${cut.joinToString(", ")}: the most decoder $name carries")
+        val fit = PicturePolicy.fitCustomCarPlay(decoder, stored.scalePercent, stored.fps, stored.hevc)
+        val note = fit.note ?: return null
+        return CustomCut(fit.scalePercent.takeIf { it != stored.scalePercent }, fit.fps.takeIf { it != stored.fps },
+            fit.hevc.takeIf { it != stored.hevc }, "Picture custom: $note (this session; the saved values stay)")
     }
 
     /**
@@ -322,6 +325,7 @@ object CarPlaySettingsPolicy {
         values.fps?.let { AirPlayPersistence.saveFps(context, it) }
         values.hevc?.let { AirPlayPersistence.saveHevcEnabled(context, it) }
         values.directVideoOutput?.let { AirPlayPersistence.saveDirectVideoOutput(context, it) }
+        CarPlayHostIntegration.sessionPicture = values.sessionPicture
         values.widthPhysicalMm?.let { AirPlayPersistence.saveWidthPhysicalMm(context, it) }
         AirPlayPersistence.saveCarPlayNightMode(context, CarPlayNightMode.fromKey(values.nightModeKey))
         AirPlayPersistence.saveAppAppearance(context, AppAppearance.fromKey(values.appearanceKey))

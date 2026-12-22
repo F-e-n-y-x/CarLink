@@ -1003,11 +1003,12 @@ open class CarPlayHostActivity : ComponentActivity() {
             nightSchedule,
         )
         gestureFingerCount = AirPlayPersistence.loadSettingsGestureFingers(this)
-        displayScalePercent = AirPlayPersistence.loadDisplayScalePercent(this)
+        displayScalePercent = CarPlayHostIntegration.sessionPicture?.scalePercent // CarLink: #126 session cut
+            ?: AirPlayPersistence.loadDisplayScalePercent(this)
         displayScaleTenths = CarPlayDisplayScale.sanitize((displayScalePercent + 5) / 10)
         // Size is now chosen only through CarPlaySize; ignore the canvas scale older builds stored.
         uiScalePercent = CarPlayUiScale.DEFAULT
-        hevcEnabled = AirPlayPersistence.loadHevcEnabled(this)
+        hevcEnabled = CarPlayHostIntegration.sessionPicture?.hevc ?: AirPlayPersistence.loadHevcEnabled(this) // CarLink
         hevcSoftwareDecoderEnabled =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                 AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)
@@ -1020,7 +1021,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         manufacturer = AirPlayPersistence.loadManufacturer(this)
         model = AirPlayPersistence.loadModel(this)
         oemLabel = AirPlayPersistence.loadOemLabel(this)
-        fps = AirPlayPersistence.loadFps(this)
+        fps = CarPlayHostIntegration.sessionPicture?.fps ?: AirPlayPersistence.loadFps(this) // CarLink
         widthPhysicalMm = AirPlayPersistence.loadWidthPhysicalMm(this)
         physicalSizeBasis = AirPlayPersistence.loadPhysicalSizeBasis(this)
         AirPlayPersistence.loadMaximumDetectedDisplay(this).let { (width, height) ->
@@ -1302,7 +1303,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         AppAppearanceRuntime.publishHost(this, darkMode)
         refreshAppAppearance()
         if (!menuOpen) {
-            displayScalePercent = AirPlayPersistence.loadDisplayScalePercent(this)
+            displayScalePercent = CarPlayHostIntegration.sessionPicture?.scalePercent // CarLink
+                ?: AirPlayPersistence.loadDisplayScalePercent(this)
             displayScaleTenths = CarPlayDisplayScale.sanitize((displayScalePercent + 5) / 10)
             updateResolutionMenu()
         }

@@ -2,8 +2,10 @@ package com.carlink.core.connection
 
 import android.app.Application
 import com.shilapi.xcertplay.AirPlayPersistence
+import com.shilapi.xcertplay.CarPlayHostIntegration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,5 +44,33 @@ class CustomPictureSeedTest {
         assertEquals(30, AirPlayPersistence.loadFps(app))
         assertTrue("DiPlay's own codec choice stays", AirPlayPersistence.loadHevcEnabled(app))
         assertFalse(AirPlayPersistence.loadDirectVideoOutput(app))
+    }
+
+    @Test fun aSessionRunAtTheCutKeepsTheStoredCustom() {
+        // The FYT unit (#126): 2000x1200, decoders that carry 75 %.
+        AirPlayPersistence.saveDisplayScalePercent(app, 100)
+        AirPlayPersistence.saveFps(app, 30)
+        AirPlayPersistence.saveHevcEnabled(app, true)
+        val panel = VideoSize(2000, 1200)
+        val avc = DecoderInfo("OMX.sprd.h264.decoder", true, PicturePolicy.probeSizes(panel)
+            .filter { it.pixels <= panel.scaled(75).pixels }.associateWith { 30 })
+        val caps = DeviceCapabilities(panel, DeviceSignals(totalRamMb = 4_000, lowRamDevice = false, cpuCores = 8,
+            supportedAbis = listOf("arm64-v8a")), avc, avc.copy(name = "OMX.sprd.hevc.decoder"))
+        try {
+            CarPlaySettingsPolicy.apply(app, CarPlaySettingsPolicy.map(
+                com.carlink.core.settings.UnifiedSettings(picture = com.carlink.core.settings.Picture.CUSTOM),
+                com.carlink.core.settings.WirelessPath.WIFI_DIRECT, com.carlink.core.settings.VehicleProfile.GENERIC, true,
+                decoder = caps, customPicture = CustomPictureSeed.storedCarPlay(app)))
+            assertEquals("this session runs at 75 %", 75, CarPlayHostIntegration.sessionPicture?.scalePercent)
+            assertEquals("the driver's Custom stays 100 %", 100, AirPlayPersistence.loadDisplayScalePercent(app))
+            assertEquals(30, AirPlayPersistence.loadFps(app))
+            assertTrue(AirPlayPersistence.loadHevcEnabled(app))
+            // The next session under a preset clears the cut.
+            CarPlaySettingsPolicy.apply(app, CarPlaySettingsPolicy.map(com.carlink.core.settings.UnifiedSettings(),
+                null, com.carlink.core.settings.VehicleProfile.GENERIC, true))
+            assertNull(CarPlayHostIntegration.sessionPicture)
+        } finally {
+            CarPlayHostIntegration.sessionPicture = null
+        }
     }
 }

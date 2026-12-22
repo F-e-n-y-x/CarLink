@@ -548,13 +548,14 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /**
      * An Advanced picture value replaces the Picture preset: Custom from now on. From Automatic, its
      * current choice is stored in both engines first (#126: Custom kept DiPlay's stale 100 % / HEVC from an
-     * earlier preset, a black screen); the returned job finishes that write, and the edit waits for it.
+     * earlier preset, a black screen). The seed goes on [EngineWrites]' queue, where the edit and every
+     * later one are submitted after it; true when it was queued.
      */
-    fun overridePicture(): kotlinx.coroutines.Job? {
+    fun overridePicture(): Boolean {
         val fromAutomatic = _unified.value.picture == com.carlink.core.settings.Picture.AUTOMATIC
         updateSettings { it.copy(picture = com.carlink.core.settings.Picture.CUSTOM) }
-        if (!fromAutomatic) return null
-        return viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { Connection.keepAutomaticPicture(app) } }
+        if (fromAutomatic) com.carlink.core.connection.EngineWrites.submit { Connection.keepAutomaticPicture(app) }
+        return fromAutomatic
     }
 
     /**

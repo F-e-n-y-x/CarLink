@@ -131,6 +131,7 @@ The hooks CarLink sets (where):
 | | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not CarPlay; asked by the CarPlay screen's key dispatch and by its media session's buttons; first drops a press the stereo also broadcast, `WheelKeyBroadcasts.duplicateOnCarPlay`) | `switcher/SwitcherController.install` |
 | DiPlay `CarPlayController` / `CarPlayHostIntegration` | `onPhonePlaying` / `pressPlay` (resume music, `connection/ResumeMusic`) | `CarPlayAdapter.install` |
 | DiPlay `WirelessStartupTimeline` | `milestoneListener` (wireless milestones as progress) | `CarPlayAdapter` |
+| DiPlay `CarPlayHostIntegration` | `sessionPicture` (Custom's per-session cut to what the decoder reports; the saved values stay the driver's, #126) | `CarPlaySettingsPolicy.apply` |
 | DiPlay `HostVideo` | `mainDecoderFailed` (decoder failures before the first frame → `FailureReason.PICTURE_DECODER`, #126) | `CarPlayAdapter` |
 | DiPlay `CarPlayController` | `openCarScreen` (the iPhone's car tile → Settings) | `CarLinkApplication.brandEngines` |
 | | `usbAttachAgeMillis` (default-grant wait counted from the attach, `detect/UsbAttachTimes`) | `CarPlayAdapter.install` |

@@ -183,8 +183,12 @@ frame rate but within the decoder's ceiling (`PicturePolicy.carPlayCeiling`, the
 size the H.264 decoder carries at 30 fps, as Automatic reads it), with 60 fps dropped to 30 where
 the decoder does not carry 60 at that size, and H.264 where the hardware HEVC decoder does not carry
 the result (`PicturePolicy.fitCarPlay`, #126; logged as `Picture best: CarPlay … the most decoder …
-carries`). Custom keeps DiPlay's stored size, frame rate and HEVC switch, cut the same way only
-where the decoder cannot carry them (logged as `Picture custom: cut to …`). An Advanced picture
+carries`). Custom keeps DiPlay's stored size, frame rate and HEVC switch; where the decoders do not *report*
+them (`PicturePolicy.fitCustomCarPlay`: no software rule of thumb, a size counts as carried when a
+larger probed one is), that session runs at what they report through DiPlay's
+`CarPlayHostIntegration.sessionPicture`, and the saved values stay the driver's (logged as
+`Picture custom: cut to …`). Advanced edits, the seed below and a session's settings write run one
+at a time (`EngineWrites`). An Advanced picture
 edit that turns Automatic into Custom first stores Automatic's current values in both engines
 (`Connection.keepAutomaticPicture`, `CustomPictureSeed`), so Custom starts from what worked rather
 than from an older preset's values. Automatic never asks for more than before; it only steps down.

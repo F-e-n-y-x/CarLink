@@ -263,7 +263,8 @@ object Connection {
     private fun applySession(app: Context, plan: SessionPlan) {
         val started = android.os.SystemClock.uptimeMillis()
         try {
-            writeSession(app, plan)
+            // Never alongside an Advanced edit or the Automatic→Custom seed (#126).
+            EngineWrites.exclusive { writeSession(app, plan) }
         } catch (e: Exception) {
             // The engine keeps whatever the last successful write gave it, which may be another arm.
             com.carlink.core.diagnostics.EventLog.add(Perf.TAG,
