@@ -30,6 +30,7 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) { consumeAutoPhone(intent); consumeRecovery(intent); consumeCarSettings(intent) }
+        openProjectionOnLaunch(intent, recreated = savedInstanceState != null)
         setContent {
             val display by vm.display.collectAsStateWithLifecycle()
             val profile = remember(display.uiProfileMode) { UiProfileDetector.detect(this, display.uiProfileMode) }
@@ -105,6 +106,18 @@ class HomeActivity : ComponentActivity() {
         consumeAutoPhone(intent)
         consumeRecovery(intent)
         consumeCarSettings(intent)
+        openProjectionOnLaunch(intent, recreated = false)
+    }
+
+    /**
+     * The launcher icon (or a wheel button mapped to "open CarLink") during a connected session goes
+     * back to that projection, the same way as Home's "Return to …" (#176). Home stays underneath,
+     * one tap away on the projection's CarLink button.
+     */
+    private fun openProjectionOnLaunch(intent: Intent, recreated: Boolean) {
+        val open = LaunchIntoProjection.shouldOpenProjection(LaunchIntoProjection.launchOf(intent), recreated,
+            Connection.get(this).state.value, com.carlink.app.switcher.ProjectionVisibility.front.value.projections)
+        if (open) vm.returnToProjection()
     }
 
     /** The car tile in CarPlay / Android Auto opens Settings; the phone session keeps running. */
