@@ -200,6 +200,13 @@ class SessionManager(
          */
         fun watchNetworks(changed: () -> Unit): () -> Unit = {}
 
+        /**
+         * [request] on [path] runs over this screen's Wi-Fi client, so Wi-Fi going off ends it (#167).
+         * Not the car hotspot (the client goes off while the hotspot is up, #32) nor CarPlay's Same Wi-Fi over Ethernet (#87).
+         */
+        fun needsWifiClient(request: SessionRequest, path: WirelessPath?): Boolean =
+            DevicePreflight.needsWifiClient(request, path, sameWifiWired = false)
+
         /** Problems that prevent [request] on [path] (pre-flight; does not open anything). */
         fun preflight(request: SessionRequest, path: WirelessPath?): List<Problem>
         /** Wireless paths to try for [request], in order (see [WirelessPolicy]). */
@@ -816,17 +823,19 @@ class SessionManager(
      * session, or its recovery, cannot work until it is back: it is held as blocked on
      * [Problem.WIFI_OFF] with no failure counted, instead of the engine burning its retries on a
      * dead radio and carrying the last one through the stereo's sleep. A drop the engine reported
-     * as a failure at most [RADIOS_OFF_WINDOW_MILLIS] before this is the same radios-off. USB and
-     * self mode are not touched.
+     * as a failure at most [RADIOS_OFF_WINDOW_MILLIS] before this is the same radios-off. Only a
+     * path on the Wi-Fi client is held ([Environment.needsWifiClient]): both engines switch the
+     * car hotspot on during a start, which turns the client off. USB and self mode are not touched.
      */
     fun onWifiOff() {
         if (wifiOffAt == null) wifiOffAt = clock()
-        val request = when (val s = _state.value) {
-            is SessionState.Active -> attempt?.request ?: s.request
-            is SessionState.Failed -> s.request.takeIf { clock() - lastFailedAt <= RADIOS_OFF_WINDOW_MILLIS } ?: return
+        val (request, path) = when (val s = _state.value) {
+            is SessionState.Active -> (attempt?.request ?: s.request) to (attempt?.plan?.path ?: s.path)
+            is SessionState.Failed ->
+                if (clock() - lastFailedAt <= RADIOS_OFF_WINDOW_MILLIS) s.request to s.path else return
             else -> return
         }
-        if (request.transport != Transport.WIRELESS || request.selfMode) return
+        if (request.transport != Transport.WIRELESS || request.selfMode || !environment.needsWifiClient(request, path)) return
         holdForWifi(request)
     }
 
@@ -852,6 +861,8 @@ class SessionManager(
 
     private fun holdForWifi(request: SessionRequest) {
         note("Wi-Fi went off during the ${request.engine} session; holding it until Wi-Fi is back (not a failure)")
+        sessionId++ // the restart is a new session in the log
+        hotspotTriedFor = null // and gets its own automatic switch-on of the car hotspot
         unwatchNetwork()
         wirelessRecovery?.let(main::removeCallbacks)
         wirelessRecovery = null

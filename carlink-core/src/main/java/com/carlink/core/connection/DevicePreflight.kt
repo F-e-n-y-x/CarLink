@@ -42,6 +42,16 @@ object DevicePreflight {
      * [bluetoothViaModule]: wireless Android Auto goes through the stereo's own Bluetooth module
      * (DeviceEnvironment.moduleRoute), so Android's Bluetooth switch and bonds do not matter.
      */
+    /**
+     * [request] on [path] runs over this screen's Wi-Fi client (#167): Wi-Fi Direct, the head unit
+     * server and the Same Wi-Fi. Not the car hotspot (#32), nor CarPlay's Same Wi-Fi over Ethernet ([sameWifiWired], #87).
+     */
+    fun needsWifiClient(request: SessionRequest, path: WirelessPath?, sameWifiWired: Boolean): Boolean = when (path) {
+        WirelessPath.WIFI_DIRECT, WirelessPath.HEADUNIT_SERVER -> true
+        WirelessPath.SAME_WIFI -> !(request.engine == Engine.CARPLAY && sameWifiWired)
+        WirelessPath.CAR_HOTSPOT, null -> false
+    }
+
     fun check(request: SessionRequest, path: WirelessPath?, facts: Facts, settings: UnifiedSettings, wifi: WifiEnvironment,
               bluetoothViaModule: Boolean = false): List<Problem> =
         buildList {

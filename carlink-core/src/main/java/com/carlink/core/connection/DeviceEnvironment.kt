@@ -73,6 +73,9 @@ class DeviceEnvironment(
 
     override fun watchNetworks(changed: () -> Unit): () -> Unit = NetworkArrival.watch(app, changed)
 
+    override fun needsWifiClient(request: SessionRequest, path: WirelessPath?): Boolean =
+        DevicePreflight.needsWifiClient(request, path, unified.load().sameWifiWired)
+
     override fun preflight(request: SessionRequest, path: WirelessPath?): List<Problem> {
         val settings = unified.load()
         val wifi = WifiEnvironmentReader.read(app, settings)
