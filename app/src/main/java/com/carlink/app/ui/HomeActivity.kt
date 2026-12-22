@@ -29,8 +29,10 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Read before consumeRecovery/consumeCarSettings remove the page extra.
+        val launch = LaunchIntoProjection.launchOf(this, intent)
         if (savedInstanceState == null) { consumeAutoPhone(intent); consumeRecovery(intent); consumeCarSettings(intent) }
-        openProjectionOnLaunch(intent, recreated = savedInstanceState != null)
+        openProjectionOnLaunch(launch, recreated = savedInstanceState != null, how = "create")
         setContent {
             val display by vm.display.collectAsStateWithLifecycle()
             val profile = remember(display.uiProfileMode) { UiProfileDetector.detect(this, display.uiProfileMode) }
@@ -103,10 +105,11 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val launch = LaunchIntoProjection.launchOf(this, intent)
         consumeAutoPhone(intent)
         consumeRecovery(intent)
         consumeCarSettings(intent)
-        openProjectionOnLaunch(intent, recreated = false)
+        openProjectionOnLaunch(launch, recreated = false, how = "new intent")
     }
 
     /**
@@ -114,10 +117,12 @@ class HomeActivity : ComponentActivity() {
      * back to that projection, the same way as Home's "Return to …" (#176). Home stays underneath,
      * one tap away on the projection's CarLink button.
      */
-    private fun openProjectionOnLaunch(intent: Intent, recreated: Boolean) {
-        val open = LaunchIntoProjection.shouldOpenProjection(LaunchIntoProjection.launchOf(intent), recreated,
+    private fun openProjectionOnLaunch(launch: LaunchIntoProjection.Launch?, recreated: Boolean, how: String) {
+        val decision = LaunchIntoProjection.decide(launch, recreated,
             Connection.get(this).state.value, com.carlink.app.switcher.ProjectionVisibility.front.value.projections)
-        if (open) vm.returnToProjection()
+        // Every start from outside (not a recreation): shows what a launcher or wheel app sends (#176).
+        if (!recreated) com.carlink.core.diagnostics.EventLog.add("Home", LaunchIntoProjection.logLine(how, launch, decision))
+        if (decision == LaunchIntoProjection.Decision.PROJECTION) vm.returnToProjection()
     }
 
     /** The car tile in CarPlay / Android Auto opens Settings; the phone session keeps running. */
