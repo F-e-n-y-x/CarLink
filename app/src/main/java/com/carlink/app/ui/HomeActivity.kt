@@ -105,6 +105,9 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Activity.getReferrer reads getIntent()'s referrer extras first: without this, a referrer left
+        // on the intent that created Home would make CarLink's own Home buttons look like another app.
+        setIntent(intent)
         val launch = LaunchIntoProjection.launchOf(this, intent)
         consumeAutoPhone(intent)
         consumeRecovery(intent)
