@@ -34,13 +34,17 @@ class PhonePausedMusicTest {
     private fun Any.dropMusicOnPause() = type.getDeclaredMethod("dropMusicOnPause").apply { isAccessible = true }.invoke(this)
     private fun Any.heldForPause() = type.getDeclaredMethod("heldForPause").apply { isAccessible = true }.invoke(this) as Boolean
 
-    @org.junit.After fun playAgain() = PhonePausedMusic.playing()
+    @org.junit.After fun playAgain() {
+        PhonePausedMusic.playing()
+        PhonePausedMusic.forgetKept()
+    }
 
     /** A playing renderer holding [queuedBytes] of music in its track. */
     private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media"): Pair<Any, AudioTrack> {
         FlushTrack.flushes = 0
         FlushTrack.pauses = 0
         FlushTrack.plays = 0
+        FlushTrack.written.reset()
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().build())
             .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(48_000)
@@ -246,6 +250,126 @@ class PhonePausedMusicTest {
         @Implementation fun pause() { pauses++ }
         @Implementation fun play() { plays++ }
         @Implementation fun flush() { flushes++ }
-        companion object { var flushes = 0; var pauses = 0; var plays = 0 }
+        @Implementation fun write(audioData: ByteArray, offsetInBytes: Int, sizeInBytes: Int, writeMode: Int): Int {
+            written.write(audioData, offsetInBytes, sizeInBytes)
+            return sizeInBytes
+        }
+        companion object {
+            var flushes = 0; var pauses = 0; var plays = 0
+            val written = java.io.ByteArrayOutputStream()
+        }
+    }
+
+    // --- CarLink: #97 the music a pause drops is kept and played when the iPhone plays on from there ---
+
+    private fun Any.call(name: String) = type.getDeclaredMethod(name).apply { isAccessible = true }.invoke(this)
+    private fun Any.write(pcm: ByteArray) = type.getDeclaredMethod("writePcm", ByteArray::class.java,
+        Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(this, pcm, 0, pcm.size)
+
+    /** [millis] of music that is not silence, a different byte pattern from [seed]. */
+    private fun music(millis: Int, seed: Int = 0) = ByteArray(48_000 * 4 * millis / 1000) { (20 + (it * 7 + seed) % 90).toByte() }
+
+    /** A Very high renderer that wrote [heard] and then [unheard] music; the track has played [heard]. */
+    private fun playedSome(unheard: ByteArray): Pair<Any, AudioTrack> {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 0)
+        renderer.write(unheard)
+        FlushTrack.written.reset()
+        return renderer to track
+    }
+
+    @Test fun aPauseKeepsTheMusicNotHeardYetAndPlaysItWhenThePhonePlaysOn() {
+        val unheard = music(1000)
+        val (renderer, track) = playedSome(unheard)
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            assertTrue(reports.toString(), reports.any { "droppedMs=1000 droppedPackets=0 keptMs=1000" in it })
+            renderer.call("playKeptMusic")
+            assertEquals("nothing while paused", 0, FlushTrack.written.size())
+            PhonePausedMusic.playing("Book", 58_000) // the app stepped back 2 s
+            renderer.call("playKeptMusic")
+            val played = FlushTrack.written.toByteArray()
+            assertEquals(unheard.size, played.size)
+            // The first few ms fade in; the rest is the music as it was.
+            assertTrue(unheard.copyOfRange(9_600, unheard.size).contentEquals(played.copyOfRange(9_600, played.size)))
+            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 pauseMs=60000 playMs=58000" in it })
+            renderer.call("playKeptMusic")
+            assertEquals("played once", unheard.size, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aSkipOrAnotherTitleWhilePausedForgetsTheKeptMusic() {
+        for (play in listOf("Book" to 48_000L, "Next chapter" to 60_000L)) {
+            reports.clear()
+            val (renderer, track) = playedSome(music(500))
+            try {
+                PhonePausedMusic.paused("Book", 60_000)
+                renderer.dropMusicOnPause()
+                PhonePausedMusic.playing(play.first, play.second)
+                renderer.call("playKeptMusic")
+                assertEquals(0, FlushTrack.written.size())
+                assertTrue(reports.toString(), reports.any { "music kept at the pause not played audioType=media reason=moved" in it })
+            } finally {
+                track.release()
+            }
+        }
+    }
+
+    @Test fun aNewStreamWaitsForThePlayReportAndPlaysWhatThePauseKept() {
+        val unheard = music(800)
+        val (old, oldTrack) = playedSome(unheard)
+        PhonePausedMusic.paused("Book", 60_000)
+        old.dropMusicOnPause()
+        oldTrack.release() // the iPhone closed the stream during the pause
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 0)
+        renderer.set("playbackStarted", false)
+        FlushTrack.written.reset()
+        try {
+            renderer.call("awaitKeptMusic")
+            assertTrue("packets wait for the play report", renderer.call("waitsForPlay") as Boolean)
+            PhonePausedMusic.playing("Book", 60_000)
+            assertFalse(renderer.call("waitsForPlay") as Boolean)
+            renderer.call("playKeptMusic")
+            assertEquals(unheard.size, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aQuickPlayStillPlaysWhatTheStopCutOff() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4)
+        renderer.set("fadeApplied", true) // playing for a while
+        PhonePausedMusic.listen(renderer.listener())
+        try {
+            PhonePausedMusic.paused()
+            val cut = music(100, seed = 3)
+            renderer.write(cut) // decoded while the worker had not dropped yet
+            assertEquals(0, FlushTrack.written.size())
+            PhonePausedMusic.playing()
+            renderer.dropMusicOnPause()
+            assertEquals(0, FlushTrack.flushes)
+            assertTrue("then it plays", cut.contentEquals(FlushTrack.written.toByteArray()))
+        } finally {
+            PhonePausedMusic.unlisten(renderer.listener())
+            track.release()
+        }
+    }
+
+    @Test fun silenceWhileTheKeptMusicWaitsIsNotWrittenAndMusicEndsTheWait() {
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            renderer.set("pauseHoldSinceNs", 0L) // the hold ran out, the iPhone still paused
+            renderer.write(ByteArray(4096))
+            assertEquals("silence would play before the kept music", 0, FlushTrack.written.size())
+            renderer.write(music(50))
+            assertTrue("music without a play report: playing again", FlushTrack.written.size() > 0)
+            assertTrue(reports.toString(), reports.any { "not played audioType=media reason=music-without-play" in it })
+        } finally {
+            track.release()
+        }
     }
 }

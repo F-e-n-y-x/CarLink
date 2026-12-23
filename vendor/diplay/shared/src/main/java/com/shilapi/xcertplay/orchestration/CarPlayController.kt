@@ -1088,12 +1088,12 @@ class CarPlayController(
             // CarLink: #97 only Paused drops a long music buffer: at Stopped (the end of a playlist or book) the
             // last seconds still play out, and holding seek keeps its scan audio (#180 review).
             if (playingChanged && update.playing) {
-                com.shilapi.xcertplay.media.PhonePausedMusic.playing()
-                runCatching { sessionListener.onDebugLog("Audio: phone playing (NowPlaying)") }
+                com.shilapi.xcertplay.media.PhonePausedMusic.playing(update.title, update.elapsedMillis)
+                runCatching { sessionListener.onDebugLog("Audio: phone playing (NowPlaying) positionMs=${update.elapsedMillis}") }
             }
             if (update.paused && !previousPaused) {
-                com.shilapi.xcertplay.media.PhonePausedMusic.paused()
-                runCatching { sessionListener.onDebugLog("Audio: phone paused (NowPlaying)") }
+                com.shilapi.xcertplay.media.PhonePausedMusic.paused(update.title, update.elapsedMillis)
+                runCatching { sessionListener.onDebugLog("Audio: phone paused (NowPlaying) positionMs=${update.elapsedMillis}") }
             } else if (playingChanged && !update.playing && !update.paused) {
                 runCatching { sessionListener.onDebugLog("Audio: phone stopped or seeking (NowPlaying)") }
             }
