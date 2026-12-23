@@ -332,7 +332,8 @@ class Iap2ProtocolTest {
 
     @Test
     fun formatterStillShowsTheRawBodyOfFramesWithoutSecrets() {
-        val frame = Iap2ControlMessages.locationInformation("\$GPGGA,1")
+        // CarLink: was the location frame, which is now hidden.
+        val frame = Iap2Frame(Iap2Endpoints.START_LOCATION_INFORMATION.id, byteArrayOf(0, 4, 0, 1))
 
         val formatted = Iap2FrameFormatter.format(Iap2TraceDirection.TX, "wired", frame)
 
