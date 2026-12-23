@@ -28,8 +28,9 @@ internal class AudioResendTracker : AudioResendWait {
      * [here]: it arrived and is on its way to the player; the player still waits for it, nobody asks for it.
      * After the last try it is not asked for again, but an answer may still be on its way: the player keeps
      * waiting at its hole (for its own limited time) until it falls [MAX_BEHIND] behind.
+     * [answered]: it came as an answer and waits for the data thread, which calls [delivered] (#181 review).
      */
-    private class Pending(var tries: Int = 0, var askedAtMillis: Long = 0L, var here: Boolean = false)
+    private class Pending(var tries: Int = 0, var askedAtMillis: Long = 0L, var here: Boolean = false, var answered: Boolean = false)
 
     private val pending = java.util.TreeMap<Int, Pending>(::sequenceOrder)
     private var newest = -1
@@ -97,6 +98,7 @@ internal class AudioResendTracker : AudioResendWait {
             return null
         }
         state.here = true
+        state.answered = true // CarLink: #97
         recovered++
         packet[0] = header0
         packet[1] = header1
@@ -140,6 +142,17 @@ internal class AudioResendTracker : AudioResendWait {
         return runs
     }
 
+    /**
+     * Whether an answer may still come at [nowMillis]: a packet not asked for yet, or asked for less than
+     * [ANSWER_MILLIS] ago. A stream that stops keeps its last holes, so time ends this, not arrivals.
+     * An answer taken but not [delivered] yet counts too: the control thread may have taken it after the read
+     * loop looked for one, so the read must not block until the next data packet (#181 review). A late first
+     * copy is not counted: the data thread already has it.
+     */
+    @Synchronized
+    fun expectsAnswers(nowMillis: Long): Boolean =
+        pending.values.any { it.answered || (!it.here && (it.tries == 0 || nowMillis - it.askedAtMillis < ANSWER_MILLIS)) }
+
     @Synchronized
     fun summary(): String = "lost=$lost asked=$asked recovered=$recovered requests=$requests unused=$unused"
 
@@ -159,6 +172,8 @@ internal class AudioResendTracker : AudioResendWait {
         const val MAX_GAP = 1_000
         /** RtpReorderQueue.MAX_REORDER_PACKETS minus a margin. */
         const val MAX_BEHIND = 120
+        /** How long after its last request an answer is still looked for: the iPhone answered within 0.5 s. */
+        const val ANSWER_MILLIS = 3_000L
         const val RESTART_AFTER_LATE = com.shilapi.xcertplay.media.RtpSequenceGap.RESTART_AFTER_LATE
 
         fun request(first: Int, count: Int): ByteArray = byteArrayOf(

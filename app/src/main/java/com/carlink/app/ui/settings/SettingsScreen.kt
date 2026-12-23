@@ -108,9 +108,10 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val engineValues = remember { mutableStateOf<Map<String, String>?>(null) }
 
     // Engine values are only needed while an Advanced view is open. Android Auto's come over IPC
-    // from ":aa", so read everything on a background dispatcher. A Picture or Interface size
-    // change writes no engine value here: Connection writes them right before the next session
-    // starts, so until then the rows show the values stored now; re-reading would show nothing new.
+    // from ":aa", so read everything on a background dispatcher. A Picture change, or a change of
+    // CarPlay's or Android Auto's own Interface size, writes no engine value here: Connection
+    // writes them right before the next session starts, so until then the rows show the values
+    // stored now; re-reading would show nothing new.
     var wantsEngineValues by remember { mutableStateOf(false) }
     // Root mode is offered where an `su` binary exists (a file check: running su would prompt);
     // a vendor projection app that takes the phone first is named with the way to turn it off.
