@@ -14,6 +14,7 @@ import kotlin.concurrent.thread
  *   apps, no battery limits, the runtime permissions), with no dialog.
  * - [projecting]: Wi-Fi low-latency mode while a phone projects (no power-save naps on the link the
  *   picture travels over), restored when it ends.
+ * - [wiredReplyRoute]: on an Android 7 stereo that loses the answers to the iPhone over USB, the missing route.
  *
  * ponytail: no CPU governor or scheduler changes; kernels differ too much to do that safely blind.
  */
@@ -37,6 +38,27 @@ object RootMode {
         lowLatency = on
         val ok = run(projectionCommands(on).joinToString("; ")) != null
         EventLog.add(TAG, "Wi-Fi low-latency mode ${if (on) "on" else "off"}: ${if (ok) "done" else "failed"}")
+    }
+
+    /** Adds or removes the iPhone's link-local route into the wired tunnel (DiPlay `WiredReplyRoute`, #175). */
+    fun wiredReplyRoute(tunnel: String, add: Boolean): Boolean {
+        val command = wiredReplyRouteCommand(tunnel, add) ?: return false
+        val ok = run(command) != null
+        EventLog.add(TAG, "USB CarPlay route for $tunnel ${if (add) "added" else "removed"}: ${if (ok) "done" else "failed"}")
+        return ok
+    }
+
+    /**
+     * Null for a name that is not a tunnel's: it goes into a root shell. Adding twice, or removing a gone route, is fine.
+     * `append` when `add` says "File exists": Android's own hotspot may have fe80::/64 in that table for wlan0. It keeps
+     * the same metric on purpose, because these kernels only look at the routes of the lowest one (`find_rr_leaf`) and
+     * then pick by interface.
+     */
+    internal fun wiredReplyRouteCommand(tunnel: String, add: Boolean): String? {
+        if (!Regex("tun\\d{1,4}").matches(tunnel)) return null
+        val route = "fe80::/64 dev $tunnel table local_network"
+        return if (add) "ip -6 route add $route 2>/dev/null || ip -6 route append $route 2>/dev/null || ip -6 route show table local_network | grep -q 'fe80::/64 dev $tunnel '"
+        else "ip -6 route del $route 2>/dev/null; true"
     }
 
     internal fun grantCommands(pkg: String, runtimePermissions: List<String>): List<String> = listOf(

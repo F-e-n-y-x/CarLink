@@ -255,6 +255,14 @@ object CarPlayHostIntegration {
     @JvmStatic
     var sessionPicture: SessionPicture? = null
 
+    /** CarLink: #175. True when a session with this HEVC choice (null: the stored one) offers the iPhone HEVC. */
+    @JvmStatic
+    fun offersHevc(context: android.content.Context, hevc: Boolean?): Boolean = HevcSupport.usable(
+        hevc ?: AirPlayPersistence.loadHevcEnabled(context),
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && AirPlayPersistence.loadHevcSoftwareDecoderEnabled(context),
+        HevcSupport.decoders(),
+    )
+
     /**
      * CarLink: shows CarPlay as if the screen were [widthMm] wide, without reconnecting, by moving it to
      * the matching area of [liveSizeWidthsMm] (or back to the session's own). False when the session cannot

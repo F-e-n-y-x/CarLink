@@ -327,7 +327,10 @@ object CarPlaySettingsPolicy {
         values.fps?.let { AirPlayPersistence.saveFps(context, it) }
         values.hevc?.let { AirPlayPersistence.saveHevcEnabled(context, it) }
         values.directVideoOutput?.let { AirPlayPersistence.saveDirectVideoOutput(context, it) }
-        CarPlayHostIntegration.sessionPicture = values.sessionPicture
+        CarPlayHostIntegration.sessionPicture = com.carlink.core.settings.CarPlaySoftwareVideo.prepare(context, values.sessionPicture,
+            AirPlayPersistence.loadDisplayScalePercent(context), AirPlayPersistence.loadFps(context)) { // #175
+            CarPlayHostIntegration.offersHevc(context, values.sessionPicture?.hevc)
+        }
         values.widthPhysicalMm?.let { AirPlayPersistence.saveWidthPhysicalMm(context, it) }
         AirPlayPersistence.saveCarPlayNightMode(context, CarPlayNightMode.fromKey(values.nightModeKey))
         AirPlayPersistence.saveAppAppearance(context, AppAppearance.fromKey(values.appearanceKey))
