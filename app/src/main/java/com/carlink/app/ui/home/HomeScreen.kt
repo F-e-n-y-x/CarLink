@@ -128,6 +128,8 @@ internal data class HomeUi(
     val finishCount: Int = 0,
     /** The stereo's module socket exists but Android blocks apps from it (#154; StereoBluetoothReport.socketDenied). */
     val stereoSocketDenied: Boolean = false,
+    /** Ask for "Display over other apps": the floating button is on but cannot show (OverlayAsk). */
+    val overlayAsk: Boolean = false,
 ) {
     /**
      * Wireless cannot start for the default phone's engine here (for either engine when no phone is
@@ -182,6 +184,8 @@ internal interface HomeActions {
     fun startSelf() {}
     /** Home's "Connect automatically" switch: known phones connect over Bluetooth as they come near. */
     fun setAutoConnect(on: Boolean) {}
+    /** "Not now" on the overlay ask (its Allow is [fix] with LinkProblem.OVERLAY). */
+    fun dismissOverlayAsk() {}
 }
 
 /** Home's idle modes, where "Run Android Auto on this screen" is offered when switched on. */
@@ -196,6 +200,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     val network by vm.network.collectAsStateWithLifecycle()
     val permissionsNeeded by vm.permissionsNeeded.collectAsStateWithLifecycle()
     val finishCount by vm.finishCount.collectAsStateWithLifecycle()
+    val overlayAsk by vm.overlayAsk.collectAsStateWithLifecycle()
     val usual by vm.usual.collectAsStateWithLifecycle()
     val stereo by vm.stereoBluetooth.collectAsStateWithLifecycle()
     val fixProblem = rememberProblemFix(vm)
@@ -247,6 +252,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
             override fun turnOnDirectVideo() = vm.turnOnDirectVideo()
             override fun startSelf() = vm.startSelf()
             override fun setAutoConnect(on: Boolean) = vm.setAutoConnectBluetooth(on)
+            override fun dismissOverlayAsk() = vm.dismissOverlayAsk()
         }
     }
     val attemptStartedAt by vm.attemptStartedAt.collectAsStateWithLifecycle()
@@ -257,7 +263,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     }
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
     HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
-        attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true), actions)
+        attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk), actions)
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
     val pendingSwitch by vm.pendingSwitch.collectAsStateWithLifecycle()

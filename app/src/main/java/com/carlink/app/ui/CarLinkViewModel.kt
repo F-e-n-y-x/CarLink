@@ -269,10 +269,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun finishSetup() { uiPreferences.setupDone = true }
 
     /** The wizard ended (not Home's "Pair a phone"): what it skipped becomes Home's "Finish setup" card. */
-    fun endSetupWizard() { uiPreferences.finishCard = true; refreshFinishCount() }
+    fun endSetupWizard() { uiPreferences.finishCard = true; refreshHomeCards() }
 
     /** The finish-up list was left: the card goes away even with items still open. */
-    fun dismissFinishCard() { uiPreferences.finishCard = false; refreshFinishCount() }
+    fun dismissFinishCard() { uiPreferences.finishCard = false; refreshHomeCards() }
 
     /** What the setup's device step saved, or null. */
     fun deviceType(): String? = uiPreferences.deviceType
@@ -282,10 +282,21 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** How many skipped or refused items Home's "Finish setup" card counts; 0 hides the card. */
     val finishCount: StateFlow<Int> = _finishCount.asStateFlow()
 
-    private fun refreshFinishCount() {
+    private val _overlayAsk = MutableStateFlow(false)
+    /** Home asks for "Display over other apps" so the floating button can show (ui/home/OverlayAsk). */
+    val overlayAsk: StateFlow<Boolean> = _overlayAsk.asStateFlow()
+
+    /** Home's "Finish setup" card and its overlay ask, re-read on resume (a permission may have changed meanwhile). */
+    private fun refreshHomeCards() {
         _finishCount.value = if (!uiPreferences.finishCard) 0
             else com.carlink.app.ui.setup.SetupPermissions.deferred(com.carlink.app.ui.setup.SetupPermissions.read(app)).size
+        _overlayAsk.value = com.carlink.app.ui.home.OverlayAsk.shouldShow(uiPreferences.floatingSwitcher,
+            android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app), uiPreferences.projectionConnected,
+            uiPreferences.overlayAskDismissed, _finishCount.value > 0)
     }
+
+    /** "Not now" on Home's overlay ask: remembered, so Home does not ask again (Settings › General still offers it). */
+    fun dismissOverlayAsk() { uiPreferences.overlayAskDismissed = true; refreshHomeCards() }
 
     /**
      * The size the driver picks on the first picture: saved for [engineOnly], or for both engines when it is
@@ -478,7 +489,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
         phonesRepository.refresh()
         _permissionsNeeded.value = missingPermissions().isNotEmpty()
-        refreshFinishCount()
+        refreshHomeCards()
         refreshNetwork()
         val method = _unified.value.connectionMethod
         if (method == ConnectionMethod.CAR_HOTSPOT ||
@@ -812,6 +823,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun setFloatingSwitcher(on: Boolean) {
         uiPreferences.floatingSwitcher = on
         _connection.value = readConnection()
+        refreshHomeCards()
         com.carlink.app.switcher.SwitcherController.onSettingChanged()
     }
 

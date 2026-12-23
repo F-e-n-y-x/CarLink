@@ -581,12 +581,33 @@ private fun Panel(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeL
                 stringResource(R.string.carlink_setup_finish_card_detail), { actions.navigate(Route.SETUP_FINISH) }, first = true)
             Spacer(Modifier.height(flowSizes.gap))
         }
+        if (ui.overlayAsk && OverlayAsk.showsIn(mode)) {
+            OverlayAskCard(actions)
+            Spacer(Modifier.height(flowSizes.gap))
+        }
         when (panelFor(mode)) {
             PanelKind.PHONES -> PhonesPanel(mode, ui, actions)
             PanelKind.STEPS -> StepsPanel(mode, ui)
             PanelKind.REPORT -> ReportPanel(ui, actions, local)
             PanelKind.SESSION -> SessionPanel(ui, local)
         }
+    }
+}
+
+/**
+ * The floating button is on but Android has not allowed "Display over other apps": Allow opens
+ * Android's screen for it (as the setup's ask does), Not now hides this for good.
+ */
+@Composable
+private fun OverlayAskCard(actions: HomeActions) {
+    PanelRow(R.drawable.carlink_ic_layers, stringResource(R.string.carlink_home_overlay_ask_title),
+        stringResource(R.string.carlink_home_overlay_ask_body), onClick = null, first = true)
+    Spacer(Modifier.height(flowSizes.gap * 0.5f))
+    Row(Modifier.fillMaxWidth().focusGroup().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        FlowButton(stringResource(R.string.carlink_setup_allow), ButtonStyle.SOLID, { actions.fix(LinkProblem.OVERLAY) },
+            Modifier.weight(1f), compact = true, sidePadding = 12.dp)
+        FlowButton(stringResource(R.string.carlink_setup_not_now), ButtonStyle.GHOST, actions::dismissOverlayAsk,
+            Modifier.weight(1f), compact = true, sidePadding = 12.dp)
     }
 }
 

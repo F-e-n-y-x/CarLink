@@ -25,6 +25,16 @@ class UiPreferences(context: Context) : UpdatePrefs {
             !com.carlink.core.connection.DeviceCapabilities.signals(app).constrained)
         set(value) = prefs.edit().putBoolean(KEY_FLOATING_SWITCHER, value).apply()
 
+    /** A phone had its picture in CarPlay or Android Auto at least once (Home's overlay ask waits for it). */
+    var projectionConnected: Boolean
+        get() = prefs.getBoolean(KEY_PROJECTION_CONNECTED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PROJECTION_CONNECTED, value).apply()
+
+    /** The driver said "Not now" to Home's "Display over other apps" ask; it is not shown again. */
+    var overlayAskDismissed: Boolean
+        get() = prefs.getBoolean(KEY_OVERLAY_ASK_DISMISSED, false)
+        set(value) = prefs.edit().putBoolean(KEY_OVERLAY_ASK_DISMISSED, value).apply()
+
     /** The first-time setup was finished or skipped (it then runs only when the driver asks). */
     var setupDone: Boolean
         get() = prefs.getBoolean(KEY_SETUP_DONE, false)
@@ -94,6 +104,8 @@ class UiPreferences(context: Context) : UpdatePrefs {
         private const val KEY_RENDERING = "rendering_mode"
         private const val KEY_FLOATING_SWITCHER = "floating_switcher"
         private const val KEY_SETUP_DONE = "setup_done"
+        private const val KEY_PROJECTION_CONNECTED = "projection_connected"
+        private const val KEY_OVERLAY_ASK_DISMISSED = "overlay_ask_dismissed"
         private const val KEY_DEVICE_TYPE = "device_type"
         private const val KEY_FINISH_CARD = "finish_card"
         private const val KEY_AUTO_UPDATES = "update_auto_check"

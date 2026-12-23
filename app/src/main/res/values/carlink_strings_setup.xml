@@ -83,7 +83,7 @@
     <string name="carlink_setup_perm_battery">Run in the background</string>
     <string name="carlink_setup_perm_battery_detail">Keeps the link up when the screen sleeps</string>
     <string name="carlink_setup_perm_overlay">Display over other apps</string>
-    <string name="carlink_setup_perm_overlay_detail">Let CarLink open itself when your phone connects.</string>
+    <string name="carlink_setup_perm_overlay_detail">Shows the floating button over CarPlay and Android Auto, and lets CarLink open itself when your phone connects</string>
     <string name="carlink_setup_perm_vpn">Allow the CarPlay cable link</string>
     <string name="carlink_setup_perm_vpn_detail">CarPlay runs over the USB cable through a local link on this screen. Nothing goes to the internet. Android asks once.</string>
     <string name="carlink_setup_not_now">Not now</string>
