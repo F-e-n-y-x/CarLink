@@ -189,8 +189,9 @@ Samsung Galaxy S25 Ultra, 2026-10-09:
 - CarPlay over USB (about 3.4 s from plug-in to picture), Android Auto over USB (about 3.8 s),
   Android Auto over Wi-Fi Direct (about 5 s) and CarPlay over Wi-Fi Direct (about 16-20 s,
   mostly paging the iPhone over Bluetooth), and Android Auto over the same Wi-Fi network;
-- CarPlay over the same Wi-Fi network failed on that router (it does not pass mDNS between
-  clients; see [known limits](docs/USER_GUIDE.md#known-limits)).
+- CarPlay over the same Wi-Fi network does not work reliably there: with the router in WPA2+WPA3
+  mixed mode the iPhone gets the Wi-Fi details but never opens CarPlay (see
+  [known limits](docs/USER_GUIDE.md#known-limits)).
 
 **Not tested yet:** the car-hotspot path (the tablet has no car to join), other head units and
 tablets, and Android 7.1-9.
