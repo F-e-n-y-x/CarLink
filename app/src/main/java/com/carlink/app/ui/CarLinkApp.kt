@@ -147,7 +147,8 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
                             Route.SETUP_FINISH -> com.carlink.app.ui.setup.SetupStep.DONE
                             else -> com.carlink.app.ui.setup.SetupStep.HELLO
                         },
-                        onExit = { stack = listOf(Route.HOME) })
+                        // Pairing opened from Settings goes back there; every other setup ends on Home.
+                        onExit = { stack = if (current == Route.SETUP_PAIR && Route.SETTINGS in stack) stack - Route.SETUP_PAIR else listOf(Route.HOME) })
                 }
             }
         }

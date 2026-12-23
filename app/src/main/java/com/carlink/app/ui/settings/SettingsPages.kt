@@ -150,7 +150,11 @@ private fun LazyListScope.connectionPage(ui: SettingsUi, actions: SettingsAction
     }
     item("phones") {
         SettingsGroup(stringResource(R.string.carlink_settings_group_phones)) {
-            LinkRow(stringResource(R.string.carlink_settings_bluetooth), actions::openBluetoothSettings,
+            // The same guided pairing as Home's "Add a new phone"; leaving it comes back here (CarLinkApp).
+            LinkRow(stringResource(R.string.carlink_settings_bluetooth), { actions.navigate(Route.SETUP_PAIR) },
+                stringResource(R.string.carlink_settings_pair_detail))
+            GroupDivider()
+            LinkRow(stringResource(R.string.carlink_settings_bluetooth_screen), actions::openBluetoothSettings,
                 stringResource(R.string.carlink_settings_bluetooth_detail), external = true)
             GroupDivider()
             LinkRow(stringResource(R.string.carlink_settings_permissions), actions::openAppSettings,
