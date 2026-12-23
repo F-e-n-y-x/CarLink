@@ -344,6 +344,35 @@ class SessionManagerTest {
         assertEquals(null, (m.state.value as SessionState.Active).request.phoneName)
     }
 
+    @Test fun androidAutosProcessDyingAfterAPictureReconnectsWithoutATap() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals("the dead process's Wi-Fi Direct group is not reused", "ANDROID_AUTO stop", log.last())
+        advance(10_000)
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun androidAutosProcessDyingBeforeAnyPictureIsAFailure() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun theEnginesOwnRefusalAfterAPictureStillStops() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE, "wireless is paused by the engine's boot-loop guard")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
     @Test fun wirelessRecoveryRetriesFourTimesThenOffersTryAgain() {
         paths = listOf(WirelessPath.WIFI_DIRECT)
         val m = manager()

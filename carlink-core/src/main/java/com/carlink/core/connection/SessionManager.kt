@@ -1729,7 +1729,7 @@ class SessionManager(
         // Give the phone its known network back on the first recovery. A repeated failure
         // gets a fresh group, after the old engine has completely stopped.
         stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 && a.plan.engine == Engine.ANDROID_AUTO &&
-            a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED)
+            a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED && reason != FailureReason.ENGINE_STOPPED)
         val phase = SessionState.Phase.Retrying(wirelessRecoveryCount, reason,
             ProgressStage.WAITING_FOR_PHONE, detail ?: reason.retryText(a.plan.engine))
         _state.value = current.copy(phase = phase, notice = null)
@@ -1902,7 +1902,7 @@ class SessionManager(
         private val RECOVERABLE_WIRELESS_FAILURES = setOf(
             FailureReason.LINK_TOO_WEAK, FailureReason.PHONE_DID_NOT_ANSWER,
             FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR,
-            FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED,
+            FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED, FailureReason.ENGINE_STOPPED,
         )
 
         /** The phone did not answer over Bluetooth: what a phone of the other kind looks like, too. */
@@ -1945,7 +1945,7 @@ fun FailureReason.retryText(engine: Engine): String {
         FailureReason.AUTHENTICATION -> "authentication failed"
         FailureReason.HEAD_UNIT_SERVER_OFF -> "Android Auto's head unit server is not running"
         FailureReason.HEAD_UNIT_SERVER_STUCK -> "Android Auto's head unit server is stuck"
-        FailureReason.ENGINE -> "the engine restarted"
+        FailureReason.ENGINE_STOPPED, FailureReason.ENGINE -> "the engine restarted"
     }
 }
 

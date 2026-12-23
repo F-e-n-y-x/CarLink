@@ -253,7 +253,7 @@ internal class AaSessionTracker(
 
     /** ":aa" died under the session (crash or low-memory kill; the service is not sticky). */
     fun onProcessDied(): List<AdapterEvent> =
-        if (terminal) emptyList() else fail(FailureReason.ENGINE, "the Android Auto process stopped")
+        if (terminal) emptyList() else fail(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")
 
     /** The adapter is stopping the session; nothing more is reported. */
     fun close() {
