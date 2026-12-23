@@ -371,6 +371,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         cable = cable,
         wirelessUnavailable = wirelessUnavailable,
         interfaceSize = unified.sizeOf(home.link.engine ?: Engine.CARPLAY),
+        sizeEngineOnly = unified.setupSizeEngineOnly(home.link.engine),
         otherApps = otherApps?.apps.orEmpty(),
         deviceType = device,
         phoneKind = phoneKind?.let { PhoneKind.valueOf(it) },
@@ -1091,6 +1092,11 @@ private fun DoneControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
                 .map { it to interfaceSizeLabel(it) }, ui.interfaceSize, actions::setInterfaceSize, Modifier.widthIn(max = 640.dp))
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.carlink_setup_size_body), style = flowText(flowSizes.label), color = c.faint)
+            ui.sizeEngineOnly?.let { only ->
+                val other = if (only == Engine.CARPLAY) Engine.ANDROID_AUTO else Engine.CARPLAY
+                Text(stringResource(R.string.carlink_setup_size_engine_only, engineName(only), engineName(other)),
+                    style = flowText(flowSizes.label), color = c.faint)
+            }
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {

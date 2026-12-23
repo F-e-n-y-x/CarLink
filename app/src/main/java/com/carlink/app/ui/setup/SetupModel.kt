@@ -236,6 +236,8 @@ data class SetupUi(
     val pairOnly: Boolean = false,
     /** CarPlay's and Android Auto's interface size, offered on [SetupStep.DONE]. */
     val interfaceSize: InterfaceSize = InterfaceSize.MEDIUM,
+    /** The engine whose size alone the size step sets, once CarPlay's and Android Auto's differ; null: both. */
+    val sizeEngineOnly: com.carlink.core.core.Engine? = null,
     /** Enabled vendor projection apps that take the phone first (ZLink, FYT's Car Link), by name. */
     val otherApps: List<String> = emptyList(),
     /** What this screen is in. */

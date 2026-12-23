@@ -85,6 +85,43 @@ class SettingsStoresTest {
         assertEquals(InterfaceSize.LARGE, store.load().interfaceSize)
     }
 
+    @Test fun noEngineSetsBothSizes() { // #170 follow-up
+        val both = UnifiedSettings(interfaceSize = InterfaceSize.SMALL, androidAutoSize = InterfaceSize.LARGE)
+            .withSize(null, InterfaceSize.EXTRA_LARGE)
+        assertEquals(InterfaceSize.EXTRA_LARGE, both.interfaceSize)
+        assertEquals(InterfaceSize.EXTRA_LARGE, both.androidAutoSize)
+    }
+
+    @Test fun anAndroidAutoDpiEditLeavesCarPlaysSizeAlone() { // #170 follow-up
+        val dpi = AdvancedSettings.all.single { it.id == "aa_dpi" }
+        assertEquals(com.carlink.core.core.Engine.ANDROID_AUTO, dpi.engine)
+        assertEquals(Overrides.INTERFACE_SIZE, dpi.overrides)
+        // What Settings does when a setting that overrides the size is edited (SettingsScreen).
+        val edited = UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.LARGE)
+            .withSize(dpi.engine, InterfaceSize.CUSTOM)
+        assertEquals(InterfaceSize.LARGE, edited.interfaceSize)
+        assertEquals(InterfaceSize.CUSTOM, edited.androidAutoSize)
+    }
+
+    @Test fun setupSetsBothSizesWhileTheyAreStillTheSame() { // #170 follow-up
+        val carPlay = com.carlink.core.core.Engine.CARPLAY
+        val fresh = UnifiedSettings()
+        assertEquals(null, fresh.setupSizeEngineOnly(carPlay))
+        val chosen = fresh.withSetupSize(carPlay, InterfaceSize.LARGE)
+        assertEquals(InterfaceSize.LARGE, chosen.interfaceSize)
+        assertEquals("a fresh install's Android Auto follows", InterfaceSize.LARGE, chosen.androidAutoSize)
+    }
+
+    @Test fun setupSetsOnlyTheConnectedPhonesSizeOnceTheyDiffer() { // #170 follow-up
+        val androidAuto = com.carlink.core.core.Engine.ANDROID_AUTO
+        val apart = UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)
+        assertEquals(androidAuto, apart.setupSizeEngineOnly(androidAuto))
+        val chosen = apart.withSetupSize(androidAuto, InterfaceSize.MEDIUM)
+        assertEquals(InterfaceSize.LARGE, chosen.interfaceSize)
+        assertEquals(InterfaceSize.MEDIUM, chosen.androidAutoSize)
+        assertEquals("no phone: both", InterfaceSize.MEDIUM, apart.withSetupSize(null, InterfaceSize.MEDIUM).interfaceSize)
+    }
+
     @Test fun audioDelayFollowsTheMusicBufferAnEarlierVersionSetUntilSaved() {
         com.shilapi.xcertplay.AirPlayPersistence.saveMediaBufferMillis(app, wireless = true, millis = 1000)
         assertEquals(AudioDelay.HIGH, UnifiedSettingsStore(app).load().audioDelay)

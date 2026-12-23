@@ -75,6 +75,16 @@ data class UnifiedSettings(
         Engine.ANDROID_AUTO -> copy(androidAutoSize = size)
         null -> copy(interfaceSize = size, androidAutoSize = size)
     }
+
+    /**
+     * Setup's size step: [size] for both engines while they still share one size (a fresh install, or never set
+     * apart), so the size chosen with one phone also fits the other; once they differ, for [engine] only.
+     */
+    fun withSetupSize(engine: Engine?, size: InterfaceSize): UnifiedSettings =
+        withSize(engine.takeIf { interfaceSize != androidAutoSize }, size)
+
+    /** The engine whose size alone Setup's size step sets, or null when it sets both ([withSetupSize]). */
+    fun setupSizeEngineOnly(engine: Engine?): Engine? = engine.takeIf { interfaceSize != androidAutoSize }
 }
 
 /** [security] is "OPEN" or "" (unknown); [lastUsed] is when a saved Same Wi-Fi network was last saved. */

@@ -167,6 +167,7 @@
     <string name="carlink_setup_done_action">Go to Home</string>
     <string name="carlink_setup_size_title">Size</string>
     <string name="carlink_setup_size_body">If the picture looks too small or too big, change it here.</string>
+    <string name="carlink_setup_size_engine_only">This sets %1$s\'s size. %2$s keeps its own, in Settings.</string>
 
     <!-- Finish setup (opened from Home's card) -->
     <string name="carlink_setup_finish_eyebrow">FINISH SETUP</string>
