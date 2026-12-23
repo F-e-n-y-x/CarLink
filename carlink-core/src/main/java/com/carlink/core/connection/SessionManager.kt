@@ -169,6 +169,8 @@ class SessionManager(
     private val profiles: ConnectionProfiles = ConnectionProfiles(),
     /** Monotonic time for phase durations and deadlines. */
     private val clock: () -> Long = SystemClock::uptimeMillis,
+    /** Real time passed, deep sleep included ([clock] stands still in it): only for the log's [TryRecord]. */
+    private val elapsed: () -> Long = SystemClock::elapsedRealtime,
     /** Decides the performance experiments for a new connection request (docs/perf/LEDGER.md); once per request. */
     private val startPerfSession: () -> Unit = {},
 ) {
@@ -379,6 +381,8 @@ class SessionManager(
         now: Long,
         /** The path this phone used just before, when the driver switched type ([SwitchJoinPolicy]). */
         val switchedFrom: WirelessPath? = null,
+        /** Its start by the real-time clock, for its line in the log. */
+        beganAt: Long,
     ) {
         /** Adapter start (or the last loss of the picture): the whole-attempt deadline counts from here. */
         var startedAt = now
@@ -400,7 +404,7 @@ class SessionManager(
         var decoderFailures = 0
         /** For its line in the log when it ends ([TryRecord]): its session, start, furthest step, first picture and known ending. */
         var session = 0
-        val beganAt = now
+        var beganAt = beganAt
         var furthest = ProgressStage.WAITING_FOR_PHONE
         var pictureMillis: Long? = null
         var endedAs: TryResult? = null
@@ -1135,7 +1139,7 @@ class SessionManager(
                     val now = clock()
                     val previous = lastPath.takeIf { lastPathPhone == request.phoneAddress }
                     val switch = SwitchJoinPolicy.decide(previous, now - lastPathEndedAt, path, 0)
-                    val a = Attempt(request, plan, paths, index, ++nextAttemptId, now, switch.switchedFrom)
+                    val a = Attempt(request, plan, paths, index, ++nextAttemptId, now, switch.switchedFrom, elapsed())
                     a.session = sessionId
                     attempt = a
                     note("${plan.engine} starting on ${where(path, plan.selfMode)} (attempt ${plan.attempt}, previous path ${previous ?: "none"})")
@@ -1172,6 +1176,7 @@ class SessionManager(
                     // The attempt's clock starts when the screen opens, not when it was asked to.
                     val now = clock()
                     a.startedAt = now
+                    if (!a.connectedOnce) a.beganAt = elapsed()
                     a.totalFired = false
                     enterStage(a, a.stage, now)
                     armWatchdog()
@@ -1201,7 +1206,7 @@ class SessionManager(
                 val took = now - a.startedAt
                 if (!a.connectedOnce) {
                     a.connectedOnce = true
-                    a.pictureMillis = now - a.beganAt
+                    a.pictureMillis = elapsed() - a.beganAt
                     if (plan.engine == Engine.CARPLAY) environment.carPlayPictureCame()
                     profiles.recordStage(request, plan.path, a.stage, now - a.stageSince)
                     profiles.recordSuccess(request, plan.path, took)
@@ -1618,7 +1623,7 @@ class SessionManager(
     /** The one place an attempt ends, so each try leaves one [TryRecord] line in the log. */
     private fun endAttempt(result: TryResult, reason: FailureReason? = null, detail: String? = null) {
         attempt?.let { a ->
-            note(TryRecord(a.plan.engine, a.plan.transport, where(a.plan.path, a.plan.selfMode), a.furthest, clock() - a.beganAt,
+            note(TryRecord(a.plan.engine, a.plan.transport, where(a.plan.path, a.plan.selfMode), a.furthest, elapsed() - a.beganAt,
                 a.pictureMillis, result, reason, detail).format(), a.session)
         }
         attempt = null

@@ -163,7 +163,7 @@ class SessionManagerTest {
     private fun manager() = SessionManager(
         mapOf(Engine.CARPLAY to carPlay, Engine.ANDROID_AUTO to androidAuto), env,
         applySettings = { applied += it }, worker = { it.run() }, profiles = profiles,
-        startPerfSession = { perfDecisions++ },
+        startPerfSession = { perfDecisions++ }, elapsed = { android.os.SystemClock.uptimeMillis() + sleptMillis },
     )
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -173,6 +173,35 @@ class SessionManagerTest {
     // --- The try records for the shared log's summary ------------------------------------------
 
     private val tries get() = notes.mapNotNull(TryRecord::parse)
+    /** Deep sleep so far: real time passes, the uptime clock stands still. */
+    private var sleptMillis = 0L
+
+    @Test fun aRecordCountsTheTimeTheStereoSlept() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        advance(2_000)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        advance(60_000); sleptMillis += 3_600_000
+        m.disconnect(); idle()
+        assertEquals(3_662_000, tries.single().millis)
+        assertEquals(2_000L, tries.single().pictureMillis)
+    }
+
+    @Test fun theTimeToThePictureStartsWhenTheScreenCanOpen() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.HostDeferred(true)); idle()
+        advance(40_000)
+        carPlay.emit(AdapterEvent.HostDeferred(false)); idle()
+        advance(5_000)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        advance(10_000)
+        m.disconnect(); idle()
+        assertEquals(5_000L, tries.single().pictureMillis)
+        assertEquals(15_000, tries.single().millis)
+    }
 
     @Test fun everyFinishedTryLeavesOneRecordWithItsFurthestStep() {
         val m = manager()

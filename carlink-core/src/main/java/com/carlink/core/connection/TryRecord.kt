@@ -30,9 +30,9 @@ data class TryRecord(
     val where: String,
     /** The furthest step it reached; [pictureMillis] says whether the picture came after it. */
     val stage: ProgressStage,
-    /** From the engine's start to its end. */
+    /** From the engine's start (or when its screen could open, if that came later) to its end, deep sleep included. */
     val millis: Long,
-    /** From the engine's start to the first picture; null when none came. */
+    /** From the same start to the first picture; null when none came. */
     val pictureMillis: Long?,
     val result: TryResult,
     val reason: FailureReason? = null,
