@@ -548,6 +548,20 @@ class PhonePausedMusicTest {
         assertEquals(null, PhonePausedMusic.keptFor(48_000, 4, 2_600_000_000L))
     }
 
+    @Test fun aPauseReportedWhileTheStreamClosesGetsItsMusic() { // ADB tablet test: the report 17 ms after the close
+        val pcm = ByteArray(4_800)
+        PhonePausedMusic.paused("Song", 1_000, nowNanos = 1_000_000_000L)
+        assertTrue(PhonePausedMusic.keepBeforePause(pcm, 48_000, 4, 1_050_000_000L))
+        assertTrue(PhonePausedMusic.keptFor(48_000, 4, 1_100_000_000L) != null)
+        assertFalse("the pause's own drop came first", PhonePausedMusic.keepBeforePause(ByteArray(8), 48_000, 4, 1_060_000_000L))
+        assertEquals(4_800, PhonePausedMusic.keptFor(48_000, 4, 1_100_000_000L)?.pcm?.size)
+        PhonePausedMusic.playing("Song", 1_000)
+
+        PhonePausedMusic.forgetKept()
+        PhonePausedMusic.paused("Song", 1_000, nowNanos = 10_000_000_000L)
+        assertFalse("a stream closed long after the pause", PhonePausedMusic.keepBeforePause(pcm, 48_000, 4, 12_000_000_000L))
+    }
+
     /** An LPCM RTP packet: 12 header bytes, then [payload] big-endian, as the iPhone sends it. */
     private fun rtp(sequence: Int, payload: ByteArray) = ByteArray(12 + payload.size).also {
         it[0] = 0x80.toByte(); it[1] = 96

@@ -2260,7 +2260,7 @@ private class AudioRenderer(
         val queued = queuedAtClose.also { queuedAtClose = emptyList() }
         val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes) + decodeForKeep(queued)
         if (pcm.isEmpty()) return
-        PhonePausedMusic.keepBeforePause(pcm, format.sampleRate, frameBytes, nanoTime())
+        if (!PhonePausedMusic.keepBeforePause(pcm, format.sampleRate, frameBytes, nanoTime())) return
         runCatching { report("Audio: music stream closed while playing, kept audioType=${format.audioType} " +
             "keptMs=${pcm.size * 1000L / bytesPerSecond}") }
     }

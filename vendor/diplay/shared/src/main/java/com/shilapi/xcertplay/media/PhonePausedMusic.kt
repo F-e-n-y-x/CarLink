@@ -59,6 +59,7 @@ object PhonePausedMusic {
         resumesInPlace = false
         resumeKnown = false
         isPaused = true
+        pausedAtNanos = nowNanos
         val pause = count.incrementAndGet()
         // Spotify, and the iPhone for Siri and calls, close the music stream just before they report the pause:
         // what that stream had not played is this pause's (final21 tablet test, 2026-12-23).
@@ -123,10 +124,20 @@ object PhonePausedMusic {
      * pause's only if that is reported within [CLOSED_BEFORE_PAUSE_NANOS]; a stream closed for another reason
      * (the next track) is never followed by one, and its music is never played.
      */
-    fun keepBeforePause(pcm: ByteArray, sampleRate: Int, frameBytes: Int, nowNanos: Long) {
-        if (isPaused) return // the pause came first: its drop keeps the music
-        kept = Kept(pcm, sampleRate, frameBytes, BEFORE_PAUSE, nowNanos)
+    fun keepBeforePause(pcm: ByteArray, sampleRate: Int, frameBytes: Int, nowNanos: Long): Boolean {
+        if (!isPaused) {
+            kept = Kept(pcm, sampleRate, frameBytes, BEFORE_PAUSE, nowNanos)
+            return true
+        }
+        // The pause came while the stream closed: no drop keeps this, the stream had stopped listening (ADB
+        // tablet test: the report 17 ms after the close). Its music is that pause's, unless it kept its own.
+        val pause = pauses
+        if (kept?.pause == pause || nowNanos - pausedAtNanos !in 0..CLOSED_BEFORE_PAUSE_NANOS) return false
+        kept = Kept(pcm, sampleRate, frameBytes, pause, nowNanos)
+        return true
     }
+
+    @Volatile private var pausedAtNanos = 0L
 
     fun forgetKept() { kept = null }
 
