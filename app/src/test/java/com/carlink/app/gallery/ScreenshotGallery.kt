@@ -52,7 +52,13 @@ data class GalleryConfig(
     val lite: Boolean = false,
     /** "area/name" of the entries this config renders, whatever their [GalleryEntry.configs]; null for the usual rules. */
     val entries: Set<String>? = null,
+    /** Android's font size setting (1.3 is the largest CarLinkTheme follows). */
+    val fontScale: Float = 1f,
 )
+
+/** The screens that fix a wrong phone type: also rendered with large text, where two buttons and a long name fit least. */
+private val phoneTypeEntries = setOf("home/failed-wrong-type", "home/failed-bluetooth-likely-android", "home/failed-bluetooth-repeated",
+    "home/connecting-type-corrected", "home/dialog-phone-type", "home/sheet-phones", "setup/connect-failed-wrong-type")
 
 /** The low-end head-unit configs render these states (docs/LOW_END_PERFORMANCE.md). */
 private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "home/connecting-steps", "home/failed-car-hotspot-off", "home/failed-same-wifi-password", "home/connecting-carplay-usb",
@@ -63,7 +69,8 @@ private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "ho
     "home/ready-overlay-ask", "home/failed-external-bluetooth", "home/cable-only-iphone", "diagnostics/stereo-bluetooth-external", "setup/pair-external-bluetooth",
     // Report on GitHub from the stereo itself (Diagnostics, Home's failure state).
     "diagnostics/idle", "diagnostics/report-confirm", "diagnostics/report-qr", "home/failed-engine", "home/failed-iphone-not-joined",
-    "home/failed-wrong-type", "home/failed-bluetooth-repeated",
+    "home/failed-wrong-type", "home/failed-bluetooth-repeated", "home/failed-bluetooth-likely-android", "home/connecting-type-corrected",
+    "home/dialog-phone-type", "setup/connect-failed-wrong-type",
     // Steering-wheel buttons are set up on the stereo itself.
     "settings/sheet-wheel-keys", "settings/sheet-wheel-keys-learning",
     // The Car page with and without the BYD-only Battery group (#115).
@@ -91,6 +98,7 @@ val galleryConfigs = listOf(
     GalleryConfig("headunit-1024x600", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", entries = lowEndEntries),
     GalleryConfig("headunit-1024x600-lite", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", lite = true,
         themes = listOf(ThemeMode.DARK, ThemeMode.LIGHT), entries = lowEndEntries),
+    GalleryConfig("headunit-1024x600-large-text", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", entries = phoneTypeEntries, fontScale = 1.3f),
     // An ultrawide 1920×720px head unit: a 2160×810dp car canvas.
     GalleryConfig("headunit-ultrawide", UiProfile.CAR, "w1920dp-h720dp-land-mdpi", entries = setOf("home/ready-phone",
         "home/connecting-steps", "home/failed-car-hotspot-off", "home/connected-carplay")),
@@ -126,6 +134,7 @@ class ScreenshotGallery {
         val written = mutableListOf<String>()
         for (config in galleryConfigs) {
             RuntimeEnvironment.setQualifiers(config.display)
+            RuntimeEnvironment.setFontScale(config.fontScale)
             for (theme in config.themes) {
                 for (entry in entries) {
                     if (entry.opensWindow && config.splitWidthDp != null) continue
