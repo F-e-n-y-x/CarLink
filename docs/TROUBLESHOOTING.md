@@ -94,6 +94,11 @@ in WPA2+WPA3 mixed mode, for a reason not known yet, and WPA2 only is not confir
 Also check that both devices are on the same network, not a guest network, and that the router does
 not keep its clients apart (client or AP isolation).
 
+**Automatic never uses Wi-Fi Direct.** Once a stereo has answered that it doesn't support Wi-Fi
+Direct, Automatic skips it and uses the car hotspot. If you think it does work there, choose
+**Wi-Fi Direct** as the connection type in **Settings › Connection**: CarLink then tries it again,
+and once it connects, Automatic uses it again too.
+
 **"Your phone couldn't join the Wi-Fi".** Check the Wi-Fi password in **Settings › Connection**,
 or switch the connection type to Wi-Fi Direct.
 
