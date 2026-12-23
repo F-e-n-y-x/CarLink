@@ -152,7 +152,7 @@ class PhonesRepository(
     }
 
     /** The last decision logged per phone, so a refresh logs only what changed. */
-    private val logged = mutableMapOf<String, String>()
+    private val logged = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun logDecision(address: String, decision: KindEvidence.Decision) {
         val line = decision.describe()
@@ -223,16 +223,16 @@ class PhonesRepository(
         }
 
     /**
-     * Phones that ran a session here (the phone's own report is a fact) but are not in Android's paired
+     * Phones that ran a session here (whoever chose their type since) but are not in Android's paired
      * list: a wired iPhone with Bluetooth off or unbonded. Same address as a bonded phone = that entry, no duplicate.
      */
     private fun sessionPhones(listed: Set<String>): List<PairedPhone> {
         val last = com.carlink.core.connection.DeviceEnvironment.lastPhoneAddress(app)
         return knownPhones.allFacts()
-            .filter { (address, f) -> address !in listed && !address.startsWith("USB:") && f.kind?.source == FactSource.SESSION }
+            .filter { (address, f) -> address !in listed && !address.startsWith("USB:") && f.session != null }
             .map { (address, f) ->
-                val kind = f.kind!!.value
-                val wireless = kind.engine?.let { paths.lastWorking(it, address) } != null
+                val kind = f.kind?.value ?: f.session!!
+                val wireless = setOf(kind, f.session!!).any { k -> k.engine?.let { paths.lastWorking(it, address) } != null }
                 val detail = listOfNotNull(f.detail(), if (!wireless) "USB" else null,
                     if (address.equals(last, ignoreCase = true)) "last used" else null).joinToString(" · ").ifEmpty { null }
                 PairedPhone(address, knownPhones.nameOf(address) ?: f.name?.value ?: f.modelLabel() ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",

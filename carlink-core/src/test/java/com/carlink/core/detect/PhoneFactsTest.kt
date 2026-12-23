@@ -114,4 +114,27 @@ class PhoneFactsTest {
         assertEquals("iPhone 12 mini", phones.nameOf("A8:4A:28:1E:FA:43"))
         assertEquals(setOf("A8:4A:28:1E:FA:43"), phones.allFacts().keys)
     }
+
+    @Test fun thatAPhoneRanASessionIsKeptWhenTheDriverChoosesItsType() {
+        val phones = KnownPhones(RuntimeEnvironment.getApplication())
+        val a = "AA:BB:CC:DD:EE:02"
+        phones.rememberPeer(a, session)
+        assertEquals(PhoneKind.IPHONE, phones.factsOf(a).session)
+        phones.remember(a, PhoneKind.ANDROID, FactSource.DRIVER)
+        phones.learn(a, PhoneFacts.fromBluetooth("iPhone", iap2))
+        assertEquals(Fact(PhoneKind.ANDROID, FactSource.DRIVER), phones.factsOf(a).kind)
+        assertEquals("what ran is not who chose", PhoneKind.IPHONE, phones.factsOf(a).session)
+        phones.remember(a, PhoneKind.ANDROID)
+        assertEquals("the latest session", PhoneKind.ANDROID, phones.factsOf(a).session)
+        assertNull(PhoneFacts.fromBluetooth("iPhone", iap2).session)
+    }
+
+    /** Entries saved before the session was kept by itself. */
+    @Test fun olderEntriesStillTellThatASessionRan() {
+        assertEquals(PhoneKind.IPHONE, PhoneFacts.decode("SESSION:IPHONE\t\t\t\t").session)
+        assertEquals("a session, then the driver's choice", PhoneKind.IPHONE,
+            PhoneFacts.decode("DRIVER:ANDROID\tSESSION:Apple\tSESSION:iPhone13,1\tSESSION:iOS 26.5.2\tSESSION:Sam's iPhone").session)
+        assertEquals(PhoneKind.ANDROID, PhoneFacts.decode("DRIVER:ANDROID\t\tSESSION:Galaxy S25 Ultra\t\t").session)
+        assertNull(PhoneFacts.decode("DRIVER:ANDROID\tUSB:Samsung\tUSB:SM-S938B\t\tNAME:S25").session)
+    }
 }

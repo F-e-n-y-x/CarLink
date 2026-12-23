@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import android.os.ParcelUuid
 import com.carlink.core.core.Engine
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.FactSource
@@ -15,6 +16,8 @@ import com.carlink.core.settings.WirelessPath
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -114,7 +117,21 @@ class ServiceReadTest {
         shadowOf(phone).setBondState(BluetoothDevice.BOND_BONDED)
         known.remember(phone.address, PhoneKind.IPHONE) // a session ran
         assertFalse(read())
+        known.remember(phone.address, PhoneKind.IPHONE, FactSource.DRIVER)
+        assertFalse("the driver's choice agrees with the session", read())
         assertEquals(0, queries())
+        known.remember(phone.address, PhoneKind.ANDROID, FactSource.DRIVER)
+        assertTrue("the driver's choice does not: its services can tell", read())
+    }
+
+    /** A chosen type outranked the session, so a phone that had worked was told it looks like the other kind. */
+    @Test fun aPhoneThatRanThisEngineIsNotQuestionedAfterItsTypeWasChosen() {
+        shadowOf(phone).setName("Galaxy S25")
+        shadowOf(phone).setUuids(arrayOf(ParcelUuid.fromString("0000111f-0000-1000-8000-00805f9b34fb")))
+        known.remember(phone.address, PhoneKind.IPHONE, FactSource.DRIVER)
+        assertNotNull(environment.wrongType(phone.address, Engine.CARPLAY))
+        known.remember(phone.address, PhoneKind.IPHONE)
+        assertNull("CarPlay ran on it", environment.wrongType(phone.address, Engine.CARPLAY))
     }
 
     // --- The query's own link and answer at the receiver ------------------------------------------

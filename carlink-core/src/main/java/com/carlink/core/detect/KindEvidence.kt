@@ -118,12 +118,12 @@ object KindEvidence {
 
     /**
      * Whether a Bluetooth failure of [engine] fits a phone of the other kind. Null when the phone is
-     * proven to be [engine]'s kind (a session or USB said so, or its services do).
+     * proven to be [engine]'s kind ([ran]: the kind it ran a session as; USB said so, or its services do).
      */
-    fun wrongType(engine: Engine, stored: Fact<PhoneKind>?, name: String?, uuids: Set<UUID>): WrongType? {
+    fun wrongType(engine: Engine, stored: Fact<PhoneKind>?, name: String?, uuids: Set<UUID>, ran: PhoneKind? = null): WrongType? {
         val expected = if (engine == Engine.CARPLAY) PhoneKind.IPHONE else PhoneKind.ANDROID
         val other = if (expected == PhoneKind.IPHONE) PhoneKind.ANDROID else PhoneKind.IPHONE
-        if (stored?.value == expected && (stored.source == FactSource.SESSION || stored.source == FactSource.USB)) return null
+        if (ran == expected || stored?.value == expected && (stored.source == FactSource.SESSION || stored.source == FactSource.USB)) return null
         val services = fromServices(uuids)
         if (services == expected) return null
         val byName = fromName(name)

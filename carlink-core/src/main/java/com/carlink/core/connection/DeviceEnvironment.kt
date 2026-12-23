@@ -157,7 +157,7 @@ class DeviceEnvironment(
         val name = runCatching { device?.name }.getOrNull() ?: knownPhones.nameOf(phoneAddress)
         val uuids = runCatching { device?.uuids?.map { it.uuid }?.toSet() }.getOrNull().orEmpty()
         val stored = knownPhones.kindFactOf(phoneAddress)
-        val wrong = KindEvidence.wrongType(engine, stored, name, uuids)
+        val wrong = KindEvidence.wrongType(engine, stored, name, uuids, knownPhones.factsOf(phoneAddress).session)
         val line = "$engine got no answer; phone type: ${KindEvidence.decide(stored, name, uuids).describe()}" +
             (wrong?.let { "; may be ${it.likely} (${it.evidence}; ${if (it.strong) "strong" else "weak"}${if (it.explicit) ", the driver chose the type" else ""})" } ?: "")
         // Asked again at every retry: logged when something changed.
@@ -169,7 +169,9 @@ class DeviceEnvironment(
 
     @SuppressLint("MissingPermission") // As above: the query throws, and nothing is waited for.
     override fun refreshServices(phoneAddress: String, done: () -> Unit): Boolean {
-        if (knownPhones.kindFactOf(phoneAddress)?.source in setOf(FactSource.SESSION, FactSource.USB)) return false
+        val stored = knownPhones.kindFactOf(phoneAddress)
+        // Proven: by USB, or by a session of the kind it is used as.
+        if (stored?.source == FactSource.USB || stored != null && stored.value == knownPhones.factsOf(phoneAddress).session) return false
         val device = bluetoothDevice(phoneAddress) ?: return false
         if (runCatching { device.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return false
         val handler = Handler(Looper.getMainLooper())
