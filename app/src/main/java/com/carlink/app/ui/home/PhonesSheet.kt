@@ -56,6 +56,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
     val scheme = MaterialTheme.colorScheme
     val car = CarLinkTokens.profile == UiProfile.CAR
     var askKind by remember { mutableStateOf<PairedPhone?>(null) }
+    var changeKind by remember { mutableStateOf<PairedPhone?>(null) }
     var confirmSwitch by remember { mutableStateOf<PairedPhone?>(null) }
     var confirmForget by remember { mutableStateOf<PairedPhone?>(null) }
     var showModulePairing by remember { mutableStateOf(false) }
@@ -119,6 +120,13 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
                                 if (current) colors.success else if (plugged) scheme.primary else scheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.width(12.dp))
+                        // A type CarLink got wrong, or the driver set wrong, is changed here; an unknown one is asked on tap.
+                        if (phone.kind != PhoneKind.UNKNOWN) {
+                            androidx.compose.material3.IconButton(onClick = { changeKind = phone }, Modifier.size(dimens.minTouch)) {
+                                Icon(painterResource(R.drawable.carlink_ic_edit), stringResource(R.string.carlink_home_change_type, phone.name),
+                                    Modifier.size(dimens.iconTertiary), tint = scheme.onSurfaceVariant)
+                            }
+                        }
                         // Delete: forget and unpair this phone (asks first).
                         androidx.compose.material3.IconButton(onClick = { confirmForget = phone }, Modifier.size(dimens.minTouch)) {
                             Icon(painterResource(R.drawable.carlink_ic_delete),
@@ -189,24 +197,11 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
     }
 
     askKind?.let { phone ->
-        AlertDialog(
-            onDismissRequest = { askKind = null },
-            title = { Text(stringResource(R.string.carlink_home_kind_title)) },
-            text = { Text(isolate(phone.name)) },
-            confirmButton = {
-                IonButton(stringResource(R.string.carlink_home_kind_iphone), {
-                    actions.setPhoneKind(phone, PhoneKind.IPHONE); askKind = null
-                    actions.connect(phone.copy(kind = PhoneKind.IPHONE)); onDismiss()
-                })
-            },
-            dismissButton = {
-                GlassButton(stringResource(R.string.carlink_home_kind_android), {
-                    actions.setPhoneKind(phone, PhoneKind.ANDROID); askKind = null
-                    actions.connect(phone.copy(kind = PhoneKind.ANDROID)); onDismiss()
-                })
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
+        PhoneTypeDialog(phone, onPick = { actions.connectAs(phone, it); askKind = null; onDismiss() }, onDismiss = { askKind = null })
+    }
+    // Only the type: the running session stays, and the next connection uses it.
+    changeKind?.let { phone ->
+        PhoneTypeDialog(phone, onPick = { actions.setPhoneKind(phone, it); changeKind = null }, onDismiss = { changeKind = null })
     }
 
     confirmSwitch?.let { phone ->

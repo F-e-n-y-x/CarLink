@@ -198,7 +198,7 @@ private fun pathLabel(path: String): String =
 
 /** What went wrong, from the record's kind (a [FailureReason] or a stalled phase), never its log text. */
 @Composable
-private fun problemName(record: ProblemRecord): String = stringResource(when (record.kind) {
+internal fun problemName(record: ProblemRecord): String = stringResource(when (record.kind) {
     FailureReason.PHONE_DID_NOT_ANSWER.name -> R.string.carlink_diag_problem_no_answer
     FailureReason.BLUETOOTH.name, FailureReason.BLUETOOTH_UNUSABLE.name -> R.string.carlink_diag_problem_bluetooth
     FailureReason.EXTERNAL_BLUETOOTH.name -> R.string.carlink_diag_problem_external_bt
@@ -214,6 +214,7 @@ private fun problemName(record: ProblemRecord): String = stringResource(when (re
     FailureReason.USB.name -> R.string.carlink_diag_problem_usb
     FailureReason.BLOCKED.name -> R.string.carlink_diag_problem_blocked
     FailureReason.AUTHENTICATION.name -> R.string.carlink_diag_problem_auth
+    FailureReason.WRONG_PHONE_TYPE.name -> R.string.carlink_diag_problem_wrong_type
     FailureReason.ENGINE.name -> R.string.carlink_diag_problem_engine
     AttemptOutcome.stallKind(ProgressStage.WAITING_FOR_PHONE), AttemptOutcome.stallKind(ProgressStage.PHONE_NOT_ANSWERING) ->
         R.string.carlink_diag_problem_slow_reaching

@@ -175,6 +175,29 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     },
     // The iPhone never answered over Bluetooth: the timeline stops at Bluetooth, and Forget and re-pair is offered.
     home("failed-no-answer") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions) },
+    // A Galaxy the driver marked as an iPhone: CarPlay stops at once and the right engine is one tap away.
+    home("failed-wrong-type") {
+        HomeContent(ui(link = failed(LinkProblem.WRONG_PHONE_TYPE).copy(phoneName = "Galaxy S25", phoneAddress = iphone.address,
+            likelyKind = com.carlink.core.core.PhoneKind.ANDROID), phones = listOf(iphone.copy(name = "Galaxy S25"), pixel)), actions)
+    },
+    // Only a hint that it is the other kind: Try again leads, Use Android Auto is next to it.
+    home("failed-bluetooth-likely-android") {
+        HomeContent(ui(link = failed(LinkProblem.BLUETOOTH).copy(phoneName = "Galaxy S25", phoneAddress = iphone.address,
+            likelyKind = com.carlink.core.core.PhoneKind.ANDROID, bluetoothFailures = 1), phones = listOf(iphone.copy(name = "Galaxy S25"), pixel)), actions)
+    },
+    // The second miss in a row: the panel asks "Wrong phone type?".
+    home("failed-bluetooth-repeated") {
+        HomeContent(ui(link = failed(LinkProblem.BLUETOOTH).copy(phoneAddress = iphone.address, bluetoothFailures = 2)), actions)
+    },
+    home("connecting-type-corrected") {
+        HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.ANDROID_AUTO, Transport.WIRELESS, "Galaxy S25", 2, 4,
+            notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.TYPE_CORRECTED)),
+            phones = listOf(pixel.copy(name = "Galaxy S25", connected = true))), actions)
+    },
+    home("dialog-phone-type", opensWindow = true) {
+        HomeContent(ui(), actions)
+        com.carlink.app.ui.home.PhoneTypeDialog(iphone, onPick = {}, onDismiss = {})
+    },
     // Forget and re-pair asks first and says what goes.
     home("dialog-forget-repair", opensWindow = true) {
         HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions)

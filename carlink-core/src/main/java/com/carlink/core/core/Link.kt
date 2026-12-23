@@ -83,6 +83,8 @@ enum class LinkProblem {
     PICTURE_DECODER,
     PHONE_DID_NOT_ANSWER,
     BLUETOOTH,
+    /** The phone is the other kind than the engine started for it ([LinkState.likelyKind]); the driver chose its type. */
+    WRONG_PHONE_TYPE,
     /** This unit's own Bluetooth cannot reach phones, and no external module was detected; a cable works. */
     BLUETOOTH_UNUSABLE,
     USB,
@@ -133,6 +135,10 @@ data class LinkState(
      * address ending to phones that share a name.
      */
     val phoneAddress: String? = null,
+    /** After a Bluetooth failure: the kind the phone's own signals point to, when not the engine's. */
+    val likelyKind: PhoneKind? = null,
+    /** Wireless attempts in a row this phone did not answer, this failure included. */
+    val bluetoothFailures: Int = 0,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 
@@ -169,6 +175,8 @@ enum class LinkNoticeKind {
     NO_PICTURE,
     /** The car hotspot was off and CarLink is switching it on before it starts. */
     TURNING_ON_HOTSPOT,
+    /** The phone turned out to be the other kind, so CarLink switched engines by itself. */
+    TYPE_CORRECTED,
 }
 
 /** What CarLink does about a slow step, as the driver is told it. */

@@ -71,7 +71,7 @@ internal fun failedNode(link: LinkState): LineNode = when (link.problem) {
     LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN, LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.HEAD_UNIT_SERVER_OFF,
     LinkProblem.HEAD_UNIT_SERVER_STUCK -> LineNode.NETWORK
     LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED,
-    LinkProblem.PAIRING_LOST -> LineNode.PHONE
+    LinkProblem.PAIRING_LOST, LinkProblem.WRONG_PHONE_TYPE -> LineNode.PHONE
     LinkProblem.LINK_TOO_WEAK, LinkProblem.PICTURE_DECODER -> LineNode.PICTURE
     // No step of its own: the one the attempt stopped on (1-3 is still about the phone).
     LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.CARPLAY_AUTH_FAILED, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT, LinkProblem.ENGINE, null ->
