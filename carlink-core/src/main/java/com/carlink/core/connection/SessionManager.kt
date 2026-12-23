@@ -245,6 +245,9 @@ class SessionManager(
          */
         fun refreshServices(phoneAddress: String, done: () -> Unit): Boolean = false
 
+        /** [phoneAddress]'s Bluetooth link to this device is up now; false when unknown. */
+        fun linked(phoneAddress: String): Boolean = false
+
         /** The USB serial of the phone in [attach] (readable while CarLink has USB permission for it); null when unknown. */
         fun usbSerial(attach: Intent?): String? = null
 
@@ -359,9 +362,18 @@ class SessionManager(
     private var wirelessRecovery: Runnable? = null
     /** When the last session failed for good ([QUIET_AFTER_FAILURE_MILLIS]). */
     private var lastFailedAt = Long.MIN_VALUE / 2
-    /** A failed phone whose services are being read, and until when its Bluetooth events are that read's own ([readingServices]). */
-    private var servicesRead: ServicesRead? = null
-    private class ServicesRead(val address: String, var until: Long)
+    /** The failed phones whose services are being read, by address ([readingServices]). */
+    private val serviceReads = mutableMapOf<String, ServicesRead>()
+    /**
+     * [until]: when the read is over, in time that also runs while the stereo sleeps (a read cut off by
+     * ignition off must not swallow the next drive's first link). [linkCameUp]: a link was held back.
+     */
+    private class ServicesRead(val failed: SessionState.Failed, var until: Long) {
+        var linkCameUp = false
+        lateinit var end: Runnable
+    }
+    /** Phones already started once for a link held back during a read; the driver's own try or a connection allows it again. */
+    private val startedAfterRead = mutableSetOf<String>()
     /** Stops watching for a network while a start is blocked on one ([watchForNetwork]); null when not watching. */
     private var networkWatch: (() -> Unit)? = null
     private var networkRecheck: Runnable? = null
@@ -608,28 +620,69 @@ class SessionManager(
      * CarLink itself is reading [address]'s services after a failure. The query pages the phone, so its
      * link comes up and Android reports it like a phone that came back: starting on that ran the failed
      * session again and again, and undid the driver's Back. The read's result is handled by
-     * [onServicesRefreshed]; every start (the driver's Try again too) ends this.
+     * [onServicesRefreshed]; a start of this phone (the driver's Try again too) ends it.
+     *
+     * A phone the driver just turned on looks exactly the same (our page may even be what reached it), and
+     * Android reports that link only once: with [linkCameUp] it is kept for [onServiceReadEnded].
      */
-    fun readingServices(address: String): Boolean =
-        servicesRead?.let { it.address.equals(address, ignoreCase = true) && clock() < it.until } == true
+    fun readingServices(address: String, linkCameUp: Boolean): Boolean {
+        val read = serviceReads[address.uppercase()]?.takeIf { SystemClock.elapsedRealtime() < it.until } ?: return false
+        if (linkCameUp) read.linkCameUp = true
+        return true
+    }
 
     /** Reads [failed]'s phone's services while the failure shows, and decides again with them. */
     private fun readServices(phone: String, failed: SessionState.Failed) {
-        val read = ServicesRead(phone, clock() + SERVICES_WAIT_MILLIS + SERVICES_GRACE_MILLIS)
-        servicesRead = read
+        forgetServiceRead(phone)
+        val read = ServicesRead(failed, 0)
+        read.end = Runnable { onServiceReadEnded(phone, read) }
+        fun endIn(millis: Long) {
+            read.until = SystemClock.elapsedRealtime() + millis
+            main.removeCallbacks(read.end)
+            main.postDelayed(read.end, millis)
+        }
+        serviceReads[phone.uppercase()] = read
+        endIn(SERVICES_WAIT_MILLIS + SERVICES_GRACE_MILLIS)
         val asked = environment.refreshServices(phone) {
             main.post {
-                read.until = clock() + SERVICES_GRACE_MILLIS
+                if (serviceReads[phone.uppercase()] === read && SystemClock.elapsedRealtime() < read.until) endIn(SERVICES_GRACE_MILLIS)
                 onServicesRefreshed(failed)
             }
         }
-        if (!asked) servicesRead = null
+        if (!asked) forgetServiceRead(phone)
+    }
+
+    private fun forgetServiceRead(address: String) {
+        serviceReads.remove(address.uppercase())?.let { main.removeCallbacks(it.end) }
+    }
+
+    /**
+     * A link held back during the read, and the phone is still linked: it may have come back by itself, so
+     * its failure on screen gets one more start. Only one: the link may be the query's own, and a phone
+     * that is there but refuses would otherwise be read and started for ever.
+     */
+    private fun onServiceReadEnded(phone: String, read: ServicesRead) {
+        if (serviceReads[phone.uppercase()] !== read) return
+        forgetServiceRead(phone)
+        if (!read.linkCameUp || !environment.linked(phone)) return
+        val request = read.failed.request
+        when (val s = _state.value) {
+            is SessionState.Failed -> {
+                // The same failure (its likely kind may have been filled in since), and nothing the driver has to decide.
+                if (s.request !== request || s.reason == FailureReason.WRONG_PHONE_TYPE || !startedAfterRead.add(phone.uppercase())) return
+                note("the phone is linked after its services were read; trying it once more")
+            }
+            // Another phone's session, never this one's own cable session: only offered there.
+            is SessionState.Active -> if (s.request.phoneAddress == null) return
+            else -> return // the driver went back
+        }
+        onBluetoothPhone(phone, if (request.engine == Engine.CARPLAY) PhoneKind.IPHONE else PhoneKind.ANDROID, request.phoneName)
     }
 
     /** A paired phone's Bluetooth link came up. Never interrupts a running session. */
     fun onBluetoothPhone(address: String, kind: PhoneKind, phoneName: String?) {
         val engine = kind.engine ?: return
-        if (readingServices(address)) return note("Bluetooth $engine phone: CarLink's own service read brought its link up; not starting")
+        if (readingServices(address, linkCameUp = true)) return note("Bluetooth $engine phone: CarLink's own service read brought its link up; not starting")
         val failed = _state.value as? SessionState.Failed
         if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
             clock() - lastFailedAt < QUIET_AFTER_FAILURE_MILLIS &&
@@ -808,6 +861,7 @@ class SessionManager(
         val engine = kind.engine ?: return
         _pendingChoice.value = null // the driver chose
         environment.autoConnectPaused = false
+        address?.let { startedAfterRead -= it.uppercase() }
         // The kind came from Home's list, which may be an old guess; saving it made the guess stick
         // (an iPhone on a module stereo started as Android Auto on every tap, 2026-11-08). The
         // driver's own type pick is saved by PhonesRepository.setKind; a connection saves proof.
@@ -841,6 +895,7 @@ class SessionManager(
             else -> return
         }
         environment.autoConnectPaused = false
+        request.phoneAddress?.let { startedAfterRead -= it.uppercase() }
         start(request)
     }
 
@@ -848,8 +903,12 @@ class SessionManager(
      * The driver changed a setting (a Wi-Fi password, the connection type): a blocked request
      * checks again at once, so the fix shows without a Try again.
      */
-    /** "Forget and re-pair": the phone's connection record goes, so no stale path ranking survives. */
-    fun forgetPhone(phoneAddress: String) = profiles.forget(phoneAddress)
+    /** The driver forgot this phone: its connection record and its misses go, so nothing stale meets it when it is paired again. */
+    fun forgetPhone(phoneAddress: String) {
+        profiles.forget(phoneAddress)
+        forgetServiceRead(phoneAddress) // and nothing starts it again after the read
+        startedAfterRead -= phoneAddress.uppercase()
+    }
 
     fun onSettingsChanged() {
         if (_state.value !is SessionState.Blocked) return
@@ -1036,7 +1095,7 @@ class SessionManager(
     }
 
     private fun start(request: SessionRequest) {
-        servicesRead = null
+        request.phoneAddress?.let(::forgetServiceRead)
         _pendingChoice.value = null // a phone is starting: an open "Which phone?" is answered
         sessionId++
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
@@ -1255,7 +1314,10 @@ class SessionManager(
                 }
                 everConnected = true
                 phoneAnswered = false
-                request.phoneAddress?.let { bluetoothFailures.remove(failureKey(plan.engine, it)) }
+                request.phoneAddress?.let {
+                    bluetoothFailures.remove(failureKey(plan.engine, it))
+                    startedAfterRead -= it.uppercase()
+                }
                 if (connectedSince == null) connectedSince = now
                 note("${plan.engine} connected on ${where(plan.path, plan.selfMode)} in $took ms")
                 environment.onConnected(plan.engine) // its audio can play from here (#126)

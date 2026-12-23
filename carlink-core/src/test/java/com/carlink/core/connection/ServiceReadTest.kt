@@ -176,4 +176,29 @@ class ServiceReadTest {
         link(other)
         assertEquals("a session proved it", 0, queries(other))
     }
+
+    @Test fun aPhoneTurnedOnDuringTheReadConnectsOnceAfterIt() {
+        failedCarPlay()
+        link()
+        shadowOf(phone).setConnected(true)
+        answer(phone)
+        assertEquals(1, starts)
+        advance(SessionManager.SERVICES_GRACE_MILLIS)
+        assertEquals(2, starts)
+        assertTrue(manager.state.value.isActive)
+        report!!(AdapterEvent.Failed(FailureReason.BLUETOOTH, "RFCOMM failed")); idle()
+        link()
+        answer(phone)
+        advance(SessionManager.SERVICES_WAIT_MILLIS)
+        assertEquals("only once", 2, starts)
+    }
+
+    /** Android 7 sends the query's answer to the manifest receiver too: that is no link of the phone's own. */
+    @Test fun theQuerysAnswerAloneStartsNothing() {
+        failedCarPlay()
+        shadowOf(phone).setConnected(true)
+        answer(phone)
+        advance(SessionManager.SERVICES_WAIT_MILLIS)
+        assertEquals(1, starts)
+    }
 }

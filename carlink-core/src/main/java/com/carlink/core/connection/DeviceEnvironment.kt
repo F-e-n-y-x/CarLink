@@ -197,6 +197,8 @@ class DeviceEnvironment(
         return asked
     }
 
+    override fun linked(phoneAddress: String): Boolean = BluetoothWarmup.linked(app, phoneAddress)
+
     override fun usbSerial(attach: android.content.Intent?): String? = runCatching {
         val device = if (android.os.Build.VERSION.SDK_INT >= 33)
             attach?.getParcelableExtra(UsbManager.EXTRA_DEVICE, android.hardware.usb.UsbDevice::class.java)

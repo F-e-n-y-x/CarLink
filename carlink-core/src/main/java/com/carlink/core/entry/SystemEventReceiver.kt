@@ -67,7 +67,7 @@ class SystemEventReceiver : BroadcastReceiver() {
         }
         val device = bluetoothDevice(intent) ?: return
         // Before anything else: neither Home, nor the debounce, nor another query may follow from our own one.
-        if (Connection.get(context).readingServices(device.address)) {
+        if (Connection.get(context).readingServices(device.address, linkCameUp = !sdpDone)) {
             EventLog.add("CarLink", "Bluetooth link sdp=$sdpDone; ignored: CarLink is reading this phone's services after a failure")
             return
         }

@@ -139,6 +139,8 @@ class SessionManagerTest {
         var wrong: (Engine) -> KindEvidence.WrongType? = { null }
         override fun wrongType(phoneAddress: String, engine: Engine) = wrong(engine)
         var servicesRead: (() -> Unit)? = null
+        var linkedNow = false
+        override fun linked(phoneAddress: String) = linkedNow
         var readsServices = true
         override fun refreshServices(phoneAddress: String, done: () -> Unit): Boolean { servicesRead = done; return readsServices }
         var screenIsOn = true
@@ -2431,5 +2433,90 @@ class SessionManagerTest {
         failCarPlay(m)
         m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
         assertEquals(2, starts.size)
+    }
+
+    /** Its Bluetooth was off; the driver turns it on while its services are being read, and Android reports the link only once. */
+    @Test fun aPhoneThatCameBackDuringTheServiceReadStartsOnceWhenTheReadEnds() {
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("aa:bb", PhoneKind.IPHONE, "S25"); idle()
+        env.linkedNow = true
+        env.servicesRead!!(); idle()
+        assertEquals("not before the read has ended", 1, starts.size)
+        advance(SessionManager.SERVICES_GRACE_MILLIS)
+        assertEquals(2, starts.size)
+        // The link may just as well be the query's own: a phone that fails again gets no further start by itself.
+        repeat(3) {
+            carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+            m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+            env.servicesRead!!(); idle()
+            advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+            assertEquals("round $it", 2 + it, starts.size)
+            m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle() // a new link after the read: the phone itself
+            assertEquals("round $it", 3 + it, starts.size)
+        }
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+        val before = starts.size
+        m.retry(); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+        assertEquals("the driver's own try allows one again, also when no answer came", before + 2, starts.size)
+    }
+
+    @Test fun aLinkDuringTheServiceReadStartsNothingWhenItIsGoneOrTheDriverLeft() {
+        fun afterRead(m: SessionManager, during: () -> Unit): Int {
+            failCarPlay(m)
+            val before = starts.size
+            m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+            env.linkedNow = true
+            during(); idle()
+            env.servicesRead!!(); idle()
+            advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+            return starts.size - before
+        }
+        val m = manager()
+        assertEquals("link gone", 0, afterRead(m) { env.linkedNow = false })
+        assertEquals("Back", 0, afterRead(m) { m.dismissFailure() })
+        assertEquals("paused", 0, afterRead(m) { env.autoConnectPaused = true })
+        assertEquals("the driver decides", 0, afterRead(m) { env.wrong = android(explicit = true) })
+        env.wrong = { null }
+        assertEquals("nothing in the way", 1, afterRead(m) {})
+    }
+
+    /** uptimeMillis stands still while the stereo sleeps: the next drive's first link would still have been ignored. */
+    @Test fun theServiceReadIsOverAfterTheStereoSlept() {
+        val m = manager()
+        failCarPlay(m)
+        m.dismissFailure(); idle()
+        org.robolectric.shadows.ShadowSystemClock.simulateDeepSleep(Duration.ofHours(8))
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun anotherPhonesStartDoesNotEndTheServiceRead() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("CC:DD", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(2, starts.size)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, null)); idle()
+        m.dismissFailure(); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("still the query's own link", 2, starts.size)
+    }
+
+    @Test fun aLinkHeldBackWhileAnotherPhoneConnectsIsOfferedAfterwards() {
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("CC:DD", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(null, m.pendingSwitch.value)
+        env.linkedNow = true
+        env.servicesRead!!(); idle()
+        advance(SessionManager.SERVICES_GRACE_MILLIS)
+        assertEquals("AA:BB", m.pendingSwitch.value?.phoneAddress)
+        assertEquals("never taken over", 2, starts.size)
     }
 }
