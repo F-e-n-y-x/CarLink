@@ -404,7 +404,8 @@ object Iap2Endpoints {
         "LocationInformation",
         "Location",
         Iap2Direction.ACCESSORY_TO_IPHONE,
-        fields = listOf(field(0, "NMEA", Iap2WireType.STRING)),
+        // CarLink: secret, so the trace in logcat never says where the car is.
+        fields = listOf(field(0, "NMEA", Iap2WireType.STRING, secret = true)),
     )
     val STOP_LOCATION_INFORMATION = endpoint(
         0xfffc,

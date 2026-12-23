@@ -180,11 +180,28 @@ class Iap2ProtocolTest {
     }
 
     @Test
-    fun formatterEscapesLineBreaksInNmeaStrings() {
-        val frame = Iap2ControlMessages.locationInformation("\$GPGGA,1\r\n")
+    fun formatterEscapesLineBreaksInStrings() {
+        // CarLink: was tested with the NMEA string, which is now hidden.
+        val frame = Iap2WirelessMessages.accessoryWiFiConfiguration(
+            ssid = "Car\r\nNet",
+            passphrase = "secret-pass",
+            channel = 36,
+            securityType = 3,
+        )
         val formatted = Iap2FrameFormatter.format(Iap2TraceDirection.TX, "wired", frame)
 
-        assertTrue(formatted.contains("\\r\\n"))
+        assertTrue(formatted, formatted.contains("Car\\r\\nNet"))
+    }
+
+    /** CarLink: this trace goes to logcat, which people attach to public issues. The position is made up. */
+    @Test
+    fun formatterHidesTheCarsPosition() {
+        val frame = Iap2ControlMessages.locationInformation("\$GPGGA,101112.00,1234.5678,N,09876.5432,W,1,08,1.9,81.0,M,0.0,M,,*60\r\n")
+        val formatted = Iap2FrameFormatter.format(Iap2TraceDirection.TX, "wired", frame)
+
+        assertTrue(formatted, "NMEA: <redacted>" in formatted)
+        assertTrue(formatted, "raw-body=<redacted>" in formatted)
+        assertFalse(formatted, "1234.5678" in formatted)
     }
 
     @Test

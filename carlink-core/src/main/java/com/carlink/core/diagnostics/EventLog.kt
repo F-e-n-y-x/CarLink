@@ -63,7 +63,7 @@ object EventLog {
 
 /**
  * Masks hardware addresses the way DiAuto's report does ("[address]"), and the value of anything
- * written as `password=…`, `passphrase: …` or `psk=…` ("[hidden]"). The engines already drop such
+ * written as `password=…`, `passphrase: …` or `psk=…` ("[hidden]"), and the car's position ("[position]"). The engines already drop such
  * lines when they write them; this covers CarLink's own log and older files.
  */
 object LogMasking {
@@ -71,6 +71,16 @@ object LogMasking {
     private val mac = Regex("(?i)(?<![0-9a-f:])(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}(?![0-9a-f:])")
     private val secret = Regex("(?i)\\b(password|passphrase|passwd|psk|pre.?shared.?key|wpa.?key)(\\s*(?:=|:)\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;)]+)")
 
+    // Where the car is: Android's Location.toString() (to the end of the line, it nests brackets), NMEA
+    // sentences as text and as the bytes DiPlay's iAP2 trace printed, and named coordinates.
+    private val location = Regex("(\\bLocation\\[\\w* ?).*")
+    private val nmea = Regex("\\$?\\b[A-Z]{2}(?:GGA|RMC|GLL|GNS),[0-9A-Za-z.,*+-]*")
+    private val nmeaBytes = Regex("(?i)\\b24 [0-9a-f]{2} [0-9a-f]{2} (?:47 47 41|52 4d 43)\\b.*")
+    private val coordinate = Regex("(?i)\\b(lat|latitude|lon|lng|longitude)(\\s*[=:]\\s*)[-+]?[0-9]+[.,][0-9]+")
+
     fun mask(text: String): String = text.replace(mac, "[address]")
+        .replace(location) { "${it.groupValues[1]}[position]" }
+        .replace(nmea, "[position]").replace(nmeaBytes, "[position]")
+        .replace(coordinate) { "${it.groupValues[1]}${it.groupValues[2]}[position]" }
         .replace(secret) { "${it.groupValues[1]}${it.groupValues[2]}[hidden]" }
 }
