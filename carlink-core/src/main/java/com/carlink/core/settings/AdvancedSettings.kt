@@ -25,7 +25,21 @@ enum class Overrides { PICTURE, INTERFACE_SIZE }
 data class SettingOption(val value: String, val label: String)
 
 sealed class Control {
-    class Toggle(val read: (EngineAccess) -> Boolean, val write: (EngineAccess, Boolean) -> Unit) : Control()
+    /** [automatic]: CarLink switched it on by itself; the row then shows on with [automaticNote], encoded as [AUTOMATIC]. */
+    class Toggle(
+        val read: (EngineAccess) -> Boolean,
+        val write: (EngineAccess, Boolean) -> Unit,
+        val automatic: ((EngineAccess) -> Boolean)? = null,
+        val automaticNote: String? = null,
+    ) : Control() {
+        /** The value as the row encodes it. */
+        fun encoded(access: EngineAccess): String =
+            if (automatic?.invoke(access) == true) AUTOMATIC else read(access).toString()
+
+        companion object {
+            const val AUTOMATIC = "automatic"
+        }
+    }
     /**
      * [offList] labels a value outside [options] that is still valid (the switcher's Custom size saves any
      * width), or returns null for one that is not; such a value is shown, kept and restored as it is.
@@ -162,6 +176,12 @@ object AdvancedSettings {
             "Direct video output", "Lighter on slow head units. Try it if CarPlay lags, or plays sound with a black screen.",
             Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadDirectVideoOutput, AirPlayPersistence::saveDirectVideoOutput),
             Overrides.PICTURE),
+        // #175: DiPlay already changes to software by itself when the chip fails without a picture (AvcDecoderFallback).
+        AdvancedSetting("cp_avc_sw", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,
+            "Software video decoder", "Decode CarPlay's main screen on the processor instead of the video chip. Try it if CarPlay stays black. It works the head unit harder and can be slower.",
+            Applies.NEXT_CONNECTION, Control.Toggle({ CarPlaySoftwareVideo.load(it.context) }, { a, v -> CarPlaySoftwareVideo.save(a.context, v) },
+                automatic = { CarPlaySoftwareVideo.automatic(it.context) },
+                automaticNote = "CarLink switched this on by itself, because the video chip showed no picture. Switch it off to try the video chip again.")),
         AdvancedSetting("cp_hevc_sw", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.LAB,
             "Software HEVC decoder", "Decode HEVC on the processor instead of the video chip.",
             Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadHevcSoftwareDecoderEnabled,

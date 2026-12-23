@@ -533,8 +533,8 @@ internal fun EngineSettingRow(setting: AdvancedSetting, values: Map<String, Stri
     val loaded = value != null
     val tags: (@Composable () -> Unit)? = if (setting.applies == Applies.NOW) ({ AppliesNowTag() }) else null
     when (val control = setting.control) {
-        is Control.Toggle -> SwitchRow(setting.title, value == "true", { on -> actions.setAdvanced(setting, on.toString()) },
-            description = setting.description, enabled = loaded, tags = tags)
+        is Control.Toggle -> SwitchRow(setting.title, value == "true" || value == Control.Toggle.AUTOMATIC, { on -> actions.setAdvanced(setting, on.toString()) },
+            description = control.automaticNote?.takeIf { value == Control.Toggle.AUTOMATIC } ?: setting.description, enabled = loaded, tags = tags)
         is Control.Choice -> if (setting.id in SEGMENTED_IDS) {
             SegmentedRow(setting.title, control.options.map { it.value to it.label }, value,
                 { v -> actions.setAdvanced(setting, v) }, description = setting.description, enabled = loaded, tags = tags)

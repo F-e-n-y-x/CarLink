@@ -300,6 +300,11 @@ class CarPlayAdapter internal constructor(
                 { com.carlink.core.detect.UsbAttachTimes.ageMillis(it.deviceName) }
             // A wired start with no session 8 s after the data paths gets one USB reset (DiPlay WiredStuckReset).
             com.shilapi.xcertplay.orchestration.CarPlayController.resetWiredUsb = { UsbReset.reset(app, it) }
+            // Android 7 stereos that lose the answer to the iPhone's wired connection (#175): the route, only with Root mode on.
+            com.shilapi.xcertplay.network.CarPlayVpnService.rootReplyRoute = { tunnel, add ->
+                (!add || com.carlink.core.settings.CarLinkPreferences(app).rootMode) &&
+                    com.carlink.core.settings.RootMode.wiredReplyRoute(tunnel, add)
+            }
             // Resume music after reconnecting (opt-in): the iPhone's play state, and play pressed after the first picture.
             val resume = ResumeMusic(app.getSharedPreferences("carlink_resume_music", Context.MODE_PRIVATE), "carplay_playing")
             com.shilapi.xcertplay.orchestration.CarPlayController.onPhonePlaying = { playing ->
