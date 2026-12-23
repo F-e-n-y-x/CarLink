@@ -50,8 +50,8 @@ class HomeActivity : ComponentActivity() {
 
     /**
      * The update dialog. An offer waits while a projection session is starting or running (or a
-     * phone switch is asked) and opens only over Home or About ([offersUpdateOn]); a download the
-     * driver started stays over any screen.
+     * phone switch is asked), while Home shows a failure or asks something else ([UpdatePolicy.offerNow]),
+     * and opens only over Home or About ([offersUpdateOn]); a download the driver started stays over any screen.
      */
     @androidx.compose.runtime.Composable
     private fun UpdatePrompt() {
@@ -61,7 +61,9 @@ class HomeActivity : ComponentActivity() {
         val session by connection.state.collectAsStateWithLifecycle()
         val pendingSwitch by connection.pendingSwitch.collectAsStateWithLifecycle()
         val route by vm.route.collectAsStateWithLifecycle()
-        val quiet = UpdatePolicy.sessionQuiet(session, pendingSwitch) && offersUpdateOn(route)
+        val choice by connection.pendingChoice.collectAsStateWithLifecycle()
+        val directRestarted by vm.directRestarted.collectAsStateWithLifecycle()
+        val quiet = UpdatePolicy.offerNow(session, pendingSwitch, choice != null || directRestarted, route == Route.HOME) && offersUpdateOn(route)
         if (!state.showsDialog || (state is UpdateState.Available && !quiet)) return
         val actions = remember(updater) {
             object : UpdateDialogActions {

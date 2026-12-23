@@ -287,19 +287,15 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     if (choosingBluetooth) BluetoothSheet(effectiveStereo?.blocksWireless != true, onPick = vm::setUseAndroidBluetooth,
         onSettings = vm::openBluetoothSettings, onDismiss = { choosingBluetooth = false })
     // The stereo's system died under a Wi-Fi Direct session (WifiDirectCrashGuard): offer the car hotspot once.
-    var directRestarted by remember { mutableStateOf(com.carlink.core.connection.WifiDirectCrashGuard.noticePending(reportContext)) }
+    val directRestarted by vm.directRestarted.collectAsStateWithLifecycle()
     if (directRestarted) WifiDirectRestartedDialog(
         onUseHotspot = {
-            directRestarted = false
-            com.carlink.core.connection.WifiDirectCrashGuard.dismissNotice(reportContext)
+            vm.dismissDirectRestarted()
             // Only a hand-picked Wi-Fi Direct is changed: Automatic stays Automatic, so lifting the block brings Wi-Fi Direct back.
             vm.updateSettings { if (it.connectionMethod == ConnectionMethod.WIFI_DIRECT) it.copy(connectionMethod = ConnectionMethod.CAR_HOTSPOT) else it }
             openSettings(com.carlink.core.settings.SettingsCategory.CONNECTION)
         },
-        onLater = {
-            directRestarted = false
-            com.carlink.core.connection.WifiDirectCrashGuard.dismissNotice(reportContext)
-        },
+        onLater = vm::dismissDirectRestarted,
     )
 }
 

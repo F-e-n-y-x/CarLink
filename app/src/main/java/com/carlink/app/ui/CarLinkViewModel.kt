@@ -280,6 +280,16 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun deviceType(): String? = uiPreferences.deviceType
     fun setDeviceType(type: String) { uiPreferences.deviceType = type }
 
+    private val _directRestarted = MutableStateFlow(com.carlink.core.connection.WifiDirectCrashGuard.noticePending(app))
+    /** Home's "Wi-Fi Direct restarted this stereo" question is open (WifiDirectCrashGuard). */
+    val directRestarted: StateFlow<Boolean> = _directRestarted.asStateFlow()
+
+    /** The driver answered it; it does not come back until the next restart under Wi-Fi Direct. */
+    fun dismissDirectRestarted() {
+        _directRestarted.value = false
+        com.carlink.core.connection.WifiDirectCrashGuard.dismissNotice(app)
+    }
+
     private val _finishCount = MutableStateFlow(0)
     /** How many skipped or refused items Home's "Finish setup" card counts; 0 hides the card. */
     val finishCount: StateFlow<Int> = _finishCount.asStateFlow()
