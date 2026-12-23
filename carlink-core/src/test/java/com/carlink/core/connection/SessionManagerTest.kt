@@ -5,10 +5,12 @@ import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.os.Looper
 import com.carlink.core.core.Engine
+import com.carlink.core.core.LinkNoticeKind
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkProblem
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
+import com.carlink.core.detect.KindEvidence
 import com.carlink.core.settings.WirelessPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -134,6 +136,10 @@ class SessionManagerTest {
         val audio = mutableListOf<String>()
         override fun onRecoveryPause(engine: Engine) { audio += "pause"; engaged += null }
         override fun returnHome() { log += "home" }
+        var wrong: (Engine) -> KindEvidence.WrongType? = { null }
+        override fun wrongType(phoneAddress: String, engine: Engine) = wrong(engine)
+        var servicesRead: (() -> Unit)? = null
+        override fun refreshServices(phoneAddress: String, done: () -> Unit) { servicesRead = done }
         var screenIsOn = true
         override fun screenOn() = screenIsOn
         override fun log(message: String) { notes += message }
@@ -2271,5 +2277,103 @@ class SessionManagerTest {
         carPlay.completeStop(); idle()
         assertEquals(2, starts.size)
         assertTrue(carPlay.plan?.usbAttach === back)
+    }
+
+    // --- The wrong kind of phone (2026-12-23: a Galaxy stored as an iPhone) -----------------------
+
+    private fun android(strong: Boolean = true, explicit: Boolean = false): (Engine) -> KindEvidence.WrongType? =
+        { if (it == Engine.CARPLAY) KindEvidence.WrongType(PhoneKind.ANDROID, strong, explicit, "services show Android Auto") else null }
+
+    private fun failCarPlay(m: SessionManager, reason: FailureReason = FailureReason.BLUETOOTH): SessionState {
+        m.connect("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        carPlay.emit(AdapterEvent.Failed(reason, "RFCOMM failed")); idle()
+        return m.state.value
+    }
+
+    @Test fun aGuessedTypeIsCorrectedAtTheFirstMissAndTheRightEngineStarts() {
+        env.wrong = android()
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.BLUETOOTH)); idle()
+        assertEquals(listOf("CARPLAY start WIRELESS WIFI_DIRECT", "ANDROID_AUTO start WIRELESS WIFI_DIRECT"), starts)
+        val link = m.state.value.toLinkState()
+        assertEquals(Engine.ANDROID_AUTO, link.engine)
+        assertEquals("AA:BB", link.phoneAddress)
+        assertEquals(LinkNoticeKind.TYPE_CORRECTED, link.notice?.kind)
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        assertEquals("AA:BB" to PhoneKind.ANDROID, rememberedKinds.last())
+        assertEquals(null, m.state.value.toLinkState().notice)
+    }
+
+    @Test fun itSwitchesOnlyOnce() {
+        env.wrong = { KindEvidence.WrongType(if (it == Engine.CARPLAY) PhoneKind.ANDROID else PhoneKind.IPHONE, true, false, "x") }
+        val m = manager()
+        failCarPlay(m)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, null)); idle()
+        assertEquals(2, starts.size)
+        assertEquals(LinkProblem.WRONG_PHONE_TYPE, m.state.value.toLinkState().problem)
+    }
+
+    @Test fun againstTheDriversChoiceTheFixIsOfferedAtOnceAndNothingLoops() {
+        env.wrong = android(explicit = true)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.BLUETOOTH)); idle()
+        val link = m.state.value.toLinkState()
+        assertEquals(LinkProblem.WRONG_PHONE_TYPE, link.problem)
+        assertEquals(PhoneKind.ANDROID, link.likelyKind)
+        assertFalse(carPlay.session)
+        m.onBluetoothPhone("aa:bb", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("its Bluetooth coming back does not start CarPlay again", 1, starts.size)
+        m.onBluetoothPhone("aa:bb", PhoneKind.ANDROID, "S25"); idle()
+        assertEquals("with the type changed it connects", 2, starts.size)
+    }
+
+    @Test fun weakEvidenceKeepsTheFailureAndNamesTheLikelyKind() {
+        env.wrong = android(strong = false)
+        val m = manager()
+        val link = failCarPlay(m).toLinkState()
+        assertEquals(LinkProblem.BLUETOOTH, link.problem)
+        assertEquals(PhoneKind.ANDROID, link.likelyKind)
+        assertEquals(1, link.bluetoothFailures)
+    }
+
+    @Test fun servicesReadAfterTheFailureDecideAgain() {
+        val m = manager()
+        failCarPlay(m)
+        env.wrong = android(explicit = true)
+        env.servicesRead!!(); idle()
+        assertEquals(LinkProblem.WRONG_PHONE_TYPE, m.state.value.toLinkState().problem)
+        env.wrong = { null }
+        failCarPlay(m)
+        env.wrong = android()
+        env.servicesRead!!(); idle()
+        assertEquals(Engine.ANDROID_AUTO, m.state.value.engine)
+        // A late answer for a failure no longer on screen changes nothing.
+        m.disconnect(); idle()
+        env.servicesRead!!(); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun otherFailuresAndPhonesThatConnectedAreNotQuestioned() {
+        env.wrong = android()
+        val m = manager()
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        assertEquals(LinkProblem.PHONE_NEVER_REACHED_CAR, failCarPlay(m, FailureReason.PHONE_NEVER_REACHED_CAR).toLinkState().problem)
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.BLUETOOTH)); idle()
+        assertEquals(Engine.CARPLAY, m.state.value.engine)
+        assertTrue(m.state.value.isActive)
+    }
+
+    @Test fun missesInARowAreCountedPerPhoneUntilItConnects() {
+        val m = manager()
+        assertEquals(1, failCarPlay(m).toLinkState().bluetoothFailures)
+        assertEquals(2, failCarPlay(m, FailureReason.PHONE_DID_NOT_ANSWER).toLinkState().bluetoothFailures)
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        m.disconnect(); idle()
+        assertEquals(1, failCarPlay(m).toLinkState().bluetoothFailures)
     }
 }

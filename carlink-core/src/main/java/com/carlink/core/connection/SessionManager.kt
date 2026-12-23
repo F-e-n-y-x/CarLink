@@ -8,6 +8,7 @@ import android.util.Log
 import com.carlink.core.core.Engine
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
+import com.carlink.core.detect.KindEvidence
 import com.carlink.core.settings.WirelessPath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,8 @@ data class SessionRequest(
      * Carried as [Transport.WIRELESS] with no path, so USB unplug rules never end it.
      */
     val selfMode: Boolean = false,
+    /** The engine tried first, when the phone turned out to be the other kind and CarLink switched by itself (once). */
+    val correctedFrom: Engine? = null,
 )
 
 /** Something that must be fixed before a session can start; each has a one-tap fix in the UI. */
@@ -93,6 +96,10 @@ sealed interface SessionState {
         val detail: String?,
         /** The step the attempt was on when it failed (Home names it); null when it never started. */
         val stage: ProgressStage? = null,
+        /** The kind the phone's own signals point to, when it is not this engine's (KindEvidence.wrongType). */
+        val likelyKind: PhoneKind? = null,
+        /** Wireless attempts in a row this phone did not answer, this one included. */
+        val bluetoothFailures: Int = 0,
     ) : SessionState
 
     sealed interface Phase {
@@ -226,6 +233,15 @@ class SessionManager(
         /** The name to show for a phone: a generic "iPhone (2)" becomes its model once a session told us (PhoneIdentity). */
         fun phoneLabel(phoneAddress: String, name: String?): String? = name
 
+        /**
+         * A wireless [engine] start got no answer over Bluetooth: does [phoneAddress] look like the other
+         * kind of phone? Null when not, or when it is proven to be [engine]'s kind.
+         */
+        fun wrongType(phoneAddress: String, engine: Engine): KindEvidence.WrongType? = null
+
+        /** Asks [phoneAddress] for its Bluetooth services again, unless its type is proven; calls [done] (any thread) once they were read. */
+        fun refreshServices(phoneAddress: String, done: () -> Unit) {}
+
         /** The USB serial of the phone in [attach] (readable while CarLink has USB permission for it); null when unknown. */
         fun usbSerial(attach: Intent?): String? = null
 
@@ -302,6 +318,10 @@ class SessionManager(
 
     /** Increases with every new session or stop; events from older sessions are ignored. */
     private var token = 0
+    /** Wireless attempts in a row each phone did not answer, per engine and address. */
+    private val bluetoothFailures = mutableMapOf<String, Int>()
+    private fun failureKey(engine: Engine, address: String) = "$engine ${address.uppercase()}"
+
     /** The request that already tried to switch the car hotspot on: once per start, not per re-check. */
     private var hotspotTriedFor: SessionRequest? = null
     private var running: Engine? = null
@@ -587,6 +607,11 @@ class SessionManager(
             failed.request.engine == engine && failed.request.transport == Transport.WIRELESS &&
             (failed.request.phoneAddress == null || failed.request.phoneAddress.equals(address, ignoreCase = true))) {
             return note("wireless recovery budget exhausted for this phone; waiting for Try again")
+        }
+        // Its Bluetooth coming back does not make it the other phone: the driver decides on the screen.
+        if (failed?.reason == FailureReason.WRONG_PHONE_TYPE && failed.request.engine == engine &&
+            failed.request.phoneAddress.equals(address, ignoreCase = true)) {
+            return note("Bluetooth $engine phone: it looks like the other kind of phone; waiting for the driver")
         }
         when {
             !environment.autoConnectBluetooth -> note("Bluetooth $engine phone: automatic start is off")
@@ -1178,6 +1203,7 @@ class SessionManager(
                     a.totalFired = false
                     enterStage(a, ProgressStage.WAITING_FOR_PHONE, now)
                 }
+                if (endedAsWrongType(a, event.reason)) return
                 val detail = event.detail ?: event.reason.retryText(plan.engine)
                 note("${plan.engine} retrying at ${a.stage} (attempt ${event.attempt}, ${event.reason}: $detail)")
                 val lost = current.phase == SessionState.Phase.Connected
@@ -1199,6 +1225,7 @@ class SessionManager(
                 }
                 everConnected = true
                 phoneAnswered = false
+                request.phoneAddress?.let { bluetoothFailures.remove(failureKey(plan.engine, it)) }
                 if (connectedSince == null) connectedSince = now
                 note("${plan.engine} connected on ${where(plan.path, plan.selfMode)} in $took ms")
                 environment.onConnected(plan.engine) // its audio can play from here (#126)
@@ -1264,6 +1291,7 @@ class SessionManager(
             }
             is AdapterEvent.PictureDecoderFailed -> Unit // handled above
             is AdapterEvent.Failed -> {
+                if (endedAsWrongType(a, event.reason)) return
                 profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
                 // A link that worked before is retried on the same path first (bounded).
                 if (scheduleWirelessRecovery(a, event.reason, event.detail)) return
@@ -1484,10 +1512,60 @@ class SessionManager(
         begin(a.request, a.paths, index, token, phase, notice)
     }
 
-    private fun failSession(a: Attempt, reason: FailureReason, detail: String?) {
+    /** What the phone's own signals say against [a]'s engine, when [reason] fits a phone of the other kind. */
+    private fun wrongTypeFor(a: Attempt, reason: FailureReason): KindEvidence.WrongType? {
+        val request = a.request
+        if (reason !in NO_ANSWER_FAILURES || everConnected || request.transport != Transport.WIRELESS || request.selfMode ||
+            a.plan.path == WirelessPath.HEADUNIT_SERVER) return null
+        // Past the first step the phone did answer: only a proof counts against it then.
+        return request.phoneAddress?.let { environment.wrongType(it, request.engine) }?.takeIf { it.strong || !phoneAnswered }
+    }
+
+    /**
+     * The phone did not answer and its signals say it is the other kind: no more tries with this
+     * engine. A type nobody chose for this phone is corrected and the right engine starts; against the
+     * driver's own choice the attempt fails with the fix on screen. False when the evidence is not
+     * strong enough: the attempt goes on as usual.
+     */
+    private fun endedAsWrongType(a: Attempt, reason: FailureReason): Boolean {
+        val wrong = wrongTypeFor(a, reason)?.takeIf { it.strong } ?: return false
+        if (!switchEngine(a.request, wrong)) {
+            profiles.recordFailure(a.request, a.plan.path, FailureReason.WRONG_PHONE_TYPE.name, a.stage, wrong.evidence)
+            failSession(a, FailureReason.WRONG_PHONE_TYPE, wrong.evidence, wrong.likely)
+        }
+        return true
+    }
+
+    /** Starts [request] again with the engine [wrong] points to; false when the driver has to decide, or it was switched before. */
+    private fun switchEngine(request: SessionRequest, wrong: KindEvidence.WrongType): Boolean {
+        val engine = wrong.likely.engine ?: return false
+        if (!wrong.autoSwitch || request.correctedFrom != null) return false
+        note("${request.engine}: the phone is ${wrong.likely} (${wrong.evidence}); switching to $engine")
+        start(request.copy(engine = engine, correctedFrom = request.engine))
+        return true
+    }
+
+    /** The failed phone's services were read again: the failure on screen gets the fix they point to. */
+    private fun onServicesRefreshed(failed: SessionState.Failed) {
+        if (_state.value !== failed) return
+        val wrong = failed.request.phoneAddress?.let { environment.wrongType(it, failed.request.engine) }
+        if (wrong?.strong == true) {
+            if (!environment.autoConnectPaused && switchEngine(failed.request, wrong)) return
+            note("${failed.request.engine}: the phone looks like ${wrong.likely} (${wrong.evidence})")
+            _state.value = failed.copy(reason = FailureReason.WRONG_PHONE_TYPE, detail = wrong.evidence, likelyKind = wrong.likely)
+        } else if (wrong?.likely != failed.likelyKind) _state.value = failed.copy(likelyKind = wrong?.likely)
+    }
+
+    private fun failSession(a: Attempt, reason: FailureReason, detail: String?, likely: PhoneKind? = null) {
         recordProjectionLoss()
         if (scheduleWirelessRecovery(a, reason, detail)) return
-        note("${a.plan.engine} failed: $reason${detail?.let { " ($it)" } ?: ""}")
+        val wrong = if (likely == null) wrongTypeFor(a, reason) else null
+        // A stall gives up here without an engine event: the same rule applies.
+        if (wrong?.strong == true && endedAsWrongType(a, reason)) return
+        val phone = a.request.phoneAddress?.takeIf { a.request.transport == Transport.WIRELESS }
+        val misses = if (phone != null && reason in NO_ANSWER_FAILURES) (bluetoothFailures[failureKey(a.plan.engine, phone)] ?: 0) + 1 else 0
+        if (phone != null && misses > 0) bluetoothFailures[failureKey(a.plan.engine, phone)] = misses
+        note("${a.plan.engine} failed: $reason${detail?.let { " ($it)" } ?: ""}${wrong?.let { "; the phone may be ${it.likely}: ${it.evidence}" } ?: ""}")
         // The engine's stop re-enumerates a USB phone; that attach must not restart the failed
         // session over and over while the failure ("unplug and plug in again") is on screen.
         markDriverStop(_state.value, cableLeft = usbLeftWhileProjecting)
@@ -1497,7 +1575,10 @@ class SessionManager(
         running = null
         environment.onEngaged(null)
         stopEngine(a.plan.engine, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
-        _state.value = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage)
+        val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses)
+        _state.value = failed
+        // Its cached services may be old or missing: read them while the failure shows, and decide again.
+        if (phone != null && misses > 0 && !everConnected) environment.refreshServices(phone) { main.post { onServicesRefreshed(failed) } }
         restartReturnedUsbPhone(a.request)
     }
 
@@ -1701,6 +1782,9 @@ class SessionManager(
             FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED,
         )
 
+        /** The phone did not answer over Bluetooth: what a phone of the other kind looks like, too. */
+        private val NO_ANSWER_FAILURES = setOf(FailureReason.BLUETOOTH, FailureReason.PHONE_DID_NOT_ANSWER)
+
         private fun order(stage: ProgressStage) = when (stage) {
             ProgressStage.WAITING_FOR_PHONE, ProgressStage.PHONE_NOT_ANSWERING -> 0
             ProgressStage.HANDSHAKE -> 1
@@ -1729,6 +1813,7 @@ fun FailureReason.retryText(engine: Engine): String {
         FailureReason.PICTURE_DECODER -> "this screen's video decoder could not show the picture"
         FailureReason.WIFI_SETUP_FAILED -> "the car's Wi-Fi link could not be set up"
         FailureReason.BLUETOOTH -> "the $phone did not answer over Bluetooth"
+        FailureReason.WRONG_PHONE_TYPE -> "it looks like ${if (engine == Engine.CARPLAY) "an Android phone" else "an iPhone"}"
         FailureReason.EXTERNAL_BLUETOOTH -> "this stereo's Bluetooth cannot be used for wireless"
         FailureReason.EXTERNAL_MODULE -> "the stereo's Bluetooth module could not be reached"
         FailureReason.PHONE_DID_NOT_ANSWER -> "the $phone did not answer"

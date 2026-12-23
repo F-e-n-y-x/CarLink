@@ -1,19 +1,32 @@
 package com.carlink.core.connection
 
 import com.shilapi.xcertplay.transport.ModuleIap2Route
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.andrerinas.openheadunit.connection.ExternalBtTransportPolicy
 import com.carlink.core.core.Engine
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.ExternalBluetoothProbe
 import com.carlink.core.detect.HeadUnitDetector
 import com.carlink.core.detect.StereoBluetooth
+import com.carlink.core.detect.FactSource
+import com.carlink.core.detect.KindEvidence
 import com.carlink.core.detect.KnownPhones
 import com.carlink.core.detect.PhoneClassifier
+import com.carlink.core.detect.PhoneFacts
 import com.carlink.core.diagnostics.EventLog
 import com.carlink.core.entry.UsbRouterActivity
 import com.carlink.core.settings.CarLinkPreferences
@@ -132,6 +145,54 @@ class DeviceEnvironment(
 
     override fun phoneLabel(phoneAddress: String, name: String?): String? = knownPhones.label(phoneAddress, name)
 
+    private val typeLines = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun bluetoothDevice(address: String): BluetoothDevice? = runCatching {
+        app.getSystemService(BluetoothManager::class.java)?.adapter?.getRemoteDevice(KnownPhones.normalize(address))
+    }.getOrNull() // not a Bluetooth address (a module phone's key)
+
+    @SuppressLint("MissingPermission") // Without the permission the reads throw, and nothing is known.
+    override fun wrongType(phoneAddress: String, engine: Engine): KindEvidence.WrongType? {
+        val device = bluetoothDevice(phoneAddress)
+        val name = runCatching { device?.name }.getOrNull() ?: knownPhones.nameOf(phoneAddress)
+        val uuids = runCatching { device?.uuids?.map { it.uuid }?.toSet() }.getOrNull().orEmpty()
+        val stored = knownPhones.kindFactOf(phoneAddress)
+        val wrong = KindEvidence.wrongType(engine, stored, name, uuids)
+        val line = "$engine got no answer; phone type: ${KindEvidence.decide(stored, name, uuids).describe()}" +
+            (wrong?.let { "; may be ${it.likely} (${it.evidence}; ${if (it.strong) "strong" else "weak"}${if (it.explicit) ", the driver chose the type" else ""})" } ?: "")
+        // Asked again at every retry: logged when something changed.
+        if (typeLines.put(phoneAddress, line) != line) EventLog.add("CarLink", line)
+        // What the phone shows now is kept with its own source; a stored guess gives way to it.
+        knownPhones.learn(phoneAddress, PhoneFacts.fromBluetooth(name, uuids))
+        return wrong
+    }
+
+    @SuppressLint("MissingPermission") // As above: the query throws, and nothing is waited for.
+    override fun refreshServices(phoneAddress: String, done: () -> Unit) {
+        if (knownPhones.kindFactOf(phoneAddress)?.source in setOf(FactSource.SESSION, FactSource.USB)) return
+        val device = bluetoothDevice(phoneAddress) ?: return
+        if (runCatching { device.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return
+        val handler = Handler(Looper.getMainLooper())
+        lateinit var receiver: BroadcastReceiver
+        val giveUp = Runnable { runCatching { app.unregisterReceiver(receiver) } }
+        receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val answered = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    else @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                if (answered?.address?.equals(device.address, ignoreCase = true) != true) return
+                handler.removeCallbacks(giveUp)
+                giveUp.run()
+                done()
+            }
+        }
+        ContextCompat.registerReceiver(app, receiver, IntentFilter(BluetoothDevice.ACTION_UUID), ContextCompat.RECEIVER_EXPORTED)
+        handler.postDelayed(giveUp, SERVICES_WAIT_MILLIS)
+        if (runCatching { device.fetchUuidsWithSdp() }.getOrDefault(false) != true) {
+            handler.removeCallbacks(giveUp)
+            giveUp.run()
+        }
+    }
+
     override fun usbSerial(attach: android.content.Intent?): String? = runCatching {
         val device = if (android.os.Build.VERSION.SDK_INT >= 33)
             attach?.getParcelableExtra(UsbManager.EXTRA_DEVICE, android.hardware.usb.UsbDevice::class.java)
@@ -235,6 +296,8 @@ class DeviceEnvironment(
     companion object {
         private const val TAG = "CarLink-Session"
         private const val KEY_LAST_PHONE = "address"
+        /** A phone in reach answers a service query within seconds; one that is away never does. */
+        private const val SERVICES_WAIT_MILLIS = 20_000L
         /**
          * Android-Bluetooth problems that do not apply when the stereo's module carries Bluetooth.
          * No iPhone chosen too: the iPhone pairs with the module, which names it to the engine (#32).

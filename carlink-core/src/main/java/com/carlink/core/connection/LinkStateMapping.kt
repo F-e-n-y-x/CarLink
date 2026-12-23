@@ -21,7 +21,8 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
         problem = problems.first().toLinkProblem())
     // The step it failed on, so Home can name it (0 = unknown).
     is SessionState.Failed -> LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
-        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path)
+        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path,
+        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures)
     is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
         stepMillis = stageMillis.mapKeys { stepOf(it.key) },
         connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
@@ -79,7 +80,8 @@ private fun SessionState.Active.linkNotice(directVideoOutput: Boolean): LinkNoti
             Notice.Kind.RECOVERING -> LinkNotice(LinkNoticeKind.RECOVERING, n.action?.let { recoveryOf(it, path) })
         }
     }
-    val p = phase as? SessionState.Phase.Retrying ?: return null
+    val p = phase as? SessionState.Phase.Retrying
+        ?: return if (request.correctedFrom != null) LinkNotice(LinkNoticeKind.TYPE_CORRECTED) else null
     val movedPath = p.reason.pathRelated && attempt > 1 && p.attempt == attempt && path != null
     return if (movedPath) LinkNotice(LinkNoticeKind.RECOVERING, tryPath(path))
     else LinkNotice(LinkNoticeKind.RETRYING, reason = p.reason.toLinkProblem())
@@ -147,6 +149,7 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.PICTURE_DECODER -> LinkProblem.PICTURE_DECODER
     FailureReason.WIFI_SETUP_FAILED -> LinkProblem.CAR_WIFI_SETUP_FAILED
     FailureReason.BLUETOOTH -> LinkProblem.BLUETOOTH
+    FailureReason.WRONG_PHONE_TYPE -> LinkProblem.WRONG_PHONE_TYPE
     FailureReason.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH
     FailureReason.EXTERNAL_MODULE -> LinkProblem.EXTERNAL_MODULE
     FailureReason.PHONE_DID_NOT_ANSWER -> LinkProblem.PHONE_DID_NOT_ANSWER
