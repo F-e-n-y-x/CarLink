@@ -1999,6 +1999,10 @@ private class AudioRenderer(
     private var keptWaiting = false
     /** CarLink: #97 a new stream with kept music waits this long for the play report before it takes packets. */
     private var keptWaitUntilNs = 0L
+    /** CarLink: #97 what came while the kept music waited and the iPhone was paused (log only, and the lost-report rule). */
+    private var waitingPeak = 0
+    private var waitingSoundBytes = 0L
+    private var waitingSoundSinceNs = 0L
     private var silence = ByteArray(0)
     private var lostFramesFilled = 0L
     @Volatile private var running = true
@@ -2773,11 +2777,20 @@ private class AudioRenderer(
         }
         // CarLink: #97 what the decoder still held after a pause drop; started late, it was heard as a blip.
         if (pauseHoldSinceNs != 0L && PhonePausedMusic.isPaused) return
-        // CarLink: #97 the hold ended while the iPhone is still paused: what it sends is silence, which would
-        // play before the kept music. Music instead means it plays again without a report: kept music is dropped.
+        // CarLink: #97 the hold ended while the iPhone is still paused: what it sends would play before the kept
+        // music. It is not only digital silence, and the play report can come up to a second after the music
+        // (tablet test 2026-12-23), so only sound for [KEPT_SOUND_WITHOUT_PLAY_NS] means a lost play report.
         if (keptWaiting && PhonePausedMusic.isPaused) {
-            if (!PcmTail.audible(data, offset, length)) return
-            forgetKeptMusic("music-without-play")
+            val peak = PcmTail.peak(data, offset, length)
+            waitingPeak = maxOf(waitingPeak, peak)
+            if (peak <= PcmTail.SILENT_PEAK) {
+                waitingSoundSinceNs = 0L
+                return
+            }
+            waitingSoundBytes += length
+            if (waitingSoundSinceNs == 0L) waitingSoundSinceNs = nanoTime().coerceAtLeast(1L)
+            if (nanoTime() - waitingSoundSinceNs < KEPT_SOUND_WITHOUT_PLAY_NS) return
+            forgetKeptMusic("sound-without-play")
         }
         diagnosticStage = "track-write"
         if (!firstPcmLogged && length > 0) {
@@ -3033,7 +3046,7 @@ private class AudioRenderer(
         tail.clear()
         if (pcm.isEmpty()) return 0L
         PhonePausedMusic.keep(PhonePausedMusic.Kept(pcm, format.sampleRate, frameBytes, PhonePausedMusic.pauses, nanoTime()))
-        keptWaiting = true
+        startKeptWait()
         return pcm.size * 1000L / bytesPerSecond
     }
 
@@ -3044,9 +3057,19 @@ private class AudioRenderer(
      */
     private fun awaitKeptMusic() {
         if (!dropsMusicOnPause() || PhonePausedMusic.keptFor(format.sampleRate, frameBytes, nanoTime()) == null) return
-        keptWaiting = true
+        startKeptWait()
         if (PhonePausedMusic.isPaused) keptWaitUntilNs = nanoTime() + KEPT_PLAY_WAIT_NS
     }
+
+    private fun startKeptWait() {
+        keptWaiting = true
+        waitingPeak = 0
+        waitingSoundBytes = 0L
+        waitingSoundSinceNs = 0L
+    }
+
+    /** What came while waiting, for the log. */
+    private fun waitedFor() = "waitedPeak=$waitingPeak waitedSoundMs=${waitingSoundBytes * 1000L / bytesPerSecond.coerceAtLeast(1)}"
 
     private fun waitsForPlay(): Boolean {
         if (keptWaitUntilNs == 0L) return false
@@ -3072,14 +3095,14 @@ private class AudioRenderer(
             ?: return runCatching { report("Audio: no music kept at the pause audioType=${format.audioType}") }.let { }
         writePcm(kept.pcm)
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
-            "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions") }
+            "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
     }
 
     private fun forgetKeptMusic(reason: String) {
         keptWaiting = false
         keptWaitUntilNs = 0L
         if (PhonePausedMusic.takeKept(format.sampleRate, frameBytes, nanoTime()) == null) return
-        runCatching { report("Audio: music kept at the pause not played audioType=${format.audioType} reason=$reason") }
+        runCatching { report("Audio: music kept at the pause not played audioType=${format.audioType} reason=$reason ${waitedFor()}") }
     }
 
     private fun dropsMusicOnPause() = // CarLink: #97
@@ -3428,6 +3451,8 @@ private class AudioRenderer(
         const val KEPT_TAIL_SECONDS = 4
         /** CarLink: #97 how long a new stream waits for the play report before music kept at a pause. */
         const val KEPT_PLAY_WAIT_NS = 2_000_000_000L
+        /** CarLink: #97 sound this long while paused means the play report was lost: the kept music is dropped. */
+        const val KEPT_SOUND_WITHOUT_PLAY_NS = 3_000_000_000L
         const val AUDIO_INPUT_WAIT_NS = 100_000_000L
         const val AUDIO_POLL_MILLIS = 10L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L

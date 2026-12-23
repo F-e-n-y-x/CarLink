@@ -357,17 +357,44 @@ class PhonePausedMusicTest {
         }
     }
 
-    @Test fun silenceWhileTheKeptMusicWaitsIsNotWrittenAndMusicEndsTheWait() {
-        val (renderer, track) = playedSome(music(500))
+    @Test fun whatComesWhileTheKeptMusicWaitsIsNotWrittenUntilThePlayReport() {
+        val unheard = music(500)
+        val (renderer, track) = playedSome(unheard)
+        var now = 1_000_000_000L
+        type.getDeclaredField("nanoTime").apply { isAccessible = true }.set(renderer, { now })
         try {
             PhonePausedMusic.paused("Book", 60_000)
             renderer.dropMusicOnPause()
             renderer.set("pauseHoldSinceNs", 0L) // the hold ran out, the iPhone still paused
             renderer.write(ByteArray(4096))
-            assertEquals("silence would play before the kept music", 0, FlushTrack.written.size())
+            now += 1_000_000_000L
+            renderer.write(music(50, seed = 5)) // the play report comes after the music (tablet test)
+            assertEquals("nothing plays before the kept music", 0, FlushTrack.written.size())
+            PhonePausedMusic.playing("Book", 60_000)
+            renderer.call("playKeptMusic")
+            assertEquals(unheard.size, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "kept at the pause played" in it && "waitedSoundMs=50" in it })
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun soundForThreeSecondsWithoutAPlayReportEndsTheWait() {
+        val (renderer, track) = playedSome(music(500))
+        var now = 1_000_000_000L
+        type.getDeclaredField("nanoTime").apply { isAccessible = true }.set(renderer, { now })
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            renderer.set("pauseHoldSinceNs", 0L)
             renderer.write(music(50))
-            assertTrue("music without a play report: playing again", FlushTrack.written.size() > 0)
-            assertTrue(reports.toString(), reports.any { "not played audioType=media reason=music-without-play" in it })
+            now += 2_999_000_000L
+            renderer.write(music(50))
+            assertEquals(0, FlushTrack.written.size())
+            now += 1_000_000L
+            renderer.write(music(50))
+            assertTrue("the play report was lost: playing again", FlushTrack.written.size() > 0)
+            assertTrue(reports.toString(), reports.any { "not played audioType=media reason=sound-without-play" in it })
         } finally {
             track.release()
         }

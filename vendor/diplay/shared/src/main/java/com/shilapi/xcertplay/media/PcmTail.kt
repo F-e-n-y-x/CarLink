@@ -52,15 +52,19 @@ internal class PcmTail(private val capacity: Int) {
         /** Any 16-bit sample louder than this is sound; a paused iPhone sends digital silence. */
         const val SILENT_PEAK = 8
 
-        fun audible(data: ByteArray, offset: Int, length: Int): Boolean {
+        fun audible(data: ByteArray, offset: Int, length: Int): Boolean = peak(data, offset, length) > SILENT_PEAK
+
+        /** The loudest 16-bit sample, as a magnitude. */
+        fun peak(data: ByteArray, offset: Int, length: Int): Int {
             var i = offset
             val stop = offset + length - 1
+            var peak = 0
             while (i < stop) {
                 val sample = (data[i].toInt() and 0xff) or (data[i + 1].toInt() shl 8)
-                if (sample > SILENT_PEAK || sample < -SILENT_PEAK) return true
+                peak = maxOf(peak, kotlin.math.abs(sample))
                 i += 2
             }
-            return false
+            return peak
         }
     }
 }
