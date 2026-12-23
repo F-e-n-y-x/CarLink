@@ -368,15 +368,149 @@ class PhonePausedMusicTest {
             renderer.set("pauseHoldSinceNs", 0L) // the hold ran out, the iPhone still paused
             renderer.write(ByteArray(4096))
             now += 1_000_000_000L
-            renderer.write(music(50, seed = 5)) // the play report comes after the music (tablet test)
+            val early = music(50, seed = 5)
+            renderer.write(early) // the play report comes after the music (tablet test)
             assertEquals("nothing plays before the kept music", 0, FlushTrack.written.size())
             PhonePausedMusic.playing("Book", 60_000)
             renderer.call("playKeptMusic")
-            assertEquals(unheard.size, FlushTrack.written.size())
+            val played = FlushTrack.written.toByteArray()
+            assertEquals("the kept music, then what came early (#190 review)", unheard.size + early.size, played.size)
+            assertTrue(early.contentEquals(played.copyOfRange(unheard.size, played.size)))
             assertTrue(reports.toString(), reports.any { "kept at the pause played" in it && "waitedSoundMs=50" in it })
         } finally {
             track.release()
         }
+    }
+
+    private fun Any.clock(start: Long = 1_000_000_000L): LongArray {
+        val now = longArrayOf(start)
+        type.getDeclaredField("nanoTime").apply { isAccessible = true }.set(this, { now[0] })
+        return now
+    }
+
+    @Test fun theMusicLevelIsAppliedOnceToTheKeptMusic() { // #190 review
+        HostAudio.playbackPcm = { _, data, offset, length ->
+            var i = offset
+            while (i < offset + length - 1) { // half the level, 16-bit little-endian
+                val v = ((data[i].toInt() and 0xff) or (data[i + 1].toInt() shl 8)) / 2
+                data[i] = v.toByte(); data[i + 1] = (v shr 8).toByte(); i += 2
+            }
+        }
+        try {
+            val unheard = music(500)
+            val (renderer, track) = playedSome(unheard.copyOf())
+            try {
+                PhonePausedMusic.paused("Book", 60_000)
+                renderer.dropMusicOnPause()
+                PhonePausedMusic.playing("Book", 60_000)
+                renderer.call("playKeptMusic")
+                val played = FlushTrack.written.toByteArray()
+                val once = unheard.copyOf().also { HostAudio.playbackPcm!!("MEDIA", it, 0, it.size) }
+                assertEquals(unheard.size, played.size)
+                assertTrue("half, not a quarter", once.copyOfRange(9_600, once.size).contentEquals(played.copyOfRange(9_600, played.size)))
+            } finally {
+                track.release()
+            }
+        } finally {
+            HostAudio.playbackPcm = null
+        }
+    }
+
+    @Test fun aPlayReportWithoutAPositionWaitsForTheUpdateThatCarriesIt() { // #190 review
+        val unheard = music(500)
+        val (renderer, track) = playedSome(unheard)
+        val now = renderer.clock()
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Book", null)
+            renderer.call("playKeptMusic")
+            now[0] += 900_000_000L
+            renderer.call("playKeptMusic")
+            assertEquals("not decided yet", 0, FlushTrack.written.size())
+            PhonePausedMusic.position("Book", 60_100)
+            renderer.call("playKeptMusic")
+            assertEquals(unheard.size, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun noPositionWithinASecondPlaysWhatCameWithoutTheKeptMusic() {
+        val (renderer, track) = playedSome(music(500))
+        val now = renderer.clock()
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            renderer.set("pauseHoldSinceNs", 0L)
+            PhonePausedMusic.playing("Book", null)
+            val came = music(100, seed = 9)
+            renderer.write(came)
+            renderer.call("playKeptMusic")
+            now[0] += 1_000_000_000L
+            renderer.call("playKeptMusic")
+            val played = FlushTrack.written.toByteArray()
+            assertEquals(came.size, played.size)
+            // After the flush the first few ms fade in.
+            assertTrue(came.copyOfRange(9_600, came.size).contentEquals(played.copyOfRange(9_600, played.size)))
+            assertTrue(reports.toString(), reports.any { "not played audioType=media reason=no-position" in it })
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aNewStreamWithoutAPlayReportPlaysAfterItsWait() { // #190 review: an app with no NowPlaying
+        val (old, oldTrack) = playedSome(music(500))
+        PhonePausedMusic.paused("Book", 60_000)
+        old.dropMusicOnPause()
+        oldTrack.release()
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 0)
+        val now = renderer.clock(System.nanoTime()) // after the old stream kept its music
+        try {
+            renderer.call("awaitKeptMusic")
+            assertTrue(renderer.call("waitsForPlay") as Boolean)
+            now[0] += 2_000_000_000L
+            assertFalse(renderer.call("waitsForPlay") as Boolean)
+            assertFalse("its music is written as it comes", renderer.get("keptWaiting") as Boolean)
+            assertTrue(reports.toString(), reports.any { "reason=no-play-report" in it })
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun theSessionEndClearsThePauseAndTheKeptMusic() { // #190 review
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.sessionEnded()
+            assertFalse(PhonePausedMusic.isPaused)
+            assertEquals(null, PhonePausedMusic.takeKept(48_000, 4, System.nanoTime()))
+            assertFalse(PhonePausedMusic.resumeKnown)
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun whereAPlayWentOnIsDecidedOnlyByPositionsReportedWithOrAfterIt() {
+        PhonePausedMusic.paused("Book", null) // incremental: the pause carried no position
+        PhonePausedMusic.position("Book", 60_000)
+        PhonePausedMusic.position("Book", 50_000) // a skip while paused
+        assertEquals(60_000L, PhonePausedMusic.pausedAtMillis)
+        PhonePausedMusic.playing("Book", 50_000)
+        assertTrue(PhonePausedMusic.resumeKnown)
+        assertFalse("moved", PhonePausedMusic.resumesInPlace)
+
+        PhonePausedMusic.paused("Radio", null) // live radio: no position at all
+        PhonePausedMusic.playing("Radio", 12)
+        assertTrue(PhonePausedMusic.resumeKnown)
+        assertFalse("a missing pause position counts as moved", PhonePausedMusic.resumesInPlace)
+
+        PhonePausedMusic.paused("Book", 70_000)
+        PhonePausedMusic.playing("Book", null)
+        assertFalse(PhonePausedMusic.resumeKnown)
+        PhonePausedMusic.position("Book", 70_200)
+        assertTrue(PhonePausedMusic.resumesInPlace)
     }
 
     @Test fun soundForThreeSecondsWithoutAPlayReportEndsTheWait() {
@@ -388,12 +522,14 @@ class PhonePausedMusicTest {
             renderer.dropMusicOnPause()
             renderer.set("pauseHoldSinceNs", 0L)
             renderer.write(music(50))
-            now += 2_999_000_000L
+            now += 1_000_000_000L
+            renderer.write(ByteArray(9_600)) // a silent gap does not start the wait again (#190 review)
+            now += 1_999_000_000L
             renderer.write(music(50))
             assertEquals(0, FlushTrack.written.size())
             now += 1_000_000L
             renderer.write(music(50))
-            assertTrue("the play report was lost: playing again", FlushTrack.written.size() > 0)
+            assertEquals("the play report was lost: all of it plays, gap too", 3 * 9_600 + 9_600, FlushTrack.written.size())
             assertTrue(reports.toString(), reports.any { "not played audioType=media reason=sound-without-play" in it })
         } finally {
             track.release()

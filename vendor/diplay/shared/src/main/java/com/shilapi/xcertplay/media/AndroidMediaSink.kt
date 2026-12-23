@@ -2003,6 +2003,11 @@ private class AudioRenderer(
     private var waitingPeak = 0
     private var waitingSoundBytes = 0L
     private var waitingSoundSinceNs = 0L
+    /** CarLink: #97 since the worker saw the play report without a position yet. */
+    private var positionWaitSinceNs = 0L
+    /** CarLink: #97 PCM held while the kept music waits, played after it (or instead of it). */
+    private val heldWhileWaiting = java.io.ByteArrayOutputStream()
+    private var rawScratch = ByteArray(0)
     private var silence = ByteArray(0)
     private var lostFramesFilled = 0L
     @Volatile private var running = true
@@ -2777,21 +2782,15 @@ private class AudioRenderer(
         }
         // CarLink: #97 what the decoder still held after a pause drop; started late, it was heard as a blip.
         if (pauseHoldSinceNs != 0L && PhonePausedMusic.isPaused) return
-        // CarLink: #97 the hold ended while the iPhone is still paused: what it sends would play before the kept
-        // music. It is not only digital silence, and the play report can come up to a second after the music
-        // (tablet test 2026-12-23), so only sound for [KEPT_SOUND_WITHOUT_PLAY_NS] means a lost play report.
-        if (keptWaiting && PhonePausedMusic.isPaused) {
-            val peak = PcmTail.peak(data, offset, length)
-            waitingPeak = maxOf(waitingPeak, peak)
-            if (peak <= PcmTail.SILENT_PEAK) {
-                waitingSoundSinceNs = 0L
-                return
-            }
-            waitingSoundBytes += length
-            if (waitingSoundSinceNs == 0L) waitingSoundSinceNs = nanoTime().coerceAtLeast(1L)
-            if (nanoTime() - waitingSoundSinceNs < KEPT_SOUND_WITHOUT_PLAY_NS) return
-            forgetKeptMusic("sound-without-play")
+        // CarLink: #97 kept music waits for the play report and its position: what comes meanwhile is held, to
+        // play after it (the play report can come just after the music, tablet test 2026-12-23).
+        if (keptWaiting && (PhonePausedMusic.isPaused || !PhonePausedMusic.resumeKnown)) {
+            holdWhileKeptWaits(data, offset, length)
+            return
         }
+        // CarLink: #97 the music before the level and attenuation below: what a pause keeps is played through
+        // here again, and gets them once (#190 review).
+        val raw = if (writtenTail != null || dropsMusicOnPause()) rawCopy(data, offset, length) else null
         diagnosticStage = "track-write"
         if (!firstPcmLogged && length > 0) {
             firstPcmLogged = true
@@ -2848,7 +2847,7 @@ private class AudioRenderer(
                     ambientBass.rms(data, offset + written, count),
                     if (AmbientMusicController.wantsBands(ambientRendererToken)) ambientBands.analyze(data, offset + written, count) else null)
             }
-            if (writtenTail != null || dropsMusicOnPause()) tailFor()?.append(data, offset + written, count) // CarLink: #97
+            if (raw != null) tailFor()?.append(raw, written, count) // CarLink: #97
             written += count
             totalWrittenFrames += framesWritten
             writtenFramesThisWindow += framesWritten
@@ -2872,7 +2871,7 @@ private class AudioRenderer(
                 reference.append(data, offset + written - count, count, pcmChannels, pending, System.nanoTime())
             }
         }
-        if (pauseDropPending && written < length) keepCut(data, offset + written, length - written) // CarLink: #97
+        if (pauseDropPending && written < length && raw != null) keepCut(raw, written, length - written) // CarLink: #97
     }
 
     private fun startPlayback(track: AudioTrack) {
@@ -3058,7 +3057,7 @@ private class AudioRenderer(
     private fun awaitKeptMusic() {
         if (!dropsMusicOnPause() || PhonePausedMusic.keptFor(format.sampleRate, frameBytes, nanoTime()) == null) return
         startKeptWait()
-        if (PhonePausedMusic.isPaused) keptWaitUntilNs = nanoTime() + KEPT_PLAY_WAIT_NS
+        keptWaitUntilNs = nanoTime() + KEPT_PLAY_WAIT_NS
     }
 
     private fun startKeptWait() {
@@ -3066,6 +3065,45 @@ private class AudioRenderer(
         waitingPeak = 0
         waitingSoundBytes = 0L
         waitingSoundSinceNs = 0L
+        positionWaitSinceNs = 0L
+        heldWhileWaiting.reset()
+    }
+
+    private fun rawCopy(data: ByteArray, offset: Int, length: Int): ByteArray {
+        if (rawScratch.size < length) rawScratch = ByteArray(length)
+        System.arraycopy(data, offset, rawScratch, 0, length)
+        return rawScratch
+    }
+
+    /**
+     * CarLink: #97 worker: PCM that came while the kept music waits. Silence before any sound, while paused, is
+     * dropped; from the first sound on everything is held, gaps too, for at most [KEPT_SOUND_WITHOUT_PLAY_NS]
+     * from that first sound, which silence does not reset. Then the play report (or its position) is taken as
+     * lost: the held sound plays, the kept music does not (#190 review).
+     */
+    private fun holdWhileKeptWaits(data: ByteArray, offset: Int, length: Int) {
+        val peak = PcmTail.peak(data, offset, length)
+        waitingPeak = maxOf(waitingPeak, peak)
+        if (heldWhileWaiting.size() == 0 && peak <= PcmTail.SILENT_PEAK && PhonePausedMusic.isPaused) return
+        if (waitingSoundSinceNs == 0L) waitingSoundSinceNs = nanoTime().coerceAtLeast(1L)
+        heldWhileWaiting.write(data, offset, length)
+        waitingSoundBytes += length
+        val full = heldWhileWaiting.size() >= bytesPerSecond.coerceAtLeast(1) * KEPT_TAIL_SECONDS
+        if (!full && nanoTime() - waitingSoundSinceNs < KEPT_SOUND_WITHOUT_PLAY_NS) return
+        endKeptWait(if (PhonePausedMusic.isPaused) "sound-without-play" else "no-position")
+    }
+
+    /** CarLink: #97 the wait ends without the kept music: what was held meanwhile plays now. */
+    private fun endKeptWait(reason: String) {
+        forgetKeptMusic(reason)
+        writeHeld()
+    }
+
+    private fun writeHeld() {
+        if (heldWhileWaiting.size() == 0) return
+        val pcm = heldWhileWaiting.toByteArray()
+        heldWhileWaiting.reset()
+        writePcm(pcm)
     }
 
     /** What came while waiting, for the log. */
@@ -3073,11 +3111,14 @@ private class AudioRenderer(
 
     private fun waitsForPlay(): Boolean {
         if (keptWaitUntilNs == 0L) return false
-        if (PhonePausedMusic.isPaused && nanoTime() < keptWaitUntilNs) {
+        val waiting = PhonePausedMusic.isPaused || !PhonePausedMusic.resumeKnown
+        if (waiting && nanoTime() < keptWaitUntilNs) {
             Thread.sleep(AUDIO_POLL_MILLIS)
             return true
         }
         keptWaitUntilNs = 0L
+        // An app that sends no NowPlaying plays at once, not after another wait (#190 review).
+        if (waiting && keptWaiting) endKeptWait(if (PhonePausedMusic.isPaused) "no-play-report" else "no-position")
         return false
     }
 
@@ -3087,15 +3128,25 @@ private class AudioRenderer(
      */
     private fun playKeptMusic() {
         if (!keptWaiting || PhonePausedMusic.isPaused) return
+        if (!PhonePausedMusic.resumeKnown) {
+            // Playing, but its position has not come yet: an update may carry it next (#190 review).
+            if (positionWaitSinceNs == 0L) positionWaitSinceNs = nanoTime().coerceAtLeast(1L)
+            if (nanoTime() - positionWaitSinceNs < KEPT_POSITION_WAIT_NS) return
+            return endKeptWait("no-position")
+        }
         keptWaiting = false
         keptWaitUntilNs = 0L
         val positions = "pauseMs=${PhonePausedMusic.pausedAtMillis} playMs=${PhonePausedMusic.playingAtMillis}"
-        if (!PhonePausedMusic.resumesInPlace) return forgetKeptMusic("moved $positions")
+        if (!PhonePausedMusic.resumesInPlace) return endKeptWait("moved $positions")
         val kept = PhonePausedMusic.takeKept(format.sampleRate, frameBytes, nanoTime())
-            ?: return runCatching { report("Audio: no music kept at the pause audioType=${format.audioType}") }.let { }
+        if (kept == null) {
+            runCatching { report("Audio: no music kept at the pause audioType=${format.audioType}") }
+            return writeHeld()
+        }
         writePcm(kept.pcm)
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
             "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
+        writeHeld() // what came just before the play report follows the kept music
     }
 
     private fun forgetKeptMusic(reason: String) {
@@ -3453,6 +3504,8 @@ private class AudioRenderer(
         const val KEPT_PLAY_WAIT_NS = 2_000_000_000L
         /** CarLink: #97 sound this long while paused means the play report was lost: the kept music is dropped. */
         const val KEPT_SOUND_WITHOUT_PLAY_NS = 3_000_000_000L
+        /** CarLink: #97 how long a play report may wait for an update that carries its position. */
+        const val KEPT_POSITION_WAIT_NS = 1_000_000_000L
         const val AUDIO_INPUT_WAIT_NS = 100_000_000L
         const val AUDIO_POLL_MILLIS = 10L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L

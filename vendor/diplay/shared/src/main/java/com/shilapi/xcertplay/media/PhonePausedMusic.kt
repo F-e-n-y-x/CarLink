@@ -26,37 +26,83 @@ object PhonePausedMusic {
 
     fun unlisten(listener: () -> Unit) { listeners.remove(listener) }
 
-    /** Where the last pause was reported: its title and position (NowPlaying elapsed time), when known. */
+    /**
+     * Where the last pause was: its title, and the first position (NowPlaying elapsed time) the iPhone reported
+     * with or after the pause report. NowPlaying updates are incremental, so an older position is not used.
+     */
     @Volatile var pausedTitle: String? = null
         private set
     @Volatile var pausedAtMillis: Long? = null
         private set
+    /** The first position reported with or after the play report. */
     @Volatile var playingAtMillis: Long? = null
+        private set
+
+    /** Whether [resumesInPlace] is decided: a position came with or after the last play report (#190 review). */
+    @Volatile var resumeKnown = false
         private set
 
     /**
      * Whether the last play went on from where the last pause was: the same title, and a position within
      * [RESUME_IN_PLACE_MILLIS] of the pause's (an app may step back a little). A skip, a seek or another
-     * title while paused plays something else, so the music kept at the pause is not played.
+     * title while paused plays something else, and a missing position (live radio) counts as moved, so the
+     * music kept at the pause is not played.
      */
     @Volatile var resumesInPlace = false
         private set
 
+    /** [positionMillis]: the position this NowPlaying update carried, or null when it carried none. */
     fun paused(title: String? = null, positionMillis: Long? = null) {
         pausedTitle = title
         pausedAtMillis = positionMillis
+        playingAtMillis = null
         resumesInPlace = false
+        resumeKnown = false
         isPaused = true
         count.incrementAndGet()
         listeners.forEach { runCatching { it() } }
     }
 
+    /** [positionMillis]: the position this NowPlaying update carried, or null; then the next one decides. */
     fun playing(title: String? = null, positionMillis: Long? = null) {
+        playingAtMillis = null
+        resumesInPlace = false
+        resumeKnown = false
+        isPaused = false
+        if (positionMillis != null) decide(title, positionMillis)
+    }
+
+    /** A NowPlaying update without a play or pause change carried [positionMillis]; [title] as it stands now. */
+    fun position(title: String?, positionMillis: Long) {
+        if (isPaused) {
+            if (pausedAtMillis == null) {
+                pausedAtMillis = positionMillis
+                pausedTitle = title
+            }
+        } else if (!resumeKnown) {
+            decide(title, positionMillis)
+        }
+    }
+
+    private fun decide(title: String?, positionMillis: Long) {
         playingAtMillis = positionMillis
         val at = pausedAtMillis
-        resumesInPlace = isPaused && title == pausedTitle &&
-            (at == null || positionMillis == null || kotlin.math.abs(at - positionMillis) <= RESUME_IN_PLACE_MILLIS)
+        resumesInPlace = at != null && title == pausedTitle && kotlin.math.abs(at - positionMillis) <= RESUME_IN_PLACE_MILLIS
+        resumeKnown = true
+    }
+
+    /**
+     * The CarPlay session ended: a reconnect, or another iPhone, starts with nothing paused and nothing kept
+     * (#190 review). [pauses] keeps counting, so a renderer never takes this for a new pause.
+     */
+    fun sessionEnded() {
         isPaused = false
+        pausedTitle = null
+        pausedAtMillis = null
+        playingAtMillis = null
+        resumesInPlace = false
+        resumeKnown = false
+        kept = null
     }
 
     /** Music a pause dropped before it was heard: 16-bit PCM in the renderer's format. */

@@ -29,12 +29,21 @@ class CarPlayPlaybackStatus {
 
     val playing: Boolean get() = nowPlaying.playing
 
+    /**
+     * CarLink: #97 the elapsed time the last frame itself carried, or null when it carried none, also when the
+     * retained state did not change: updates are incremental, so [CarPlayNowPlaying.elapsedMillis] may be old.
+     */
+    @Volatile var frameElapsedMillis: Long? = null
+        private set
+
     /** The complete new retained state when this frame changed it, otherwise null. */
     fun acceptUpdate(frame: Iap2Frame): CarPlayNowPlaying? {
+        frameElapsedMillis = null // CarLink: #97
         if (frame.messageId != NOW_PLAYING_UPDATE) return null
         val body = runCatching { Iap2BodyReader.of(frame) }.getOrNull() ?: return null
         val media = runCatching { body.optionalGroup(MEDIA_ITEM) }.getOrNull()
         val playback = runCatching { body.optionalGroup(PLAYBACK) }.getOrNull()
+        frameElapsedMillis = playback.updatedU32(ELAPSED, null) // CarLink: #97
         val previous = nowPlaying
         val next = previous.copy(
             title = media.updatedString(TITLE, previous.title),
