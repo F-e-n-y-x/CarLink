@@ -78,6 +78,9 @@ enum class LinkProblem {
     CAR_WIFI_SETUP_FAILED,
     /** CarPlay's sign-in (MFi authentication) failed while running; not the pre-flight missing-files check. */
     CARPLAY_AUTH_FAILED,
+
+    /** CarPlay signs with this device's own MFi chip, and it does not answer. */
+    MFI_CHIP_SILENT,
     LINK_TOO_WEAK,
     /** This screen's video decoder could not show CarPlay's picture at the size asked for (#126). */
     PICTURE_DECODER,

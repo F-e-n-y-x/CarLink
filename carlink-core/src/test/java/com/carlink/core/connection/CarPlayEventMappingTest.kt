@@ -80,6 +80,18 @@ class CarPlayEventMappingTest {
         assertEquals(emptyList<AdapterEvent>(), CarPlaySessionTracker(Transport.WIRELESS).onWiredStartSession())
     }
 
+    /** #39: DiPlay looks for a silent chip for ever; the driver was told to check the iPhone's Bluetooth. */
+    @Test fun aSilentMfiChipEndsTheSessionAndIsNamed() {
+        val tracker = CarPlaySessionTracker(Transport.WIRELESS)
+        tracker.started()
+        assertEquals(emptyList<AdapterEvent>(), tracker.onStatus(CarPlayStatus.DiscoveringMfi))
+        val failed = tracker.onStatus(CarPlayStatus.WaitingForMfi).single() as AdapterEvent.Failed
+        assertEquals(FailureReason.MFI_CHIP, failed.reason)
+        assertEquals(com.carlink.core.core.LinkProblem.MFI_CHIP_SILENT, failed.reason.toLinkProblem())
+        assertFalse("another path has the same chip", failed.reason.pathRelated)
+        assertTrue(tracker.finished)
+    }
+
     @Test fun nullStatusIsNeverTheEndOfASession() {
         val tracker = CarPlaySessionTracker(Transport.WIRELESS)
         tracker.started()

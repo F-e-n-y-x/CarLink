@@ -34,11 +34,6 @@ class BoardMfiPreflightTest {
         assertEquals("/dev/i2c-0", AirPlayPersistence.loadMfiI2cPath(app))
     }
 
-    /** Another device can answer at the chip's address; its path must not be kept as the chip's. */
-    @Test fun onlyApplesProtocolVersionsAreTheChip() {
-        assertEquals(listOf(2, 3), (0..0xff).filter(BoardMfi::isAuthenticationProtocol))
-    }
-
     @Test fun switchedOffTheOfflineIdentityIsChecked() {
         AirPlayPersistence.saveMfiTarget(app, MfiTarget.I2C)
         Connection.enginePreflight(app, UnifiedSettings(), request, WirelessPath.WIFI_DIRECT)

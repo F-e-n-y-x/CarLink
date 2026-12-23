@@ -64,9 +64,11 @@ class HomeFlowTest {
         assertEquals(LineStop(NodeState.FAIL, LineValue.MODULE), line(HomeMode.FAILED, failed(LinkProblem.EXTERNAL_BLUETOOTH)).bluetooth)
         // No step of its own: the step the attempt was on.
         assertEquals(LineNode.PHONE, failedNode(failed(LinkProblem.ENGINE, step = 2)))
+        assertEquals("the iPhone is fine", null, failedNode(failed(LinkProblem.MFI_CHIP_SILENT, step = 1)))
         assertEquals(LineNode.PICTURE, failedNode(failed(LinkProblem.ENGINE, step = 4)))
         // Every problem lands on some stop, so a failure always shows red somewhere.
-        LinkProblem.entries.forEach { problem ->
+        // The silent MFi chip is none of the four stops.
+        (LinkProblem.entries - LinkProblem.MFI_CHIP_SILENT).forEach { problem ->
             assertTrue(problem.name, line(HomeMode.FAILED, failed(problem)).stops.any { it.state == NodeState.FAIL })
         }
     }

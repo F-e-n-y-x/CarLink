@@ -571,6 +571,7 @@ internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, andro
     LinkProblem.PHONE_DID_NOT_JOIN -> R.string.carlink_home_error_not_joined_title to R.string.carlink_home_error_not_joined_body
     LinkProblem.CAR_WIFI_SETUP_FAILED -> R.string.carlink_home_error_car_wifi_title to R.string.carlink_home_error_car_wifi_body
     LinkProblem.CARPLAY_AUTH_FAILED -> R.string.carlink_home_error_auth_failed_title to R.string.carlink_home_error_auth_failed_body
+    LinkProblem.MFI_CHIP_SILENT -> R.string.carlink_home_error_mfi_chip_title to R.string.carlink_home_error_mfi_chip_body
     LinkProblem.LINK_TOO_WEAK -> R.string.carlink_home_error_weak_title to R.string.carlink_home_error_weak_body
     LinkProblem.PICTURE_DECODER -> R.string.carlink_home_error_decoder_title to R.string.carlink_home_error_decoder_body
     LinkProblem.PHONE_DID_NOT_ANSWER -> R.string.carlink_home_error_no_answer_title to R.string.carlink_home_error_no_answer_body

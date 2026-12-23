@@ -64,6 +64,10 @@ data class SettingsUi(
     val phones: List<com.carlink.core.detect.PairedPhone> = emptyList(),
     /** An `su` binary exists on disk (checked by file, never by running it): Root mode is offered. */
     val rootAvailable: Boolean = false,
+    /** CarLink may open an I2C bus of this device, so its own MFi chip can be offered (#39). */
+    val i2cBusOpen: Boolean = false,
+    /** What the search for that chip came to. */
+    val boardMfi: com.carlink.core.connection.BoardMfi.Search = com.carlink.core.connection.BoardMfi.Search.NotDone,
     /** Enabled vendor projection apps that take the phone first (ZLink, FYT's Car Link), by name. */
     val otherProjectionApps: List<String> = emptyList(),
 )

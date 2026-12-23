@@ -59,6 +59,9 @@ class MfiAuthenticationClient(
         readByte(PROTOCOL_MAJOR_REGISTER)
     }
 
+    /** CarLink: only the certificate's length, to tell the chip from another device ([BoardMfiScan]). */
+    fun certificateLength(): Int = synchronized(COPROCESSOR_LOCK) { readUnsignedBigEndianShort(CERTIFICATE_LENGTH_REGISTER) }
+
     /** Reads the certificate length from 0x30 and its body through 128-byte register windows. */
     override fun readCertificate(
         maximumOutputLength: Int,
@@ -223,7 +226,7 @@ class MfiAuthenticationClient(
     }
 
     companion object {
-        private val COPROCESSOR_LOCK = Any()
+        internal val COPROCESSOR_LOCK = Any() // CarLink: BoardMfiScan takes it too
         const val DEFAULT_MAXIMUM_CERTIFICATE_OUTPUT_LENGTH = 65_525
         private const val MAX_REGISTER_READ_BYTES = 65_525
         private const val BYTE_MASK = 0xff

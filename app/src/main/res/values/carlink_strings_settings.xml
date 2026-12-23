@@ -379,8 +379,10 @@
     <string name="carlink_settings_experimental">Experimental</string>
     <string name="carlink_settings_board_mfi">Use this device\'s MFi chip</string>
     <string name="carlink_settings_board_mfi_off">For devices with Apple\'s authentication chip on their board, such as some AI boxes. Off: CarPlay signs with CarLink\'s own files.</string>
-    <string name="carlink_settings_board_mfi_searching">Looking for the chip at each CarPlay start, on the I2C buses (/dev/i2c-N) CarLink may read and write. Once found, the next connection uses it; until then CarLink\'s own files sign.</string>
-    <string name="carlink_settings_board_mfi_found">CarPlay signs with the chip on %1$s.</string>
+    <string name="carlink_settings_board_mfi_searching">Looking for the chip…</string>
+    <string name="carlink_settings_board_mfi_not_found">No chip answered on the I2C buses CarLink may open, so CarPlay can only sign with CarLink\'s own files. Turn this off and on to look again.</string>
+    <string name="carlink_settings_board_mfi_no_access">CarLink can\'t open this device\'s I2C buses (/dev/i2c-N), so CarPlay can only sign with CarLink\'s own files. The app needs read and write access to them.</string>
+    <string name="carlink_settings_board_mfi_found">Found the chip on %1$s. CarPlay signs with it.</string>
     <string name="carlink_settings_group_this_stereo">This stereo</string>
     <string name="carlink_settings_picture_more">Resolution, frame rate and video</string>
     <string name="carlink_settings_picture_more_detail">Sharpness, 60 fps, HEVC and the interface width, for CarPlay and Android Auto</string>

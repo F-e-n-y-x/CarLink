@@ -111,6 +111,10 @@ object CarPlayHostIntegration {
     fun authenticationError(context: Context): Throwable? =
         runCatching { DiPlayBootstrap.ensure(context, AirPlayPersistence.loadMfiTarget(context)) }.exceptionOrNull()
 
+    /** CarLink (#39): installs the bundled offline identity although a chip is chosen; false where the build has none. */
+    fun installOfflineIdentity(context: Context): Boolean =
+        runCatching { DiPlayBootstrap.ensure(context, com.shilapi.xcertplay.orchestration.MfiTarget.LOCAL) }.isSuccess
+
     // ---------------------------------------------------------------- CarLink: session lifecycle
 
     /**

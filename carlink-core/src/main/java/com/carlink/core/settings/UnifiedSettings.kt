@@ -46,7 +46,7 @@ data class UnifiedSettings(
     val resumeMusic: Boolean = false,
     /** Sign CarPlay with this device's own MFi chip over I2C (issue #39), such as an AI box's. */
     val useBoardMfi: Boolean = false,
-    /** The `/dev/i2c-N` where [useBoardMfi] found the chip; empty until found. */
+    /** The `/dev/i2c-N` where [useBoardMfi] found the chip; empty until found. Saved with [UnifiedSettingsStore.saveBoardMfiPath] only. */
     val boardMfiPath: String = "",
     /** CarPlay lowers its own music while a navigation prompt plays (GitHub #83). */
     val duckMusicForDirections: Boolean = true,
@@ -185,7 +185,6 @@ class UnifiedSettingsStore(context: Context) {
             .putBoolean("call_audio_as_media", settings.callAudioAsMedia)
             .putBoolean("resume_music", settings.resumeMusic)
             .putBoolean("use_board_mfi", settings.useBoardMfi)
-            .putString("board_mfi_path", settings.boardMfiPath)
             .putBoolean("duck_music_directions", settings.duckMusicForDirections)
             .putBoolean("same_wifi_wired", settings.sameWifiWired)
             .putInt("mic_gain_db", settings.micGainDb)
@@ -199,6 +198,11 @@ class UnifiedSettingsStore(context: Context) {
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
         name?.let { runCatching { enumValueOf<T>(it) }.getOrNull() } ?: default
+
+    /** Where the MFi chip was found, or empty. Not part of [save]: the search ends in the background, and a copy loaded before must not undo it. */
+    fun saveBoardMfiPath(path: String) {
+        prefs.edit().putString("board_mfi_path", path).apply()
+    }
 
     /** The driver side an FYT/Joying stereo reported (HeadUnitSignals); the default until the driver chooses. */
     fun saveStereoDriveSide(right: Boolean) {

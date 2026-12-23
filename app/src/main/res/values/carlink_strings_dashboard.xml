@@ -170,6 +170,8 @@
     <string name="carlink_home_error_not_joined_body">It got the Wi-Fi details but never joined. Check that Wi-Fi is on in its Settings, then try again. A cable works without Wi-Fi.</string>
     <string name="carlink_home_error_car_wifi_title">This screen couldn’t start its Wi-Fi link</string>
     <string name="carlink_home_error_car_wifi_body">Turn Wi-Fi off and on here, then try again. A USB cable works without it.</string>
+    <string name="carlink_home_error_mfi_chip_title">This device’s MFi chip doesn’t answer</string>
+    <string name="carlink_home_error_mfi_chip_body">CarPlay signs in with this device’s own chip, and it isn’t answering. Restart the device, or turn off Settings › Connection › Show advanced › Use this device’s MFi chip. Your iPhone is fine.</string>
     <string name="carlink_home_error_auth_failed_title">CarPlay couldn’t sign in</string>
     <string name="carlink_home_error_auth_failed_body">CarPlay’s sign-in check failed on this screen. Try again, or plug in with a cable. Android Auto isn’t affected.</string>
     <string name="carlink_home_error_refused_body_direct">Try again. If it keeps happening, turn Wi-Fi off and on on the phone, or plug in with a cable.</string>

@@ -214,6 +214,7 @@ private fun problemName(record: ProblemRecord): String = stringResource(when (re
     FailureReason.USB.name -> R.string.carlink_diag_problem_usb
     FailureReason.BLOCKED.name -> R.string.carlink_diag_problem_blocked
     FailureReason.AUTHENTICATION.name -> R.string.carlink_diag_problem_auth
+    FailureReason.MFI_CHIP.name -> R.string.carlink_diag_problem_mfi_chip
     FailureReason.ENGINE.name -> R.string.carlink_diag_problem_engine
     AttemptOutcome.stallKind(ProgressStage.WAITING_FOR_PHONE), AttemptOutcome.stallKind(ProgressStage.PHONE_NOT_ANSWERING) ->
         R.string.carlink_diag_problem_slow_reaching

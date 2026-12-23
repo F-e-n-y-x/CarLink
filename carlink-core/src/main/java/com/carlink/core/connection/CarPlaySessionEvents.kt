@@ -271,6 +271,10 @@ class CarPlaySessionTracker(
                 else failed(CarPlayFailure(FailureReason.PHONE_DID_NOT_ANSWER, hard = true,
                     message = "CarPlay control ended before projection", stage = lastStage?.javaClass?.simpleName)),
             )
+            // Only the board's own chip is waited for (CarLink offers no other): not the iPhone's fault, and DiPlay
+            // would look for it for ever.
+            CarPlayStatus.WaitingForMfi -> finish(failed(CarPlayFailure(FailureReason.MFI_CHIP, hard = true,
+                message = "the MFi chip does not answer", stage = status.javaClass.simpleName)))
             else -> {
                 lastStage = status
                 // The iPhone answered the dial: earlier misses were not "unreachable".
