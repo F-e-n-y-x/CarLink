@@ -31,7 +31,7 @@ class HomeActivity : ComponentActivity() {
         // Read before consumeRequests/consumeCarSettings remove the page extra.
         val launch = LaunchIntoProjection.launchOf(this, intent)
         if (savedInstanceState == null) { consumeRequests(intent); consumeCarSettings(intent) }
-        else HomeActions.take(intent) // a recreation never repeats a request
+        else HomeRequests.take(intent) // a recreation never repeats a request
         openProjectionOnLaunch(launch, recreated = savedInstanceState != null, how = "create")
         setContent {
             val display by vm.display.collectAsStateWithLifecycle()
@@ -136,15 +136,15 @@ class HomeActivity : ComponentActivity() {
 
     /**
      * Requests only CarLink may make, honoured only when they came through its non-exported
-     * HomeActionActivity (HomeActions); another app's copies are dropped.
+     * HomeActionActivity (HomeRequests); another app's copies are dropped.
      * - A phone SystemEventReceiver identified: start its engine now that CarLink is in front.
      * - DiPlay's page=wireless-recovery ("Reset CarPlay Wi-Fi"): stop the attempt and remove any
      *   Wi-Fi Direct group it left, so the next Connect starts clean.
      */
     private fun consumeRequests(intent: Intent) {
-        for (request in HomeActions.take(intent)) when (request) {
-            is HomeActions.Request.AutoPhone -> Connection.onBluetoothPhone(this, request.address, request.kind, request.name)
-            HomeActions.Request.WifiRecovery -> {
+        for (request in HomeRequests.take(intent)) when (request) {
+            is HomeRequests.Request.AutoPhone -> Connection.onBluetoothPhone(this, request.address, request.kind, request.name)
+            HomeRequests.Request.WifiRecovery -> {
                 Connection.get(this).stop()
                 val app = applicationContext
                 Thread({ com.carlink.core.engine.WifiDirectReset.removeGroup(app) }, "carlink-wifi-recovery").start()

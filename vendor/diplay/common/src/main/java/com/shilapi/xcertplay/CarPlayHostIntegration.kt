@@ -17,6 +17,14 @@ object CarPlayHostIntegration {
     @JvmStatic
     var homeActivity: Class<out Activity> = DiPlayActivity::class.java
 
+    /**
+     * CarLink: the host's private (not exported) entry for requests other apps must not send, such as
+     * "wireless-recovery". Null sends every page to [homeActivity].
+     */
+    @Volatile
+    @JvmStatic
+    var homeRequestActivity: Class<out Activity>? = null
+
     /** Title of the connection notification. */
     @Volatile
     @JvmStatic
@@ -100,7 +108,8 @@ object CarPlayHostIntegration {
 
     /** [page] is DiPlay's page name ("home", "settings", …); other hosts may ignore it. */
     fun homeIntent(context: Context, page: String? = null): Intent =
-        Intent(context, homeActivity).apply { page?.let { putExtra("page", it) } }
+        Intent(context, if (page == "wireless-recovery") homeRequestActivity ?: homeActivity else homeActivity) // CarLink
+            .apply { page?.let { putExtra("page", it) } }
 
     /** The iPhone wireless CarPlay connects to (DiPlay's "Choose iPhone"). */
     fun selectPhone(context: Context, address: String, name: String) = DiPlayPreferences.savePhone(context, address, name)

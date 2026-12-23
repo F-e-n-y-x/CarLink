@@ -13,7 +13,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.carlink.app.R
-import com.carlink.app.ui.HomeActions
+import com.carlink.app.ui.HomeRequests
 import com.carlink.app.ui.HomeActivity
 import com.carlink.core.connection.CarLinkHost
 import com.carlink.core.connection.CarLinkHost.OpenReason
@@ -27,8 +27,8 @@ import com.carlink.core.core.PhoneKind
 object HomeLauncher : CarLinkHost {
     override fun openHome(context: Context, reason: OpenReason, address: String?, kind: PhoneKind?, name: String?) {
         // A phone to connect goes through CarLink's non-exported HomeActionActivity: HomeActivity is
-        // exported and ignores that request from anywhere else (HomeActions).
-        val intent = (if (reason == OpenReason.PHONE && kind != null && address != null) HomeActions.autoPhoneIntent(context, address, kind, name)
+        // exported and ignores that request from anywhere else (HomeRequests).
+        val intent = (if (reason == OpenReason.PHONE && kind != null && address != null) HomeRequests.autoPhoneIntent(context, address, kind, name)
             else HomeActivity.intent(context))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val canStartDirectly = Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(context)

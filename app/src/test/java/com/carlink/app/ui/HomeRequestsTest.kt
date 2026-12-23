@@ -24,10 +24,10 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
-class HomeActionsTest {
+class HomeRequestsTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
 
-    @Before fun clear() = HomeActions.forgetAll()
+    @Before fun clear() = HomeRequests.forgetAll()
 
     private fun external(): Intent = Intent(context, HomeActivity::class.java)
 
@@ -43,39 +43,39 @@ class HomeActionsTest {
             .putExtra(HomeActivity.EXTRA_AUTO_PHONE_ADDRESS, "AA:BB:CC:DD:EE:FF")
             .putExtra(HomeActivity.EXTRA_AUTO_PHONE_KIND, PhoneKind.ANDROID.name)
             .putExtra(HomeActivity.EXTRA_AUTO_PHONE_NAME, "Pixel")
-        assertEquals(emptyList<HomeActions.Request>(), HomeActions.take(intent))
+        assertEquals(emptyList<HomeRequests.Request>(), HomeRequests.take(intent))
         assertFalse(intent.hasExtra(HomeActivity.EXTRA_AUTO_PHONE_ADDRESS))
         assertFalse(intent.hasExtra(HomeActivity.EXTRA_AUTO_PHONE_KIND))
     }
 
     @Test fun anotherAppsWirelessRecoveryIsIgnored() {
         val intent = external().putExtra("page", "wireless-recovery")
-        assertEquals(emptyList<HomeActions.Request>(), HomeActions.take(intent))
+        assertEquals(emptyList<HomeRequests.Request>(), HomeRequests.take(intent))
         assertFalse(intent.hasExtra("page"))
     }
 
     @Test fun aGuessedOrMadeUpTokenIsIgnored() {
-        val intent = external().putExtra("page", "wireless-recovery").putExtra(HomeActions.EXTRA_TOKEN, "0123456789abcdef")
-        assertEquals(emptyList<HomeActions.Request>(), HomeActions.take(intent))
-        assertFalse(intent.hasExtra(HomeActions.EXTRA_TOKEN))
+        val intent = external().putExtra("page", "wireless-recovery").putExtra(HomeRequests.EXTRA_TOKEN, "0123456789abcdef")
+        assertEquals(emptyList<HomeRequests.Request>(), HomeRequests.take(intent))
+        assertFalse(intent.hasExtra(HomeRequests.EXTRA_TOKEN))
     }
 
     @Test fun settingsPageIsLeftAlone() {
         val intent = HomeActivity.carSettingsIntent(context)
-        assertEquals(emptyList<HomeActions.Request>(), HomeActions.take(intent))
+        assertEquals(emptyList<HomeRequests.Request>(), HomeRequests.take(intent))
         assertEquals("settings", intent.getStringExtra("page"))
     }
 
     @Test fun carLinksAutoPhoneRouteStillStartsThePhone() {
-        val sent = HomeActions.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.IPHONE, "iPhone")
+        val sent = HomeRequests.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.IPHONE, "iPhone")
         assertEquals(ComponentName(context, HomeActionActivity::class.java), sent.component)
         val home = viaTrampoline(sent)
         assertEquals(ComponentName(context, HomeActivity::class.java), home.component)
-        assertEquals(listOf(HomeActions.Request.AutoPhone("AA:BB:CC:DD:EE:FF", PhoneKind.IPHONE, "iPhone")), HomeActions.take(home))
+        assertEquals(listOf(HomeRequests.Request.AutoPhone("AA:BB:CC:DD:EE:FF", PhoneKind.IPHONE, "iPhone")), HomeRequests.take(home))
     }
 
     @Test fun theTrampolineKeepsHomeLaunchersFlagsAndStaysAnActionlessStart() {
-        val sent = HomeActions.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null)
+        val sent = HomeRequests.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val home = viaTrampoline(sent)
         val wanted = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -86,26 +86,35 @@ class HomeActionsTest {
 
     @Test fun wirelessRecoveryThroughTheTrampolineIsHonoured() {
         val home = viaTrampoline(Intent(context, HomeActionActivity::class.java).putExtra("page", "wireless-recovery"))
-        assertEquals(listOf(HomeActions.Request.WifiRecovery), HomeActions.take(home))
+        assertEquals(listOf(HomeRequests.Request.WifiRecovery), HomeRequests.take(home))
+    }
+
+    @Test fun diPlaysWifiResetGoesThroughTheTrampoline() {
+        HomeRequests.wireDiPlay() // what CarLinkApplication does; DiPlay's reset button builds its intent with homeIntent
+        val reset = com.shilapi.xcertplay.CarPlayHostIntegration.homeIntent(context, "wireless-recovery")
+        assertEquals(HomeActionActivity::class.java.name, reset.component?.className)
+        val settings = com.shilapi.xcertplay.CarPlayHostIntegration.homeIntent(context, "settings")
+        assertEquals(HomeActivity::class.java.name, settings.component?.className)
+        assertEquals(listOf(HomeRequests.Request.WifiRecovery), HomeRequests.take(viaTrampoline(reset)))
     }
 
     @Test fun aForwardedIntentWorksOnlyOnce() {
-        val home = viaTrampoline(HomeActions.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null))
+        val home = viaTrampoline(HomeRequests.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null))
         val copy = Intent(home)
-        assertEquals(1, HomeActions.take(home).size)
-        assertEquals(emptyList<HomeActions.Request>(), HomeActions.take(copy))
+        assertEquals(1, HomeRequests.take(home).size)
+        assertEquals(emptyList<HomeRequests.Request>(), HomeRequests.take(copy))
     }
 
     @Test fun aTokenFromAnEarlierProcessIsIgnored() {
-        val home = viaTrampoline(HomeActions.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null))
-        HomeActions.forgetAll() // what a process restart does
-        assertEquals(emptyList<HomeActions.Request>(), HomeActions.take(home))
+        val home = viaTrampoline(HomeRequests.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null))
+        HomeRequests.forgetAll() // what a process restart does
+        assertEquals(emptyList<HomeRequests.Request>(), HomeRequests.take(home))
     }
 
     @Test fun aTrampolineRelaunchedFromRecentsDoesNotRepeatTheAction() {
-        val sent = HomeActions.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null)
+        val sent = HomeRequests.autoPhoneIntent(context, "AA:BB:CC:DD:EE:FF", PhoneKind.ANDROID, null)
             .addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
-        assertEquals(emptyList<HomeActions.Request>(), HomeActions.take(viaTrampoline(sent)))
+        assertEquals(emptyList<HomeRequests.Request>(), HomeRequests.take(viaTrampoline(sent)))
     }
 
     @Test fun theTrampolineIsNotExportedAndHomeIs() {

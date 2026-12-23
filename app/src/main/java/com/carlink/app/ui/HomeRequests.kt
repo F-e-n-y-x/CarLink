@@ -20,7 +20,7 @@ import java.security.SecureRandom
  * Android names no reliable sender for a plain startActivity (the referrer is set by the caller),
  * so the check does not use it.
  */
-object HomeActions {
+object HomeRequests {
     sealed interface Request {
         data class AutoPhone(val address: String, val kind: PhoneKind, val name: String?) : Request
         data object WifiRecovery : Request
@@ -82,6 +82,12 @@ object HomeActions {
         }
     }
 
+    /** DiPlay's home and settings buttons open Home; its "Reset CarPlay Wi-Fi" goes through [HomeActionActivity]. */
+    fun wireDiPlay() {
+        com.shilapi.xcertplay.CarPlayHostIntegration.homeActivity = HomeActivity::class.java
+        com.shilapi.xcertplay.CarPlayHostIntegration.homeRequestActivity = HomeActionActivity::class.java
+    }
+
     /** For tests: what a process restart does to the pending tokens. */
     internal fun forgetAll() = synchronized(pending) { pending.clear() }
 
@@ -97,5 +103,5 @@ object HomeActions {
     private fun redeem(token: String): Boolean = synchronized(pending) { pending.remove(token) }
 
     private const val FORWARDED_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
-        Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+        Intent.FLAG_ACTIVITY_CLEAR_TOP
 }

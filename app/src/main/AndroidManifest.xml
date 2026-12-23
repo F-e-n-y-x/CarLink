@@ -67,7 +67,7 @@
         </activity>
 
         <!-- CarLink's own way to ask Home to auto-connect a Bluetooth phone or reset CarPlay's Wi-Fi
-             (ui/HomeActions.kt). Not exported, so other apps cannot send those requests; HomeActivity
+             (ui/HomeRequests.kt). Not exported, so other apps cannot send those requests; HomeActivity
              ignores them unless they came through here. No UI: it forwards and finishes. -->
         <activity
             android:name=".ui.HomeActionActivity"
