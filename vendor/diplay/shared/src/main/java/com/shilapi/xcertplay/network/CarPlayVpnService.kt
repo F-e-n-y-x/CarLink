@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
@@ -27,6 +28,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.util.Collections
+import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -78,6 +80,9 @@ class CarPlayVpnService : VpnService() {
     private var bridge: Ipv6NcmBridge? = null
     private var tun: ParcelFileDescriptor? = null
     private var attachGeneration = 0
+    @Volatile private var tcpAccepted = false // CarLink: #175
+    private var tunnelName: String? = null // CarLink: #175
+    private var rootRouteTunnel: String? = null // CarLink: #175, the tunnel whose root route has to go again
 
     /** The exception chain behind the latest [AttachResult.Failed], for the diagnostic log. */
     @Volatile var lastAttachFailure: String? = null
@@ -137,11 +142,49 @@ class CarPlayVpnService : VpnService() {
                 generation,
                 AirPlayAttachment(scopedToTunnel(address, listener), config, identity, pairings, mfi, listener, media),
             )
+            serverSocket?.localPort?.let { port -> // CarLink: #175
+                startReplyRoute(generation, listener) { since -> ncm.connectionAttemptSince(port, since) }
+            }
             AttachResult.Started
         } catch (error: Exception) {
             releaseLocked()
             lastAttachFailure = attachFailure(error)
             AttachResult.Failed(error.message ?: error.javaClass.simpleName)
+        }
+    }
+
+    // CarLink: #175, see WiredReplyRoute. Caller holds this service's monitor.
+    internal fun startReplyRoute(generation: Int, listener: AirPlaySessionListener, attemptSince: (Long) -> Boolean) {
+        if (!WiredReplyRoute.applies(Build.VERSION.SDK_INT)) return
+        val tunnel = tunnelName ?: return
+        val ops = object : WiredReplyRoute.Ops {
+            override fun nanoTime() = System.nanoTime()
+            override fun sleep(millis: Long) = Thread.sleep(millis)
+            override fun current() = synchronized(this@CarPlayVpnService) { generation == attachGeneration }
+            override fun accepted() = tcpAccepted
+            override fun connectionAttemptSince(nanos: Long) = attemptSince(nanos)
+            override fun addRootRoute(): Boolean {
+                val hook = rootReplyRoute ?: return false
+                // One queue for add and remove, so an old tunnel's removal never undoes a new one's route. Only a
+                // route that was added is removed: without Root mode nothing here ever starts su.
+                val added = rootRouteQueue.submit<Boolean> {
+                    if (!current() || !hook(tunnel, true)) return@submit false
+                    val kept = synchronized(this@CarPlayVpnService) {
+                        (generation == attachGeneration).also { if (it) rootRouteTunnel = tunnel }
+                    }
+                    if (!kept) hook(tunnel, false)
+                    kept
+                }
+                return runCatching { added.get() }.getOrDefault(false).also { if (it) rootRouteNeeded = true }
+            }
+            override fun log(line: String) {
+                Log.i(TAG, line)
+                runCatching { listener.onDebugLog(line) }
+            }
+        }
+        Thread({ runCatching { WiredReplyRoute(ops).run(rootRouteNeeded) } }, "wired-reply-route").apply {
+            isDaemon = true
+            start()
         }
     }
 
@@ -223,6 +266,7 @@ class CarPlayVpnService : VpnService() {
             if (attempt > 0) Thread.sleep(TUN_LOOKUP_DELAY_MILLIS)
             interfaces = tunnelCandidates()
             selectTunnelInterface(address, interfaces)?.let { owner ->
+                tunnelName = owner.name // CarLink: #175
                 runCatching { listener.onDebugLog("wired AirPlay listener scope iface=${owner.name} index=${owner.index}") }
                 return Inet6Address.getByAddress(null, address.address, owner.index)
             }
@@ -341,6 +385,7 @@ class CarPlayVpnService : VpnService() {
                     connectionLimits.release(slot)
                     return false
                 }
+                tcpAccepted = true // CarLink: #175, only here: a late accept of an ended attachment is not this one's
                 val internalPeer = isInternalAirPlayPeer(socket.inetAddress, socket.localAddress)
                 current.listenerIdentity?.let { owner ->
                     current.listener.onTcpAccepted(AirPlayTcpAccepted(
@@ -476,6 +521,11 @@ class CarPlayVpnService : VpnService() {
         bridge = null
         tun?.close()
         tun = null
+        // CarLink: #175
+        tcpAccepted = false
+        tunnelName = null
+        rootRouteTunnel?.let { tunnel -> rootReplyRoute?.let { hook -> rootRouteQueue.execute { runCatching { hook(tunnel, false) } } } }
+        rootRouteTunnel = null
     }
 
     companion object {
@@ -486,6 +536,18 @@ class CarPlayVpnService : VpnService() {
         private const val TUN_MTU = 1500
         private const val TUN_LOOKUP_ATTEMPTS = 10
         private const val TUN_LOOKUP_DELAY_MILLIS = 50L
+
+        /**
+         * CarLink: #175. The host adds (true) or removes (false) `fe80::/64 dev <tunnel> table local_network` as root;
+         * returns whether it is done, false where the driver did not allow root. Null: never. Off the main thread.
+         */
+        @Volatile
+        @JvmStatic
+        var rootReplyRoute: ((tunnel: String, add: Boolean) -> Boolean)? = null
+        @Volatile private var rootRouteNeeded = false
+        private val rootRouteQueue by lazy {
+            Executors.newSingleThreadExecutor { task -> Thread(task, "wired-root-route").apply { isDaemon = true } }
+        }
 
         internal data class TunnelCandidate(val name: String, val index: Int, val addresses: List<InetAddress>)
 

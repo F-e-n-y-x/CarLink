@@ -45,7 +45,7 @@
 
     <string name="carlink_settings_group_wireless">Wireless</string>
     <string name="carlink_settings_root">Root mode</string>
-    <string name="carlink_settings_root_detail">For rooted stereos. Allows everything setup asks for without popups, and keeps Wi-Fi in low-latency mode while a phone is connected. Your root manager asks once.</string>
+    <string name="carlink_settings_root_detail">For rooted stereos. Allows everything setup asks for without popups, and keeps Wi-Fi in low-latency mode while a phone is connected. On Android 7 stereos it also adds the network route some of them need for CarPlay over USB. Your root manager asks once.</string>
     <string name="carlink_settings_root_unavailable">Root is not available or was refused, so Root mode stays off.</string>
     <string name="carlink_settings_auto_hotspot">Switch the car hotspot on</string>
     <string name="carlink_settings_auto_hotspot_detail">When a wireless connection needs the stereo\'s hotspot and it is off, CarLink tries to switch it on. Needs \"Modify system settings\" for CarLink; some stereos only allow it with debugging approved.</string>
