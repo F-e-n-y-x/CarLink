@@ -67,8 +67,8 @@ data class Iap2Endpoint(
     val privateBody: Boolean get() = id in PRIVATE_BODIES
 
     private companion object {
-        /** Route guidance and maneuvers, shared destinations; calls, dialled numbers and tones, recents and favorites. */
-        val PRIVATE_BODIES = setOf(0x5201, 0x5202, 0x10DB, 0x4155, 0x4158, 0x415A, 0x4161, 0x4171)
+        /** Route, maneuver and lane guidance, shared destinations; calls, dialled numbers and tones, recents and favorites; what is playing. */
+        val PRIVATE_BODIES = setOf(0x5201, 0x5202, 0x5204, 0x10DB, 0x4155, 0x4158, 0x415A, 0x4161, 0x4171, 0x5001)
     }
 }
 
@@ -499,7 +499,7 @@ object Iap2Endpoints {
         "DeviceInformationUpdate",
         "DeviceNotifications",
         Iap2Direction.IPHONE_TO_ACCESSORY,
-        fields = listOf(field(0, "deviceName", Iap2WireType.STRING)),
+        fields = listOf(field(0, "deviceName", Iap2WireType.STRING, secret = true)), // CarLink: often a person's name
     )
     val DEVICE_LANGUAGE_UPDATE = endpoint(
         0x4e0a,

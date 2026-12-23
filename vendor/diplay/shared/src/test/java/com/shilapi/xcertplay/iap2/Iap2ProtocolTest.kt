@@ -193,12 +193,12 @@ class Iap2ProtocolTest {
         assertTrue(formatted, formatted.contains("Car\\r\\nNet"))
     }
 
-    /** CarLink: road names and callers come in bodies without field specs. */
+    /** CarLink: road names, callers and titles come in bodies without field specs. */
     @Test
     fun formatterHidesRoadsDestinationsAndCallers() {
         val text = "Example Street".encodeToByteArray() + 0
         val payload = byteArrayOf(0, (text.size + 4).toByte(), 0, 3) + text
-        for (id in listOf(0x5201, 0x5202, 0x10DB, 0x4155, 0x4158, 0x415A, 0x4161, 0x4171)) {
+        for (id in listOf(0x5201, 0x5202, 0x5204, 0x10DB, 0x4155, 0x4158, 0x415A, 0x4161, 0x4171, 0x5001)) {
             val formatted = Iap2FrameFormatter.format(Iap2TraceDirection.RX, "wired", Iap2Frame(id, payload))
 
             assertFalse(formatted, "Example" in formatted)
