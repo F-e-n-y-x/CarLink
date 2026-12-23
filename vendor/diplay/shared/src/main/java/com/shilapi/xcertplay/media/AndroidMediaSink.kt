@@ -2000,6 +2000,8 @@ private class AudioRenderer(
     private var cutAtPauseBytes = 0
     /** CarLink: #97 music kept at a pause waits for the iPhone to play again; until then silence is not written. */
     private var keptWaiting = false
+    /** CarLink: #97 when this stream began to wait for the play report, for [MediaPacketLagGuard.allowanceNs]. */
+    private var keptWaitStartNs = 0L
     /** CarLink: #97 a new stream with kept music waits this long for the play report before it takes packets. */
     private var keptWaitUntilNs = 0L
     /** CarLink: #97 what came while the kept music waited and the iPhone was paused (log only, and the lost-report rule). */
@@ -3126,13 +3128,24 @@ private class AudioRenderer(
      * report, for at most [KEPT_PLAY_WAIT_NS]; the packets wait in the queue meanwhile.
      */
     private fun awaitKeptMusic() {
-        if (!dropsMusicOnPause() || PhonePausedMusic.keptFor(format.sampleRate, frameBytes, nanoTime()) == null) return
+        if (!dropsMusicOnPause()) return
+        val kept = PhonePausedMusic.keptFor(format.sampleRate, frameBytes, nanoTime()) ?: return
         startKeptWait()
         keptWaitUntilNs = nanoTime() + KEPT_PLAY_WAIT_NS
+        // While it waits, the stream's music queues up: not a stale backlog (#190, ADB tablet test). The longest
+        // the kept music and the waits can delay it, until playKeptMusic or endKeptWait knows.
+        keptWaitStartNs = nanoTime()
+        mediaLagGuard?.allowanceNs = durationNs(kept.pcm.size) + KEPT_PLAY_WAIT_NS + KEPT_POSITION_WAIT_NS
     }
+
+    /** How long a new stream's packets queued while it waited for the play report. */
+    private fun queuedWhileWaitingNs() = if (keptWaitStartNs == 0L) 0L else nanoTime() - keptWaitStartNs
+
+    private fun durationNs(bytes: Int) = bytes * 1_000_000_000L / bytesPerSecond.coerceAtLeast(1)
 
     private fun startKeptWait() {
         keptWaiting = true
+        keptWaitStartNs = 0L // a paused stream drops what comes while it waits; awaitKeptMusic sets it
         waitingPeak = 0
         waitingSoundBytes = 0L
         waitingSoundSinceNs = 0L
@@ -3166,6 +3179,7 @@ private class AudioRenderer(
 
     /** CarLink: #97 the wait ends without the kept music: what was held meanwhile plays now. */
     private fun endKeptWait(reason: String) {
+        mediaLagGuard?.allowanceNs = queuedWhileWaitingNs()
         forgetKeptMusic(reason)
         writeHeld()
     }
@@ -3214,9 +3228,10 @@ private class AudioRenderer(
             runCatching { report("Audio: no music kept at the pause audioType=${format.audioType}") }
             return writeHeld()
         }
+        // The stream's own music now waits that much longer in the queue: not a backlog to skip (#190). Set
+        // before the write, which blocks while the kept music does not fit the track.
+        mediaLagGuard?.allowanceNs = durationNs(kept.pcm.size) + queuedWhileWaitingNs()
         writePcm(kept.pcm)
-        // The stream's own music now waits that much longer in the queue: not a backlog to skip (#190).
-        mediaLagGuard?.allowanceNs = kept.pcm.size * 1_000_000_000L / bytesPerSecond.coerceAtLeast(1)
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
             "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
         writeHeld() // what came just before the play report follows the kept music

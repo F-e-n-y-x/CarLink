@@ -526,10 +526,13 @@ class PhonePausedMusicTest {
         FlushTrack.written.reset()
         try {
             renderer.call("awaitKeptMusic")
+            val guard = renderer.get("mediaLagGuard") as MediaPacketLagGuard
+            assertTrue("the queue may lag while it waits (ADB tablet test)", guard.allowanceNs >= 3_800_000_000L)
             PhonePausedMusic.playing("Podcast", 35_523) // Spotify goes on about 1 s later
             assertFalse(renderer.call("waitsForPlay") as Boolean)
             renderer.call("playKeptMusic")
             assertEquals(unheard.size, FlushTrack.written.size())
+            assertTrue("then the kept music's length and the wait", guard.allowanceNs in 800_000_000L..1_800_000_000L)
         } finally {
             track.release()
         }
