@@ -488,15 +488,10 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     if (cableHelp) CableHelpDialog { cableHelp = false }
     val report = ui.report
     if (reportOpen && report != null) ReportQrDialog(report) { reportOpen = false }
-    if (wifiPassword) {
-        val hotspot = ui.home.link.problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
-        val network = ui.network
-        val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
-        WifiPasswordDialog(hotspot, known, onSave = { ssid, password ->
-            if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password)
-            wifiPassword = false
-        }, onDismiss = { wifiPassword = false })
-    }
+    if (wifiPassword) MissingWifiDialog(ui.home.link.problem, ui.network, onSave = { hotspot, ssid, password ->
+        if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password)
+        wifiPassword = false
+    }, onDismiss = { wifiPassword = false })
     if (repair) failedPhone(ui)?.let { phone ->
         ForgetRepairDialog(listOf(phone), phone, { repair = false; actions.forgetAndRepair(it) }, { repair = false })
     }
@@ -738,6 +733,19 @@ private fun pathName(path: WirelessPath?, transport: Transport?): String = strin
     path == WirelessPath.HEADUNIT_SERVER -> R.string.carlink_home_path_server
     else -> R.string.carlink_home_path_direct
 })
+
+/** The start waits for a Wi-Fi name and password CarLink never got. */
+internal fun needsWifiDetails(problem: LinkProblem?): Boolean =
+    problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING || problem == LinkProblem.SAME_WIFI_DETAILS_MISSING
+
+/** [WifiPasswordDialog] for a failure, with the name CarLink knows (Home and the setup). */
+@Composable
+internal fun MissingWifiDialog(problem: LinkProblem?, network: com.carlink.app.ui.NetworkPreview?,
+                               onSave: (hotspot: Boolean, ssid: String, password: String) -> Unit, onDismiss: () -> Unit) {
+    val hotspot = problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
+    val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
+    WifiPasswordDialog(hotspot, known, onSave = { ssid, password -> onSave(hotspot, ssid, password) }, onDismiss = onDismiss)
+}
 
 /**
  * What the Wi-Fi dialog may save: a real name and password. Same Wi-Fi may be an open network

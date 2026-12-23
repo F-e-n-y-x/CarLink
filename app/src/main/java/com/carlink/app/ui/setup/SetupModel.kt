@@ -282,6 +282,8 @@ data class SetupUi(
     val noPhoneYet: Boolean = false,
     /** One of [otherApps] is the stereo's zLink: Turn off pauses it with its own command instead of opening app info. */
     val otherAppPausesZLink: Boolean = false,
+    /** The Wi-Fi the first connection would use, for the "Add password" fix. */
+    val network: com.carlink.app.ui.NetworkPreview? = null,
 ) {
     /** The kind the pairing and connecting words use: what the phone is, else what the driver chose. */
     val kind: PhoneKind get() = phone?.kind?.takeIf { it != PhoneKind.UNKNOWN } ?: phoneKind ?: PhoneKind.UNKNOWN
@@ -321,6 +323,8 @@ interface SetupActions {
     fun otherPhone() {}
     /** The one-tap fix for the first connection's problem, as Home offers it (home/rememberProblemFix). */
     fun fix(problem: com.carlink.core.core.LinkProblem) {}
+    /** Saves the missing Wi-Fi or car [hotspot] name and password; the blocked connection then goes on by itself. */
+    fun saveWifi(hotspot: Boolean, ssid: String, password: String) {}
     /** Pauses the stereo's zLink ([SetupUi.otherAppPausesZLink]), else Android's app info of the first of [SetupUi.otherApps]. */
     fun openOtherApp() {}
     /** "Continue anyway" on the vendor-app warning. */

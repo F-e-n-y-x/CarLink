@@ -100,6 +100,8 @@ import com.carlink.app.ui.flow.flowColors
 import com.carlink.app.ui.flow.flowFocus
 import com.carlink.app.ui.flow.flowSizes
 import com.carlink.app.ui.flow.flowText
+import com.carlink.app.ui.home.MissingWifiDialog
+import com.carlink.app.ui.home.needsWifiDetails
 import com.carlink.app.ui.home.NoticeLine
 import com.carlink.app.ui.home.FailureAction
 import com.carlink.app.ui.home.PhoneTypeDialog
@@ -352,6 +354,8 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             cable = false
         }
         override fun fix(problem: LinkProblem) = fixProblem(problem)
+        override fun saveWifi(hotspot: Boolean, ssid: String, password: String) =
+            if (hotspot) vm.saveCarHotspot(ssid, password) else vm.saveSameWifi(ssid, password)
         override fun openOtherApp() {
             when (val fix = otherApps?.fix) {
                 // The stereo's zLink: its own pause, then the warning re-reads (Car Link or another app may remain).
@@ -372,6 +376,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     BackHandler { actions.back() }
 
     val device = DeviceType.valueOf(deviceType)
+    val network by vm.network.collectAsStateWithLifecycle()
     val ui = SetupUi(
         pairOnly = pairOnly,
         step = step,
@@ -398,6 +403,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         declined = declined.mapNotNull { n -> SetupItem.entries.firstOrNull { it.name == n } }.toSet(),
         noPhoneYet = noPhoneYet,
         otherAppPausesZLink = otherApps?.fix == com.carlink.app.diagnostics.CheckFix.PauseZLink,
+        network = network,
     )
 
     // The screens hand over by themselves: a phone found, the connection up, a phone dropped; and Allow done.
@@ -1004,6 +1010,9 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
     val wrongType = problem == LinkProblem.WRONG_PHONE_TYPE && FailureAction.USE_OTHER_TYPE in typeActions
     var chooseType by rememberSaveable { mutableStateOf(false) }
     if (chooseType && phone != null) PhoneTypeDialog(phone, onPick = { chooseType = false; actions.setKind(it) }, onDismiss = { chooseType = false })
+    var wifiPassword by rememberSaveable { mutableStateOf(false) }
+    if (wifiPassword && problem != null && needsWifiDetails(problem)) MissingWifiDialog(problem, ui.network,
+        onSave = { hotspot, ssid, password -> wifiPassword = false; actions.saveWifi(hotspot, ssid, password) }, onDismiss = { wifiPassword = false })
     fun missing(item: SetupItem) = ui.permissions.any { it.item == item && !it.granted } && item !in ui.declined
     val iphoneOnCable = ui.cable && (session?.engine == Engine.CARPLAY || ui.kind == PhoneKind.IPHONE)
     val vpnAsk = iphoneOnCable && missing(SetupItem.VPN)
@@ -1031,6 +1040,9 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
             // Retrying cannot help on this stereo; the cable button below can.
             problem == LinkProblem.EXTERNAL_BLUETOOTH || problem == LinkProblem.EXTERNAL_MODULE -> Unit
             problem != null && fix != null && !vpnAsk -> IonButton(stringResource(fix.first), { actions.fix(problem) }, first, icon = fix.second)
+            // As on Home: trying again cannot help before the name and password are there.
+            problem != null && needsWifiDetails(problem) ->
+                IonButton(stringResource(R.string.carlink_home_same_wifi_enter), { wifiPassword = true }, first, icon = R.drawable.carlink_ic_wifi)
             wrongType -> IonButton(useEngineLabel(other!!), { actions.setKind(other) }, first, icon = R.drawable.carlink_ic_smartphone)
             session?.stage == LinkStage.FAILED ->
                 IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, first, icon = R.drawable.carlink_ic_refresh)
