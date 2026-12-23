@@ -120,6 +120,10 @@ module and also paired with Android (#183). What sessions prove therefore comes 
    - Module: used although a phone is paired with Android, unless the probe is final and nothing of
      the module answers any more, or the module's route is off for this engine (the module switch; CarPlay
      always needs it, Android Auto not with a ZLink daemon).
+   - Neither, for a phone that is not paired with this screen while another known phone is: its own Bluetooth
+     cannot reach it (pre-flight stops at "not paired"), so the module is used at once where the one try below
+     would be allowed. Only for a start somebody asked for: Home does not start such a phone by itself (#18).
+     With Android's Bluetooth off no pairing is known, and this does not apply.
    - This screen's own: used although the probe says "module", while Android's Bluetooth is still
      starting or a known phone may still be paired with it.
 3. The probe's classification.
@@ -132,9 +136,10 @@ module and also paired with Android (#183). What sessions prove therefore comes 
 | Only the port answers, a known phone paired with Android | none | this screen's own | none |
 | FYT module, a known phone paired with Android | none | this screen's own | none |
 | Any of these three | this phone last connected over the module | the module | this screen's own, if this phone is paired with it |
-| Any of these three | this phone last connected over this screen's own | this screen's own | none; the module (where allowed above) once this phone is no longer paired here |
+| Any of these three | this phone last connected over this screen's own | this screen's own | none |
 | Any of these three | no record of this phone; the engine last connected over the module | the module | this screen's own, if this phone is paired with it |
 | Any of these three | no record of this phone; the engine last connected over this screen's own | this screen's own | the module, where allowed above |
+| ZLink or ZJ module that shows in a property or node | this phone is not paired with Android, another known phone is | the module | none |
 | Module route off for the engine, a known phone paired with Android | last session over the module | this screen's own | none |
 | Markers only, a known phone paired with Android | none, or a module that is gone | this screen's own | none |
 | Any | the driver chose one | the chosen one | none |
@@ -155,9 +160,12 @@ other Bluetooth once.
 - It has one deadline while the phone is silent, restarts included: 30 s over the module (the ZLink and ZJ
   modules answered within 9.3 s in the logs, a cold page took 25 s against the emulated one) and 20 s over this
   screen's own (slowest page 6.7 s). A phone that answers gets the usual time for the steps after that.
-- When the requested phone links with this screen during an unanswered module try, and is still linked 5 s
-  later, the try ends and the request goes back to this screen's own Bluetooth. That return is the only case
-  where a request changes twice; there is never a second try.
+- During an unanswered module try CarLink looks every 5 s whether the requested phone is linked with this
+  screen. A link seen twice in a row, or one that is up when the try would fail, sends the request back to this
+  screen's own Bluetooth. A link that was already up when the failed first attempt started does not count: that
+  attempt had it and got no answer. This return is the only case where a request changes twice; there is never
+  a second try.
+- A try blocked midway (Same Wi-Fi drops) gets its full time again when it goes on.
 - If the session connects, the route is recorded and the try is over. If not, the failure that came first is
   shown, and the next start begins where this one did.
 
@@ -168,6 +176,8 @@ other Bluetooth once.
   stereo's Bluetooth on Home.
 - Over the module an Android phone started by its address reports none. With one Android phone on the module and
   another on this screen, the first follows the engine's last route and may need the try at each change.
+- A phone that is not paired here and not on the module either waits for the module before it fails, where it
+  used to say "not paired" at once.
 - FYT modules and modules seen only by their port are never tried by themselves; the driver has to choose them.
 - The try makes a failing start up to 30 s longer.
 - All of this is tested with fake engines only, not on a stereo with a module.

@@ -54,6 +54,10 @@ class BluetoothTryTest {
         fun emit(event: AdapterEvent) { listener!!.invoke(event); idle() }
     }
 
+    private val bluetoothProblems = setOf(Problem.BLUETOOTH_OFF, Problem.PHONE_NOT_PAIRED, Problem.PAIRING_LOST, Problem.EXTERNAL_BLUETOOTH)
+    private var networkProblems = emptyList<Problem>()
+    private var networkChanged: (() -> Unit)? = null
+
     /** The phone's link with this screen's own Bluetooth is up. */
     private var linkedHere = false
 
@@ -61,7 +65,10 @@ class BluetoothTryTest {
     private val androidAuto = FakeAdapter(Engine.ANDROID_AUTO)
     private val device = DeviceEnvironment(app)
     private val environment = object : SessionManager.Environment by device {
-        override fun preflight(request: SessionRequest, path: WirelessPath?) = emptyList<Problem>()
+        // The real checks, less this test device's Wi-Fi, Location and permissions.
+        override fun preflight(request: SessionRequest, path: WirelessPath?) =
+            device.preflight(request, path).filter { it in bluetoothProblems } + networkProblems
+        override fun watchNetworks(changed: () -> Unit): () -> Unit { networkChanged = changed; return { networkChanged = null } }
         override fun wirelessPaths(request: SessionRequest) = listOf(WirelessPath.WIFI_DIRECT)
         override fun warmUp(request: SessionRequest, done: () -> Unit) = false
         override fun returnHome() {}
@@ -83,6 +90,9 @@ class BluetoothTryTest {
     private fun paired(vararg phones: String) =
         BluetoothAdapter.getDefaultAdapter().let { a -> shadowOf(a).setBondedDevices(phones.map(a::getRemoteDevice).toSet()) }
 
+    @Suppress("DEPRECATION")
+    private fun bluetoothOn(on: Boolean) = shadowOf(BluetoothAdapter.getDefaultAdapter()).setEnabled(on)
+
     private fun stereo(vararg signals: StereoBluetoothSignal = arrayOf(StereoBluetoothSignal.MODULE_SERVICE_ANSWERS, StereoBluetoothSignal.MODULE_SETTING),
                        zj: PortState = PortState.NOT_CHECKED) {
         val adapter = AdapterFacts(true, true, true)
@@ -98,6 +108,7 @@ class BluetoothTryTest {
 
     @Before fun setUp() {
         stereo()
+        bluetoothOn(true)
         paired(onModule, onScreen)
         preferences.wirelessOnExternalBluetooth = true
     }
@@ -178,13 +189,53 @@ class BluetoothTryTest {
         assertEquals(listOf(BluetoothRoute.MODULE, BluetoothRoute.OWN), used)
     }
 
-    @Test fun aPhoneThisScreenReachedGoesToTheModuleOnlyOnceItIsUnpairedHere() {
+    @Test fun aPhoneThisScreenReachedIsNotWaitedForTwice() {
         memory.remember(Engine.CARPLAY, BluetoothRoute.OWN, onModule)
         connect(onModule); silent()
-        assertEquals("away or switched off: no second wait", listOf(BluetoothRoute.OWN), used)
-        used.clear(); paired(onScreen)
+        assertEquals("away or switched off", listOf(BluetoothRoute.OWN), used)
+    }
+
+    /** This screen's Bluetooth stops at "not paired" before it asks the phone, so nothing would ever lead to the try. */
+    @Test fun aPhoneNotPairedHereGoesToTheModuleAtOnce() {
+        paired(onScreen)
         connect(onModule); silent()
-        assertEquals(listOf(BluetoothRoute.OWN, BluetoothRoute.MODULE), used)
+        assertEquals(listOf(BluetoothRoute.MODULE), used)
+        assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, failed?.reason)
+        used.clear()
+        memory.remember(Engine.CARPLAY, BluetoothRoute.OWN, onModule)
+        connect(onModule)
+        assertEquals("it was paired here before", listOf(BluetoothRoute.MODULE), used)
+        used.clear()
+        connect(onScreen)
+        assertEquals("the paired phone stays here", listOf(BluetoothRoute.OWN), used)
+        assertFalse("Home does not start it by itself (#18)", DeviceEnvironment.mayStartFromHome(app, "AA:BB:CC:DD:EE:09", PhoneKind.IPHONE, paired = false))
+    }
+
+    @Test fun aPhoneNotPairedHereStaysNotPairedWhereTheModuleWouldNotBeTried() {
+        paired(onScreen)
+        fun assertNotPaired(why: String) {
+            connect(onModule)
+            assertEquals(why, listOf(Problem.PHONE_NOT_PAIRED), (manager.state.value as? SessionState.Blocked)?.problems)
+        }
+        stereo(StereoBluetoothSignal.MODULE_SERVICE_ANSWERS)
+        assertNotPaired("only the port answers")
+        stereo(StereoBluetoothSignal.FYT_SETTING)
+        assertNotPaired("FYT")
+        ExternalBluetoothProbe.use(ExternalBluetoothProbe.cached()!!.copy(classification = StereoBluetooth.NONE, signals = emptyList()))
+        assertNotPaired("no module")
+        stereo()
+        preferences.wirelessOnExternalBluetooth = false
+        assertNotPaired("CarPlay's module route is off")
+        preferences.wirelessOnExternalBluetooth = true
+        preferences.useAndroidBluetooth = true
+        assertNotPaired("the driver chose this screen's")
+        assertEquals(emptyList<BluetoothRoute?>(), used)
+    }
+
+    @Test fun withBluetoothOffNoPairingIsKnown() {
+        paired(); bluetoothOn(false)
+        connect(onModule)
+        assertEquals(listOf(Problem.BLUETOOTH_OFF), (manager.state.value as? SessionState.Blocked)?.problems)
     }
 
     @Test fun anOpenPortAloneIsNeverTried() {
@@ -223,6 +274,35 @@ class BluetoothTryTest {
         assertEquals("a restart does not begin the wait again", FailureReason.PHONE_DID_NOT_ANSWER, failed?.reason)
     }
 
+    @Test fun theTryOverThisScreenHasOneDeadlineToo() {
+        memory.remember(Engine.CARPLAY, BluetoothRoute.MODULE, onModule)
+        connect(onModule); silent()
+        carPlay.emit(AdapterEvent.Progress(1, 6, ProgressStage.WAITING_FOR_PHONE))
+        linkedHere = true // where it is wanted: no reason to change anything
+        advance(SessionManager.OWN_TRY_MILLIS - 1_000)
+        assertTrue(manager.state.value is SessionState.Active)
+        advance(2_000)
+        assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, failed?.reason)
+        assertEquals(listOf(BluetoothRoute.MODULE, BluetoothRoute.OWN), used)
+    }
+
+    @Test fun aTryBlockedMidwayGetsItsTimeAgain() {
+        connect(onModule); silent()
+        advance(25_000)
+        networkProblems = listOf(Problem.SAME_WIFI_NOT_JOINED)
+        carPlay.emit(AdapterEvent.Stalled(FailureReason.PHONE_DID_NOT_ANSWER, "still nothing"))
+        advance(10_000) // right after a Wi-Fi Direct group went, "not joined" is looked at again first
+        assertTrue(manager.state.value is SessionState.Blocked)
+        advance(60_000)
+        networkProblems = emptyList()
+        networkChanged!!.invoke(); advance(5_000)
+        assertEquals("still the same try", listOf(BluetoothRoute.OWN, BluetoothRoute.MODULE, BluetoothRoute.MODULE), used)
+        advance(20_000)
+        assertTrue("it has its 30 s", manager.state.value is SessionState.Active)
+        advance(10_000)
+        assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, failed?.reason)
+    }
+
     @Test fun aPhoneThatAnsweredTheTryIsNotCutOff() {
         connect(onModule); silent()
         carPlay.emit(AdapterEvent.Progress(2, 6, ProgressStage.HANDSHAKE))
@@ -237,33 +317,65 @@ class BluetoothTryTest {
 
     // --- The phone turns up on this screen's Bluetooth ---
 
+    private val backHere = listOf(BluetoothRoute.OWN, BluetoothRoute.MODULE, BluetoothRoute.OWN)
+
+    /** Without any event: none is delivered with automatic starts off, and Android reports a link only once. */
     @Test fun aPhoneThatArrivesOnThisScreenEndsTheUnansweredTry() {
+        preferences.autoConnectBluetooth = false
+        connect(onModule); silent()
+        advance(7_000)
+        linkedHere = true
+        advance(2 * SessionManager.LINK_HOLDS_MILLIS)
+        assertEquals(backHere, used)
+        silent()
+        assertEquals("no second try in this request", backHere, used)
+        assertTrue(failed != null)
+    }
+
+    @Test fun aPhoneThatArrivesJustBeforeTheDeadlineIsNotLost() {
+        connect(onModule); silent()
+        advance(SessionManager.MODULE_TRY_MILLIS - 1_000)
+        linkedHere = true
+        manager.onBluetoothPhone(onModule, PhoneKind.IPHONE, "Phone"); idle()
+        advance(2_000)
+        assertEquals(backHere, used)
+        assertTrue(manager.state.value is SessionState.Active)
+    }
+
+    @Test fun aPhoneThatArrivesJustBeforeTheModuleFailsIsNotLost() {
+        connect(onModule); silent()
+        linkedHere = true
+        carPlay.emit(AdapterEvent.Failed(FailureReason.EXTERNAL_MODULE, "no daemon"))
+        assertEquals(backHere, used)
+    }
+
+    @Test fun aLinkFromTheFirstAttemptCountsOnlyWhileItLasts() {
+        connect(onModule); linkedHere = true; silent()
+        assertEquals("not at once", 2, used.size)
+        linkedHere = false // CarLink's own page: Android drops a link nothing uses
+        advance(15_000)
+        assertEquals(2, used.size)
+        used.clear()
+        connect(onModule); linkedHere = true; silent()
+        advance(SessionManager.LINK_HOLDS_MILLIS)
+        assertEquals(backHere, used)
+    }
+
+    /** This screen's Bluetooth had the whole first attempt with that link, and the phone did not answer. */
+    @Test fun aPhoneLinkedHereAllAlongGetsTheWholeTry() {
         linkedHere = true
         connect(onModule); silent()
-        manager.onBluetoothPhone(onScreen, PhoneKind.IPHONE, "Another"); advance(SessionManager.LINK_HOLDS_MILLIS)
-        assertEquals("another phone does not", 2, used.size)
-        manager.onBluetoothPhone(onModule.lowercase(), PhoneKind.IPHONE, "Phone"); advance(SessionManager.LINK_HOLDS_MILLIS)
-        assertEquals(listOf(BluetoothRoute.OWN, BluetoothRoute.MODULE, BluetoothRoute.OWN), used)
-        manager.onBluetoothPhone(onModule, PhoneKind.IPHONE, "Phone"); advance(SessionManager.LINK_HOLDS_MILLIS)
-        silent()
-        assertEquals("no second try in this request", 3, used.size)
+        advance(SessionManager.MODULE_TRY_MILLIS + 1_000)
+        assertEquals(listOf(BluetoothRoute.OWN, BluetoothRoute.MODULE), used)
         assertTrue(failed != null)
     }
 
     @Test fun aTryThePhoneAnsweredGoesOn() {
         connect(onModule); silent()
         linkedHere = true
-        manager.onBluetoothPhone(onModule, PhoneKind.IPHONE, "Phone"); idle()
-        carPlay.emit(AdapterEvent.Progress(2, 6, ProgressStage.HANDSHAKE)) // answers while the link is being checked
-        advance(SessionManager.LINK_HOLDS_MILLIS)
+        carPlay.emit(AdapterEvent.Progress(2, 6, ProgressStage.HANDSHAKE))
+        advance(2 * SessionManager.LINK_HOLDS_MILLIS)
         assertEquals(2, used.size)
-    }
-
-    /** Our own first attempt can bring a link up for a moment, and it is reported up to 12 s late. */
-    @Test fun aLinkThatIsGoneAgainDoesNotEndTheTry() {
-        connect(onModule); silent()
-        manager.onBluetoothPhone(onModule, PhoneKind.IPHONE, "Phone"); advance(SessionManager.LINK_HOLDS_MILLIS)
-        assertEquals(listOf(BluetoothRoute.OWN, BluetoothRoute.MODULE), used)
     }
 
     // --- After the try ---
@@ -342,6 +454,7 @@ class BluetoothTryTest {
         paired()
         connect(onModule); silent()
         assertTrue(failed != null)
+        paired(onModule)
         preferences.useAndroidBluetooth = true
         manager.onBluetoothChosen(); idle()
         assertEquals(listOf(BluetoothRoute.MODULE, BluetoothRoute.OWN), used)

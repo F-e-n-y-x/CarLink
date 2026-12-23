@@ -376,10 +376,12 @@ class SessionManager(
     /** The request went on over [route] after it failed with [reason] over the other Bluetooth. */
     private class BluetoothTry(val route: BluetoothRoute, val reason: FailureReason, val detail: String?) {
         var running = true
-        /** When an unanswered try is given up; set once, as its first attempt starts. */
+        /** When an unanswered try is given up; set as its first attempt starts, and again after it was blocked. */
         var deadlineAt: Long? = null
-        /** The phone came up on this screen's own Bluetooth while no attempt ran that could be replaced. */
-        var phoneCameHere = false
+        /** The phone has been linked with this screen since before the first attempt failed: that link did not help. */
+        var oldLink = false
+        /** The phone's new link with this screen was up at the last check ([checkLinkHere]). */
+        var newLinkSeen = false
     }
     /** [AdapterEvent.Stalled] restarts used by the current request ([MAX_QUICK_RETRIES]). */
     private var quickRetries = 0
@@ -468,6 +470,8 @@ class SessionManager(
         var connectedOnce = false
         /** The engine's screen waits for CarLink to come to front ([AdapterEvent.HostDeferred]): the phone was not asked yet. */
         var hostDeferred = false
+        /** The phone was linked with this screen's own Bluetooth when it began. */
+        var linkedAtStart = false
         /** The engine's last progress or retry report: its dial may have just started. */
         var engineMovedAt = now
         /** CarPlay video decoder failures before the first frame ([AdapterEvent.PictureDecoderFailed], #126). */
@@ -738,10 +742,6 @@ class SessionManager(
             failed.request.phoneAddress.equals(address, ignoreCase = true)) {
             return note("Bluetooth $engine phone: it looks like the other kind of phone; waiting for the driver")
         }
-        // The phone this request waits for on the module turned up here.
-        val current = (_state.value as? SessionState.Active)?.request
-        if (unansweredTry()?.route == BluetoothRoute.MODULE && current?.engine == engine &&
-            current.phoneAddress.equals(address, ignoreCase = true)) return leaveModuleIfLinkHolds(address)
         when {
             !environment.autoConnectBluetooth -> note("Bluetooth $engine phone: automatic start is off")
             // Nothing wireless can start here; neither a start nor a switch offer would help.
@@ -1250,6 +1250,7 @@ class SessionManager(
         }
         if (problems.isNotEmpty()) {
             note("${request.engine} blocked on ${where(path, request.selfMode)}: $problems")
+            bluetoothTry?.deadlineAt = null // the phone was not asked meanwhile
             // A path switch that ended here left the engine engaged; a recovery resume blocked after the
             // not-joined re-check still has running set, and must give the stereo's audio source back (#126).
             environment.onEngaged(null)
@@ -1305,6 +1306,7 @@ class SessionManager(
                     val switch = SwitchJoinPolicy.decide(previous, now - lastPathEndedAt, path, 0)
                     val a = Attempt(request, plan, paths, index, ++nextAttemptId, now, switch.switchedFrom, elapsed())
                     a.session = sessionId
+                    a.linkedAtStart = bluetoothTry == null && usesBluetooth(a) && linkedHere(request)
                     attempt = a
                     unansweredTry()?.let { if (it.deadlineAt == null) it.deadlineAt = now + tryMillis(it.route) }
                     note("${plan.engine} starting on ${where(path, plan.selfMode)} (attempt ${plan.attempt}, previous path ${previous ?: "none"})")
@@ -1314,7 +1316,6 @@ class SessionManager(
                     environment.onStarting(plan.path)
                     adapters.getValue(plan.engine).start(if (switch.switchedFrom != null) plan.copy(joinGraceMillis = switch.deadlineMillis) else plan) { event -> main.post { onEvent(a, event) } }
                     armWatchdog()
-                    if (bluetoothTry?.phoneCameHere == true) backToThisScreensBluetooth()
                 }
             }
         }
@@ -1747,26 +1748,40 @@ class SessionManager(
             note("${a.plan.engine}: not trying ${bluetoothName(route)}: $problems")
             return false
         }
-        bluetoothTry = BluetoothTry(route, reason, detail)
+        val tried = BluetoothTry(route, reason, detail)
+        bluetoothTry = tried
         note("${a.plan.engine}: the phone was not reached ($reason); trying ${bluetoothName(route)} once")
+        tried.oldLink = a.linkedAtStart
         changeBluetooth(a, reason, detail)
+        if (route == BluetoothRoute.MODULE) checkLinkHere(tried, a.request)
         return true
     }
 
     /**
-     * CarLink's own first attempt can bring the link up for a moment, and it is reported up to 12 s late: only a
-     * link that lasts shows that the phone is here and not on the module.
+     * Looks every [LINK_HOLDS_MILLIS], while a try over the module is unanswered, whether its phone linked with
+     * this screen meanwhile; Android's own report comes only once, and not at all with automatic starts off. Only
+     * a link seen twice counts: CarLink's own first attempt can bring one up for a moment.
      */
-    private fun leaveModuleIfLinkHolds(address: String) {
-        val tried = unansweredTry() ?: return
-        main.postDelayed({ if (unansweredTry() === tried && environment.linked(address)) backToThisScreensBluetooth() }, LINK_HOLDS_MILLIS)
+    private fun checkLinkHere(tried: BluetoothTry, request: SessionRequest) {
+        if (unansweredTry() !== tried) return
+        val lasted = tried.newLinkSeen
+        tried.newLinkSeen = newLinkHere(tried, request)
+        // Between two attempts, or blocked: looked at again when the next one runs.
+        val a = attempt
+        if (lasted && tried.newLinkSeen && a != null) return backToThisScreensBluetooth(a, tried)
+        main.postDelayed({ checkLinkHere(tried, request) }, LINK_HOLDS_MILLIS)
     }
 
+    private fun newLinkHere(tried: BluetoothTry, request: SessionRequest): Boolean {
+        val linked = linkedHere(request)
+        if (!linked) tried.oldLink = false
+        return linked && !tried.oldLink
+    }
+
+    private fun linkedHere(request: SessionRequest) = request.phoneAddress?.let(environment::linked) == true
+
     /** Ends an unanswered try over the module because its phone linked with this screen: the request goes on here. */
-    private fun backToThisScreensBluetooth() {
-        val tried = bluetoothTry?.takeIf { it.running } ?: return
-        // Between two attempts: the next one is about to start.
-        val a = attempt ?: return Unit.also { tried.phoneCameHere = true }
+    private fun backToThisScreensBluetooth(a: Attempt, tried: BluetoothTry) {
         note("${a.plan.engine}: the phone came up on this screen's own Bluetooth; leaving the module")
         endBluetoothTry()
         changeBluetooth(a, tried.reason, tried.detail)
@@ -1782,7 +1797,6 @@ class SessionManager(
     private fun endBluetoothTry() {
         val tried = bluetoothTry?.takeIf { it.running } ?: return
         tried.running = false
-        tried.phoneCameHere = false
         environment.endBluetoothTry()
     }
 
@@ -1795,6 +1809,11 @@ class SessionManager(
         if (route == BluetoothRoute.MODULE) "the stereo's module" else "this screen's own Bluetooth"
 
     private fun failSession(a: Attempt, failure: FailureReason, failureDetail: String?, likely: PhoneKind? = null) {
+        // It may have just arrived here, too late for the check to see it twice.
+        unansweredTry()?.let { tried ->
+            if (tried.route == BluetoothRoute.MODULE && failure in NOT_REACHED_FAILURES && newLinkHere(tried, a.request))
+                return backToThisScreensBluetooth(a, tried)
+        }
         // The other Bluetooth did not reach the phone either: what failed first is what the driver can act on.
         val (reason, detail) = unansweredTry()?.takeIf { failure in NOT_REACHED_FAILURES }?.let { it.reason to it.detail } ?: (failure to failureDetail)
         recordProjectionLoss()

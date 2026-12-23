@@ -130,6 +130,12 @@ object DevicePreflight {
         )
     }
 
+    /** Whether [phoneAddress] is paired with this screen's own Bluetooth; null when that cannot be read, as with Bluetooth off. */
+    fun pairedHere(context: Context, phoneAddress: String): Boolean? {
+        if (context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != true) return null
+        return facts(context, phoneAddress).phoneBonded
+    }
+
     /**
      * Runtime permissions a wireless session needs to find and link the phone; only these block one.
      * Microphone and notifications are [laterPermissions]: both engines start without them (the
