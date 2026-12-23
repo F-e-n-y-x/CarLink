@@ -291,6 +291,30 @@ internal fun audioDelayLabelRes(delay: AudioDelay): Int = when (delay) {
 @Composable
 internal fun audioDelayLabel(delay: AudioDelay): String = stringResource(audioDelayLabelRes(delay))
 
+/** What the chosen delay means, under the row (as [dayNightDetailRes] and [layoutDetailRes]). */
+@StringRes
+internal fun audioDelayDetailRes(delay: AudioDelay): Int = when (delay) {
+    AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low_detail
+    AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal_detail
+    AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high_detail
+    AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_detail
+}
+
+@StringRes
+internal fun dayNightDetailRes(mode: DayNight): Int = when (mode) {
+    DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto_detail
+    DayNight.DAY -> R.string.carlink_settings_daynight_day_detail
+    DayNight.NIGHT -> R.string.carlink_settings_daynight_night_detail
+    DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule_detail
+}
+
+@StringRes
+internal fun layoutDetailRes(mode: UiProfileMode): Int = when (mode) {
+    UiProfileMode.AUTO -> R.string.carlink_settings_layout_auto_detail
+    UiProfileMode.CAR -> R.string.carlink_settings_layout_car_detail
+    UiProfileMode.HANDHELD -> R.string.carlink_settings_layout_handheld_detail
+}
+
 @StringRes
 internal fun dayNightLabelRes(mode: DayNight): Int = when (mode) {
     DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto
