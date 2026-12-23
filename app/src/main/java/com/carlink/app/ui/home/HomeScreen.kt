@@ -169,6 +169,8 @@ internal interface HomeActions {
     fun connectNew(kind: PhoneKind) {}
     /** Opens the Phones sheet (Home's own sheet state). */
     fun openPhones() {}
+    /** Opens the Network sheet (Home's own sheet state). */
+    fun openNetwork() {}
     fun retry() {}
     fun disconnect() {}
     /** "Back" on a failure or a blocked start: clears it without connecting again. */
@@ -268,7 +270,8 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     }
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
     HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
-        attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk), actions)
+        attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk), actions,
+        openSheet = vm.homeSheet.collectAsStateWithLifecycle().value, onSheetOpened = { vm.homeSheet.value = null })
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
     val pendingSwitch by vm.pendingSwitch.collectAsStateWithLifecycle()
@@ -448,10 +451,12 @@ private fun CableHelpDialog(onDismiss: () -> Unit) = com.carlink.app.ui.flow.Flo
 /**
  * Home, Concept E "Flow Pro" ([FlowHome]). Its dialogs and sheets are hoisted here, so a layout
  * change (rotation, split screen) keeps an open dialog. Without [ownSheets] (CarPlay's waiting
- * view) the Phones and Network statuses call [HomeActions.openPhones] and open Home instead.
+ * view) the Phones and Network statuses call [HomeActions.openPhones] and [HomeActions.openNetwork],
+ * which open Home on that sheet ([openSheet]) instead.
  */
 @Composable
-internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = true) = com.carlink.app.ui.flow.FlowMaterial {
+internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = true, openSheet: HomeSheet? = null,
+                         onSheetOpened: () -> Unit = {}) = com.carlink.app.ui.flow.FlowMaterial {
     var phonesOpen by rememberSaveable { mutableStateOf(false) }
     var networkOpen by rememberSaveable { mutableStateOf(false) }
     var cableHelp by rememberSaveable { mutableStateOf(false) }
@@ -460,13 +465,22 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     var repair by rememberSaveable { mutableStateOf(false) }
     var chooseType by rememberSaveable { mutableStateOf(false) }
     var switchTo by remember { mutableStateOf<PairedPhone?>(null) }
+    LaunchedEffect(openSheet) {
+        // One sheet at a time: the one just asked for replaces the other.
+        when (openSheet ?: return@LaunchedEffect) {
+            HomeSheet.PHONES -> { phonesOpen = true; networkOpen = false }
+            HomeSheet.NETWORK -> { networkOpen = true; phonesOpen = false }
+            HomeSheet.BLUETOOTH -> actions.chooseBluetooth()
+        }
+        onSheetOpened()
+    }
     val withSheets = remember(actions, ownSheets) {
         if (!ownSheets) actions else object : HomeActions by actions { override fun openPhones() { phonesOpen = true } }
     }
     val local = remember(ownSheets) {
         HomeLocal(cableHelp = { cableHelp = true }, reportQr = { reportOpen = true }, wifiPassword = { wifiPassword = true },
             repair = { repair = true }, chooseType = { chooseType = true }, switchTo = { switchTo = it },
-            network = if (ownSheets) ({ networkOpen = true }) else ({ actions.navigate(Route.HOME) }))
+            network = if (ownSheets) ({ networkOpen = true }) else actions::openNetwork)
     }
     FlowHome(ui, withSheets, local)
     if (phonesOpen) PhonesSheet(ui, withSheets, onDismiss = { phonesOpen = false })

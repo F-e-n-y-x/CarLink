@@ -470,6 +470,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     val settingsFromCar = MutableStateFlow(false)
 
+    /** The Home sheet CarPlay's waiting view asked for (HomeActivity sets it, Home opens it once). */
+    val homeSheet = MutableStateFlow<com.carlink.app.ui.home.HomeSheet?>(null)
+
     /** The screen in front (CarLinkApp writes it): an update offer waits off Setup, Settings and Diagnostics. */
     val route = MutableStateFlow(Route.HOME)
 

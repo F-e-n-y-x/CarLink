@@ -17,6 +17,7 @@ import com.carlink.app.ui.theme.SystemBarsFollowTheme
 import com.carlink.app.ui.theme.UiProfileDetector
 import com.carlink.app.ui.update.UpdateDialog
 import com.carlink.app.ui.update.UpdateDialogActions
+import com.carlink.app.ui.home.HomeSheet
 import com.carlink.app.update.UpdatePolicy
 import com.carlink.app.update.UpdateState
 import com.carlink.app.update.Updates
@@ -129,11 +130,16 @@ class HomeActivity : ComponentActivity() {
         if (decision == LaunchIntoProjection.Decision.PROJECTION) vm.returnToProjection()
     }
 
-    /** The car tile in CarPlay / Android Auto opens Settings; the phone session keeps running. */
+    /**
+     * The car tile in CarPlay / Android Auto opens Settings; the phone session keeps running.
+     * CarPlay's waiting view opens one of Home's sheets ([HomeSheet]).
+     */
     private fun consumeCarSettings(intent: Intent) {
-        if (intent.getStringExtra("page") != PAGE_SETTINGS) return
+        val page = intent.getStringExtra("page")
+        val sheet = HomeSheet.of(page)
+        if (page != PAGE_SETTINGS && sheet == null) return
         intent.removeExtra("page")
-        vm.settingsFromCar.value = true
+        if (sheet != null) vm.homeSheet.value = sheet else vm.settingsFromCar.value = true
     }
 
     /**

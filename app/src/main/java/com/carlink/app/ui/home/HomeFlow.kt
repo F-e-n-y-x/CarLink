@@ -67,6 +67,15 @@ internal fun wifiMismatch(network: com.carlink.app.ui.NetworkPreview?): Pair<Str
     return if (joined != saved) joined to saved else null
 }
 
+/** What another CarLink window (CarPlay's waiting view) asks Home to open, as the "page" extra. Harmless from anyone. */
+enum class HomeSheet(val page: String) {
+    PHONES("phones"), NETWORK("network"), BLUETOOTH("bluetooth");
+
+    companion object {
+        fun of(page: String?): HomeSheet? = entries.firstOrNull { it.page == page }
+    }
+}
+
 /** The line stop a failure breaks at. */
 internal enum class LineNode { BLUETOOTH, NETWORK, PHONE, PICTURE }
 

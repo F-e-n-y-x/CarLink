@@ -89,6 +89,9 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
     val fromCar by vm.settingsFromCar.collectAsStateWithLifecycle()
     val link by vm.link.collectAsStateWithLifecycle()
     LaunchedEffect(fromCar) { if (fromCar && route != Route.SETTINGS) navigate(Route.SETTINGS) }
+    // CarPlay's waiting view asked for one of Home's sheets: show Home, which opens it.
+    val homeSheet by vm.homeSheet.collectAsStateWithLifecycle()
+    LaunchedEffect(homeSheet) { if (homeSheet != null && route != Route.HOME) navigate(Route.HOME) }
     val back: () -> Unit = {
         if (route == Route.SETTINGS) vm.settingsFromCar.value = false
         stack = if (stack.size > 1) stack.dropLast(1) else listOf(Route.HOME)

@@ -45,8 +45,9 @@ object CarPlayWaitingContent {
             override fun dismissFailure() { session.dismissFailure(); openHome(context) }
             override fun navigate(route: Route) { context.startActivity(homeIntent(context, route)) }
             override fun fix(problem: LinkProblem) = openHome(context)
-            override fun openBluetoothSettings() = openHome(context)
-            override fun openPhones() = openHome(context)
+            override fun openBluetoothSettings() = openSheet(context, HomeSheet.BLUETOOTH)
+            override fun openPhones() = openSheet(context, HomeSheet.PHONES)
+            override fun openNetwork() = openSheet(context, HomeSheet.NETWORK)
             // No report is built here; Home has it.
             override fun reportProblem() = openHome(context)
             override fun turnOnDirectVideo() {
@@ -97,6 +98,11 @@ object CarPlayWaitingContent {
     internal fun homeIntent(context: Context, route: Route = Route.HOME): Intent =
         (if (route == Route.SETTINGS) HomeActivity.carSettingsIntent(context)
         else HomeActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+
+    /** Home with the tapped status's own sheet open, so a tap on Phones shows the phones. */
+    internal fun sheetIntent(context: Context, sheet: HomeSheet): Intent = homeIntent(context).putExtra("page", sheet.page)
+
+    private fun openSheet(context: Context, sheet: HomeSheet) = context.startActivity(sheetIntent(context, sheet))
 
     private fun openHome(context: Context) = context.startActivity(homeIntent(context))
 }
