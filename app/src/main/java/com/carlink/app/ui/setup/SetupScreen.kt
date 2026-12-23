@@ -1029,8 +1029,8 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
     if (vpnAsk) {
         AskCard(SetupItem.VPN, actions, first, onAllow = { actions.fix(LinkProblem.VPN_CONSENT) }, note = R.string.carlink_setup_vpn_note)
     } else {
-        // The wrong engine has no next steps to show; without them the fix fits on a short screen.
-        if (!wrongType) ConnectRows(ui, session)
+        // A known problem stops the steps: without them its fix fits on a short screen.
+        if (problem == null) ConnectRows(ui, session)
         session?.let { s -> noticeText(s)?.let { NoticeLine(it, noticeIcon(s)) } }
         if (overlayAsk) AskCard(SetupItem.OVERLAY, actions, Modifier)
     }
