@@ -13,8 +13,9 @@ import java.util.concurrent.TimeoutException
 
 /**
  * CarLink: starts the car's saved hotspot on Android 11 and newer, where tethering left IConnectivityManager
- * ([PlatformTetheringStart]) for TetheringManager. Its service accepts an app that has "Modify system settings"; an
- * Android 13 AI box (Carlinkit Tbox Ambient) starts it this way.
+ * ([PlatformTetheringStart]) for TetheringManager. Up to Android 15 its service accepts an app that has
+ * "Modify system settings"; an Android 13 AI box (Carlinkit Tbox Ambient) starts it this way. Android 16 refuses
+ * that access alone, so there the ADB start is still needed.
  */
 internal object TetheringManagerStart {
     fun start(context: Context, receiver: ResultReceiver, log: (String) -> Unit) {

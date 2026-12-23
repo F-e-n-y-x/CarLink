@@ -6,7 +6,7 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 - DS can now be chosen as the car brand during setup or in Settings › Car › Car brand. Like every make except BYD it is only a label.
-- "Switch the car hotspot on" (Settings › Connection) now also works on Android 11 and newer without ADB: "Modify system settings" for CarLink is enough. ADB stays the fallback where Android refuses.
+- "Switch the car hotspot on" (Settings › Connection) now also works on Android 11 to 15 without ADB: "Modify system settings" for CarLink is enough. ADB stays the fallback where Android refuses, as Android 16 does (#186, burakCokyildirim).
 - Security: other apps on the stereo can no longer send key presses straight to the Android Auto screen (the stereo key receivers stay open for wheel-key apps), and can no longer connect to the CarPlay dashboard-map service meant for other launchers (it was already refused, since CarLink never offered the switch that allows it).
 - Licence: the maneuver icons CarLink sends to BYD head-up displays are now its own set, based on Google's Material Symbols (Apache License 2.0), with the same directions as before. The previous icons were under a noncommercial licence that can't be shipped in an AGPL app. About › Licenses now shows the Apache License 2.0 instead of that licence.
 - Security: other apps on the stereo can no longer make CarLink stop the running CarPlay or Android Auto session and remove its Wi-Fi Direct connection, or start an automatic connection to a Bluetooth phone of their choosing, by opening CarLink's Home screen with special extras. Home now acts on those requests only when they come from CarLink itself.
