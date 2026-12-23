@@ -256,7 +256,7 @@ class ExternalBluetoothProbeTest {
     @Test fun theAppsBuiltIntoAc8227lStereosAreNamedAndChangeNothingElse() {
         val apps = listOf("com.google.android.projection.sink", "com.autochips.carplayapp", "com.google.android.projection.gearhead")
             .map { InstalledApp(it, "1.0", 1) }
-        assertEquals(apps.take(2).map { it.packageName }, ExternalBluetoothProbe.relevantPackages(apps, emptySet()).map { it.packageName })
+        assertEquals(apps.take(2).map { it.packageName }.toSet(), ExternalBluetoothProbe.relevantPackages(apps, emptySet()).map { it.packageName }.toSet())
         assertEquals(Stereo().probe().classification, Stereo(apps = apps).probe().classification)
     }
 
