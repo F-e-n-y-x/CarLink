@@ -14,6 +14,9 @@ import com.carlink.core.diagnostics.EventLog
 import com.carlink.core.settings.CoagentUnit
 import com.carlink.core.settings.UnifiedSettingsStore
 import com.shilapi.xcertplay.CarPlayHostIntegration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * What an FYT or Joying stereo tells any app without root (re-headunit-apps/reports:
@@ -22,15 +25,19 @@ import com.shilapi.xcertplay.CarPlayHostIntegration
  * Lights: both write the headlight (ILL) state to `Settings.System "car_mode"` (0 day, 1 night).
  * Under CarLink's Automatic day/night, CarPlay follows it through DiPlay's `stereoNight` hook and
  * Android Auto through DiAuto's own car-signal mode, which reads the same key
- * ([com.carlink.core.connection.aa.AaSessionSettings]).
+ * ([com.carlink.core.connection.aa.AaSessionSettings]). CarLink's own screens follow it through [night].
  *
  * Changan/Coagent units ([CoagentUnit], #99): the lights come from `show_mode` (1 day, 0 night) the same way.
  *
  * ACC on: Home's automatic start runs again ([Connection.onCarStarted]). Driver side: read once per
  * app start and kept as the driving-side default. Main process.
  */
-internal object HeadUnitSignals {
+object HeadUnitSignals {
     private const val CAR_MODE = "car_mode"
+
+    private val lights = MutableStateFlow<Boolean?>(null)
+    /** The stereo's lights as night (true) or day while [install] follows them; null without a signal. CarLink's own theme reads it. */
+    val night: StateFlow<Boolean?> = lights.asStateFlow()
 
     /** FYT or Joying firmware. */
     fun isStereo(context: Context): Boolean = HeadUnitDetector.isFyt || QzdHeadUnit.present(context)
@@ -96,6 +103,7 @@ internal object HeadUnitSignals {
                 EventLog.add("CarLink", "stereo lights: ${night?.let { if (it) "night" else "day" } ?: "no signal"}")
             }
             CarPlayHostIntegration.stereoNight = night
+            lights.value = night
         }
         read()
         runCatching {

@@ -404,7 +404,7 @@ The fact that success and the CarPlay tint share a hue is intentional and harmle
 **Rules**
 - **Accent discipline:** only interactive elements and the *active* connection stage use `primary`. Never use primary for decorative text, headings or illustrations.
 - **No pure white text on dark** (glare at night). `onSurface` is #E8EDF3.
-- **Theme switching:** `Follow car` reads `UiModeManager.nightMode` / `Configuration.uiMode`. The switch cross-fades over 300 ms and never happens mid-tap. It is debounced by 2 s so it doesn't flicker in tunnels when the car uses headlight-based auto mode.
+- **Theme switching:** `Follow car` reads the stereo's headlight signal where it has one (`HeadUnitSignals.night`), else `Configuration.uiMode`. The switch cross-fades over 300 ms. A headlight change is debounced by 2 s so it doesn't flicker in tunnels.
 - **No dynamic color** (Material You). Head units rarely set a meaningful wallpaper, and engine identity needs to stay stable.
 - **Projection waiting screen** (`WaitingScreenColors.kt` in DiPlay) uses `surfaceContainerLowest` so the transition into black CarPlay or AA video is seamless.
 

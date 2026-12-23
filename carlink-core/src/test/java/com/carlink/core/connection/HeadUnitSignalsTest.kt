@@ -4,6 +4,7 @@ import android.app.Application
 import com.carlink.core.connection.aa.AaProtocol
 import com.carlink.core.core.Engine
 import com.carlink.core.settings.UnifiedSettingsStore
+import com.shilapi.xcertplay.CarPlayHostIntegration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,6 +30,28 @@ class HeadUnitSignalsTest {
     @Test fun noFytOrJoyingFirmwareMeansNoLightsSignal() {
         android.provider.Settings.System.putInt(app.contentResolver, "car_mode", 1)
         assertNull("an ordinary device keeps its own day/night", HeadUnitSignals.lightsNight(app))
+    }
+
+    @Test fun aScreenIllUnitsLightsReachCarPlayAndCarLinksOwnScreens() { // #125
+        fun lights(value: String?) {
+            android.provider.Settings.System.putString(app.contentResolver, ScreenIll.KEY, value)
+            app.contentResolver.notifyChange(android.provider.Settings.System.getUriFor(ScreenIll.KEY), null)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        try {
+            lights("0")
+            HeadUnitSignals.install(app)
+            assertEquals(false, CarPlayHostIntegration.stereoNight)
+            assertEquals(false, HeadUnitSignals.night.value)
+            lights("1")
+            assertEquals("CarPlay's Automatic", true, CarPlayHostIntegration.stereoNight)
+            assertEquals("CarLink's own screens", true, HeadUnitSignals.night.value)
+            lights("0")
+            assertEquals(false, HeadUnitSignals.night.value)
+        } finally {
+            lights(null)
+        }
+        assertNull(HeadUnitSignals.night.value)
     }
 
     @Test fun joyingCallbackGivesTheDriverSideOnlyForItsId() {
