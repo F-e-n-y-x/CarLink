@@ -3228,12 +3228,18 @@ private class AudioRenderer(
             runCatching { report("Audio: no music kept at the pause audioType=${format.audioType}") }
             return writeHeld()
         }
+        // More than the stream's start level of delay: the quiet stretches are shortened, so pauses do not add up.
+        val waitedBytes = (queuedWhileWaitingNs() * bytesPerSecond / 1_000_000_000L).toInt()
+        val shortened = KeptSilence.shorten(kept.pcm, format.sampleRate, frameBytes,
+            kept.pcm.size + waitedBytes - startThresholdBytes)
+        val pcm = shortened.pcm
         // The stream's own music now waits that much longer in the queue: not a backlog to skip (#190). Set
         // before the write, which blocks while the kept music does not fit the track.
-        mediaLagGuard?.allowanceNs = durationNs(kept.pcm.size) + queuedWhileWaitingNs()
-        writePcm(kept.pcm)
+        mediaLagGuard?.allowanceNs = durationNs(pcm.size) + queuedWhileWaitingNs()
+        writePcm(pcm)
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
-            "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
+            "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
+            "silenceCutMs=${shortened.removedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
         writeHeld() // what came just before the play report follows the kept music
     }
 

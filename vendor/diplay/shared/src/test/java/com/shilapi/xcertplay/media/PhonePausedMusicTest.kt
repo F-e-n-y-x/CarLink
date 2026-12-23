@@ -292,7 +292,7 @@ class PhonePausedMusicTest {
             assertEquals(unheard.size, played.size)
             // The first few ms fade in; the rest is the music as it was.
             assertTrue(unheard.copyOfRange(9_600, unheard.size).contentEquals(played.copyOfRange(9_600, played.size)))
-            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 pauseMs=60000 playMs=58000" in it })
+            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 silenceCutMs=0 pauseMs=60000 playMs=58000" in it })
             renderer.call("playKeptMusic")
             assertEquals("played once", unheard.size, FlushTrack.written.size())
         } finally {
