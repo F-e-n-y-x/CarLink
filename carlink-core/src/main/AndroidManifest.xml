@@ -141,6 +141,10 @@
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" tools:node="remove" />
         </activity>
         <receiver android:name="com.shilapi.xcertplay.BootReceiver" tools:node="remove" />
+        <!-- The dashboard map for other launchers: CarLink has no switch to allow it, so no app may bind it. -->
+        <service android:name="com.shilapi.xcertplay.MapEmbedService" android:exported="false" tools:node="merge" tools:replace="android:exported">
+            <intent-filter tools:node="removeAll" />
+        </service>
         <service android:name="com.shilapi.xcertplay.shared.MyCarAppService" tools:node="remove" />
         <meta-data android:name="androidx.car.app.minCarApiLevel" tools:node="remove" />
 

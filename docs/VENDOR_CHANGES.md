@@ -177,6 +177,7 @@ Not built: `:mobile` (replaced by CarLink's `:app`), `:automotive`, `samples/*`.
 
 | File | Change | Why |
 |---|---|---|
+| `aap/AapProjectionActivity.kt` (`onResume`: `keyEventReceiver` registered `RECEIVER_NOT_EXPORTED`, upstream `RECEIVER_EXPORTED`, `// CarLink`) | Only DiAuto's own `CarKeyReceiver`s and `RemoteControlReceiver` send `KeyIntent` (`ACTION_KEYPRESS`), all with `setPackage(packageName)`; they and the projection share CarLink's UID, so the `:aa` process still hears them. Wheel-key apps reach DiAuto through `CarKeyReceiver`/`CarKeyBroadcastReceiver`, not this action. Guarded by `ExportedSurfaceTest` (carlink-core). | Any installed app could press keys on the phone during an Android Auto session (security audit 2026-12). |
 | `aap/AapTransport.kt` (`handshake`) | No USB pre-handshake sleep (upstream 500 ms) | The drain clears stale bytes, the version request is retried, and CarLink resets a phone left in an old session first; the sleep delayed every USB start. |
 | `aap/AapNavigationHelper.kt` (`sendFullNavigationBroadcast`) | Navigation broadcasts always require `<applicationId>.permission.NAVIGATION_UPDATE` (upstream: Open Headunit's `com.andrerinas.openheadunit.permission.NAVIGATION_UPDATE` in release builds) | #30: CarLink's manifest no longer declares Open Headunit's permission name, which made Android refuse to install CarLink next to Open Headunit ("duplicate permission"). |
 | `HostIntegration.kt` (`EngineEvent.ORIENTATION_CHANGED`); `aap/AapProjectionActivity.kt` (`onConfigurationChanged`, `onSurfaceChanged`, `postOrientationCheck`, `orientationSettledCheck`, `lastOrientationReport`, removed in `onPause`); `utils/HeadUnitScreenConfig.kt` (`cacheSameShape`) | 1.5 s after a configuration change or a new surface, while the transport runs and a frame has been drawn, if the decoder's picture orientation (width > height) differs from the screen's, reports `ORIENTATION_CHANGED` (`picture=WxH;screen=landscape|portrait`) once per mismatch. The cached surface size is used only when it has the window's shape, as the settings hash still holds the previous screen size after a turn. (1.0.11 compared the negotiated size while locked; a turn unlocks and recalculates it, so it never fired.) CarLink's `AaSessionTracker` turns it into `AdapterEvent.Restart` and `SessionManager` starts the same path again. | #31: Android Auto agrees the picture size once per session; a phone or tablet used as the screen and turned during a session showed a stretched picture with misplaced touches. |
@@ -314,6 +315,11 @@ gets them; the app manifest adds only `HomeActivity` and CarLink's UI entries.
   `AapProjectionActivity` are not exported (DA§10.9); `AutomationActivity` also loses its intent
   filters. Any other app could otherwise start, stop or switch the Android Auto engine. CarLink
   reaches both through explicit intents.
+- DiPlay's `MapEmbedService` (the live dashboard map for other launchers, `vendor/diplay/docs/LAUNCHER_INTEGRATION.md`) is
+  not exported and loses its `EMBED_MAP` filter. Upstream lets any app bind it and refuses the map until the driver
+  turns on "Share the live map with other launchers", a switch only on `DiPlayActivity`'s settings, which CarLink never
+  shows; the exported bind surface served nothing. A CarLink switch for it would have to re-export the service and
+  should then also require a permission. Guarded by `ExportedSurfaceTest` (carlink-core).
 - DiAuto's `CarKeyReceiver`, `RemoteControlReceiver` and `MediaButtonReceiver` ship disabled.
   `connection/DeviceEnvironment` enables them only while Android Auto is engaged: `CarKeyReceiver` aborts
   every ordered key broadcast and would otherwise take the steering-wheel keys from CarPlay.

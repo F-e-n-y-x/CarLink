@@ -1050,7 +1050,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
 
         if (!isKeyEventReceiverRegistered) {
-            ContextCompat.registerReceiver(this, keyEventReceiver, IntentFilters.keyEvent, ContextCompat.RECEIVER_EXPORTED)
+            ContextCompat.registerReceiver(this, keyEventReceiver, IntentFilters.keyEvent, ContextCompat.RECEIVER_NOT_EXPORTED) // CarLink: only DiAuto's own receivers send keys (setPackage)
             isKeyEventReceiverRegistered = true
         }
 
