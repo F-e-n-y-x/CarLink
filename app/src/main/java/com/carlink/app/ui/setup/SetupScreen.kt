@@ -267,9 +267,14 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         if (finishOnly) vm.dismissFinishCard() else if (!pairOnly) vm.endSetupWizard()
         onExit()
     }
-    // Which size the size step sets, decided once per connected phone: a tap that made both sizes equal
-    // must not make the next tap set both (#182 review).
-    val sizeEngineOnly = remember(home.link.engine) { unified.setupSizeEngineOnly(home.link.engine) }
+    // Which size the size step sets, decided when Setup first draws and again only when a different phone
+    // connects; kept across a phone that drops and comes back and across a rebuilt screen (#182 review).
+    val sizeScopeState = rememberSaveable(stateSaver = SetupSizeScopeSaver) {
+        mutableStateOf(unified.setupSizeScope(null, home.link.engine))
+    }
+    val sizeScope = unified.setupSizeScope(sizeScopeState.value, home.link.engine)
+    if (sizeScope != sizeScopeState.value) sizeScopeState.value = sizeScope
+    val sizeEngineOnly = sizeScope.engineOnly
     val actions = object : SetupActions {
         override fun next() {
             // Pairing from Home returns to Home; first-time setup walks on.
@@ -1116,3 +1121,12 @@ private fun FinishRows(ui: SetupUi, actions: SetupActions, rows: List<SetupPermi
     if (rows.isEmpty()) return
     PermissionRows(ui, actions, rows, showRefused = false)
 }
+
+/** Keeps Setup's size decision when the activity is recreated (font scale, locale). */
+private val SetupSizeScopeSaver = listSaver<com.carlink.core.settings.SetupSizeScope, String>(
+    save = { listOf(it.decidedFor?.name.orEmpty(), it.engineOnly?.name.orEmpty()) },
+    restore = { saved ->
+        fun engine(name: String) = name.takeIf { it.isNotEmpty() }?.let(com.carlink.core.core.Engine::valueOf)
+        com.carlink.core.settings.SetupSizeScope(engine(saved[0]), engine(saved[1]))
+    },
+)

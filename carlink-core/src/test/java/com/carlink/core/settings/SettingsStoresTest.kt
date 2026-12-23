@@ -5,6 +5,7 @@ import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -132,12 +133,36 @@ class SettingsStoresTest {
     @Test fun aTapThatMakesTheSizesEqualDoesNotLinkTheNextTap() { // #182 review
         val carPlay = com.carlink.core.core.Engine.CARPLAY
         var settings = UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)
-        val only = settings.setupSizeEngineOnly(carPlay) // decided once, when the size step opens
+        val only = settings.setupSizeEngineOnly(carPlay) // decided once, not on each tap
         settings = settings.withSize(only, InterfaceSize.SMALL)
         assertEquals("now equal", settings.interfaceSize, settings.androidAutoSize)
         settings = settings.withSize(only, InterfaceSize.MEDIUM)
         assertEquals(InterfaceSize.MEDIUM, settings.interfaceSize)
         assertEquals("Android Auto keeps its Small", InterfaceSize.SMALL, settings.androidAutoSize)
+    }
+
+    @Test fun aPhoneThatDropsAndComesBackKeepsSetupsDecision() { // #182 review
+        val carPlay = com.carlink.core.core.Engine.CARPLAY
+        var settings = UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)
+        var scope = settings.setupSizeScope(null, carPlay)
+        assertEquals(carPlay, scope.engineOnly)
+        settings = settings.withSize(scope.engineOnly, InterfaceSize.SMALL) // now equal
+        scope = settings.setupSizeScope(scope, null) // the iPhone drops
+        scope = settings.setupSizeScope(scope, carPlay) // and comes back
+        assertEquals("still CarPlay's only", carPlay, scope.engineOnly)
+        settings = settings.withSize(scope.engineOnly, InterfaceSize.MEDIUM)
+        assertEquals(InterfaceSize.SMALL, settings.androidAutoSize)
+    }
+
+    @Test fun aDifferentPhoneDecidesAgain() {
+        val carPlay = com.carlink.core.core.Engine.CARPLAY
+        val androidAuto = com.carlink.core.core.Engine.ANDROID_AUTO
+        val settings = UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)
+        val noPhone = settings.setupSizeScope(null, null)
+        assertNull("no phone: both", noPhone.engineOnly)
+        val iPhone = settings.setupSizeScope(noPhone, carPlay)
+        assertEquals("a phone connected: decided for it", carPlay, iPhone.engineOnly)
+        assertEquals(androidAuto, settings.setupSizeScope(iPhone, androidAuto).engineOnly)
     }
 
     @Test fun audioDelayFollowsTheMusicBufferAnEarlierVersionSetUntilSaved() {
