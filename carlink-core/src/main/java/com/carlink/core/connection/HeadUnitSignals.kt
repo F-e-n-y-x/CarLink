@@ -36,8 +36,39 @@ object HeadUnitSignals {
     private const val CAR_MODE = "car_mode"
 
     private val lights = MutableStateFlow<Boolean?>(null)
-    /** The stereo's lights as night (true) or day while [install] follows them; null without a signal. CarLink's own theme reads it. */
+    /**
+     * The lights for CarLink's own theme: night (true), day, or null where Android's day/night decides.
+     * The first value is there at once; a change must hold for [SETTLE_MILLIS], so a tunnel doesn't
+     * flicker the screen. Kept here, not in a screen: Home is stopped while CarPlay shows.
+     */
     val night: StateFlow<Boolean?> = lights.asStateFlow()
+    private const val SETTLE_MILLIS = 2_000L
+    private val main = Handler(Looper.getMainLooper())
+    private var settling: Pair<Boolean?, Runnable>? = null
+
+    private fun settle(value: Boolean?, atOnce: Boolean) {
+        val waiting = settling
+        // A firmware that writes the same value again must not restart the wait.
+        if (!atOnce && waiting != null && waiting.first == value) return
+        waiting?.let { main.removeCallbacks(it.second) }
+        settling = null
+        if (atOnce || value == lights.value) { lights.value = value; return }
+        val apply = Runnable { settling = null; lights.value = value }
+        settling = value to apply
+        main.postDelayed(apply, SETTLE_MILLIS)
+    }
+
+    /**
+     * Lights on count at once, "day" only on a stereo that has reported lights on before (remembered
+     * across starts): a light key its firmware never changes would otherwise hold CarLink light where
+     * Android's own dark mode worked.
+     */
+    private fun trusted(context: Context, night: Boolean?): Boolean? {
+        val prefs = context.getSharedPreferences("carlink_head_unit_signals", Context.MODE_PRIVATE)
+        val seen = prefs.getBoolean("lights_on_seen", false)
+        if (night == true && !seen) prefs.edit().putBoolean("lights_on_seen", true).apply()
+        return if (night == false && !seen) null else night
+    }
 
     /** FYT or Joying firmware. */
     fun isStereo(context: Context): Boolean = HeadUnitDetector.isFyt || QzdHeadUnit.present(context)
@@ -97,15 +128,15 @@ object HeadUnitSignals {
     private const val JOYING_ACC_ON = "com.zjinnova.zlink.action.POWER_ON"
 
     private fun followLights(app: Context, key: String) {
-        fun read() {
+        fun read(atOnce: Boolean = false) {
             val night = lightsNight(app)
             if (night != CarPlayHostIntegration.stereoNight) {
                 EventLog.add("CarLink", "stereo lights: ${night?.let { if (it) "night" else "day" } ?: "no signal"}")
             }
             CarPlayHostIntegration.stereoNight = night
-            lights.value = night
+            settle(trusted(app, night), atOnce)
         }
-        read()
+        read(atOnce = true)
         runCatching {
             app.contentResolver.registerContentObserver(Settings.System.getUriFor(key), false,
                 object : ContentObserver(Handler(Looper.getMainLooper())) {

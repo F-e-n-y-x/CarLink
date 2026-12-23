@@ -32,26 +32,47 @@ class HeadUnitSignalsTest {
         assertNull("an ordinary device keeps its own day/night", HeadUnitSignals.lightsNight(app))
     }
 
+    private fun lights(value: String?) {
+        android.provider.Settings.System.putString(app.contentResolver, ScreenIll.KEY, value)
+        app.contentResolver.notifyChange(android.provider.Settings.System.getUriFor(ScreenIll.KEY), null)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
+    private fun pass(millis: Long) = shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis))
+    @org.junit.After fun noLights() { lights(null); pass(3_000) }
+
     @Test fun aScreenIllUnitsLightsReachCarPlayAndCarLinksOwnScreens() { // #125
-        fun lights(value: String?) {
-            android.provider.Settings.System.putString(app.contentResolver, ScreenIll.KEY, value)
-            app.contentResolver.notifyChange(android.provider.Settings.System.getUriFor(ScreenIll.KEY), null)
-            shadowOf(android.os.Looper.getMainLooper()).idle()
-        }
-        try {
-            lights("0")
-            HeadUnitSignals.install(app)
-            assertEquals(false, CarPlayHostIntegration.stereoNight)
-            assertEquals(false, HeadUnitSignals.night.value)
-            lights("1")
-            assertEquals("CarPlay's Automatic", true, CarPlayHostIntegration.stereoNight)
-            assertEquals("CarLink's own screens", true, HeadUnitSignals.night.value)
-            lights("0")
-            assertEquals(false, HeadUnitSignals.night.value)
-        } finally {
-            lights(null)
-        }
+        lights("1")
+        HeadUnitSignals.install(app)
+        assertEquals("a start at night is dark at once", true, HeadUnitSignals.night.value)
+        lights("0")
+        assertEquals("CarPlay's Automatic", false, CarPlayHostIntegration.stereoNight)
+        pass(1_500)
+        assertEquals("settling, with no screen needed", true, HeadUnitSignals.night.value)
+        pass(1_000)
+        assertEquals("CarLink's own screens", false, HeadUnitSignals.night.value)
+        lights("1"); pass(1_000); lights("0"); pass(3_000)
+        assertEquals("a tunnel", false, HeadUnitSignals.night.value)
+    }
+
+    @Test fun aStereoThatRepeatsItsValueStillSettles() {
+        lights("1")
+        HeadUnitSignals.install(app)
+        lights("0")
+        repeat(4) { pass(600); lights("0") }
+        assertEquals(false, HeadUnitSignals.night.value)
+    }
+
+    @Test fun dayIsTrustedOnlyOnceTheStereoHasReportedLightsOn() {
+        lights("0") // may be a key the firmware never changes: Android's own mode decides, as before
+        HeadUnitSignals.install(app)
         assertNull(HeadUnitSignals.night.value)
+        assertEquals("CarPlay's own rule is unchanged", false, CarPlayHostIntegration.stereoNight)
+        lights("1"); pass(3_000)
+        assertEquals(true, HeadUnitSignals.night.value)
+        lights("0"); pass(3_000)
+        assertEquals(false, HeadUnitSignals.night.value)
+        HeadUnitSignals.install(app) // the next app start, by day
+        assertEquals(false, HeadUnitSignals.night.value)
     }
 
     @Test fun joyingCallbackGivesTheDriverSideOnlyForItsId() {

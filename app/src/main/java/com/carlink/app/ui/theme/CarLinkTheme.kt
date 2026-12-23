@@ -10,12 +10,9 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -24,7 +21,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.carlink.core.connection.HeadUnitSignals
-import kotlinx.coroutines.delay
 import kotlin.math.min
 
 enum class ThemeMode { FOLLOW_SYSTEM, DARK, LIGHT }
@@ -47,23 +43,6 @@ val LocalWindowLayout = staticCompositionLocalOf {
 /** True when the system animator scale is 0 (DESIGN_SPEC §5.7 "reduce motion"). */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
-/** How long the headlights must stay changed before the theme switches, so a tunnel doesn't flicker it (DESIGN_SPEC §5.1). */
-private const val LIGHTS_SETTLE_MILLIS = 2_000L
-
-/** The stereo's headlight signal as night, settled; null on a stereo that has none (#125). */
-@Composable
-private fun carLightsNight(): Boolean? {
-    val now by HeadUnitSignals.night.collectAsState()
-    var settled by remember { mutableStateOf(now) }
-    LaunchedEffect(now) {
-        if (now != settled) {
-            delay(LIGHTS_SETTLE_MILLIS)
-            settled = now
-        }
-    }
-    return settled
-}
-
 /**
  * Root of every CarLink screen: colors (following the car's headlights, else the system's day/night, by default),
  * profile-specific typography and sizes, the window size class, and, for [UiProfile.CAR], the
@@ -80,8 +59,10 @@ fun CarLinkTheme(
     liteRendering: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    // The stereo's headlights, already settled; null where it reports none (#125).
+    val lights by HeadUnitSignals.night.collectAsState()
     val dark = when (themeMode) {
-        ThemeMode.FOLLOW_SYSTEM -> carLightsNight() ?: isSystemInDarkTheme()
+        ThemeMode.FOLLOW_SYSTEM -> lights ?: isSystemInDarkTheme()
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
     }

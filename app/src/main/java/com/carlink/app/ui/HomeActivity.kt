@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlink.core.connection.Connection
 import com.carlink.core.entry.UsbWatcher
 import com.carlink.app.ui.theme.CarLinkTheme
+import com.carlink.app.ui.theme.SystemBarsFollowTheme
 import com.carlink.app.ui.theme.UiProfileDetector
 import com.carlink.app.ui.update.UpdateDialog
 import com.carlink.app.ui.update.UpdateDialogActions
@@ -37,6 +38,7 @@ class HomeActivity : ComponentActivity() {
             val display by vm.display.collectAsStateWithLifecycle()
             val profile = remember(display.uiProfileMode) { UiProfileDetector.detect(this, display.uiProfileMode) }
             CarLinkTheme(profile, display.themeMode, display.interfaceScale, display.liteRendering) {
+                SystemBarsFollowTheme()
                 androidx.compose.foundation.layout.Box {
                     CarLinkApp(vm, onExitToCarHome = ::exitToCarHome)
                     UpdatePrompt()

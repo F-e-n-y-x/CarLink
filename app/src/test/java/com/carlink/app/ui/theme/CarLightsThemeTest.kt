@@ -28,7 +28,9 @@ class CarLightsThemeTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    @After fun noSignal() = lights(null)
+    private fun pass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis))
+
+    @After fun noSignal() { lights(null); pass(3_000) }
 
     private fun shows(mode: ThemeMode): () -> Boolean {
         var dark = false
@@ -37,26 +39,14 @@ class CarLightsThemeTest {
     }
 
     @Test fun theLightsTurnCarLinksScreensDarkAndLightAgain() {
-        lights("0")
+        lights("1")
         HeadUnitSignals.install(app)
-        rule.mainClock.autoAdvance = false
         val dark = shows(ThemeMode.FOLLOW_SYSTEM)
+        assertEquals("lights already on: dark from the first frame", true, dark())
+        lights("0"); pass(3_000)
         assertEquals(false, dark())
-        lights("1")
-        rule.mainClock.advanceTimeBy(500)
-        assertEquals("a tunnel's flicker does not switch it", false, dark())
-        rule.mainClock.advanceTimeBy(3_000)
+        lights("1"); pass(3_000)
         assertEquals(true, dark())
-        lights("0")
-        rule.mainClock.advanceTimeBy(3_000)
-        assertEquals(false, dark())
-    }
-
-    @Test fun lightsAlreadyOnAreUsedFromTheFirstFrame() {
-        lights("1")
-        HeadUnitSignals.install(app)
-        rule.mainClock.autoAdvance = false
-        assertEquals(true, shows(ThemeMode.FOLLOW_SYSTEM)())
     }
 
     @Test fun aFixedThemeIgnoresTheLights() {
