@@ -2008,6 +2008,8 @@ private class AudioRenderer(
     /** CarLink: #97 PCM held while the kept music waits, played after it (or instead of it). */
     private val heldWhileWaiting = java.io.ByteArrayOutputStream()
     private var rawScratch = ByteArray(0)
+    /** CarLink: #97 how far a music stream that closed while playing had played ([playedAtClose]). */
+    @Volatile private var headAtClose: Int? = null
     private var silence = ByteArray(0)
     private var lostFramesFilled = 0L
     @Volatile private var running = true
@@ -2172,6 +2174,7 @@ private class AudioRenderer(
     override fun close() {
         AmbientMusicController.closeRenderer(ambientRendererToken)
         PhonePausedMusic.unlisten(onPhonePaused) // CarLink: #97
+        headAtClose = playedAtClose() // CarLink: #97 before the flush below
         running = false
         // Drop packets queued for this track. They belong to the song playing
         // before a skip or pause. Nothing replays them: the worker stops
@@ -2196,6 +2199,33 @@ private class AudioRenderer(
      * still runs release(), which repeats the pause/flush and releases the
      * track; both paths are idempotent.
      */
+    /**
+     * CarLink: #97 the closing thread: a music stream that closes while it plays (Spotify, and the iPhone for Siri
+     * and calls, close it just before they report a pause) stops its track here and says how far it played; the
+     * worker keeps the rest in [keepMusicOfClosedStream]. Null when there is nothing to keep.
+     */
+    private fun playedAtClose(): Int? {
+        // Only what this thread may read; the worker checks that the track played and kept music did not wait.
+        if (!dropsMusicOnPause() || PhonePausedMusic.isPaused) return null
+        val current = track ?: return null
+        return runCatching { current.pause(); current.playbackHeadPosition }.getOrNull()
+    }
+
+    /** CarLink: #97 worker, as it releases the track: keeps what [playedAtClose] found unplayed. */
+    private fun keepMusicOfClosedStream() {
+        val head = headAtClose ?: return
+        headAtClose = null
+        if (!playbackStarted || keptWaiting) return
+        val tail = writtenTail ?: return
+        if (bytesPerSecond <= 0) return
+        val unheard = bufferProgress.queuedBytes(head) + cutAtPauseBytes
+        val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes)
+        if (pcm.isEmpty()) return
+        PhonePausedMusic.keepBeforePause(pcm, format.sampleRate, frameBytes, nanoTime())
+        runCatching { report("Audio: music stream closed while playing, kept audioType=${format.audioType} " +
+            "keptMs=${pcm.size * 1000L / bytesPerSecond}") }
+    }
+
     private fun stopTrackNow() {
         val current = track ?: return
         runCatching { current.pause() }
@@ -3449,6 +3479,7 @@ private class AudioRenderer(
 
     @Synchronized
     private fun release() {
+        runCatching { keepMusicOfClosedStream() } // CarLink: #97
         NavigationPlayback.close(navigationPlaybackToken)
         AmbientMusicController.closeRenderer(ambientRendererToken)
         abandonAudioFocus()

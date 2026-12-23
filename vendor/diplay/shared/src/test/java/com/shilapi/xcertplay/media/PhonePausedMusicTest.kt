@@ -513,6 +513,41 @@ class PhonePausedMusicTest {
         assertTrue(PhonePausedMusic.resumesInPlace)
     }
 
+    @Test fun aStreamThatClosesJustBeforeThePauseReportKeepsItsMusic() { // Spotify, Siri (final21 tablet test)
+        val unheard = music(800)
+        val (old, oldTrack) = playedSome(unheard)
+        old.set("headAtClose", old.call("playedAtClose")) // Spotify closes the stream first
+        old.call("keepMusicOfClosedStream")
+        oldTrack.release()
+        assertTrue(reports.toString(), reports.any { "Audio: music stream closed while playing, kept audioType=media keptMs=800" in it })
+        PhonePausedMusic.paused("Podcast", 34_576) // 0.6 s later
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 0)
+        renderer.set("playbackStarted", false)
+        FlushTrack.written.reset()
+        try {
+            renderer.call("awaitKeptMusic")
+            PhonePausedMusic.playing("Podcast", 35_523) // Spotify goes on about 1 s later
+            assertFalse(renderer.call("waitsForPlay") as Boolean)
+            renderer.call("playKeptMusic")
+            assertEquals(unheard.size, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun musicOfAClosedStreamIsOnlyForAPauseReportedRightAfter() {
+        val pcm = ByteArray(4_800)
+        PhonePausedMusic.keepBeforePause(pcm, 48_000, 4, 1_000_000_000L)
+        assertEquals("no pause yet: the next track's stream, say", null, PhonePausedMusic.keptFor(48_000, 4, 1_000_000_000L))
+        PhonePausedMusic.paused("Song", 1_000, nowNanos = 2_500_000_000L)
+        assertTrue(PhonePausedMusic.keptFor(48_000, 4, 2_500_000_000L) != null)
+        PhonePausedMusic.playing("Song", 1_000)
+
+        PhonePausedMusic.keepBeforePause(pcm, 48_000, 4, 1_000_000_000L)
+        PhonePausedMusic.paused("Song", 1_000, nowNanos = 2_600_000_000L) // more than 1.5 s later: another reason
+        assertEquals(null, PhonePausedMusic.keptFor(48_000, 4, 2_600_000_000L))
+    }
+
     @Test fun soundForThreeSecondsWithoutAPlayReportEndsTheWait() {
         val (renderer, track) = playedSome(music(500))
         var now = 1_000_000_000L

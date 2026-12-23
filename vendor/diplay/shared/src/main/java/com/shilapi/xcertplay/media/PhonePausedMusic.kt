@@ -52,14 +52,19 @@ object PhonePausedMusic {
         private set
 
     /** [positionMillis]: the position this NowPlaying update carried, or null when it carried none. */
-    fun paused(title: String? = null, positionMillis: Long? = null) {
+    fun paused(title: String? = null, positionMillis: Long? = null, nowNanos: Long = System.nanoTime()) {
         pausedTitle = title
         pausedAtMillis = positionMillis
         playingAtMillis = null
         resumesInPlace = false
         resumeKnown = false
         isPaused = true
-        count.incrementAndGet()
+        val pause = count.incrementAndGet()
+        // Spotify, and the iPhone for Siri and calls, close the music stream just before they report the pause:
+        // what that stream had not played is this pause's (final21 tablet test, 2026-12-23).
+        kept?.takeIf { it.pause == BEFORE_PAUSE }?.let {
+            kept = if (nowNanos - it.atNanos in 0..CLOSED_BEFORE_PAUSE_NANOS) Kept(it.pcm, it.sampleRate, it.frameBytes, pause, it.atNanos) else null
+        }
         listeners.forEach { runCatching { it() } }
     }
 
@@ -113,6 +118,16 @@ object PhonePausedMusic {
     /** A renderer dropped this at pause number [Kept.pause]; it replaces anything kept before. */
     fun keep(music: Kept) { kept = music }
 
+    /**
+     * A music stream closed while playing: what it had not played, marked [BEFORE_PAUSE]. It becomes the next
+     * pause's only if that is reported within [CLOSED_BEFORE_PAUSE_NANOS]; a stream closed for another reason
+     * (the next track) is never followed by one, and its music is never played.
+     */
+    fun keepBeforePause(pcm: ByteArray, sampleRate: Int, frameBytes: Int, nowNanos: Long) {
+        if (isPaused) return // the pause came first: its drop keeps the music
+        kept = Kept(pcm, sampleRate, frameBytes, BEFORE_PAUSE, nowNanos)
+    }
+
     fun forgetKept() { kept = null }
 
     /** What the last pause kept, for a renderer of this format, unless a later pause came or it is too old. */
@@ -126,5 +141,9 @@ object PhonePausedMusic {
         keptFor(sampleRate, frameBytes, nowNanos).also { kept = null }
 
     const val RESUME_IN_PLACE_MILLIS = 4_000L
+    /** [Kept.pause] of music a stream kept when it closed, until a pause report claims it. */
+    const val BEFORE_PAUSE = -1
+    /** Spotify and Siri reported the pause 0.2 to 0.6 s after the stream closed. */
+    const val CLOSED_BEFORE_PAUSE_NANOS = 1_500_000_000L
     const val KEPT_MAX_AGE_NANOS = 3_600_000_000_000L
 }
