@@ -548,6 +548,38 @@ class PhonePausedMusicTest {
         assertEquals(null, PhonePausedMusic.keptFor(48_000, 4, 2_600_000_000L))
     }
 
+    /** An LPCM RTP packet: 12 header bytes, then [payload] big-endian, as the iPhone sends it. */
+    private fun rtp(sequence: Int, payload: ByteArray) = ByteArray(12 + payload.size).also {
+        it[0] = 0x80.toByte(); it[1] = 96
+        it[2] = (sequence shr 8).toByte(); it[3] = sequence.toByte()
+        val timestamp = sequence * (payload.size / 4)
+        for (i in 0..3) it[4 + i] = (timestamp shr (24 - 8 * i)).toByte()
+        for (i in payload.indices step 2) { it[12 + i] = payload[i + 1]; it[13 + i] = payload[i] }
+    }
+
+    @Test fun musicStillQueuedAtThePauseIsKeptToo() { // #190: about 1 s with Spotify
+        val unheard = music(500)
+        val (renderer, track) = playedSome(unheard)
+        renderer.set("started", true)
+        val queued = (1..3).map { music(10, seed = it) }
+        queued.forEachIndexed { i, pcm ->
+            type.getDeclaredMethod("submit", ByteArray::class.java, Int::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(renderer, rtp(100 + i, pcm), (100 + i) * 480)
+        }
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Book", 60_000)
+            renderer.call("playKeptMusic")
+            val played = FlushTrack.written.toByteArray()
+            val expected = unheard + queued.reduce { a, b -> a + b }
+            assertEquals("what the track held, then what was queued", expected.size, played.size)
+            assertTrue(expected.copyOfRange(9_600, expected.size).contentEquals(played.copyOfRange(9_600, played.size)))
+        } finally {
+            track.release()
+        }
+    }
+
     @Test fun soundForThreeSecondsWithoutAPlayReportEndsTheWait() {
         val (renderer, track) = playedSome(music(500))
         var now = 1_000_000_000L

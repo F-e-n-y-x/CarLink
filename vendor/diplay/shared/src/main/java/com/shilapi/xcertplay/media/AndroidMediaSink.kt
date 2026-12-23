@@ -2010,6 +2010,11 @@ private class AudioRenderer(
     private var rawScratch = ByteArray(0)
     /** CarLink: #97 how far a music stream that closed while playing had played ([playedAtClose]). */
     @Volatile private var headAtClose: Int? = null
+    /** CarLink: #97 the packets a closing music stream still queued, for [keepMusicOfClosedStream]. */
+    @Volatile private var queuedAtClose: List<AudioPacket> = emptyList()
+    /** CarLink: #97 [writePcm] keeps PCM here instead of playing it, while [decodeForKeep] runs. */
+    private var keepCapture: java.io.ByteArrayOutputStream? = null
+    @Volatile private var decodingForKeep = false
     private var silence = ByteArray(0)
     private var lostFramesFilled = 0L
     @Volatile private var running = true
@@ -2175,6 +2180,7 @@ private class AudioRenderer(
         AmbientMusicController.closeRenderer(ambientRendererToken)
         PhonePausedMusic.unlisten(onPhonePaused) // CarLink: #97
         headAtClose = playedAtClose() // CarLink: #97 before the flush below
+        if (headAtClose != null) queuedAtClose = takeQueued() // CarLink: #97 decoded into the kept music
         running = false
         // Drop packets queued for this track. They belong to the song playing
         // before a skip or pause. Nothing replays them: the worker stops
@@ -2211,6 +2217,35 @@ private class AudioRenderer(
         return runCatching { current.pause(); current.playbackHeadPosition }.getOrNull()
     }
 
+    private fun takeQueued(): List<AudioPacket> = generateSequence { queue.poll() }.toList()
+
+    /**
+     * CarLink: #97 worker: decodes [packets], and what the decoder still holds, into PCM that is kept instead of
+     * played ([keepCapture]). Also while the renderer closes: the decoder is released only after this.
+     */
+    private fun decodeForKeep(packets: List<AudioPacket>): ByteArray {
+        val codec = codec
+        if (packets.isEmpty() && codec == null) return ByteArray(0)
+        val capture = java.io.ByteArrayOutputStream()
+        keepCapture = capture
+        decodingForKeep = true
+        try {
+            packets.forEach { runCatching { handle(it) } }
+            if (codec != null) {
+                // Hardware decoders give their last frames a few ms later.
+                val until = System.nanoTime() + KEEP_DRAIN_NS
+                while (System.nanoTime() < until) {
+                    runCatching { drainCodec(codec) }
+                    Thread.yield()
+                }
+            }
+        } finally {
+            keepCapture = null
+            decodingForKeep = false
+        }
+        return capture.toByteArray()
+    }
+
     /** CarLink: #97 worker, as it releases the track: keeps what [playedAtClose] found unplayed. */
     private fun keepMusicOfClosedStream() {
         val head = headAtClose ?: return
@@ -2219,7 +2254,8 @@ private class AudioRenderer(
         val tail = writtenTail ?: return
         if (bytesPerSecond <= 0) return
         val unheard = bufferProgress.queuedBytes(head) + cutAtPauseBytes
-        val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes)
+        val queued = queuedAtClose.also { queuedAtClose = emptyList() }
+        val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes) + decodeForKeep(queued)
         if (pcm.isEmpty()) return
         PhonePausedMusic.keepBeforePause(pcm, format.sampleRate, frameBytes, nanoTime())
         runCatching { report("Audio: music stream closed while playing, kept audioType=${format.audioType} " +
@@ -2689,7 +2725,7 @@ private class AudioRenderer(
         // CarPlay screen in the background, the queue grew to 190 packets and the track
         // underran every few seconds (#649).
         val index = DecoderInputPump.acquire(
-            running = { running }, drain = { drainCodec(codec) },
+            running = { running || decodingForKeep }, drain = { drainCodec(codec) }, // CarLink: #97 decodingForKeep
             dequeue = { codec.dequeueInputBuffer(INPUT_TIMEOUT_US) },
             timeoutNs = AUDIO_INPUT_WAIT_NS,
         )
@@ -2727,7 +2763,7 @@ private class AudioRenderer(
     private fun drainCodec(codec: MediaCodec) {
         diagnosticStage = "decoder-output"
         val info = MediaCodec.BufferInfo()
-        while (running) {
+        while (running || decodingForKeep) { // CarLink: #97 decodingForKeep
             diagnosticStage = "decoder-output"
             val index = codec.dequeueOutputBuffer(info, 0)
             when {
@@ -2803,6 +2839,7 @@ private class AudioRenderer(
     }
 
     private fun writePcm(data: ByteArray, offset: Int = 0, length: Int = data.size) {
+        keepCapture?.let { it.write(data, offset, length); return } // CarLink: #97 decoding what a pause keeps
         val track = track ?: return
         // What is left of the stalled track's music; the rebuilt track starts with what comes next.
         if (rebuildPending) return
@@ -3071,7 +3108,8 @@ private class AudioRenderer(
         cutAtPauseBytes = 0
         if (tail == null || bytesPerSecond <= 0) return 0L
         val unheard = bufferProgress.queuedBytes(track.playbackHeadPosition) + cut
-        val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes)
+        // What arrived before the pause but was not decoded yet follows it (#190: about 1 s with Spotify).
+        val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes) + decodeForKeep(takeQueued())
         tail.clear()
         if (pcm.isEmpty()) return 0L
         PhonePausedMusic.keep(PhonePausedMusic.Kept(pcm, format.sampleRate, frameBytes, PhonePausedMusic.pauses, nanoTime()))
@@ -3537,6 +3575,8 @@ private class AudioRenderer(
         const val KEPT_SOUND_WITHOUT_PLAY_NS = 3_000_000_000L
         /** CarLink: #97 how long a play report may wait for an update that carries its position. */
         const val KEPT_POSITION_WAIT_NS = 1_000_000_000L
+        /** CarLink: #97 how long [decodeForKeep] waits for the decoder's last frames. */
+        const val KEEP_DRAIN_NS = 30_000_000L
         const val AUDIO_INPUT_WAIT_NS = 100_000_000L
         const val AUDIO_POLL_MILLIS = 10L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L
