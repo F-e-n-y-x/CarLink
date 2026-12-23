@@ -20,6 +20,7 @@ import com.carlink.core.settings.Control
 import com.carlink.core.settings.DayNight
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.Picture
+import com.carlink.core.settings.SettingText
 import com.carlink.core.settings.SettingsCategory
 import com.carlink.core.settings.Tier
 import com.carlink.core.settings.UnifiedSettings
@@ -207,10 +208,14 @@ internal fun engineRows(category: SettingsCategory, tier: Tier): List<Pair<Engin
         .let { groups -> Engine.entries.mapNotNull { engine -> groups[engine]?.let { engine to it } } }
 
 /** The label of an Advanced row's current value, or null when it is not known yet. */
-internal fun advancedValueLabel(setting: AdvancedSetting, value: String?): String? {
+internal fun advancedValueLabel(setting: AdvancedSetting, value: String?): SettingText? {
     val control = setting.control as? Control.Choice ?: return null
-    return value?.let { v -> control.labelOf(v) ?: v }
+    return value?.let { v -> control.labelOf(v) ?: SettingText(v) }
 }
+
+@Composable
+internal fun settingText(text: SettingText): String =
+    text.plain ?: text.arg?.let { stringResource(text.res, it) } ?: stringResource(text.res)
 
 /** An Advanced choice's options, plus its current value when that is a valid one off the list (a Custom width). */
 internal fun advancedOptions(control: Control.Choice, current: String?): List<com.carlink.core.settings.SettingOption> {

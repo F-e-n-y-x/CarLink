@@ -109,8 +109,8 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
     SheetKey.advanced(key)?.let { setting ->
         val control = setting.control as? Control.Choice ?: return
         val current = ui.advancedValues?.get(setting.id)
-        ChoiceSheet(setting.title, setting.description, setting.applies == Applies.NEXT_CONNECTION,
-            advancedOptions(control, current).map { Preset(it.value, it.label) }, current,
+        ChoiceSheet(stringResource(setting.title), stringResource(setting.description), setting.applies == Applies.NEXT_CONNECTION,
+            advancedOptions(control, current).map { Preset(it.value, settingText(it.label)) }, current,
             onSelect = { actions.setAdvanced(setting, it); onDismiss() }, onDismiss = onDismiss)
         return
     }

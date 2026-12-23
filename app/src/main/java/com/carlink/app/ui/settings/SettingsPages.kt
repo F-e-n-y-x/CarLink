@@ -536,18 +536,19 @@ internal val SEGMENTED_IDS = setOf("cp_fps", "aa_fps", "cp_dock", "aa_codec", "a
 @Composable
 internal fun EngineSettingRow(setting: AdvancedSetting, values: Map<String, String>?, actions: SettingsActions, openSheet: (String) -> Unit,
                               @androidx.annotation.StringRes note: Int? = null) {
-    val description = listOfNotNull(setting.description, note?.let { stringResource(it) }).joinToString(" ")
+    val title = stringResource(setting.title)
+    val description = listOfNotNull(stringResource(setting.description), note?.let { stringResource(it) }).joinToString(" ")
     val value = values?.get(setting.id)
     val loaded = value != null
     val tags: (@Composable () -> Unit)? = if (setting.applies == Applies.NOW) ({ AppliesNowTag() }) else null
     when (val control = setting.control) {
-        is Control.Toggle -> SwitchRow(setting.title, value == "true" || value == Control.Toggle.AUTOMATIC, { on -> actions.setAdvanced(setting, on.toString()) },
-            description = control.automaticNote?.takeIf { value == Control.Toggle.AUTOMATIC } ?: description, enabled = loaded, tags = tags)
+        is Control.Toggle -> SwitchRow(title, value == "true" || value == Control.Toggle.AUTOMATIC, { on -> actions.setAdvanced(setting, on.toString()) },
+            description = control.automaticNote?.takeIf { value == Control.Toggle.AUTOMATIC }?.let { stringResource(it) } ?: description, enabled = loaded, tags = tags)
         is Control.Choice -> if (setting.id in SEGMENTED_IDS) {
-            SegmentedRow(setting.title, control.options.map { it.value to it.label }, value,
+            SegmentedRow(title, control.options.map { it.value to settingText(it.label) }, value,
                 { v -> actions.setAdvanced(setting, v) }, description = description, enabled = loaded, tags = tags)
         } else {
-            ChoiceRow(setting.title, advancedValueLabel(setting, value) ?: stringResource(R.string.carlink_settings_loading),
+            ChoiceRow(title, advancedValueLabel(setting, value)?.let { settingText(it) } ?: stringResource(R.string.carlink_settings_loading),
                 { openSheet(SheetKey.of(setting)) }, description = description, enabled = loaded, tags = tags)
         }
     }
