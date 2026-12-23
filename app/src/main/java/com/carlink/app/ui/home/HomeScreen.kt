@@ -534,6 +534,8 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
         HomeMode.CONNECTING -> stringResource(R.string.carlink_home_connecting_title, engine) to
             // Android phones only start wireless Android Auto when their Bluetooth connects.
             when {
+                // Its hint takes this sentence's place, not a box below: a short screen shows it whole (#97).
+                link.notice?.kind == com.carlink.core.core.LinkNoticeKind.USB_DROPPING -> stringResource(R.string.carlink_notice_usb_dropping)
                 headUnitServer(ui) -> stringResource(R.string.carlink_home_server_waiting, phoneName)
                 !androidWaiting(ui) -> stringResource(R.string.carlink_home_connecting_body, phoneName)
                 // Apps cannot open a phone's Bluetooth link; the driver connects it once.
@@ -623,6 +625,8 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
         return stringResource(R.string.carlink_home_error_wifi_other_title, isolate(saved)) to
             stringResource(R.string.carlink_home_error_wifi_other_body, isolate(joined), isolate(saved))
     }
+    if (suggestsLessCharging(link)) return stringResource(R.string.carlink_home_error_usb_drop_title) to
+        stringResource(R.string.carlink_home_error_usb_drop_body)
     val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked, socketDenied)
     link.ownHotspot?.let { ssid ->
         return stringResource(title) to stringResource(if (wifiDirectHere()) R.string.carlink_home_error_maybe_own_hotspot_body

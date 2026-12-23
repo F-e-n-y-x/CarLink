@@ -18,6 +18,7 @@ import com.carlink.core.detect.PhonesRepository
 import com.carlink.core.connection.Connection
 import com.carlink.core.connection.SessionState
 import com.carlink.core.connection.WirelessPolicy
+import com.carlink.core.connection.WiredDrops
 import com.carlink.core.connection.toLinkState
 import com.shilapi.xcertplay.AirPlayPersistence
 import kotlinx.coroutines.flow.map
@@ -162,7 +163,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun dismissChoice() = session.dismissChoice()
     fun declineSwitch() = session.declineSwitch()
 
-    val link: StateFlow<LinkState> = session.state.map { it.toLinkState(AirPlayPersistence.loadDirectVideoOutput(app)) }
+    val link: StateFlow<LinkState> = combine(session.state, WiredDrops.changes) { state, _ ->
+        state.toLinkState(AirPlayPersistence.loadDirectVideoOutput(app)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, session.state.value.toLinkState(AirPlayPersistence.loadDirectVideoOutput(app)))
 
     /** The current or last session of each engine in this process (Idle never replaces one): the issue report describes them. */

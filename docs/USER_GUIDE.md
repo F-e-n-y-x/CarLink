@@ -208,11 +208,15 @@ log, so any device can be measured; see [BUILDING.md › Testing on a device](BU
 - **During wireless Android Auto the phone uses mobile data.** The phone joins the display's
   Wi-Fi link, which has no internet, so its apps go over mobile data. Allow Android Auto to use
   mobile data on the phone. No app on the display can change this.
-- **Same Wi-Fi CarPlay needs a router that passes mDNS (Bonjour).** Many home and mobile routers
-  block it between clients; then the iPhone authenticates over Bluetooth but never reaches the
-  display, and Home suggests Wi-Fi Direct. It did not work on the test router. Same Wi-Fi
-  Android Auto needs the network's password and the router's exact address (BSSID), so both
-  stay opt-in.
+- **Same Wi-Fi CarPlay does not work on every network.** The iPhone can authenticate over
+  Bluetooth, get the Wi-Fi details and still never open CarPlay; Home then suggests Wi-Fi Direct.
+  This happens on the test network while its router is in WPA2+WPA3 mixed mode, whichever security
+  CarLink announces. The devices do reach each other there and mDNS (Bonjour) passes, so the router
+  is not blocking them; the cause is not known. One capture from 1 December shows it connecting,
+  probably with the router on WPA2 only (not confirmed). If it fails for you, try setting the
+  router to WPA2 only, or use Wi-Fi Direct. A router that keeps its clients apart (guest network,
+  client isolation) or blocks mDNS also stops it. Same Wi-Fi Android Auto needs the network's
+  password and the router's exact address (BSSID), so both stay opt-in.
 - **A tablet is not a Bluetooth car kit.** It has no hands-free or car-audio role, so the phone
   never connects to it by itself when you get in. CarLink starts the connection instead (Home
   shown, Connect, plug-in). A car head unit with those roles is reconnected by the phone itself.

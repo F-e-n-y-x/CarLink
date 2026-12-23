@@ -20,6 +20,11 @@ it unlocked and near the screen; Android Auto starts by itself once it connects.
 screen ("Use CarPlay", or Android Auto's screens). If nothing happens, unplug it and plug it in
 again. **"USB connection failed"**: try another cable.
 
+**"USB problem" or "CarPlay keeps restarting" with an iPhone on the cable.** The USB port may be too weak to charge
+the iPhone normally. Set **Settings › Connection › Advanced › iPhone charging over USB** to **Low
+(0.5 A)**; that cured it on one stereo (#97). If the iPhone flashes "Allow CarPlay while locked?"
+for a moment as it drops, that question is not the cause. Otherwise try another cable or USB port.
+
 **"Your phone didn't answer"** or **"Bluetooth connection failed".** Unlock the phone and make
 sure its Bluetooth is on and connected to this screen. On the phone, turn Bluetooth off and on.
 If it keeps failing, forget this screen in the phone's Bluetooth settings and pair again.
@@ -82,9 +87,17 @@ Connection); CarLink checks again as soon as it is saved.
 than the one saved in Settings › Connection, or on none. Tap **Open Wi-Fi** and join it, or **Use
 Wi-Fi Direct**.
 
-**"Your iPhone couldn't reach this screen".** You are using Same Wi-Fi and the router blocks the
-link CarPlay needs (mDNS/Bonjour between clients; many home and mobile routers do). Tap **Use
-Wi-Fi Direct**, or plug in with a cable.
+**"Couldn't connect over Wi-Fi" on Same Wi-Fi.** The iPhone got the Wi-Fi details but never opened
+CarPlay on this screen. Tap **Use Wi-Fi Direct**, or plug in with a cable. To stay on Same Wi-Fi,
+try setting the router's security to WPA2 only: on the test network it fails whenever the router is
+in WPA2+WPA3 mixed mode, for a reason not known yet, and WPA2 only is not confirmed as the cure.
+Also check that both devices are on the same network, not a guest network, and that the router does
+not keep its clients apart (client or AP isolation).
+
+**Automatic never uses Wi-Fi Direct.** Once a stereo has answered that it doesn't support Wi-Fi
+Direct, Automatic skips it and uses the car hotspot. If you think it does work there, choose
+**Wi-Fi Direct** as the connection type in **Settings › Connection**: CarLink then tries it again,
+and once it connects, Automatic uses it again too.
 
 **"Your phone couldn't join the Wi-Fi".** Check the Wi-Fi password in **Settings › Connection**,
 or switch the connection type to Wi-Fi Direct.

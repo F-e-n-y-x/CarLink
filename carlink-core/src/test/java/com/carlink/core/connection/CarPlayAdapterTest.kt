@@ -24,50 +24,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [29], application = Application::class)
 class CarPlayAdapterTest {
 
-    /** DiPlay as the adapter sees it: a host that is up until its teardown completes. */
-    private class FakeHooks : CarPlayEngineHooks {
-        var session = false
-        var opened = mutableListOf<Intent?>()
-        var selected: Pair<String, String>? = null
-        var wireless: Boolean? = null
-        var openError: Throwable? = null
-        val pendingStops = mutableListOf<() -> Unit>()
-        private val statusListeners = mutableListOf<(CarPlayStatus?) -> Unit>()
-        private val hostListeners = mutableListOf<(HostState) -> Unit>()
-
-        override fun hasSession() = session
-        override fun stopSession(completion: () -> Unit) {
-            if (!session) completion() else pendingStops += completion
-        }
-        fun finishTeardown() {
-            session = false
-            pendingStops.toList().also { pendingStops.clear() }.forEach { it() }
-        }
-        override fun addStatusListener(listener: (CarPlayStatus?) -> Unit) { statusListeners += listener }
-        override fun removeStatusListener(listener: (CarPlayStatus?) -> Unit) { statusListeners -= listener }
-        override fun addHostStateListener(listener: (HostState) -> Unit) { hostListeners += listener }
-        override fun removeHostStateListener(listener: (HostState) -> Unit) { hostListeners -= listener }
-        override fun selectPhone(address: String, name: String) { selected = address to name }
-        override fun setWirelessEnabled(enabled: Boolean) { wireless = enabled }
-        override fun openHost(usbAttach: Intent?): Throwable? {
-            opened += usbAttach
-            if (openError == null) session = true
-            return openError
-        }
-        var milestones: ((WirelessStartupTimeline.Phase) -> Unit)? = null
-        override fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) { milestones = listener }
-        fun status(status: CarPlayStatus?) = statusListeners.toList().forEach { it(status) }
-        fun host(state: HostState) = hostListeners.toList().forEach { it(state) }
-        val listening get() = statusListeners.size + hostListeners.size
-        var clients: ((Int, Int) -> Unit)? = null
-        override fun watchClients(listener: ((Int, Int) -> Unit)?) { clients = listener }
-        var linked = false
-        override fun phoneLinked(address: String) = linked
-        var wifiHeld = false
-        override fun holdWifi(on: Boolean) { wifiHeld = on }
-    }
-
-    private val hooks = FakeHooks()
+    private val hooks = FakeCarPlayHooks()
     private val adapter = CarPlayAdapter(hooks)
     private val events = mutableListOf<AdapterEvent>()
 
@@ -228,8 +185,101 @@ class CarPlayAdapterTest {
         assertEquals(FailureReason.LINK_TOO_WEAK, (events.last() as AdapterEvent.Stalled).reason)
     }
 
+    // --- Wired drops (#97) -----------------------------------------------------------------------
+
+    private val usbPlan = SessionPlan(Engine.CARPLAY, Transport.USB, null, null, null, usbAttach = Intent())
+    private val usbmux = CarPlayStatus.Failed("Android could not queue USBMUX read request (api=29)")
+    private fun dropsAgain() { hooks.host(HostState.Retrying(1, null, 2_000L, usbmux, "r")); idle() }
+
+    @Test fun aWiredSessionThatKeepsLosingTheIphoneCountsAsDropping() {
+        WiredDrops.clear()
+        adapter.start(usbPlan) { events += it }
+        hooks.status(CarPlayStatus.RunningControl); hooks.host(HostState.FirstFrame)
+        dropsAgain()
+        assertFalse(WiredDrops.repeated())
+        hooks.status(CarPlayStatus.RunningControl); hooks.wiredStart!!() // gone right after start-session
+        dropsAgain()
+        assertFalse("not back yet: the driver may have pulled the cable", WiredDrops.repeated())
+        hooks.status(CarPlayStatus.WaitingForIphone); idle()
+        assertFalse(WiredDrops.repeated())
+        hooks.status(CarPlayStatus.SelectingConfiguration); idle()
+        assertTrue(WiredDrops.repeated())
+        WiredDrops.clear()
+    }
+
+    @Test fun aCableTheDriverPullsIsNotADrop() {
+        WiredDrops.clear()
+        repeat(3) {
+            adapter.start(usbPlan) { events += it }
+            hooks.status(CarPlayStatus.RunningControl); hooks.host(HostState.FirstFrame)
+            dropsAgain()
+            adapter.stop {} // SessionManager.usbGoneCheck: the phone is off the cable
+            hooks.finishTeardown(); idle()
+        }
+        assertFalse(WiredDrops.repeated())
+    }
+
+    @Test fun anIphoneThatNeverGotToStartIsNotADrop() {
+        WiredDrops.clear()
+        adapter.start(usbPlan) { events += it }
+        repeat(3) { hooks.status(CarPlayStatus.RunningControl); dropsAgain() }
+        assertFalse(WiredDrops.repeated())
+    }
+
+    @Test fun noDropsAreCountedWhileTheIphoneAlreadyChargesSlowly() {
+        WiredDrops.clear()
+        CarPlayAdapter(hooks, chargingLow = { true }).start(usbPlan) { events += it }
+        repeat(3) { hooks.host(HostState.FirstFrame); dropsAgain() }
+        assertFalse(WiredDrops.repeated())
+    }
+
     @Test fun otherPathsAreNotWatched() {
         adapter.start(wirelessPlan) { events += it }; idle()
         assertEquals(null, hooks.clients)
     }
+}
+
+/** DiPlay as the adapter sees it: a host that is up until its teardown completes. */
+internal class FakeCarPlayHooks : CarPlayEngineHooks {
+    var session = false
+    var opened = mutableListOf<Intent?>()
+    var selected: Pair<String, String>? = null
+    var wireless: Boolean? = null
+    var openError: Throwable? = null
+    val pendingStops = mutableListOf<() -> Unit>()
+    private val statusListeners = mutableListOf<(CarPlayStatus?) -> Unit>()
+    private val hostListeners = mutableListOf<(HostState) -> Unit>()
+
+    override fun hasSession() = session
+    override fun stopSession(completion: () -> Unit) {
+        if (!session) completion() else pendingStops += completion
+    }
+    fun finishTeardown() {
+        session = false
+        pendingStops.toList().also { pendingStops.clear() }.forEach { it() }
+    }
+    override fun addStatusListener(listener: (CarPlayStatus?) -> Unit) { statusListeners += listener }
+    override fun removeStatusListener(listener: (CarPlayStatus?) -> Unit) { statusListeners -= listener }
+    override fun addHostStateListener(listener: (HostState) -> Unit) { hostListeners += listener }
+    override fun removeHostStateListener(listener: (HostState) -> Unit) { hostListeners -= listener }
+    override fun selectPhone(address: String, name: String) { selected = address to name }
+    override fun setWirelessEnabled(enabled: Boolean) { wireless = enabled }
+    override fun openHost(usbAttach: Intent?): Throwable? {
+        opened += usbAttach
+        if (openError == null) session = true
+        return openError
+    }
+    var wiredStart: (() -> Unit)? = null
+    override fun setWiredStartSessionListener(listener: (() -> Unit)?) { wiredStart = listener }
+    var milestones: ((WirelessStartupTimeline.Phase) -> Unit)? = null
+    override fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) { milestones = listener }
+    fun status(status: CarPlayStatus?) = statusListeners.toList().forEach { it(status) }
+    fun host(state: HostState) = hostListeners.toList().forEach { it(state) }
+    val listening get() = statusListeners.size + hostListeners.size
+    var clients: ((Int, Int) -> Unit)? = null
+    override fun watchClients(listener: ((Int, Int) -> Unit)?) { clients = listener }
+    var linked = false
+    override fun phoneLinked(address: String) = linked
+    var wifiHeld = false
+    override fun holdWifi(on: Boolean) { wifiHeld = on }
 }

@@ -1134,6 +1134,7 @@ class SessionManager(
         request.phoneAddress?.let(::forgetServiceRead)
         _pendingChoice.value = null // a phone is starting: an open "Which phone?" is answered
         sessionId++
+        WiredDrops.newSession()
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
         usbLeftWhileProjecting = false
         returnedUsbAttach = null

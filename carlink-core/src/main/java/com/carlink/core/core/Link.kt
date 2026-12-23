@@ -143,6 +143,8 @@ data class LinkState(
     val bluetoothFailures: Int = 0,
     /** After a Wi-Fi failure on Same Wi-Fi: the network's name when it may be the phone's own hotspot. */
     val ownHotspot: String? = null,
+    /** A failed wired CarPlay session that had started CarPlay and then lost it, once or more (connection/WiredDrops). */
+    val wiredDrops: Boolean = false,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 
@@ -166,6 +168,8 @@ data class LinkNotice(
 enum class LinkNoticeKind {
     /** The phone has been silent for a while (wireless or USB). */
     NOT_ANSWERING,
+    /** Wired CarPlay started and was lost again and again (connection/WiredDrops): charging the iPhone more slowly may help. */
+    USB_DROPPING,
     /** A later step is slower than this phone usually is. */
     SLOW,
     /** A step passed its deadline and a recovery ([LinkNotice.recovery]) runs. */

@@ -392,7 +392,7 @@ private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = whe
 /** One notice at a time, above the line: why the attempt waits and what CarLink does about it. */
 @Composable
 private fun Notice(mode: HomeMode, ui: HomeUi) {
-    val text = if (mode == HomeMode.CONNECTING) noticeText(ui.home.link) else null
+    val text = if (mode == HomeMode.CONNECTING && ui.home.link.notice?.kind != LinkNoticeKind.USB_DROPPING) noticeText(ui.home.link) else null
     if (text == null) return
     val s = flowSizes
     NoticeBox(text, noticeIcon(ui.home.link), Modifier.padding(bottom = s.gap).widthIn(max = s.panelWidth * 1.64f))
