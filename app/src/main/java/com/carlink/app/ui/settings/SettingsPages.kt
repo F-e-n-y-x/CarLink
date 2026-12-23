@@ -374,13 +374,6 @@ private fun batteryCheckTexts(): (com.shilapi.xcertplay.hud.BydAdbAccess.Status?
     }
 }
 
-@Composable
-private fun chargingPlugsLabel(plugs: com.carlink.core.ev.EvPlugs): String = stringResource(when (plugs) {
-    com.carlink.core.ev.EvPlugs.CCS2_TYPE2 -> R.string.carlink_settings_plugs_ccs2
-    com.carlink.core.ev.EvPlugs.GB_T -> R.string.carlink_settings_plugs_gbt
-    com.carlink.core.ev.EvPlugs.CCS1_J1772 -> R.string.carlink_settings_plugs_ccs1
-})
-
 private fun LazyListScope.generalPage(ui: SettingsUi, actions: SettingsActions, openSheet: (String) -> Unit) {
     val d = ui.display
     item("carlink") {

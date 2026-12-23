@@ -106,9 +106,12 @@ class AndroidAutoSettingsProvider : ContentProvider() {
 
 /** Main-process client for [AndroidAutoSettingsProvider]. Calls are synchronous IPC; keep them off the UI thread. */
 object AndroidAutoSettings {
-    fun read(context: Context, keys: List<String>? = null): Bundle {
+    fun read(context: Context, keys: List<String>? = null): Bundle = readOrNull(context, keys) ?: Bundle()
+
+    /** [read], but null when the ":aa" process did not answer: an empty Bundle means nothing is saved. */
+    fun readOrNull(context: Context, keys: List<String>? = null): Bundle? {
         val extras = keys?.let { Bundle().apply { putStringArrayList(AndroidAutoSettingsProvider.EXTRA_KEYS, ArrayList(it)) } }
-        return call(context, AndroidAutoSettingsProvider.METHOD_GET, extras) ?: Bundle()
+        return call(context, AndroidAutoSettingsProvider.METHOD_GET, extras)
     }
 
     fun write(context: Context, values: Bundle) {
