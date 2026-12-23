@@ -77,14 +77,14 @@ data class UnifiedSettings(
     }
 
     /**
-     * Setup's size step: [size] for both engines while they still share one size (a fresh install, or never set
-     * apart), so the size chosen with one phone also fits the other; once they differ, for [engine] only.
+     * Setup's size step: the engine whose size alone it sets ([withSize]), or null when it sets both. Both
+     * while CarPlay's and Android Auto's sizes are the same preset, as on a fresh install, so the size chosen
+     * with one phone also fits the other. The connected [engine]'s only once they differ, or when they are
+     * Custom: two Custom sizes are separate Advanced values (a CarPlay width, Android Auto's dpi).
+     * Setup decides it once, when the step opens, not on each tap (#182 review).
      */
-    fun withSetupSize(engine: Engine?, size: InterfaceSize): UnifiedSettings =
-        withSize(engine.takeIf { interfaceSize != androidAutoSize }, size)
-
-    /** The engine whose size alone Setup's size step sets, or null when it sets both ([withSetupSize]). */
-    fun setupSizeEngineOnly(engine: Engine?): Engine? = engine.takeIf { interfaceSize != androidAutoSize }
+    fun setupSizeEngineOnly(engine: Engine?): Engine? =
+        engine.takeIf { interfaceSize != androidAutoSize || interfaceSize == InterfaceSize.CUSTOM }
 }
 
 /** [security] is "OPEN" or "" (unknown); [lastUsed] is when a saved Same Wi-Fi network was last saved. */

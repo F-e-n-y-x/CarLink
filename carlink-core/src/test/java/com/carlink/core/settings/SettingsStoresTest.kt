@@ -103,23 +103,41 @@ class SettingsStoresTest {
         assertEquals(InterfaceSize.CUSTOM, edited.androidAutoSize)
     }
 
-    @Test fun setupSetsBothSizesWhileTheyAreStillTheSame() { // #170 follow-up
+    @Test fun setupSetsBothSizesWhileTheyAreTheSamePreset() { // #170 follow-up
         val carPlay = com.carlink.core.core.Engine.CARPLAY
         val fresh = UnifiedSettings()
-        assertEquals(null, fresh.setupSizeEngineOnly(carPlay))
-        val chosen = fresh.withSetupSize(carPlay, InterfaceSize.LARGE)
+        val only = fresh.setupSizeEngineOnly(carPlay)
+        assertEquals(null, only)
+        val chosen = fresh.withSize(only, InterfaceSize.LARGE)
         assertEquals(InterfaceSize.LARGE, chosen.interfaceSize)
         assertEquals("a fresh install's Android Auto follows", InterfaceSize.LARGE, chosen.androidAutoSize)
     }
 
-    @Test fun setupSetsOnlyTheConnectedPhonesSizeOnceTheyDiffer() { // #170 follow-up
+    @Test fun setupSetsOnlyTheConnectedPhonesSizeWhenTheyDiffer() { // #170 follow-up
         val androidAuto = com.carlink.core.core.Engine.ANDROID_AUTO
         val apart = UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)
         assertEquals(androidAuto, apart.setupSizeEngineOnly(androidAuto))
-        val chosen = apart.withSetupSize(androidAuto, InterfaceSize.MEDIUM)
+        assertEquals("no phone: both", null, apart.setupSizeEngineOnly(null))
+    }
+
+    @Test fun twoCustomSizesAreNeverShared() { // #182 review: Setup would have dropped the aa_dpi value
+        val carPlay = com.carlink.core.core.Engine.CARPLAY
+        val custom = UnifiedSettings(interfaceSize = InterfaceSize.CUSTOM, androidAutoSize = InterfaceSize.CUSTOM)
+        assertEquals(carPlay, custom.setupSizeEngineOnly(carPlay))
+        val chosen = custom.withSize(custom.setupSizeEngineOnly(carPlay), InterfaceSize.LARGE)
         assertEquals(InterfaceSize.LARGE, chosen.interfaceSize)
-        assertEquals(InterfaceSize.MEDIUM, chosen.androidAutoSize)
-        assertEquals("no phone: both", InterfaceSize.MEDIUM, apart.withSetupSize(null, InterfaceSize.MEDIUM).interfaceSize)
+        assertEquals(InterfaceSize.CUSTOM, chosen.androidAutoSize)
+    }
+
+    @Test fun aTapThatMakesTheSizesEqualDoesNotLinkTheNextTap() { // #182 review
+        val carPlay = com.carlink.core.core.Engine.CARPLAY
+        var settings = UnifiedSettings(interfaceSize = InterfaceSize.LARGE, androidAutoSize = InterfaceSize.SMALL)
+        val only = settings.setupSizeEngineOnly(carPlay) // decided once, when the size step opens
+        settings = settings.withSize(only, InterfaceSize.SMALL)
+        assertEquals("now equal", settings.interfaceSize, settings.androidAutoSize)
+        settings = settings.withSize(only, InterfaceSize.MEDIUM)
+        assertEquals(InterfaceSize.MEDIUM, settings.interfaceSize)
+        assertEquals("Android Auto keeps its Small", InterfaceSize.SMALL, settings.androidAutoSize)
     }
 
     @Test fun audioDelayFollowsTheMusicBufferAnEarlierVersionSetUntilSaved() {
