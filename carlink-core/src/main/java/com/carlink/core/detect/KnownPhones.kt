@@ -46,9 +46,13 @@ class KnownPhones(context: Context) {
 
     /** Everything known about the phone, each field with its source (Diagnostics shows it). */
     fun factsOf(address: String): PhoneFacts =
-        facts.getString(normalize(address), null)?.let(PhoneFacts::decode) ?: PhoneFacts()
+        facts.getString(normalize(address), null)?.let { decode(normalize(address), it) } ?: PhoneFacts()
 
-    fun allFacts(): Map<String, PhoneFacts> = facts.all.mapNotNull { (k, v) -> (v as? String)?.let { k to PhoneFacts.decode(it) } }.toMap()
+    private fun decode(address: String, line: String) = PhoneFacts.decode(line) { kind ->
+        kind.engine?.let { com.carlink.core.connection.PathMemory(app).lastWorking(it, address) } != null
+    }
+
+    fun allFacts(): Map<String, PhoneFacts> = facts.all.mapNotNull { (k, v) -> (v as? String)?.let { k to decode(k, it) } }.toMap()
 
     /** Merges [found] into the phone's facts: a fact beats a guess, a stronger source wins, a generic value never replaces a real one. */
     fun learn(address: String, found: PhoneFacts) {

@@ -82,7 +82,8 @@ data class PhoneFacts(
         // "iPhone" or "Android" alone says nothing the type does not.
         private fun isGenericModel(model: String) = model.trim().lowercase() in setOf("iphone", "android", "android phone", "not_reported")
 
-        fun decode(line: String): PhoneFacts {
+        /** [ranWirelessly]: a wireless session of that kind is on record for this phone (KnownPhones), for entries saved before [session]. */
+        fun decode(line: String, ranWirelessly: (PhoneKind) -> Boolean = { false }): PhoneFacts {
             val parts = line.split('\t')
             fun fact(i: Int): Fact<String>? = parts.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { p ->
                 val source = p.substringBefore(':').let { s -> FactSource.values().firstOrNull { it.name == s } } ?: return null
@@ -90,15 +91,21 @@ data class PhoneFacts(
             }
             fun kind(i: Int) = fact(i)?.let { f -> runCatching { PhoneKind.valueOf(f.value) }.getOrNull()?.let { Fact(it, f.source) } }
             val facts = PhoneFacts(kind = kind(0), maker = fact(1), model = fact(2), osVersion = fact(3), name = fact(4))
-            return facts.copy(session = kind(5)?.value ?: facts.session ?: facts.reportedSession())
+            if (parts.size > SESSION_FIELD) return facts.copy(session = kind(SESSION_FIELD)?.value)
+            // Saved by a test build before [session] (stable releases up to 1.0.18 stored no facts at all). Those
+            // also saved what a phone showed while pairing as a session's word, so a session has to show
+            // otherwise: only one reports a maker (CarPlay), a model or a name with that source.
+            val kind = facts.kind
+            val ran = when (FactSource.SESSION) {
+                facts.maker?.source -> PhoneKind.IPHONE
+                facts.model?.source, facts.name?.source -> PhoneKind.ANDROID
+                else -> kind?.value?.takeIf { kind.source == FactSource.SESSION && ranWirelessly(it) }
+            }
+            return facts.copy(session = ran,
+                kind = if (ran == null && kind?.source == FactSource.SESSION) kind.copy(source = FactSource.BLUETOOTH_UUID) else kind)
         }
 
-        /** Entries from before [session] was stored: only a session reports a maker (CarPlay) or a model with that source. */
-        private fun PhoneFacts.reportedSession(): PhoneKind? = when (FactSource.SESSION) {
-            maker?.source -> PhoneKind.IPHONE
-            model?.source -> PhoneKind.ANDROID
-            else -> null
-        }
+        private const val SESSION_FIELD = 5
 
         /** Bluetooth service UUIDs and the device name (a name is the phone's own text; as a type it is only a guess, KindEvidence). */
         fun fromBluetooth(name: String?, uuids: Set<UUID>): PhoneFacts {

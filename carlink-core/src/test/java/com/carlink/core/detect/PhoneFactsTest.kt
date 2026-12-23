@@ -131,10 +131,31 @@ class PhoneFactsTest {
 
     /** Entries saved before the session was kept by itself. */
     @Test fun olderEntriesStillTellThatASessionRan() {
-        assertEquals(PhoneKind.IPHONE, PhoneFacts.decode("SESSION:IPHONE\t\t\t\t").session)
+        assertEquals(PhoneKind.IPHONE, PhoneFacts.decode("SESSION:IPHONE\tSESSION:Apple\t\t\t").session)
+        assertEquals("a session that named the phone", PhoneKind.ANDROID, PhoneFacts.decode("SESSION:ANDROID\t\t\t\tSESSION:Sam's phone").session)
         assertEquals("a session, then the driver's choice", PhoneKind.IPHONE,
             PhoneFacts.decode("DRIVER:ANDROID\tSESSION:Apple\tSESSION:iPhone13,1\tSESSION:iOS 26.5.2\tSESSION:Sam's iPhone").session)
         assertEquals(PhoneKind.ANDROID, PhoneFacts.decode("DRIVER:ANDROID\t\tSESSION:Galaxy S25 Ultra\t\t").session)
         assertNull(PhoneFacts.decode("DRIVER:ANDROID\tUSB:Samsung\tUSB:SM-S938B\t\tNAME:S25").session)
+    }
+
+    /** Test builds since 2026-12-04 saved what a phone showed when it paired as if a session had run. */
+    @Test fun anOldPairingRecordIsBluetoothEvidenceNotASession() {
+        val old = PhoneFacts.decode("SESSION:ANDROID\t\t\t\tNAME:Work phone")
+        assertEquals(Fact(PhoneKind.ANDROID, FactSource.BLUETOOTH_UUID), old.kind)
+        assertNull(old.session)
+        val phones = KnownPhones(RuntimeEnvironment.getApplication())
+        val stored = RuntimeEnvironment.getApplication().getSharedPreferences("carlink_known_phone_facts", 0)
+        val a = "AA:BB:CC:DD:EE:03"
+        stored.edit().putString(a, "SESSION:ANDROID\t\t\t\t").commit()
+        assertNull(phones.factsOf(a).session)
+        assertNull(phones.allFacts().getValue(a).session)
+        // A wireless connection left its path behind: this one did run.
+        com.carlink.core.connection.PathMemory(RuntimeEnvironment.getApplication())
+            .remember(com.carlink.core.core.Engine.ANDROID_AUTO, a, com.carlink.core.settings.WirelessPath.WIFI_DIRECT)
+        assertEquals(PhoneKind.ANDROID, phones.factsOf(a).session)
+        assertEquals(FactSource.SESSION, phones.allFacts().getValue(a).kind!!.source)
+        phones.remember("AA:BB:CC:DD:EE:04", PhoneKind.ANDROID)
+        assertEquals("what is saved now stays a session", PhoneKind.ANDROID, phones.factsOf("AA:BB:CC:DD:EE:04").session)
     }
 }
