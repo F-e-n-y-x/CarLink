@@ -104,6 +104,19 @@ class LogSummaryTest {
         }
     }
 
+    @Test fun onlyTheLastTryCanStillRun() {
+        val tries = LogSummary.tries(emptyList(), events(
+            0L to "CARPLAY starting on USB (attempt 1, previous path none) #s5",
+            9L to "start CARPLAY USB known=false #s1", // numbers began again: another process
+            9L to "CARPLAY starting on USB (attempt 1, previous path none) #s1"))
+        assertEquals(listOf(false, true), tries.map { it.current })
+        val blockedAfter = LogSummary.tries(emptyList(), events(
+            0L to "CARPLAY starting on USB (attempt 1, previous path none) #s5",
+            9L to "start CARPLAY WIRELESS known=false #s1",
+            9L to "CARPLAY blocked on SAME_WIFI: [WIFI_OFF] #s1"))
+        assertEquals(listOf(false, false), blockedAfter.map { it.current })
+    }
+
     @Test fun aBlockedStartCheckedAgainIsOneTry() {
         val again = events(
             0L to "start CARPLAY WIRELESS known=true #s1",

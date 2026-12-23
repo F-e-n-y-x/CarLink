@@ -71,7 +71,7 @@ object LogSummary {
         val pictureMillis: Long? = null,
         /** The step comes from [TryRecord], not from lines that need not name the furthest one. */
         val exactStage: Boolean = false,
-        /** Written by the process that makes the log: without a [record] it is still running. */
+        /** Still running: the last try of the process that makes the log, without an end. */
         val current: Boolean = false,
     )
 
@@ -92,9 +92,9 @@ object LogSummary {
      * one still running, and logs from before the record existed. A new process begins at [current].
      */
     fun tries(earlier: List<EventLog.Entry>, current: List<EventLog.Entry> = emptyList()): List<Try> =
-        triesOf(earlier) + triesOf(current).map { it.copy(current = true) }
+        triesOf(earlier, current = false) + triesOf(current, current = true)
 
-    private fun triesOf(events: List<EventLog.Entry>): List<Try> {
+    private fun triesOf(events: List<EventLog.Entry>, current: Boolean): List<Try> {
         val out = ArrayList<Try>()
         var open: Try? = null
         var openSession = 0
@@ -144,6 +144,8 @@ object LogSummary {
             ?: ENDED.find(text)?.let { end(e.timeMillis, if (it.groupValues[2].isEmpty()) TryResult.PHONE_LEFT else TryResult.DRIVER) }
             ?: if (text.startsWith("driver disconnect")) end(e.timeMillis, TryResult.DRIVER) else Unit
         }
+        // Only the last one can still run, and only in the process that is asking.
+        if (current && open?.record == null) open = open?.copy(current = true)
         close()
         return out
     }

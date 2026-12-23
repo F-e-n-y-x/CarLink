@@ -45,7 +45,7 @@ object IssueReporter {
         val sessions = sessions(inputs.lastSessions, inputs.health).map { s ->
             val start = s.engine?.let { GitHubIssueReport.lastStart(log, it) }
             val numbered = if (s.sessionNumber == null && start != null) s.copy(sessionNumber = GitHubIssueReport.sessionNumber(start)) else s
-            withPhone(context, numbered, log, start?.timeMillis)
+            withPhone(context, numbered, if (start == null) log else log.subList(0, log.indexOf(start) + 1), start?.timeMillis)
         }
         val session = sessions.firstOrNull()
         val (titleRes, bodyRes) = failureCopyRes(session?.problem, session?.engine)

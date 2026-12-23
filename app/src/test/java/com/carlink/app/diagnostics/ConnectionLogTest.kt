@@ -262,4 +262,73 @@ class ConnectionLogTest {
         assertTrue("Robin" !in ConnectionLog.parseDiAuto(listOf("1793734323164 [4] NativeAA: Manual poke to Robin's Pixel finished (OK).")).single().text)
         assertTrue("Robin" !in ConnectionLog.parseDiPlay(listOf("10:00:00.000  wireless RFCOMM connected address=module phone=Robin"), 0).single().text)
     }
+
+    // ---- A clock that went back between two runs
+
+    private fun saveCarLink(vararg lines: Pair<Long, String>) =
+        File(context.filesDir, "logs").apply { mkdirs() }.resolve("carlink.log").writeText(lines.joinToString("") { "${it.first} [CarLink] ${it.second}\n" })
+
+    private fun saveAndroidAuto(vararg lines: Pair<Long, String>) =
+        File(context.filesDir, "diagnostics").apply { mkdirs() }.resolve("current.log").writeText(lines.joinToString("") { "${it.first} [4] ${it.second}\n" })
+
+    private val lastDrive = 1_793_734_000_000
+
+    @Test fun theNewestDriveIsThisProcessesWhenTheClockWentBack() {
+        val today = lastDrive - 300L * 24 * 3_600_000
+        saveCarLink(lastDrive to "start ANDROID_AUTO WIRELESS known=true #s7", lastDrive + 9_000 to "old drive ends #s7")
+        saveAndroidAuto(lastDrive + 5_000 to "old engine line", today + 1_000 to "new engine line 1", today + 3_000 to "new engine line 2")
+        val log = ConnectionLog.read(context, listOf(entry(today, "start ANDROID_AUTO USB known=true #s1"), entry(today + 2_000, "opening #s1")))
+        assertEquals(listOf("new engine line 2", "CarLink: opening #s1", "new engine line 1", "CarLink: start ANDROID_AUTO USB known=true #s1",
+            "CarLink: old drive ends #s7", "old engine line", "CarLink: start ANDROID_AUTO WIRELESS known=true #s7"), log.map { it.text })
+        assertEquals(1, GitHubIssueReport.sessionNumber(GitHubIssueReport.lastStart(log, com.carlink.core.core.Engine.ANDROID_AUTO)!!))
+        // The older drive's later dates do not make its lines steps of this one.
+        assertTrue("old" !in GitHubIssueReport.timeline(log, com.carlink.core.core.Engine.ANDROID_AUTO)!!)
+    }
+
+    /** No clock battery: each start is in 1970 until the network gives the time. */
+    @Test fun aStereoThatStartsIn1970KeepsItsRunsApart() {
+        saveCarLink(20_000L to "boot one", lastDrive to "drive one")
+        saveAndroidAuto(21_000L to "aa boot one", lastDrive + 1_000 to "aa drive one", 31_000L to "aa boot two", lastDrive + 86_401_000 to "aa drive two")
+        val log = ConnectionLog.read(context, listOf(entry(30_000, "boot two"), entry(lastDrive + 86_400_000, "drive two")))
+        assertEquals(listOf("CarLink: boot one", "aa boot one", "CarLink: drive one", "aa drive one",
+            "CarLink: boot two", "aa boot two", "CarLink: drive two", "aa drive two"), log.asReversed().map { it.text })
+    }
+
+    @Test fun theSharedFileKeepsTheRunsInOrderToo() {
+        saveCarLink(lastDrive to "old drive")
+        saveAndroidAuto(lastDrive + 1_000 to "old engine line", 31_000L to "new engine line")
+        EventLog.clear()
+        EventLog.add("CarLink", "new drive", 30_000)
+        val text = ConnectionLog.export(context, "header").readText()
+        EventLog.clear()
+        assertTrue(text, text.indexOf("old engine line") in 0 until text.indexOf("CarLink: new drive"))
+        assertTrue(text, text.indexOf("CarLink: new drive") < text.indexOf("new engine line"))
+    }
+
+    @Test fun engineLinesStayInTimeOrderWhenTheClockWasRight() {
+        saveCarLink(lastDrive to "old drive")
+        saveAndroidAuto(lastDrive + 1_000 to "old engine line", lastDrive + 50_000 to "new engine line")
+        assertEquals(listOf("CarLink: old drive", "old engine line", "CarLink: new drive", "new engine line"),
+            ConnectionLog.read(context, listOf(entry(lastDrive + 40_000, "new drive"))).asReversed().map { it.text })
+    }
+
+    @Test fun anOldTryIsNotRunningWhenThisProcessWroteMoreThanIsRead() {
+        val logs = File(context.filesDir, "logs").apply { mkdirs() }
+        logs.resolve("carlink.previous.log").writeText("$lastDrive [CarLink] CARPLAY starting on USB (attempt 1, previous path none) #s4\n")
+        val mine = List(3_000) { entry(lastDrive + 60_000 + it, "a line of this process, long enough to push the first one out of reach $it") }
+        logs.resolve("carlink.log").writeText(mine.joinToString("") { "${it.timeMillis} [${it.tag}] ${it.message}\n" })
+        val events = ConnectionLog.events(context, mine.takeLast(400), first = mine.first())
+        assertEquals(1, events.earlier.size)
+        assertEquals(listOf(false), LogSummary.tries(events.earlier, events.current).map { it.current })
+        // Its first entry is in the older file: then the newer one is all its own.
+        logs.resolve("carlink.log").renameTo(logs.resolve("carlink.previous.log"))
+        logs.resolve("carlink.log").writeText("${lastDrive + 90_000} [CarLink] newest\n")
+        assertEquals(0, ConnectionLog.events(context, listOf(entry(lastDrive + 90_000, "newest")), first = mine.first()).earlier.size)
+    }
+
+    @Test fun knownPasswordsAreHiddenInTheSystemLog() {
+        val hide = PrivateNames(listOf("Robin Fone"), listOf("20262027"))
+        val block = OwnLogcat.block(context, hide) { OwnLogcat.Dump(listOf("12-03 16:59:05.817  1911  1911 I CarLink : joining Robin Fone with 20262027 now")) }
+        assertTrue(block, "joining [name] with [hidden] now" in block)
+    }
 }

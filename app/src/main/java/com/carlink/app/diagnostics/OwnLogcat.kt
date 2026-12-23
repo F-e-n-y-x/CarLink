@@ -37,15 +37,15 @@ object OwnLogcat {
     /** What a logcat run gave: [lines] null means it could not be read ([error] says why); [partial] means it was cut off. */
     internal class Dump(val lines: List<String>?, val error: String? = null, val partial: Boolean = false)
 
-    /** The titled block for the shared log; [names] are the phone and network names to hide. */
-    fun block(context: Context, names: Collection<String>): String {
-        val dump = runCatching { dump() }.getOrElse { Dump(null, "${it.javaClass.simpleName}: ${it.message}") }
-        return format(processes(context), dump.lines, dump.error, dump.partial, names)
+    /** The titled block for the shared log, without what [hide] knows. */
+    internal fun block(context: Context, hide: PrivateNames, read: () -> Dump = ::dump): String {
+        val dump = runCatching(read).getOrElse { Dump(null, "${it.javaClass.simpleName}: ${it.message}") }
+        return format(processes(context), dump.lines, dump.error, dump.partial, hide.mask)
     }
 
     /**
      * Pure formatting, for tests: [lines] null means logcat could not be read ([error] says why).
-     * Each line goes through [LogcatRedaction] ([names] are the phone names to hide); the newest
+     * Each line goes through [LogcatRedaction] ([hide] holds the names and passwords to hide); the newest
      * lines are kept, up to [MAX_LINES] and [MAX_CHARS].
      */
     internal fun format(
@@ -53,7 +53,7 @@ object OwnLogcat {
         lines: List<String>?,
         error: String? = null,
         partial: Boolean = false,
-        names: Collection<String> = emptyList(),
+        hide: LogMasking.Names = LogMasking.Names(emptyList()),
     ): String = buildString {
         appendLine("System log (logcat): CarLink's own lines only, both processes. Android does not let an app")
         appendLine("read the system's lines (freeze reports, the low-memory killer), so those are not here.")
@@ -62,8 +62,8 @@ object OwnLogcat {
         if (partial) appendLine("logcat did not finish in time: the lines below are what it gave until then.")
         appendLine()
         when {
-            lines == null -> appendLine("(could not read logcat${error?.let { ": ${LogcatRedaction.redact(it) ?: "error left out"}" } ?: ""})")
-            else -> when (val kept = LogMasking.Names(names).let { hide -> newest(lines.filter { it.isNotBlank() && !noise(it) }.mapNotNull { LogcatRedaction.redact(it, hide) }) }) {
+            lines == null -> appendLine("(could not read logcat${error?.let { ": ${LogcatRedaction.redact(it, hide) ?: "error left out"}" } ?: ""})")
+            else -> when (val kept = newest(lines.filter { it.isNotBlank() && !noise(it) }.mapNotNull { LogcatRedaction.redact(it, hide) })) {
                 emptyList<String>() -> appendLine("(empty)")
                 else -> kept.forEach { appendLine(it) }
             }
