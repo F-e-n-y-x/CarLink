@@ -139,7 +139,8 @@ class SessionManagerTest {
         var wrong: (Engine) -> KindEvidence.WrongType? = { null }
         override fun wrongType(phoneAddress: String, engine: Engine) = wrong(engine)
         var servicesRead: (() -> Unit)? = null
-        override fun refreshServices(phoneAddress: String, done: () -> Unit) { servicesRead = done }
+        var readsServices = true
+        override fun refreshServices(phoneAddress: String, done: () -> Unit): Boolean { servicesRead = done; return readsServices }
         var screenIsOn = true
         override fun screenOn() = screenIsOn
         override fun log(message: String) { notes += message }
@@ -2375,5 +2376,60 @@ class SessionManagerTest {
         carPlay.emit(AdapterEvent.Connected); idle()
         m.disconnect(); idle()
         assertEquals(1, failCarPlay(m).toLinkState().bluetoothFailures)
+    }
+
+    /** Reading its services brings the phone's Bluetooth link up, which must not start the failed session again and again (#20). */
+    @Test fun readingThePhonesServicesAfterAFailureDoesNotStartItAgain() {
+        val m = manager()
+        failCarPlay(m)
+        assertTrue(env.servicesRead != null)
+        m.onBluetoothPhone("aa:bb", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("the link our own query brought up", 1, starts.size)
+        env.servicesRead!!(); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("the answer's own event", 1, starts.size)
+        assertTrue(m.state.value is SessionState.Failed)
+        advance(SessionManager.SERVICES_GRACE_MILLIS)
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("later the phone itself came back", 2, starts.size)
+    }
+
+    @Test fun backDuringTheServiceReadStaysBack() {
+        val m = manager()
+        failCarPlay(m)
+        m.dismissFailure(); idle()
+        for (kind in listOf(PhoneKind.IPHONE, PhoneKind.ANDROID)) m.onBluetoothPhone("AA:BB", kind, "S25")
+        env.wrong = android()
+        env.servicesRead!!(); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "S25"); idle()
+        assertEquals(1, starts.size)
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun theServiceReadHoldsBackOnlyThatPhoneAndNeverTheDriver() {
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("CC:DD", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("another phone reached the car", 2, starts.size)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, null)); idle()
+        failCarPlay(m)
+        val before = starts.size
+        m.retry(); idle()
+        assertEquals("Try again", before + 1, starts.size)
+        // A query that never ends stops counting after its longest time.
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+        m.dismissFailure(); idle()
+        advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(before + 2, starts.size)
+    }
+
+    /** A phone whose type is proven is not asked, so its coming back is always the phone itself. */
+    @Test fun withoutAServiceReadAReturningPhoneStartsAtOnce() {
+        env.readsServices = false
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(2, starts.size)
     }
 }

@@ -66,6 +66,11 @@ class SystemEventReceiver : BroadcastReceiver() {
             return
         }
         val device = bluetoothDevice(intent) ?: return
+        // Before anything else: neither Home, nor the debounce, nor another query may follow from our own one.
+        if (Connection.get(context).readingServices(device.address)) {
+            EventLog.add("CarLink", "Bluetooth link sdp=$sdpDone; ignored: CarLink is reading this phone's services after a failure")
+            return
+        }
         val uuids = if (sdpDone) parcelUuids(intent) else device.uuids?.map { it.uuid }?.toSet().orEmpty()
         val decision = classify(context, device, uuids)
         val kind = decision.kind

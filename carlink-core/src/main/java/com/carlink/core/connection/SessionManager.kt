@@ -239,8 +239,11 @@ class SessionManager(
          */
         fun wrongType(phoneAddress: String, engine: Engine): KindEvidence.WrongType? = null
 
-        /** Asks [phoneAddress] for its Bluetooth services again, unless its type is proven; calls [done] (any thread) once they were read. */
-        fun refreshServices(phoneAddress: String, done: () -> Unit) {}
+        /**
+         * Asks [phoneAddress] for its Bluetooth services again, unless its type is proven; calls [done] (any
+         * thread) once they were read, within [SERVICES_WAIT_MILLIS]. False: nothing was asked.
+         */
+        fun refreshServices(phoneAddress: String, done: () -> Unit): Boolean = false
 
         /** The USB serial of the phone in [attach] (readable while CarLink has USB permission for it); null when unknown. */
         fun usbSerial(attach: Intent?): String? = null
@@ -356,6 +359,9 @@ class SessionManager(
     private var wirelessRecovery: Runnable? = null
     /** When the last session failed for good ([QUIET_AFTER_FAILURE_MILLIS]). */
     private var lastFailedAt = Long.MIN_VALUE / 2
+    /** A failed phone whose services are being read, and until when its Bluetooth events are that read's own ([readingServices]). */
+    private var servicesRead: ServicesRead? = null
+    private class ServicesRead(val address: String, var until: Long)
     /** Stops watching for a network while a start is blocked on one ([watchForNetwork]); null when not watching. */
     private var networkWatch: (() -> Unit)? = null
     private var networkRecheck: Runnable? = null
@@ -598,9 +604,32 @@ class SessionManager(
         main.postDelayed(usbGoneCheck, grace)
     }
 
+    /**
+     * CarLink itself is reading [address]'s services after a failure. The query pages the phone, so its
+     * link comes up and Android reports it like a phone that came back: starting on that ran the failed
+     * session again and again, and undid the driver's Back. The read's result is handled by
+     * [onServicesRefreshed]; every start (the driver's Try again too) ends this.
+     */
+    fun readingServices(address: String): Boolean =
+        servicesRead?.let { it.address.equals(address, ignoreCase = true) && clock() < it.until } == true
+
+    /** Reads [failed]'s phone's services while the failure shows, and decides again with them. */
+    private fun readServices(phone: String, failed: SessionState.Failed) {
+        val read = ServicesRead(phone, clock() + SERVICES_WAIT_MILLIS + SERVICES_GRACE_MILLIS)
+        servicesRead = read
+        val asked = environment.refreshServices(phone) {
+            main.post {
+                read.until = clock() + SERVICES_GRACE_MILLIS
+                onServicesRefreshed(failed)
+            }
+        }
+        if (!asked) servicesRead = null
+    }
+
     /** A paired phone's Bluetooth link came up. Never interrupts a running session. */
     fun onBluetoothPhone(address: String, kind: PhoneKind, phoneName: String?) {
         val engine = kind.engine ?: return
+        if (readingServices(address)) return note("Bluetooth $engine phone: CarLink's own service read brought its link up; not starting")
         val failed = _state.value as? SessionState.Failed
         if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
             clock() - lastFailedAt < QUIET_AFTER_FAILURE_MILLIS &&
@@ -1007,6 +1036,7 @@ class SessionManager(
     }
 
     private fun start(request: SessionRequest) {
+        servicesRead = null
         _pendingChoice.value = null // a phone is starting: an open "Which phone?" is answered
         sessionId++
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
@@ -1578,7 +1608,7 @@ class SessionManager(
         val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses)
         _state.value = failed
         // Its cached services may be old or missing: read them while the failure shows, and decide again.
-        if (phone != null && misses > 0 && !everConnected) environment.refreshServices(phone) { main.post { onServicesRefreshed(failed) } }
+        if (phone != null && misses > 0 && !everConnected) readServices(phone, failed)
         restartReturnedUsbPhone(a.request)
     }
 
@@ -1755,6 +1785,11 @@ class SessionManager(
 
         /** A wireless link that died for good is tried again on a returning phone's Bluetooth only after this quiet time. */
         const val QUIET_AFTER_FAILURE_MILLIS = 60_000L
+
+        /** The longest a phone's services are waited for after a failure ([Environment.refreshServices]). */
+        const val SERVICES_WAIT_MILLIS = 20_000L
+        /** Link and service events this soon after that read are still its own. */
+        const val SERVICES_GRACE_MILLIS = 5_000L
 
         /**
          * Immediate restarts for [AdapterEvent.Stalled] per request. Tablet 2026-10-20: a start

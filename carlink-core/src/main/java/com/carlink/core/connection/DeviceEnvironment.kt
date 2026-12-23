@@ -168,10 +168,10 @@ class DeviceEnvironment(
     }
 
     @SuppressLint("MissingPermission") // As above: the query throws, and nothing is waited for.
-    override fun refreshServices(phoneAddress: String, done: () -> Unit) {
-        if (knownPhones.kindFactOf(phoneAddress)?.source in setOf(FactSource.SESSION, FactSource.USB)) return
-        val device = bluetoothDevice(phoneAddress) ?: return
-        if (runCatching { device.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return
+    override fun refreshServices(phoneAddress: String, done: () -> Unit): Boolean {
+        if (knownPhones.kindFactOf(phoneAddress)?.source in setOf(FactSource.SESSION, FactSource.USB)) return false
+        val device = bluetoothDevice(phoneAddress) ?: return false
+        if (runCatching { device.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return false
         val handler = Handler(Looper.getMainLooper())
         lateinit var receiver: BroadcastReceiver
         val giveUp = Runnable { runCatching { app.unregisterReceiver(receiver) } }
@@ -186,11 +186,13 @@ class DeviceEnvironment(
             }
         }
         ContextCompat.registerReceiver(app, receiver, IntentFilter(BluetoothDevice.ACTION_UUID), ContextCompat.RECEIVER_EXPORTED)
-        handler.postDelayed(giveUp, SERVICES_WAIT_MILLIS)
-        if (runCatching { device.fetchUuidsWithSdp() }.getOrDefault(false) != true) {
+        handler.postDelayed(giveUp, SessionManager.SERVICES_WAIT_MILLIS)
+        val asked = runCatching { device.fetchUuidsWithSdp() }.getOrDefault(false)
+        if (!asked) {
             handler.removeCallbacks(giveUp)
             giveUp.run()
         }
+        return asked
     }
 
     override fun usbSerial(attach: android.content.Intent?): String? = runCatching {
@@ -296,8 +298,6 @@ class DeviceEnvironment(
     companion object {
         private const val TAG = "CarLink-Session"
         private const val KEY_LAST_PHONE = "address"
-        /** A phone in reach answers a service query within seconds; one that is away never does. */
-        private const val SERVICES_WAIT_MILLIS = 20_000L
         /**
          * Android-Bluetooth problems that do not apply when the stereo's module carries Bluetooth.
          * No iPhone chosen too: the iPhone pairs with the module, which names it to the engine (#32).
