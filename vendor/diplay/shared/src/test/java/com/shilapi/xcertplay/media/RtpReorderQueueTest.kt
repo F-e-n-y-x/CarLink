@@ -284,6 +284,19 @@ class RtpReorderQueueTest {
         assertEquals(listOf(11, 13, 15, 17, 19, 20), queue.ready())
     }
 
+    @Test fun answersAcrossTheSequenceWrapShareOneWait() { // #181 review
+        val clock = Clock()
+        val asked = ((65_530..65_535) + (0..3)).toMutableSet()
+        val queue = askingQueue(clock, asked)
+        ((65_520..65_529) + 65_540).forEach { queue.insert(packet(it)) } // 65540 goes out as 4
+        assertEquals((65_520..65_529).toList(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(150)
+        queue.answer(asked, 65_531, 65_533, 65_535, 1, 3)
+        assertEquals(emptyList<Int>(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(150)
+        assertEquals(listOf(65_531, 65_533, 65_535, 1, 3, 4), queue.ready())
+    }
+
     @Test fun aRunAnsweredInPartWaitsOnceForTheRest() {
         val clock = Clock()
         val asked = (10..19).toMutableSet()
