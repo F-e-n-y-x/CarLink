@@ -279,7 +279,10 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     pendingSwitch?.let { request ->
         val context = androidx.compose.ui.platform.LocalContext.current
         if (android.os.Build.VERSION.SDK_INT < 23 || !android.provider.Settings.canDrawOverlays(context)) {
-            SwitchPhoneDialog(request.phoneName ?: "", home.link.engine, request.engine, request.transport, onSwitch = vm::acceptSwitch, onKeep = vm::declineSwitch)
+            SwitchPhoneDialog(request.phoneName ?: "", home.link.engine,
+                stringResource(R.string.carlink_switch_how, engineName(request.engine), stringResource(
+                    if (request.transport == Transport.USB) R.string.carlink_switch_via_usb else R.string.carlink_switch_via_wireless)),
+                onSwitch = vm::acceptSwitch, onKeep = vm::declineSwitch)
         }
     }
     val pendingChoice by vm.pendingChoice.collectAsStateWithLifecycle()
@@ -401,18 +404,18 @@ internal fun oneTapFix(problem: LinkProblem?): Pair<Int, Int>? = when (problem) 
     else -> null
 }
 
+/** The one question before another phone takes over, wherever it was picked: [how] it would connect, when known, and what stops. */
 @Composable
-private fun SwitchPhoneDialog(phoneName: String, running: Engine?, newEngine: Engine, newTransport: Transport,
-                              onSwitch: () -> Unit, onKeep: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+internal fun SwitchPhoneDialog(phoneName: String, running: Engine?, how: String?, onSwitch: () -> Unit, onKeep: () -> Unit) =
+    com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onKeep,
-        title = { Text(stringResource(R.string.carlink_switch_title, phoneName)) },
+        title = { Text(stringResource(R.string.carlink_home_switch_title, isolate(phoneName))) },
         text = {
-            Text(stringResource(R.string.carlink_switch_how, engineName(newEngine),
-                stringResource(if (newTransport == Transport.USB) R.string.carlink_switch_via_usb else R.string.carlink_switch_via_wireless)) +
-                "\n" + stringResource(R.string.carlink_switch_body, running?.let { engineName(it) } ?: ""))
+            Text(listOfNotNull(how, stringResource(R.string.carlink_home_switch_body, running?.let { engineName(it) } ?: "")).joinToString("\n"),
+                style = MaterialTheme.typography.bodyLarge)
         },
-        confirmButton = { IonButton(stringResource(R.string.carlink_switch_confirm), onSwitch) },
+        confirmButton = { IonButton(stringResource(R.string.carlink_home_switch_action), onSwitch) },
         dismissButton = { GlassButton(stringResource(R.string.carlink_switch_keep), onKeep) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
@@ -480,7 +483,7 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
             network = if (ownSheets) ({ networkOpen = true }) else actions::openNetwork)
     }
     FlowHome(ui, withSheets, local)
-    if (phonesOpen) PhonesSheet(ui, withSheets, onDismiss = { phonesOpen = false })
+    if (phonesOpen) PhonesSheet(ui, withSheets, onSwitch = { switchTo = it }, onDismiss = { phonesOpen = false })
     if (networkOpen) NetworkSheet(ui, withSheets, onDismiss = { networkOpen = false })
     if (cableHelp) CableHelpDialog { cableHelp = false }
     val report = ui.report
@@ -501,14 +504,8 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
         PhoneTypeDialog(phone, onPick = { chooseType = false; actions.connectAs(phone, it) }, onDismiss = { chooseType = false })
     }
     switchTo?.let { phone ->
-        AlertDialog(
-            onDismissRequest = { switchTo = null },
-            title = { Text(stringResource(R.string.carlink_home_switch_title, isolate(phone.name))) },
-            text = { Text(stringResource(R.string.carlink_home_switch_body, ui.home.link.engine?.let { engineName(it) } ?: "")) },
-            confirmButton = { IonButton(stringResource(R.string.carlink_home_switch_action), { switchTo = null; actions.switchTo(phone) }) },
-            dismissButton = { GlassButton(stringResource(R.string.carlink_home_cancel), { switchTo = null }) },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
+        SwitchPhoneDialog(phone.name, ui.home.link.engine, how = null, onSwitch = { switchTo = null; actions.switchTo(phone) },
+            onKeep = { switchTo = null })
     }
 }
 
