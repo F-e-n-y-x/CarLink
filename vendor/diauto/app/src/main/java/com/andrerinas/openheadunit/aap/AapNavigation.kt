@@ -67,7 +67,8 @@ class AapNavigation(
                         snapshot.currentStreet = AapNavigationHelper.TimedMessage(it, helper.nowElapsedRealtimeMs())
                     }
                     AppLog.d(
-                        "Nav: NextTurnDetail road=${detail.road} " +
+                        // CarLink: not the road's name, it says where the car is.
+                        "Nav: NextTurnDetail hasRoad=${road != null} " +
                                 "hasNextTurn=${detail.hasNextTurn()} nextTurn=${detail.nextTurn}"
                     )
                     scheduleDebouncedBroadcast(NAV_EVENT_TYPE_TURN)

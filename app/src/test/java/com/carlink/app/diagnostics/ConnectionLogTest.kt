@@ -136,5 +136,7 @@ class ConnectionLogTest {
         org.junit.Assert.assertEquals("CarLink", e.tag)
         org.junit.Assert.assertEquals("start CARPLAY WIRELESS known=true #s1", e.message)
         org.junit.Assert.assertNull(ConnectionLog.parseSaved("  signals=none"))
+        // Written by an older CarLink; the position is made up.
+        assertEquals("fix lat=[position]", ConnectionLog.parseSaved("1793734323164 [CarLink] fix lat=12.345678")!!.message)
     }
 }

@@ -95,7 +95,7 @@ object ConnectionLog {
     /** One `carlink.log` line, "epochMillis [tag] message" (EventLog.add), or null. */
     fun parseSaved(line: String): EventLog.Entry? {
         val match = SAVED_LINE.matchEntire(line.trimEnd()) ?: return null
-        return EventLog.Entry(match.groupValues[1].toLongOrNull() ?: return null, match.groupValues[2], match.groupValues[3])
+        return EventLog.Entry(match.groupValues[1].toLongOrNull() ?: return null, match.groupValues[2], LogMasking.mask(match.groupValues[3]))
     }
 
     private val SAVED_LINE = Regex("""^(\d{10,})\s+\[([^\]]*)]\s?(.*)$""")

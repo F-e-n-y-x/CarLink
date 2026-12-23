@@ -603,7 +603,11 @@ class AapService : Service(), UsbReceiver.Listener {
                     AppLog.i("WakeDetect: $action")
                     val extras = intent.extras
                     if (extras != null && !extras.isEmpty) {
-                        val extrasStr = extras.keySet().joinToString { "$it=${extras.get(it)}" }
+                        // CarLink: only flags and small numbers; a stereo's own intent can carry a position or a name.
+                        val extrasStr = extras.keySet().joinToString { key ->
+                            val value = extras.get(key)
+                            if (value is Boolean || (value is Int && value in -9_999..9_999)) "$key=$value" else "$key=(${value?.javaClass?.simpleName})"
+                        }
                         AppLog.i("WakeDetect: extras: $extrasStr")
                     }
                     // Any OEM boot/ACC intent received dynamically = definite wake
