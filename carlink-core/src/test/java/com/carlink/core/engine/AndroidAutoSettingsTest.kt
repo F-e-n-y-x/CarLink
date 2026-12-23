@@ -76,6 +76,16 @@ class AndroidAutoSettingsTest {
         assertNull("a read does not wait forever either", AndroidAutoSettings.readOrNull(app))
     }
 
+    @Test fun aProcessThatDiesAndThenHangsHasOneDeadline() {
+        AndroidAutoSettings.answerTimeoutMillis = 2_000
+        engine { n -> if (n == 1) { Thread.sleep(1_800); throw IllegalStateException("the process died") } else { hang.await(8, TimeUnit.SECONDS); Bundle() } }
+        val started = System.nanoTime()
+        assertFalse(AndroidAutoSettings.write(app, values))
+        val took = (System.nanoTime() - started) / 1_000_000
+        assertTrue("took $took ms", took < 3_000)
+        assertEquals(2, calls.get())
+    }
+
     @Test fun theSessionsSettingsFailLoudly() {
         engine { throw IllegalStateException("the process is gone") }
         assertThrows(EngineSettingsException::class.java) { AaSessionSettings.apply(app, AaSessionValues(mapOf("fps-limit" to 60), null)) }

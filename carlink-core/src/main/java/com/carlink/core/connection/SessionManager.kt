@@ -1237,6 +1237,7 @@ class SessionManager(
         environment.onEngaged(request.engine)
         main.removeCallbacks(usbGoneCheck)
         var releasedKept = false
+        var askedAgain = false
         lateinit var restart: () -> Unit
         fun startWhenFree() = whenEnginesStopped {
             if (sessionToken != token) return@whenEnginesStopped
@@ -1254,6 +1255,13 @@ class SessionManager(
                     .exceptionOrNull() as? com.carlink.core.engine.EngineSettingsException
                 main.post {
                     if (sessionToken != token) return@post
+                    // After boot a slow stereo can need longer than the deadline to start ":aa"; a recovery has its own tries.
+                    if (refused != null && !everConnected && !askedAgain) {
+                        askedAgain = true
+                        note("${plan.engine} did not take its settings in time; trying once more")
+                        restart()
+                        return@post
+                    }
                     val now = clock()
                     val previous = lastPath.takeIf { lastPathPhone == request.phoneAddress }
                     val switch = SwitchJoinPolicy.decide(previous, now - lastPathEndedAt, path, 0)

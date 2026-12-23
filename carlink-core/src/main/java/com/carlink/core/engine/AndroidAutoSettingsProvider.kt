@@ -139,9 +139,10 @@ object AndroidAutoSettings {
      */
     fun write(context: Context, values: Bundle): Boolean {
         if (values.isEmpty) return true
-        var answer = call(context, AndroidAutoSettingsProvider.METHOD_PUT, values)
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(answerTimeoutMillis) // for both tries together
+        var answer = call(context, AndroidAutoSettingsProvider.METHOD_PUT, values, deadline)
         if (answer.isFailure && answer.exceptionOrNull() !is TimeoutException) {
-            answer = call(context, AndroidAutoSettingsProvider.METHOD_PUT, values)
+            answer = call(context, AndroidAutoSettingsProvider.METHOD_PUT, values, deadline)
         }
         answer.onFailure { EventLog.add("CarLink", "Android Auto settings not written: ${it.javaClass.simpleName}") }
         // The running engine has them all the same; they are lost when its process ends.
@@ -151,12 +152,13 @@ object AndroidAutoSettings {
         return answer.isSuccess
     }
 
-    private fun call(context: Context, method: String, extras: Bundle?): Result<Bundle> {
+    private fun call(context: Context, method: String, extras: Bundle?,
+                     deadline: Long = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(answerTimeoutMillis)): Result<Bundle> {
         val pending = queue.submit(Callable {
             context.contentResolver.call(Uri.parse("content://${AndroidAutoSettingsProvider.authority(context)}"), method, null, extras)
         })
         return try {
-            pending.get(answerTimeoutMillis, TimeUnit.MILLISECONDS)?.let { Result.success(it) }
+            pending.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)?.let { Result.success(it) }
                 ?: Result.failure(IllegalStateException("no answer"))
         } catch (e: Exception) {
             pending.cancel(true)
