@@ -273,7 +273,7 @@ object Connection {
         } catch (e: Exception) {
             // The engine keeps whatever the last successful write gave it, which may be another arm.
             com.carlink.core.diagnostics.EventLog.add(Perf.TAG,
-                "exp settings write failed (${e.javaClass.simpleName}); :aa runs with the previous experiment set")
+                "exp settings write failed (${e.javaClass.simpleName}); the engine keeps the previous experiment set")
             throw e
         } finally {
             com.carlink.core.diagnostics.EventLog.add("CarLink",

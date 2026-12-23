@@ -171,9 +171,10 @@ class SessionManagerTest {
     private var profiles = ConnectionProfiles()
 
     private var perfDecisions = 0
+    private var applyFails: Exception? = null
     private fun manager() = SessionManager(
         mapOf(Engine.CARPLAY to carPlay, Engine.ANDROID_AUTO to androidAuto), env,
-        applySettings = { applied += it }, worker = { it.run() }, profiles = profiles,
+        applySettings = { applied += it; applyFails?.let { e -> throw e } }, worker = { it.run() }, profiles = profiles,
         startPerfSession = { perfDecisions++ }, elapsed = { android.os.SystemClock.uptimeMillis() + sleptMillis },
     )
 
@@ -371,6 +372,43 @@ class SessionManagerTest {
         androidAuto.emit(AdapterEvent.Connected); idle()
         androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE, "wireless is paused by the engine's boot-loop guard")); idle()
         assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun anEngineThatDoesNotTakeItsSettingsIsAFailureWithAReason() {
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        val failed = m.state.value as? SessionState.Failed
+        assertEquals("${m.state.value}", FailureReason.ENGINE_STOPPED, failed?.reason)
+        assertEquals("Android Auto did not take its settings", failed?.detail)
+        assertTrue("not started with the last session's settings", starts.isEmpty())
+        assertEquals(1, tries.size)
+        applyFails = null
+        m.retry(); idle()
+        assertEquals("Try again works", 1, starts.size)
+    }
+
+    @Test fun anEngineThatDoesNotTakeItsSettingsWhileDrivingIsTriedAgain() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        advance(10_000)
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals(1, starts.size)
+        applyFails = null
+        advance(10_000)
+        assertEquals(2, starts.size)
+    }
+
+    /** Anything else that goes wrong before the engine's settings are written never stopped a start, and still does not. */
+    @Test fun anotherErrorWhileApplyingSettingsStillStarts() {
+        applyFails = IllegalStateException("could not read the decoders")
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(1, starts.size)
     }
 
     @Test fun wirelessRecoveryRetriesFourTimesThenOffersTryAgain() {

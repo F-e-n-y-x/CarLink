@@ -1250,7 +1250,8 @@ class SessionManager(
                 return@whenEnginesStopped Unit.also { restart.invoke() }
             }
             worker.execute {
-                runCatching { applySettings(plan) }.onFailure { Log.w(TAG, "could not apply settings", it) }
+                val refused = runCatching { applySettings(plan) }.onFailure { Log.w(TAG, "could not apply settings", it) }
+                    .exceptionOrNull() as? com.carlink.core.engine.EngineSettingsException
                 main.post {
                     if (sessionToken != token) return@post
                     val now = clock()
@@ -1263,6 +1264,7 @@ class SessionManager(
                     if (switch.switchedFrom != null) {
                         note("switching from ${switch.switchedFrom}: allowing at least ${SwitchJoinPolicy.FLOOR_MILLIS / 1000} s for the phone to move networks")
                     }
+                    if (refused != null) return@post onEvent(a, AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, refused.message))
                     environment.onStarting(plan.path)
                     adapters.getValue(plan.engine).start(if (switch.switchedFrom != null) plan.copy(joinGraceMillis = switch.deadlineMillis) else plan) { event -> main.post { onEvent(a, event) } }
                     armWatchdog()
