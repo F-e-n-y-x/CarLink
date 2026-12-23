@@ -234,8 +234,10 @@ data class SetupUi(
     val wirelessUnavailable: Boolean = false,
     /** Opened from Home's "Pair a phone" after setup: only the pairing step, without the wizard's frame. */
     val pairOnly: Boolean = false,
-    /** CarPlay's and Android Auto's interface size, offered on [SetupStep.DONE]. */
+    /** The connected phone's interface size (CarPlay's when none is known), offered on [SetupStep.DONE]. */
     val interfaceSize: InterfaceSize = InterfaceSize.MEDIUM,
+    /** The engine whose size alone the size step sets ([com.carlink.core.settings.UnifiedSettings.setupSizeEngineOnly]); null: both. */
+    val sizeEngineOnly: com.carlink.core.core.Engine? = null,
     /** Enabled vendor projection apps that take the phone first (ZLink, FYT's Car Link), by name. */
     val otherApps: List<String> = emptyList(),
     /** What this screen is in. */

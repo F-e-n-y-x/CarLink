@@ -288,12 +288,15 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * The size the driver picks on the first picture: saved, and applied to the running session when it can
-     * take it live (the switcher's rules: CarPlay up to the width it started with, Android Auto on a turning screen).
+     * The size the driver picks on the first picture: saved for [engineOnly], or for both engines when it is
+     * null (Setup decides which when it first draws or a different phone connects,
+     * [com.carlink.core.settings.UnifiedSettings.setupSizeScope]),
+     * and applied to the running session when it can take it live (the switcher's rules: CarPlay up to the width
+     * it started with, Android Auto on a turning screen).
      */
-    fun setInterfaceSizeLive(size: com.carlink.core.settings.InterfaceSize) {
+    fun setInterfaceSizeLive(size: com.carlink.core.settings.InterfaceSize, engineOnly: Engine?) {
         val engine = link.value.engine
-        updateSettings { it.withSize(engine, size) }
+        updateSettings { it.withSize(engineOnly, size) }
         when (engine) {
             Engine.CARPLAY -> com.carlink.core.connection.CarPlaySettingsPolicy.widthMm(size)
                 ?.let { com.shilapi.xcertplay.CarPlayHostIntegration.setInterfaceSizeLive(it) }
