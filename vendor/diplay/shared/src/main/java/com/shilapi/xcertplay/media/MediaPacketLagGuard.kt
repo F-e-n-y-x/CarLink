@@ -9,6 +9,12 @@ import java.util.Queue
 internal class MediaPacketLagGuard(private val clockRate: Int) {
     private var congestionSinceNs = 0L
     private var recovering = false
+    /**
+     * CarLink: #97 lag that is not a backlog: music kept at a pause plays before the stream's own, so the
+     * stream's lead waits in the queue that much longer. Without this, its first seconds were thrown away
+     * as stale (#190 tablet test: 110 packets, 2.3 s, five seconds after play).
+     */
+    @Volatile var allowanceNs = 0L
 
     /** Time between first undelivered RTP packet and the latest packet, respecting 32-bit wrap. */
     fun <T> pendingFrames(queue: Queue<T>, newestSample: Int, timestampOf: (T) -> Int): Long {
@@ -27,7 +33,8 @@ internal class MediaPacketLagGuard(private val clockRate: Int) {
         nowNs: Long,
     ): Int {
         val durationFrames = pendingFrames(queue, newestSample, timestampOf)
-        val delayNs = durationFrames * 1_000_000_000L / clockRate.coerceAtLeast(1)
+        val allowance = allowanceNs
+        val delayNs = durationFrames * 1_000_000_000L / clockRate.coerceAtLeast(1) - allowance
         if (!recovering) {
             if (delayNs <= CONGESTION_THRESHOLD_NS) {
                 congestionSinceNs = 0
@@ -48,7 +55,7 @@ internal class MediaPacketLagGuard(private val clockRate: Int) {
         var removed = 0
         while (queue.isNotEmpty() &&
             pendingFrames(queue, newestSample, timestampOf) * 1_000_000_000L /
-            clockRate.coerceAtLeast(1) > RECOVERY_TARGET_NS) {
+            clockRate.coerceAtLeast(1) - allowance > RECOVERY_TARGET_NS) {
             if (queue.poll() == null) break
             removed++
         }

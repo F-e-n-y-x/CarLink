@@ -1966,7 +1966,10 @@ private class AudioRenderer(
     @Volatile private var mappedChannel: AudioChannel? = null // CarLink: #97 also read by the pause report's thread
     private val navigationPlaybackToken = NavigationPlayback.open()
     private var actualLegacyStreamType: Int? = null
-    private val queue = RtpReorderQueue<AudioPacket>(MAX_QUEUED_PACKETS,
+    // CarLink: #97 music: also room for the lag kept music adds (the lag guard, not this, bounds its latency).
+    private val queue = RtpReorderQueue<AudioPacket>(
+        if (format.audioType == "media" && mediaBufferMillis > MediaAudioBuffer.MOST_STABLE_MILLIS) MAX_QUEUED_MUSIC_PACKETS
+        else MAX_QUEUED_PACKETS,
         { RtpReorderQueue.rtpSequence(it.rtp) }, AudioPacket::sample).apply {
         // CarLink: #97 music waits briefly at a hole for the packets the iPhone sends again (AudioResendTracker).
         format.resends?.takeIf { format.audioType == "media" }?.let { resends ->
@@ -3212,6 +3215,8 @@ private class AudioRenderer(
             return writeHeld()
         }
         writePcm(kept.pcm)
+        // The stream's own music now waits that much longer in the queue: not a backlog to skip (#190).
+        mediaLagGuard?.allowanceNs = kept.pcm.size * 1_000_000_000L / bytesPerSecond.coerceAtLeast(1)
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
             "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
         writeHeld() // what came just before the play report follows the kept music
@@ -3585,6 +3590,8 @@ private class AudioRenderer(
         // Holds a burst after a Wi-Fi gap (~4 s of AAC) instead of dropping it. Wired LPCM packets hold about 7 ms,
         // so the same count is only ~1.4 s of wired music (#1177).
         const val MAX_QUEUED_PACKETS = 192
+        /** CarLink: #97 [MAX_QUEUED_PACKETS] and up to [PcmTail]'s 4 s of kept music in 1024-frame packets. */
+        const val MAX_QUEUED_MUSIC_PACKETS = 192 + 192
         // RtpReorderQueue.MAX_REORDER_PACKETS packets of 1024-frame AAC.
         const val NEWEST_RTP_RESTART_FRAMES = RtpReorderQueue.MAX_REORDER_PACKETS * 1024
         const val PREBUFFER_WRITE_CHUNK_BYTES = 2 * 1024
