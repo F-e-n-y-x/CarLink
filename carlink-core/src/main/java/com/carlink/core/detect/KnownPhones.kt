@@ -37,7 +37,7 @@ class KnownPhones(context: Context) {
         return fact
     }
 
-    fun remember(address: String, kind: PhoneKind, source: FactSource = FactSource.SESSION) {
+    fun remember(address: String, kind: PhoneKind, source: FactSource = FactSource.SESSION): Unit = synchronized(LOCK) {
         if (kind == PhoneKind.UNKNOWN) return
         learn(address, PhoneFacts(kind = Fact(kind, source)))
         // A stronger earlier fact (say the driver's own choice) keeps its kind over a weaker later claim.
@@ -55,7 +55,7 @@ class KnownPhones(context: Context) {
     fun allFacts(): Map<String, PhoneFacts> = facts.all.mapNotNull { (k, v) -> (v as? String)?.let { k to decode(k, it) } }.toMap()
 
     /** Merges [found] into the phone's facts: a fact beats a guess, a stronger source wins, a generic value never replaces a real one. */
-    fun learn(address: String, found: PhoneFacts) {
+    fun learn(address: String, found: PhoneFacts): Unit = synchronized(LOCK) {
         val key = normalize(address)
         val merged = factsOf(key).merge(found)
         if (merged != factsOf(key)) facts.edit().putString(key, merged.encode()).apply()
@@ -73,7 +73,7 @@ class KnownPhones(context: Context) {
         return out
     }
 
-    fun forget(address: String) {
+    fun forget(address: String): Unit = synchronized(LOCK) {
         prefs.edit().remove(normalize(address)).apply()
         names.edit().remove(normalize(address)).apply()
         peers.edit().remove(normalize(address)).apply()
@@ -106,7 +106,7 @@ class KnownPhones(context: Context) {
     fun label(address: String, name: String?): String? =
         PhoneIdentity.label(name, peerOf(address))
 
-    fun rememberName(address: String, name: String?) {
+    fun rememberName(address: String, name: String?): Unit = synchronized(LOCK) {
         val clean = name?.trim()?.takeIf { it.isNotEmpty() && !it.equals(address, ignoreCase = true) } ?: return
         val stored = names.getString(normalize(address), null)
         if (PhoneIdentity.isGeneric(clean) && !PhoneIdentity.isGeneric(stored)) return // never a generic name over a real one
@@ -134,6 +134,12 @@ class KnownPhones(context: Context) {
         app.getSharedPreferences("diplay", Context.MODE_PRIVATE).getString("phone_address", null)?.let(::normalize)
 
     companion object {
+        /**
+         * Every change reads the stored facts, merges and writes them back, from several instances and threads
+         * (CarPlay names the iPhone on its "airplay-control" thread, the phone list learns on the main one):
+         * without one lock the later write drops what the other just added.
+         */
+        private val LOCK = Any()
         private const val PREFS = "carlink_known_phones"
         private const val NAMES = "carlink_known_phone_names"
         private const val FACTS = "carlink_known_phone_facts"

@@ -158,4 +158,27 @@ class PhoneFactsTest {
         phones.remember("AA:BB:CC:DD:EE:04", PhoneKind.ANDROID)
         assertEquals("what is saved now stays a session", PhoneKind.ANDROID, phones.factsOf("AA:BB:CC:DD:EE:04").session)
     }
+
+    /** CarPlay reports the phone on its network thread while the phone list learns from Bluetooth. */
+    @Test fun factsLearnedAtTheSameTimeAreAllKept() {
+        val app = RuntimeEnvironment.getApplication()
+        fun fact(value: String) = Fact(value, FactSource.SESSION)
+        val parts = listOf(PhoneFacts(kind = Fact(PhoneKind.IPHONE, FactSource.SESSION)), PhoneFacts(maker = fact("Apple")),
+            PhoneFacts(model = fact("iPhone13,1")), PhoneFacts(osVersion = fact("iOS 26.5.2")))
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(parts.size)
+        try {
+            repeat(500) { round ->
+                val ready = java.util.concurrent.atomic.AtomicInteger()
+                parts.map { part ->
+                    pool.submit {
+                        val phones = KnownPhones(app)
+                        ready.incrementAndGet()
+                        while (ready.get() < parts.size) Thread.onSpinWait() // a barrier wakes them one after the other
+                        phones.learn("ROUND:$round", part)
+                    }
+                }.forEach { it.get() }
+                assertEquals("round $round", parts.reduce(PhoneFacts::merge), KnownPhones(app).factsOf("ROUND:$round"))
+            }
+        } finally { pool.shutdown() }
+    }
 }
