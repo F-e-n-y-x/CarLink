@@ -68,6 +68,8 @@
     <string name="carlink_diag_stereo_bt_external_denied_body">Found: %1$s. The module’s Bluetooth socket is there, but Android blocks apps from using it, so wireless CarPlay and Android Auto can’t start through it on this stereo. A USB cable works.</string>
     <string name="carlink_diag_stereo_bt_maybe">Car stereo Bluetooth may be a separate module</string>
     <string name="carlink_diag_stereo_bt_maybe_body">Found: %1$s. Your phone is paired with this stereo’s Android Bluetooth, so wireless may still work. If it doesn’t, a USB cable works.</string>
+    <string name="carlink_diag_stereo_bt_proven_module">Wireless last connected through the stereo’s Bluetooth module, so CarLink uses it.</string>
+    <string name="carlink_diag_stereo_bt_proven_own">Wireless last connected over this stereo’s Android Bluetooth, so CarLink uses it.</string>
     <string name="carlink_diag_stereo_bt_override_note">“Wireless through the stereo’s Bluetooth module (experimental)” is on in Settings.</string>
     <string name="carlink_diag_stereo_signal_service">a Bluetooth module service is running</string>
     <string name="carlink_diag_stereo_signal_fyt_setting">the stereo’s settings name an external Bluetooth module</string>

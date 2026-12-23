@@ -385,6 +385,9 @@ object ExternalBluetoothProbe {
     fun live(context: Context): StereoBluetoothReport =
         quick(context).copy(packages = namedApps(context.applicationContext))
 
+    /** Test hook: a finished probe with this result. */
+    internal fun use(report: StereoBluetoothReport) = synchronized(this) { cached = report }
+
     /** Test hook: forget the cached report. */
     internal fun reset() = synchronized(this) { cached = null; task = null; firstAt = 0L; lastAt = 0L }
 

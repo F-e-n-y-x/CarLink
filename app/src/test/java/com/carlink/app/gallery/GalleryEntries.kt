@@ -186,8 +186,22 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(link = failed(LinkProblem.SAME_WIFI_NOT_JOINED),
             network = NetworkPreview(com.carlink.core.settings.WirelessPath.SAME_WIFI, "WPA2-Net", "WPA2-Net", "Home")), actions)
     },
+    // This screen is on the iPhone's own hotspot, which that iPhone cannot join: Wi-Fi Direct in one tap.
+    home("failed-own-hotspot") {
+        HomeContent(ui(link = failed(LinkProblem.SAME_WIFI_PHONE_HOTSPOT).copy(path = com.carlink.core.settings.WirelessPath.SAME_WIFI), network = sameWifi), actions)
+    },
+    // The phone never joined, and the network may be its own hotspot: said in doubt, with the same way out.
+    home("failed-maybe-own-hotspot") {
+        HomeContent(ui(link = failed(LinkProblem.PHONE_REFUSED_WIFI, engine = Engine.ANDROID_AUTO).copy(
+            path = com.carlink.core.settings.WirelessPath.SAME_WIFI, ownHotspot = "Weekend Trip 5G"), phones = listOf(pixel), network = sameWifi), actions)
+    },
     // The iPhone never answered over Bluetooth: the timeline stops at Bluetooth, and Forget and re-pair is offered.
     home("failed-no-answer") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions) },
+    // The same over the stereo's module: this screen's own Bluetooth is one tap away.
+    home("failed-no-answer-module") {
+        HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER), stereo = com.carlink.core.detect.StereoBluetooth.ZLINK_DAEMON)
+            .let { it.copy(connection = it.connection.copy(wirelessOnExternalBluetooth = true)) }, actions)
+    },
     // A Galaxy the driver marked as an iPhone: CarPlay stops at once and the right engine is one tap away.
     home("failed-wrong-type") {
         HomeContent(ui(link = failed(LinkProblem.WRONG_PHONE_TYPE).copy(phoneName = "Galaxy S25", phoneAddress = iphone.address,
