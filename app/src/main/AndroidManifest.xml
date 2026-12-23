@@ -66,6 +66,16 @@
             </intent-filter>
         </activity>
 
+        <!-- CarLink's own way to ask Home to auto-connect a Bluetooth phone or reset CarPlay's Wi-Fi
+             (ui/HomeActions.kt). Not exported, so other apps cannot send those requests; HomeActivity
+             ignores them unless they came through here. No UI: it forwards and finishes. -->
+        <activity
+            android:name=".ui.HomeActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <!-- Lets Macrobenchmark and Perfetto trace the release build from adb (no debugging, no
              data access); Android's recommended setting for measuring release builds. -->
         <profileable android:shell="true" tools:targetApi="29" />

@@ -10,7 +10,6 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.carlink.core.core.PhoneKind
 import com.carlink.core.connection.Connection
 import com.carlink.core.entry.UsbWatcher
 import com.carlink.app.ui.theme.CarLinkTheme
@@ -29,9 +28,10 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Read before consumeRecovery/consumeCarSettings remove the page extra.
+        // Read before consumeRequests/consumeCarSettings remove the page extra.
         val launch = LaunchIntoProjection.launchOf(this, intent)
-        if (savedInstanceState == null) { consumeAutoPhone(intent); consumeRecovery(intent); consumeCarSettings(intent) }
+        if (savedInstanceState == null) { consumeRequests(intent); consumeCarSettings(intent) }
+        else HomeActions.take(intent) // a recreation never repeats a request
         openProjectionOnLaunch(launch, recreated = savedInstanceState != null, how = "create")
         setContent {
             val display by vm.display.collectAsStateWithLifecycle()
@@ -109,8 +109,7 @@ class HomeActivity : ComponentActivity() {
         // on the intent that created Home would make CarLink's own Home buttons look like another app.
         setIntent(intent)
         val launch = LaunchIntoProjection.launchOf(this, intent)
-        consumeAutoPhone(intent)
-        consumeRecovery(intent)
+        consumeRequests(intent)
         consumeCarSettings(intent)
         openProjectionOnLaunch(launch, recreated = false, how = "new intent")
     }
@@ -135,27 +134,22 @@ class HomeActivity : ComponentActivity() {
         vm.settingsFromCar.value = true
     }
 
-    /** A phone SystemEventReceiver identified; start its engine now that CarLink is in front. */
     /**
-     * The CarPlay waiting screen's "Reset CarPlay Wi-Fi" opens Home with DiPlay's
-     * page=wireless-recovery: stop the attempt and remove any Wi-Fi Direct group it left, so the
-     * next Connect starts clean.
+     * Requests only CarLink may make, honoured only when they came through its non-exported
+     * HomeActionActivity (HomeActions); another app's copies are dropped.
+     * - A phone SystemEventReceiver identified: start its engine now that CarLink is in front.
+     * - DiPlay's page=wireless-recovery ("Reset CarPlay Wi-Fi"): stop the attempt and remove any
+     *   Wi-Fi Direct group it left, so the next Connect starts clean.
      */
-    private fun consumeRecovery(intent: Intent) {
-        if (intent.getStringExtra("page") != "wireless-recovery") return
-        intent.removeExtra("page")
-        Connection.get(this).stop()
-        val app = applicationContext
-        Thread({ com.carlink.core.engine.WifiDirectReset.removeGroup(app) }, "carlink-wifi-recovery").start()
-    }
-
-    private fun consumeAutoPhone(intent: Intent) {
-        val kind = intent.getStringExtra(EXTRA_AUTO_PHONE_KIND)
-            ?.let { runCatching { PhoneKind.valueOf(it) }.getOrNull() } ?: return
-        val address = intent.getStringExtra(EXTRA_AUTO_PHONE_ADDRESS) ?: return
-        val name = intent.getStringExtra(EXTRA_AUTO_PHONE_NAME)
-        intent.removeExtra(EXTRA_AUTO_PHONE_KIND)
-        Connection.onBluetoothPhone(this, address, kind, name)
+    private fun consumeRequests(intent: Intent) {
+        for (request in HomeActions.take(intent)) when (request) {
+            is HomeActions.Request.AutoPhone -> Connection.onBluetoothPhone(this, request.address, request.kind, request.name)
+            HomeActions.Request.WifiRecovery -> {
+                Connection.get(this).stop()
+                val app = applicationContext
+                Thread({ com.carlink.core.engine.WifiDirectReset.removeGroup(app) }, "carlink-wifi-recovery").start()
+            }
+        }
     }
 
     companion object {
