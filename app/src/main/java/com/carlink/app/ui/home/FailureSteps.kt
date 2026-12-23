@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -92,7 +92,7 @@ internal fun ForgetRepairDialog(phones: List<PairedPhone>, initial: PairedPhone?
                         phones.forEach { p ->
                             val selected = p.address == chosen
                             Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { chosen = p.address }
-                                .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                .heightIn(min = dimens.minTouch), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(if (selected) R.drawable.carlink_ic_radio_button_checked
                                     else R.drawable.carlink_ic_radio_button_unchecked), null, Modifier.size(dimens.iconSecondary),
                                     tint = if (selected) scheme.primary else scheme.onSurfaceVariant)

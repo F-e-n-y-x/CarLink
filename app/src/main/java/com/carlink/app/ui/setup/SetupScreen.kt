@@ -562,7 +562,7 @@ private fun ChapterBar(current: Chapter) {
                 }))
                 Spacer(Modifier.height(6.dp))
                 Text(stringResource(ch.label), style = flowText(flowSizes.label * 0.9f), maxLines = 1,
-                    color = if (ch == current) c.fg else if (ch.ordinal < current.ordinal) c.accText else c.faint)
+                    color = if (ch == current) c.fg else if (ch.ordinal < current.ordinal) c.accText else c.dim)
             }
         }
     }
@@ -750,7 +750,7 @@ private fun DeviceControls(ui: SetupUi, actions: SetupActions, first: Modifier) 
         if (ui.deviceType.hasBrand) GlassButton(stringResource(R.string.carlink_setup_brand_skip), actions::next)
     }
     Text(stringResource(if (ui.deviceType == DeviceType.TWO_WHEELER) R.string.carlink_setup_device_note_two_wheeler
-        else R.string.carlink_setup_device_note), style = flowText(flowSizes.label), color = c.faint)
+        else R.string.carlink_setup_device_note), style = flowText(flowSizes.label), color = c.dim)
 }
 
 /** The brand as plain name chips (never a logo); the chosen one, or BYD when detected, is lit. */
@@ -762,7 +762,7 @@ private fun BrandChips(ui: SetupUi, actions: SetupActions) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
         SetupFlow.brandsFor(ui.deviceType).forEach { brand ->
             val on = brand == current && (ui.carBrand != null || ui.detectedBrand != null)
-            Box(Modifier.heightIn(min = if (isCar) 56.dp else 40.dp).flowFocus(shape).clip(shape)
+            Box(Modifier.heightIn(min = CarLinkTokens.dimens.minTouch).flowFocus(shape).clip(shape)
                 .background(if (on) c.acc.copy(alpha = 0.22f) else Color.Transparent)
                 .border(1.dp, if (on) c.acc else c.line, shape)
                 .selectable(on, role = Role.RadioButton) { actions.setCarBrand(brand) }
@@ -830,7 +830,7 @@ private fun AllowControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
             actions::allowFind, first)
         GlassButton(stringResource(R.string.carlink_setup_cable_instead), { actions.useCable(true) })
     }
-    Text(stringResource(R.string.carlink_setup_allow_note), style = flowText(flowSizes.label), color = c.faint)
+    Text(stringResource(R.string.carlink_setup_allow_note), style = flowText(flowSizes.label), color = c.dim)
 }
 
 /** A list of permission rows, each with its purpose (or, once refused, the one-line reason) and its state. */
@@ -1076,7 +1076,7 @@ private fun ConnectRows(ui: SetupUi, session: LinkState?) {
                         Modifier.size(CarLinkTokens.dimens.iconTertiary + 6.dp), tint = c.ok)
                     state[i] == 1 -> Text(stringResource(if (failed) R.string.carlink_home_eyebrow_problem else R.string.carlink_setup_row_now),
                         style = MaterialTheme.typography.labelLarge, color = if (failed) c.err else c.accText, maxLines = 1)
-                    else -> Text(stringResource(R.string.carlink_setup_row_next), style = MaterialTheme.typography.labelLarge, color = c.faint, maxLines = 1)
+                    else -> Text(stringResource(R.string.carlink_setup_row_next), style = MaterialTheme.typography.labelLarge, color = c.dim, maxLines = 1)
                 }
             }
         }
@@ -1098,7 +1098,7 @@ private fun AskCard(item: SetupItem, actions: SetupActions, first: Modifier, onA
             IonButton(stringResource(R.string.carlink_setup_allow), onAllow, first)
             GlassButton(stringResource(R.string.carlink_setup_not_now), { actions.decline(item) })
         }
-        if (note != null) Text(stringResource(note), style = flowText(flowSizes.label), color = c.faint)
+        if (note != null) Text(stringResource(note), style = flowText(flowSizes.label), color = c.dim)
     }
 }
 
@@ -1123,13 +1123,13 @@ private fun DoneControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
             FlowSegmented(listOf(InterfaceSize.SMALL, InterfaceSize.MEDIUM, InterfaceSize.LARGE, InterfaceSize.EXTRA_LARGE)
                 .map { it to interfaceSizeLabel(it) }, ui.interfaceSize, actions::setInterfaceSize, Modifier.widthIn(max = 640.dp))
             Spacer(Modifier.height(6.dp))
-            Text(stringResource(R.string.carlink_setup_size_body), style = flowText(flowSizes.label), color = c.faint)
+            Text(stringResource(R.string.carlink_setup_size_body), style = flowText(flowSizes.label), color = c.dim)
             // Always says which sizes the choice sets, so linking both is never invisible (#182 review).
             val only = ui.sizeEngineOnly
             Text(if (only != null) stringResource(R.string.carlink_setup_size_engine_only, engineName(only),
                     engineName(if (only == Engine.CARPLAY) Engine.ANDROID_AUTO else Engine.CARPLAY))
                 else stringResource(R.string.carlink_setup_size_both, engineName(Engine.CARPLAY), engineName(Engine.ANDROID_AUTO)),
-                style = flowText(flowSizes.label), color = c.faint)
+                style = flowText(flowSizes.label), color = c.dim)
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {

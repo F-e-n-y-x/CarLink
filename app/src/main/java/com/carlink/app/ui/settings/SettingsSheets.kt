@@ -353,7 +353,7 @@ internal fun SheetTitle(title: String, body: String?, nextConnection: Boolean) {
     com.carlink.app.ui.premium.SheetHeader(title, body)
     if (nextConnection) {
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.carlink_settings_applies_next), style = flowText(flowSizes.label), color = flowColors.faint)
+        Text(stringResource(R.string.carlink_settings_applies_next), style = flowText(flowSizes.label), color = flowColors.dim)
     }
     Spacer(Modifier.height(CarLinkTokens.dimens.gutter * 1.25f))
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.carlink.app.ui.components.focusRing
+import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.CarLinkExtColors
 import com.carlink.app.ui.theme.LocalCarLinkColors
 
@@ -200,7 +201,7 @@ internal fun <T> FlowSegmented(options: List<Pair<T, String>>, selected: T?, onS
                     row.forEach { (value, label) ->
                         val on = value == selected
                         Box(
-                            Modifier.weight(1f).heightIn(min = if (optionHeight == Dp.Unspecified) s.button * 0.68f else optionHeight)
+                            Modifier.weight(1f).heightIn(min = if (optionHeight == Dp.Unspecified) CarLinkTokens.dimens.minTouch else optionHeight)
                                 .flowFocus(inner)
                                 .then(if (on) Modifier.background(if (c.dark) c.fg else c.panel, inner)
                                     .then(if (c.dark) Modifier else Modifier.border(1.dp, c.line, inner)) else Modifier)

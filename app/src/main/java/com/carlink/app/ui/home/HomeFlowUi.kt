@@ -456,7 +456,7 @@ private fun FlowLine(line: ConnectionLine, ui: HomeUi, modifier: Modifier = Modi
                 LineDot(stop.state)
                 Spacer(Modifier.height(12.dp * (s.dot / 16.dp)))
                 Text(values[i], style = flowText(s.value), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = when (stop.state) { NodeState.WAIT -> c.faint; NodeState.FAIL -> c.err; else -> c.fg },
+                    color = when (stop.state) { NodeState.WAIT -> c.dim; NodeState.FAIL -> c.err; else -> c.fg },
                     modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
@@ -497,7 +497,7 @@ private fun FlowLineRows(line: ConnectionLine, ui: HomeUi, modifier: Modifier = 
                 Spacer(Modifier.width(s.gap))
                 Text(lineValueText(stop, ui), style = flowText(s.value), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-                    color = when (stop.state) { NodeState.WAIT -> c.faint; NodeState.FAIL -> c.err; else -> c.fg })
+                    color = when (stop.state) { NodeState.WAIT -> c.dim; NodeState.FAIL -> c.err; else -> c.fg })
             }
         }
     }
@@ -746,7 +746,7 @@ internal fun StepRows(link: LinkState, notAnswering: Boolean) {
             val color = when {
                 active && notAnswering -> c.warn
                 active -> c.accText
-                row.state == NodeState.WAIT -> c.faint
+                row.state == NodeState.WAIT -> c.dim
                 else -> c.fg
             }
             Row(Modifier.fillMaxWidth().heightIn(min = s.stepRow), verticalAlignment = Alignment.CenterVertically) {
