@@ -61,7 +61,7 @@ private val phoneTypeEntries = setOf("home/failed-wrong-type", "home/failed-blue
     "home/connecting-type-corrected", "home/dialog-phone-type", "home/sheet-phones", "setup/connect-failed-wrong-type")
 
 /** The low-end head-unit configs render these states (docs/LOW_END_PERFORMANCE.md). */
-private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "home/connecting-steps", "home/failed-car-hotspot-off", "home/failed-same-wifi-password", "home/failed-own-hotspot", "home/failed-maybe-own-hotspot", "home/connecting-carplay-usb",
+private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "home/connecting-steps", "home/failed-car-hotspot-off", "home/failed-same-wifi-password", "home/failed-own-hotspot", "home/failed-maybe-own-hotspot", "home/failed-no-answer-module", "home/connecting-carplay-usb",
     "home/connected-carplay", "home/failed-wifi-off", "home/sheet-phones", "settings/general-lab", "settings/root", "settings/display", "settings/display-advanced", "settings/sound-advanced-android-auto",
     "home/connecting-notice-wifi", "setup/hello", "setup/device-car", "setup/allow", "setup/pair-iphone", "setup/connect-iphone", "setup/done",
     "setup/pair-cable",

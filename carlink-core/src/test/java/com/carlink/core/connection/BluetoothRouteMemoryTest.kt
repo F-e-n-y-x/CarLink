@@ -14,6 +14,7 @@ import org.robolectric.annotation.Config
 class BluetoothRouteMemoryTest {
     private val memory get() = BluetoothRouteMemory(RuntimeEnvironment.getApplication())
     private val phone = "AA:BB:CC:DD:EE:01"
+    private val other = "AA:BB:CC:DD:EE:02"
 
     @Test fun eachEngineKeepsItsLastRoute() {
         assertEquals(null, memory.last(Engine.ANDROID_AUTO))
@@ -22,11 +23,23 @@ class BluetoothRouteMemoryTest {
         assertEquals(null, memory.last(Engine.CARPLAY))
     }
 
-    @Test fun aPhoneCountsAsTheModulesUntilItConnectsOverThisScreen() {
+    @Test fun eachPhoneKeepsItsOwnRoute() {
         memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.MODULE, phone)
-        assertEquals(true, memory.viaModule(phone.lowercase()))
+        memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.OWN, other)
+        assertEquals(BluetoothRoute.MODULE, memory.of(phone.lowercase()))
+        assertEquals(BluetoothRoute.OWN, memory.of(other))
+        assertEquals("a phone not seen yet", null, memory.of("AA:BB:CC:DD:EE:03"))
+        assertEquals(null, memory.of(null))
+    }
+
+    @Test fun anUnconfirmedPhoneLosesARecordTheSessionContradicts() {
         memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.OWN, phone)
-        assertEquals(false, memory.viaModule(phone))
+        memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.MODULE, null, asked = phone)
+        assertEquals(null, memory.of(phone))
+        assertEquals(BluetoothRoute.MODULE, memory.last(Engine.ANDROID_AUTO))
+        memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.MODULE, phone)
+        memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.MODULE, null, asked = phone)
+        assertEquals("it agrees", BluetoothRoute.MODULE, memory.of(phone))
     }
 
     @Test fun theRouteWrittenIntoTheEngineIsTheOneRemembered() {
@@ -38,16 +51,25 @@ class BluetoothRouteMemoryTest {
             BluetoothRouteMemory.written = BluetoothRoute.MODULE
             env.onReachedOverBluetooth(Engine.ANDROID_AUTO, null)
             assertEquals(BluetoothRoute.MODULE, memory.last(Engine.ANDROID_AUTO))
-            assertEquals("the phone's address is not known", false, memory.viaModule(phone))
-            env.onReachedOverBluetooth(Engine.ANDROID_AUTO, phone)
-            assertEquals(true, memory.viaModule(phone))
         } finally { BluetoothRouteMemory.written = null }
     }
 
-    @Test fun forgettingAPhoneKeepsWhatTheStereoProved() {
+    @Test fun forgettingAPhoneClearsWhatItTaught() {
         memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.MODULE, phone)
-        memory.forget(phone)
-        assertEquals(false, memory.viaModule(phone))
+        memory.forget(other)
         assertEquals(BluetoothRoute.MODULE, memory.last(Engine.ANDROID_AUTO))
+        memory.forget(phone.lowercase())
+        assertEquals(null, memory.of(phone))
+        assertEquals("the engine's route came from it", null, memory.last(Engine.ANDROID_AUTO))
+        memory.remember(Engine.CARPLAY, BluetoothRoute.MODULE, null, asked = phone)
+        memory.forget(phone)
+        assertEquals("asked for, though never confirmed", null, memory.last(Engine.CARPLAY))
+    }
+
+    @Test fun clearingStartsTheJudgementAfresh() {
+        memory.remember(Engine.ANDROID_AUTO, BluetoothRoute.MODULE, phone)
+        memory.clear()
+        assertEquals(null, memory.last(Engine.ANDROID_AUTO))
+        assertEquals(null, memory.of(phone))
     }
 }

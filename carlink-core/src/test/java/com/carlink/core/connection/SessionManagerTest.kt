@@ -100,7 +100,7 @@ class SessionManagerTest {
         /** Blocks wireless for both engines; [blockedFor] decides per engine when set. */
         var wirelessUnavailable = false
         var blockedFor: ((Engine) -> Boolean)? = null
-        override fun wirelessUnavailable(engine: Engine) = blockedFor?.invoke(engine) ?: wirelessUnavailable
+        override fun wirelessUnavailable(engine: Engine, phoneAddress: String?) = blockedFor?.invoke(engine) ?: wirelessUnavailable
         var stereoChanged: (() -> Unit)? = null
         override fun recheckStereo(engine: Engine, changed: () -> Unit) { stereoChanged = changed }
         /** The network watch while one is registered; [networkWatches] counts registrations. */
@@ -133,8 +133,9 @@ class SessionManagerTest {
         var moduleWorthTrying = false
         var tryingModule = false
         var moduleTries = 0
-        override fun tryModule(engine: Engine) = moduleWorthTrying.also { if (it) { moduleTries++; tryingModule = true } }
-        override fun endModuleTry() { tryingModule = false }
+        override fun tryOtherBluetooth(engine: Engine, phoneAddress: String?) =
+            if (moduleWorthTrying) BluetoothRoute.MODULE.also { moduleTries++; tryingModule = true } else null
+        override fun endBluetoothTry() { tryingModule = false }
         var serials: (Intent?) -> String? = { null }
         override fun usbSerial(attach: Intent?) = serials(attach)
         override fun modulePhoneWaitMillis(request: SessionRequest) = moduleWait

@@ -149,6 +149,14 @@ internal data class HomeUi(
     /** Wireless Android Auto goes through the stereo's Bluetooth module (the driver's experimental opt-in). */
     val bluetoothViaModule: Boolean get() =
         stereo != null && DeviceEnvironment.moduleRoute(stereo, connection.wirelessOnExternalBluetooth) != null
+
+    /** The failed wireless start went over the stereo's module, so this screen's own Bluetooth is another way. */
+    val failedOverModule: Boolean get() = home.link.transport == Transport.WIRELESS && home.link.path != WirelessPath.HEADUNIT_SERVER &&
+        when (home.link.engine) {
+            Engine.CARPLAY -> stereoCarPlay != null && DeviceEnvironment.moduleCarPlayKind(stereoCarPlay, connection.wirelessOnExternalBluetooth) != null
+            Engine.ANDROID_AUTO -> bluetoothViaModule
+            null -> false
+        }
 }
 
 internal interface HomeActions {
@@ -235,9 +243,13 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     // probe call the module a likely false positive.
     val moduleDetected by rememberUpdatedState(stereo?.moduleOnly?.blocksWireless == true)
     // Read again as a session moves on: it may have shown which Bluetooth reaches the phone.
-    fun effective(engine: Engine) = stereo?.let { DeviceEnvironment.effective(reportContext, engine, it) }
-    val effectiveStereo = remember(stereo, connection, home.link) { effective(Engine.ANDROID_AUTO) }
-    val effectiveStereoCarPlay = remember(stereo, connection, home.link) { effective(Engine.CARPLAY) }
+    // For the session's phone, or the one Home offers: two phones may be on different Bluetooths.
+    fun effective(engine: Engine) = stereo?.let { report ->
+        val phone = if (home.link.engine == engine) home.link.phoneAddress else home.defaultPhone?.takeIf { it.kind.engine == engine }?.address
+        DeviceEnvironment.effective(reportContext, engine, report, phone)
+    }
+    val effectiveStereo = remember(stereo, connection, home.link, home.defaultPhone) { effective(Engine.ANDROID_AUTO) }
+    val effectiveStereoCarPlay = remember(stereo, connection, home.link, home.defaultPhone) { effective(Engine.CARPLAY) }
     val actions = remember(vm) {
         object : HomeActions {
             override fun chooseBluetooth() = if (moduleDetected) choosingBluetooth = true else vm.openBluetoothSettings()
@@ -675,8 +687,10 @@ internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, TRY_DIRECT_AGAIN, E
  */
 internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
                             otherWifiKnown: Boolean = false, directBlocked: Boolean = false, likelyKind: PhoneKind? = null,
-                            bluetoothFailures: Int = 0): List<FailureAction> {
+                            bluetoothFailures: Int = 0, overModule: Boolean = false): List<FailureAction> {
     val actions = withTypeActions(baseFailureActions(problem, path, wifiDirectHere, canRepair, otherWifiKnown), problem, likelyKind, bluetoothFailures)
+        // The phone may have moved from the stereo's Bluetooth to this screen's (#183).
+        .flatMap { if (it == FailureAction.DIAGNOSTICS && overModule && problem == LinkProblem.PHONE_DID_NOT_ANSWER) listOf(FailureAction.SCREEN_BLUETOOTH, it) else listOf(it) }
     // Automatic skips Wi-Fi Direct only because the stereo restarted under it (WifiDirectCrashGuard): where Use Wi-Fi Direct
     // would be offered, offer to lift that instead (Automatic stays), in the panel so the first button doesn't walk into a restart.
     if (!directBlocked || wifiDirectHere || FailureAction.USE_DIRECT !in baseFailureActions(problem, path, true, canRepair, otherWifiKnown)) return actions

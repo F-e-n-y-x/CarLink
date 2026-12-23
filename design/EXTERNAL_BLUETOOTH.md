@@ -111,36 +111,66 @@ classification blocks only on positive evidence and never guesses that a module 
 `LIKELY_FALSE_POSITIVE` is a guess made without a report of a unit that needs it: a stereo may carry
 the markers of a second, unused module. It was wrong on a ZLink-type unit whose phone was on the
 module and also paired with Android (#183). What sessions prove therefore comes first
-(`DeviceEnvironment.effective`, per engine), in this order:
+(`DeviceEnvironment.effective`, per engine and phone), in this order:
 
 1. The driver's choice (Home's Bluetooth chip, or "Always use the stereo's Bluetooth").
-2. The Bluetooth over which this engine last connected (`BluetoothRouteMemory`), recorded only once the
-   session is really connected. Not for USB, this screen itself or the head unit server, which need
-   no Bluetooth.
+2. The Bluetooth over which this phone last connected; for a phone without a record, the one this engine last
+   connected over (`BluetoothRouteMemory`). Recorded only once the session is really connected. Not for USB,
+   this screen itself or the head unit server, which need no Bluetooth.
    - Module: used although a phone is paired with Android, unless the probe is final and nothing of
-     the module answers any more.
+     the module answers any more, or the module's route is off for this engine (the module switch; CarPlay
+     always needs it, Android Auto not with a ZLink daemon).
    - This screen's own: used although the probe says "module", while Android's Bluetooth is still
-     starting or a phone may still be paired with it.
+     starting or a known phone may still be paired with it.
 3. The probe's classification.
 
-| Stereo | Evidence | Bluetooth used |
-|---|---|---|
-| No module | any | this screen's own |
-| Module answers, no known phone paired with Android | none | the module |
-| Module answers and shows in a property or node, a known phone paired with Android (real address) | none | this screen's own; if unanswered, the module once in the same request |
-| Only the port answers, a known phone paired with Android | none | this screen's own, no try over the module |
-| The same | last session over the module | the module |
-| The same | last session over this screen's own | this screen's own, no try over the module |
-| Markers only, a known phone paired with Android | none, or a module that is gone | this screen's own |
-| Any | the driver chose one | the chosen one |
+| Stereo | Evidence | Bluetooth used | Unanswered: the one try |
+|---|---|---|---|
+| No module | any | this screen's own | none |
+| Module answers, no known phone paired with Android | none | the module | none |
+| ZLink or ZJ module answers and shows in a property or node, a known phone paired with Android (real address) | none | this screen's own | the module |
+| Only the port answers, a known phone paired with Android | none | this screen's own | none |
+| FYT module, a known phone paired with Android | none | this screen's own | none |
+| Any of these three | this phone last connected over the module | the module | this screen's own, if this phone is paired with it |
+| Any of these three | this phone last connected over this screen's own | this screen's own | none; the module (where allowed above) once this phone is no longer paired here |
+| Any of these three | no record of this phone; the engine last connected over the module | the module | this screen's own, if this phone is paired with it |
+| Any of these three | no record of this phone; the engine last connected over this screen's own | this screen's own | the module, where allowed above |
+| Module route off for the engine, a known phone paired with Android | last session over the module | this screen's own | none |
+| Markers only, a known phone paired with Android | none, or a module that is gone | this screen's own | none |
+| Any | the driver chose one | the chosen one | none |
 
-**The one try.** For phones already in the broken state (paired with Android, nothing recorded yet):
-when a wireless request gets no answer over this screen's own Bluetooth, and a ZLink daemon
-or ZJ socket answers, `SessionManager.triedOverModule` sends the same request over the module once.
-An answering port is not enough: any app can listen on it, and it would be handed the Wi-Fi name and
-password. The module's own system property (`rw.zlink.bt.type`, `rw.zj.bt.type`) or device node
-(`/dev/rf_serial`, `/dev/zj_bt_serial`) must show it too; FYT's signs belong to another module. If the session connects it is remembered. If not, the request fails, and the next one starts on
-this screen's own Bluetooth again. A request never changes Bluetooth twice.
+**Which phone.** The module connects whichever phone is there, so a phone is recorded for it only when the
+module or the phone itself said which it was (an address, or `ModulePhone`'s make and model key). This screen's
+own Bluetooth records the iPhone it dialled, and an Android phone only while it is linked here, because any
+paired phone may call back. Without a certain phone only the engine's route is recorded, and the requested
+phone loses a record the session contradicts. Forgetting a phone clears its record and an engine's route that
+came from it. Switching "Always use the stereo's Bluetooth" off clears everything learned.
+
+**The one try** (`SessionManager.triedOtherBluetooth`). A request that did not reach its phone goes on over the
+other Bluetooth once.
+
+- To the module an answering port is not enough: any app can listen on it, and it would be handed the Wi-Fi
+  name and password. The module's own system property (`rw.zlink.bt.type`, `rw.zj.bt.type`) or device node
+  (`/dev/rf_serial`, `/dev/zj_bt_serial`) must show it too; FYT's signs belong to another module.
+- It has one deadline while the phone is silent, restarts included: 30 s over the module (the ZLink and ZJ
+  modules answered within 9.3 s in the logs, a cold page took 25 s against the emulated one) and 20 s over this
+  screen's own (slowest page 6.7 s). A phone that answers gets the usual time for the steps after that.
+- When the requested phone links with this screen during an unanswered module try, and is still linked 5 s
+  later, the try ends and the request goes back to this screen's own Bluetooth. That return is the only case
+  where a request changes twice; there is never a second try.
+- If the session connects, the route is recorded and the try is over. If not, the failure that came first is
+  shown, and the next start begins where this one did.
+
+**Limits that remain.**
+
+- A phone that moved from this screen's own Bluetooth to the module but is still paired here stays on this
+  screen's own: it looks like a phone that is away. Unpair it here, forget it in CarLink or choose the
+  stereo's Bluetooth on Home.
+- Over the module an Android phone started by its address reports none. With one Android phone on the module and
+  another on this screen, the first follows the engine's last route and may need the try at each change.
+- FYT modules and modules seen only by their port are never tried by themselves; the driver has to choose them.
+- The try makes a failing start up to 30 s longer.
+- All of this is tested with fake engines only, not on a stereo with a module.
 
 ## What CarLink does today
 

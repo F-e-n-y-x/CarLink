@@ -60,26 +60,32 @@ class EffectiveStereoTest {
         assertEquals(StereoBluetooth.NONE, DeviceEnvironment.effective(false, false, ordinary, BluetoothRoute.OWN))
     }
 
-    @Test fun theModuleIsTriedOnlyWhereItAnswersAndNothingIsKnownYet() {
-        fun worth(report: StereoBluetoothReport = report(true), engine: Engine = Engine.ANDROID_AUTO, android: Boolean = false,
-                  stereo: Boolean = false, moduleOn: Boolean = true, last: BluetoothRoute? = null) =
-            DeviceEnvironment.moduleWorthTrying(engine, android, stereo, moduleOn, report, last)
-        assertEquals(true, worth())
-        assertEquals(true, worth(engine = Engine.CARPLAY))
-        assertEquals("CarPlay needs the module switch", false, worth(engine = Engine.CARPLAY, moduleOn = false))
-        assertEquals("the driver chose this screen's", false, worth(android = true))
-        assertEquals("the driver chose the stereo's", false, worth(stereo = true))
-        assertEquals("own Bluetooth is proven", false, worth(last = BluetoothRoute.OWN))
-        assertEquals("already the module", false, worth(report(false)))
+    @Test fun theOtherBluetoothIsTriedOnlyWhereTheTwoCompete() {
+        fun other(report: StereoBluetoothReport = report(true), engine: Engine = Engine.ANDROID_AUTO, android: Boolean = false,
+                  stereo: Boolean = false, moduleOn: Boolean = true, overModule: Boolean = false, before: BluetoothRoute? = null, paired: Boolean? = true) =
+            DeviceEnvironment.routeWorthTrying(engine, android, stereo, moduleOn, report, overModule, before, paired)
+        assertEquals(BluetoothRoute.MODULE, other())
+        assertEquals(BluetoothRoute.MODULE, other(engine = Engine.CARPLAY))
+        assertEquals("CarPlay needs the module switch", null, other(engine = Engine.CARPLAY, moduleOn = false))
+        assertEquals("this screen reached it, and is still paired", null, other(before = BluetoothRoute.OWN))
+        assertEquals("not paired here any more", BluetoothRoute.MODULE, other(before = BluetoothRoute.OWN, paired = false))
+        assertEquals(BluetoothRoute.OWN, other(overModule = true))
+        assertEquals("pairings not readable", BluetoothRoute.OWN, other(overModule = true, paired = null))
+        assertEquals("own Bluetooth cannot reach it", null, other(overModule = true, paired = false))
+        for (over in listOf(true, false)) {
+            assertEquals("the driver chose this screen's", null, other(android = true, overModule = over))
+            assertEquals("the driver chose the stereo's", null, other(stereo = true, overModule = over))
+            assertEquals("no known phone is paired with Android", null, other(report(false), overModule = over))
+        }
         val markersOnly = report(true).copy(signals = listOf(StereoBluetoothSignal.MODULE_SETTING), daemonPort = PortState.CLOSED)
-        assertEquals("no daemon answers", false, worth(markersOnly))
+        assertEquals("no daemon answers", null, other(markersOnly))
     }
 
     /** Any app can listen on the port and would be handed the Wi-Fi password; a system property or device node it cannot fake. */
     @Test fun anOpenPortAloneNeverGetsTheAutomaticTry() {
         fun worth(vararg signals: StereoBluetoothSignal, stereo: Boolean = false) = report(true).copy(signals = signals.toList()).let {
             assertEquals(StereoBluetooth.ZLINK_DAEMON, it.moduleOnly)
-            DeviceEnvironment.moduleWorthTrying(Engine.ANDROID_AUTO, false, stereo, true, it, null)
+            DeviceEnvironment.routeWorthTrying(Engine.ANDROID_AUTO, false, stereo, true, it, false, null, true) != null
         }
         val answers = StereoBluetoothSignal.MODULE_SERVICE_ANSWERS
         assertEquals(false, worth(answers))

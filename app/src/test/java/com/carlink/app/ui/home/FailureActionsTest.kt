@@ -2,6 +2,7 @@ package com.carlink.app.ui.home
 
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.core.PhoneKind
+import com.carlink.core.core.Transport
 import com.carlink.core.core.LinkState
 import com.carlink.core.core.LinkStage
 import com.carlink.app.R
@@ -118,6 +119,21 @@ class FailureActionsTest {
         assertEquals(listOf(FailureAction.SCREEN_BLUETOOTH, FailureAction.DIAGNOSTICS), panel)
         for (problem in LinkProblem.entries - LinkProblem.EXTERNAL_BLUETOOTH)
             assertFalse("$problem", FailureAction.SCREEN_BLUETOOTH in failureActions(problem, null, true, true))
+    }
+
+    @Test fun aPhoneSilentOnTheModuleCanUseThisScreensBluetooth() {
+        fun actions(over: Boolean, problem: LinkProblem = LinkProblem.PHONE_DID_NOT_ANSWER) =
+            failureActions(problem, WirelessPath.WIFI_DIRECT, true, true, overModule = over)
+        assertEquals(listOf(FailureAction.RETRY, FailureAction.REPAIR, FailureAction.SCREEN_BLUETOOTH, FailureAction.DIAGNOSTICS, FailureAction.DISMISS), actions(true))
+        assertFalse(FailureAction.SCREEN_BLUETOOTH in actions(false))
+        assertFalse(FailureAction.SCREEN_BLUETOOTH in actions(true, LinkProblem.PHONE_REFUSED_WIFI))
+        fun ui(engine: Engine, transport: Transport = Transport.WIRELESS, moduleOn: Boolean = true) = com.carlink.app.gallery.HomeFakes.ui(
+            link = com.carlink.core.core.LinkState(com.carlink.core.core.LinkStage.FAILED, engine, transport, problem = LinkProblem.PHONE_DID_NOT_ANSWER),
+            stereo = StereoBluetooth.ZLINK_DAEMON).let { it.copy(connection = it.connection.copy(wirelessOnExternalBluetooth = moduleOn)) }
+        assertTrue(ui(Engine.CARPLAY).failedOverModule)
+        assertFalse("CarPlay needs the switch", ui(Engine.CARPLAY, moduleOn = false).failedOverModule)
+        assertTrue(ui(Engine.ANDROID_AUTO, moduleOn = false).failedOverModule)
+        assertFalse(ui(Engine.CARPLAY, Transport.USB).failedOverModule)
     }
 
     /** The blocked card names only the engine(s) the stereo really blocks (#129: ZJ socket blocks only CarPlay). */

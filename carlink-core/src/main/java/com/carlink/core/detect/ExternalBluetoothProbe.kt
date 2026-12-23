@@ -91,12 +91,7 @@ data class AdapterFacts(
 )
 
 /** A phone CarLink knows, and whether Android's adapter lists it as bonded (null: unreadable). */
-data class KnownPhoneBond(
-    val kind: PhoneKind?,
-    val bondedToAndroid: Boolean?,
-    /** Its last wireless session came through the stereo's module (BluetoothRouteMemory). */
-    val viaModule: Boolean = false,
-)
+data class KnownPhoneBond(val kind: PhoneKind?, val bondedToAndroid: Boolean?)
 
 /** Everything the probe collected, and its [classification]. */
 data class StereoBluetoothReport(
@@ -169,7 +164,7 @@ data class StereoBluetoothReport(
         .let(com.carlink.core.diagnostics.LogMasking::mask)
 
     private fun knownPhonesText() = knownPhones.mapIndexed { i, p ->
-        "phone${i + 1}(${p.kind ?: "UNKNOWN"}) bondedToAndroid=${p.bondedToAndroid ?: "unknown"}" + if (p.viaModule) " viaModule=true" else ""
+        "phone${i + 1}(${p.kind ?: "UNKNOWN"}) bondedToAndroid=${p.bondedToAndroid ?: "unknown"}"
     }.joinToString(", ").ifEmpty { "none" }
 }
 
@@ -231,8 +226,6 @@ object ExternalBluetoothProbe {
         val hardware: String? = null,
         val ownPackages: Set<String> = emptySet(),
         val zjSocket: SocketCheck = SocketCheck { PortState.NOT_CHECKED },
-        /** Whether a known phone last connected through the stereo's module. */
-        val viaModule: (String) -> Boolean = { false },
     )
 
     /** Collects the evidence. [complete] = false skips the port check and the package scan. */
@@ -249,8 +242,7 @@ object ExternalBluetoothProbe {
         val adapter = runCatching { sources.bluetooth.adapter() }.getOrDefault(AdapterFacts(false, null, null))
         val bonded = runCatching { sources.bluetooth.bondedAddresses() }.getOrNull()?.map(::normalize)?.toSet()
         val known = runCatching { sources.knownPhones.phones() }.getOrDefault(emptyMap())
-            .map { (address, kind) -> KnownPhoneBond(kind, bonded?.contains(normalize(address)),
-                viaModule = runCatching { sources.viaModule(address) }.getOrDefault(false)) }
+            .map { (address, kind) -> KnownPhoneBond(kind, bonded?.contains(normalize(address))) }
         val signals = signals(properties, nodes, port)
         // Asked only where ZBT has nothing to talk to, as upstream does after ZBT's refusal.
         val zjSocket = if (complete && wantsZjSocket(signals)) {
@@ -288,8 +280,7 @@ object ExternalBluetoothProbe {
     /**
      * The rule: no signal → [StereoBluetooth.NONE]; a known phone bonded to Android's adapter that
      * has a real address → [StereoBluetooth.LIKELY_FALSE_POSITIVE] (Android's radio reaches the
-     * phone, so the markers may describe a second, unused module), unless that phone last connected
-     * through the module, where the bond proves nothing (#183); a daemon on 3152 →
+     * phone, so the markers may describe a second, unused module); a daemon on 3152 →
      * [StereoBluetooth.ZLINK_DAEMON]; FYT signals → [StereoBluetooth.FYT_MODULE]; ZLink markers
      * and a [zjSocket] that accepted a connect → [StereoBluetooth.ZJ_SOCKET]; ZLink markers
      * alone → [StereoBluetooth.EXTERNAL_UNKNOWN]. `/dev/BT_serial` is recorded but decides nothing.
@@ -301,7 +292,7 @@ object ExternalBluetoothProbe {
         zjSocket: PortState = PortState.NOT_CHECKED,
     ): StereoBluetooth = when {
         signals.isEmpty() -> StereoBluetooth.NONE
-        adapter.addressReal == true && knownPhones.any { it.bondedToAndroid == true && !it.viaModule } -> StereoBluetooth.LIKELY_FALSE_POSITIVE
+        adapter.addressReal == true && knownPhones.any { it.bondedToAndroid == true } -> StereoBluetooth.LIKELY_FALSE_POSITIVE
         StereoBluetoothSignal.MODULE_SERVICE_ANSWERS in signals -> StereoBluetooth.ZLINK_DAEMON
         StereoBluetoothSignal.FYT_SETTING in signals || StereoBluetoothSignal.FYT_SERIAL_PORT in signals -> StereoBluetooth.FYT_MODULE
         zjSocket == PortState.OPEN && wantsZjSocket(signals) -> StereoBluetooth.ZJ_SOCKET
@@ -394,6 +385,9 @@ object ExternalBluetoothProbe {
     fun live(context: Context): StereoBluetoothReport =
         quick(context).copy(packages = namedApps(context.applicationContext))
 
+    /** Test hook: a finished probe with this result. */
+    internal fun use(report: StereoBluetoothReport) = synchronized(this) { cached = report }
+
     /** Test hook: forget the cached report. */
     internal fun reset() = synchronized(this) { cached = null; task = null; firstAt = 0L; lastAt = 0L }
 
@@ -407,7 +401,6 @@ object ExternalBluetoothProbe {
         hardware = "${Build.HARDWARE}/${Build.BOARD}",
         ownPackages = setOf(app.packageName),
         zjSocket = SocketCheck(::checkZjSocket),
-        viaModule = com.carlink.core.connection.BluetoothRouteMemory(app)::viaModule,
     )
 
 

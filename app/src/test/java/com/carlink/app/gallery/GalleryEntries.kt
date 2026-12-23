@@ -192,6 +192,11 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     },
     // The iPhone never answered over Bluetooth: the timeline stops at Bluetooth, and Forget and re-pair is offered.
     home("failed-no-answer") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions) },
+    // The same over the stereo's module: this screen's own Bluetooth is one tap away.
+    home("failed-no-answer-module") {
+        HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER), stereo = com.carlink.core.detect.StereoBluetooth.ZLINK_DAEMON)
+            .let { it.copy(connection = it.connection.copy(wirelessOnExternalBluetooth = true)) }, actions)
+    },
     // A Galaxy the driver marked as an iPhone: CarPlay stops at once and the right engine is one tap away.
     home("failed-wrong-type") {
         HomeContent(ui(link = failed(LinkProblem.WRONG_PHONE_TYPE).copy(phoneName = "Galaxy S25", phoneAddress = iphone.address,
