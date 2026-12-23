@@ -86,6 +86,20 @@ class AndroidAutoSettingsTest {
         assertEquals(2, calls.get())
     }
 
+    /** The floating panel's size slider runs on the main thread. */
+    @Test fun aCustomSizeDoesNotWaitForAndroidAutoAndIsAppliedAfterItsSetting() {
+        engine { hang.await(5, TimeUnit.SECONDS); Bundle() }
+        fun asked() = org.robolectric.Shadows.shadowOf(app).broadcastIntents.count { it.action == com.carlink.core.connection.aa.AaProtocol.ACTION_COMMAND }
+        val started = System.nanoTime()
+        com.carlink.core.connection.aa.AaLiveSize.requestCustom(app, 120) {}
+        assertTrue("the caller goes on at once", (System.nanoTime() - started) / 1_000_000 < 2_000)
+        assertEquals("the size waits for its setting", 0, asked())
+        hang.countDown()
+        com.carlink.core.connection.EngineWrites.submit {}.get(5, TimeUnit.SECONDS)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(1, asked())
+    }
+
     @Test fun theSessionsSettingsFailLoudly() {
         engine { throw IllegalStateException("the process is gone") }
         assertThrows(EngineSettingsException::class.java) { AaSessionSettings.apply(app, AaSessionValues(mapOf("fps-limit" to 60), null)) }
