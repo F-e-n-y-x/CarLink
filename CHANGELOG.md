@@ -5,6 +5,14 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Home after a failed connection: the step that failed now says what failed in plain words ("No link", "Phone not joined", "Blocked"), instead of showing the setting ("On") in red.
+- Fewer questions on top of each other: the update offer and "Finish setup" wait while Home is connecting or shows a failure, and picking another phone in the Phones list asks "Switch to …?" once, on Home.
+- While CarPlay waits for the iPhone, tapping Bluetooth, Network or Phones at the bottom now opens that list. Before, it only went back to Home.
+- Wi-Fi password: Save can only be tapped when the entry can work, an open Wi-Fi needs no password, and a wrong network name can be changed right there. Setup now offers "Add password" too when a phone's first connection waits for it.
+- When CarLink turns on Direct video output on your tap, or Android Auto needs the phone's Bluetooth switched off and on, Home says so in a line that stays until you close it, instead of a short message that is easily missed.
+- Settings: "Pair a phone" opens the step-by-step pairing, and the stereo's Bluetooth settings have their own row. Rows show what the chosen value means, a setting that also changes another one says so, and with a phone connected the ones that wait for the next connection carry a tag. "Switch the car hotspot on" shows when Android's permission for it is missing, with a button to give it. "Connect over Bluetooth automatically" is now called "Connect automatically", as on Home.
+- Easier to read and tap in the car: explanations are no longer in the faintest grey, and small choices are as tall as other buttons. In a split screen and on a phone held sideways, Home fits more: the buttons and the connection line are no longer cut off. When a first connection in setup fails, its fix is in view without scrolling.
+- Missing CarPlay files no longer offer "Try again", which could only fail the same way.
 - On AC8227L stereos, setup, Settings and Diagnostics now warn about the stereo's own built-in Android Auto and CarPlay apps, which may take the phone before CarLink can. The advice for such apps now also says what to do when Android doesn't let you disable them: force-stop them.
 - Share log and Copy full log now start with a short summary in plain English: the stereo's real Android version, the last connection tries and how each ended, changed settings, Wi-Fi state, other CarPlay and Android Auto apps on the stereo, why CarLink's processes last ended (Android 11 and newer) and which period the log covers. It contains no network names, phone names or passwords. Many problems can then be looked into without ADB commands.
 - DS can now be chosen as the car brand during setup or in Settings › Car › Car brand. Like every make except BYD it is only a label.

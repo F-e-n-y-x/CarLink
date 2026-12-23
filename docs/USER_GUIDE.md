@@ -42,8 +42,8 @@ The first time CarLink opens, **Set up CarLink** walks through five steps (about
 5. **Done.** Next time the phone connects by itself when it is near the screen, or when you plug
    it in.
 
-Later, **Pair a phone** on Home opens the display's Bluetooth settings so it is visible, and
-**Connect** on Home (or plugging in) starts a session.
+Later, **Pair a phone** on Home or in **Settings › Connection** opens the same step-by-step pairing,
+and **Connect** on Home (or plugging in) starts a session.
 
 ## How connections work
 
@@ -63,7 +63,7 @@ over Bluetooth SDP first; nothing starts until CarLink is sure.
   details are known, wireless CarPlay tries that hotspot first. The path that worked last time
   for a phone is tried first next time; only a network-related failure moves on to the next path.
 - **Same Wi-Fi is opt-in.** Settings › Connection can use the Wi-Fi
-  network the display is already on. It needs that network's password once. It is never chosen
+  network the display is already on. It needs that network's password once (none for an open network). It is never chosen
   automatically (see [Known limits](#known-limits)).
 - **Plugging in starts at once.** A cable is a deliberate act, so a USB phone starts its engine
   straight away when nothing else runs.
