@@ -135,6 +135,7 @@ The hooks CarLink sets (where):
 | DiPlay `WirelessStartupTimeline` | `milestoneListener` (wireless milestones as progress) | `CarPlayAdapter` |
 | DiPlay `CarPlayHostIntegration` | `sessionPicture` (Custom's per-session cut to what the decoder reports; the saved values stay the driver's, #126) | `CarPlaySettingsPolicy.apply` |
 | DiPlay `HostVideo` | `mainDecoderFailed` (decoder failures before the first frame → `FailureReason.PICTURE_DECODER`, #126) | `CarPlayAdapter` |
+| | `softwareAvc` (Advanced "Software video decoder"; the engine also changes to software by itself when hardware fails without a picture), `AvcMemory` with `setAvcMemoryListener`/`beginAvc`/`retryHardwareAvc` (what it learned, kept per firmware and app install, #175) | `CarPlaySoftwareVideo.prepare`, from `CarPlaySettingsPolicy.apply` |
 | DiPlay `CarPlayVpnService` | `rootReplyRoute` (Android 7.1: the wired tunnel's `local_network` route over `su`, only with Root mode on, #175) | `CarPlayAdapter.install` |
 | DiPlay `CarPlayController` | `openCarScreen` (the iPhone's car tile → Settings) | `CarLinkApplication.brandEngines` |
 | | `usbAttachAgeMillis` (default-grant wait counted from the attach, `detect/UsbAttachTimes`) | `CarPlayAdapter.install` |
