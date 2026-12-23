@@ -50,8 +50,8 @@ class CarPlayAdapter internal constructor(
     private val hooks: CarPlayEngineHooks,
     /** Signs of an external Bluetooth module on this stereo (detect/ExternalBluetoothProbe). */
     private val externalBluetooth: () -> Boolean = { false },
-    /** Sees each failure's detail (WifiDirectSupport.noteFailure). */
-    private val onFailure: (String?) -> Unit = {},
+    /** Sees why each session failed (WifiDirectSupport.noteFailure). */
+    private val onFailure: (CarPlayFailure?) -> Unit = {},
 ) : EngineAdapter {
 
     constructor(context: Context) : this(DiPlayEngineHooks(context.applicationContext), {
@@ -242,7 +242,7 @@ class CarPlayAdapter internal constructor(
     private fun deliver(events: List<AdapterEvent>) {
         for (event in events) {
             Log.i(TAG, "event $event")
-            if (event is AdapterEvent.Failed) onFailure(event.detail)
+            if (event is AdapterEvent.Failed) onFailure(lastFailure)
             listener?.invoke(event)
         }
         if (tracker?.finished == true) {
