@@ -123,7 +123,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
                         // A type CarLink got wrong, or the driver set wrong, is changed here; an unknown one is asked on tap.
                         if (phone.kind != PhoneKind.UNKNOWN) {
                             androidx.compose.material3.IconButton(onClick = { changeKind = phone }, Modifier.size(dimens.minTouch)) {
-                                Icon(painterResource(R.drawable.carlink_ic_tune), stringResource(R.string.carlink_home_change_type, phone.name),
+                                Icon(painterResource(R.drawable.carlink_ic_edit), stringResource(R.string.carlink_home_change_type, phone.name),
                                     Modifier.size(dimens.iconTertiary), tint = scheme.onSurfaceVariant)
                             }
                         }
