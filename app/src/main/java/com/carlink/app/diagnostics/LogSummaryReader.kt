@@ -15,6 +15,7 @@ import com.carlink.app.R
 import com.carlink.app.ui.UiPreferences
 import com.carlink.app.ui.settings.audioDelayLabelRes
 import com.carlink.app.ui.settings.carLinkScaleLabelRes
+import com.carlink.app.ui.settings.chargingPlugsLabelRes
 import com.carlink.app.ui.settings.clockText
 import com.carlink.app.ui.settings.connectionMethodLabelRes
 import com.carlink.app.ui.settings.dayNightLabelRes
@@ -27,7 +28,7 @@ import com.carlink.core.connection.WifiDirectSupport
 import com.carlink.core.core.Engine
 import com.carlink.core.detect.ExternalBluetoothProbe
 import com.carlink.core.detect.SystemProps
-import com.carlink.core.diagnostics.EventLog
+import com.carlink.core.ev.EvCarModel
 import com.carlink.core.settings.AdvancedSettings
 import com.carlink.core.settings.CarBrandStore
 import com.carlink.core.settings.CarLinkPreferences
@@ -53,25 +54,26 @@ import java.util.concurrent.TimeUnit
 internal object LogSummaryReader {
     private const val PART_TIMEOUT_MS = 2_000L
 
-    /** [events] in the order they were written; [carPlay], [androidAuto] and [carLink] are the file's lines, [logcat] its last block. */
-    fun block(context: Context, events: List<EventLog.Entry>, carLink: List<LogLine>, carPlay: List<LogLine>, androidAuto: List<LogLine>,
+    /** [events] of the earlier processes and this one; [hide] what no line may show; [carPlay], [androidAuto] and [carLink] are the file's lines, [logcat] its last block. */
+    fun block(context: Context, hide: PrivateNames, events: ConnectionLog.Events, carLink: List<LogLine>, carPlay: List<LogLine>, androidAuto: List<LogLine>,
               logcat: String): String {
         val zone = TimeZone.getDefault()
         val now = System.currentTimeMillis()
-        val processStart = now - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
-        // Without the names to hide, the parts that could hold one are left out.
-        val hide = guarded { hidden(context) }
+        val processAge = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
         val parts = listOf(
             part("Android") { LogSummary.stereo(Build.VERSION.RELEASE.orEmpty(), Build.VERSION.SDK_INT, "${AppInfo.manufacturer} ${AppInfo.model}", chip()) },
-            part("Connection tries") { LogSummary.tryLines(LogSummary.tries(events), processStart, now, zone, hide!!) },
-            part("Phone") { LogSummary.phones(ConnectionLog.merge(carPlay, androidAuto), hide!!) },
-            part("Settings changed from their defaults") { LogSummary.settings(settingRows(context, stored = true), settingRows(DefaultsContext(context), stored = false)) },
+            part("Connection tries") { LogSummary.tryLines(LogSummary.tries(events.earlier, events.current), processAge, now, zone, hide) },
+            part("Phone") { LogSummary.phones(ConnectionLog.merge(carPlay, androidAuto)) },
+            part("Settings changed from their defaults") {
+                val androidAuto = guarded(PART_TIMEOUT_MS / 2) { EngineAccess(context).also { check(it.loadAndroidAuto()) } }
+                LogSummary.settings(settingRows(context, androidAuto), settingRows(DefaultsContext(context), null), androidAutoRead = androidAuto != null)
+            },
             part("Wi-Fi") { LogSummary.wifi(wifi(context)) },
             part("Other CarPlay/Android Auto apps") { otherApps(context) },
             part("CarLink's processes ended before") { LogSummary.exits(exits(context), zone) },
             part("This log covers") { LogSummary.coverage(carLink, carPlay, androidAuto, logcat, zone) },
         )
-        return LogSummary.compose(parts, hide ?: LogSummary.Private())
+        return LogSummary.compose(parts, hide)
     }
 
     internal fun part(name: String, read: () -> List<String>): List<String> = guarded(read) ?: listOf("$name: unknown")
@@ -87,16 +89,6 @@ internal object LogSummaryReader {
         }.getOrNull()
     }
 
-    private fun hidden(context: Context): LogSummary.Private {
-        val saved = UnifiedSettingsStore(context).load().let { listOf(it.carHotspot) + SameWifiNetworks.all(it) }
-        val now = runCatching { WifiEnvironmentReader.read(context) }.getOrNull()
-        val networks = saved + listOfNotNull(now?.systemHotspot)
-        return LogSummary.Private(
-            names = (OwnLogcat.phoneNames(context) + networks.map { it.ssid } + listOfNotNull(now?.joinedSsid)).filter { it.isNotBlank() },
-            secrets = networks.map { it.password }.filter { it.isNotBlank() },
-        )
-    }
-
     private fun chip(): String = listOfNotNull(
         if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else null,
         SystemProps.get("ro.board.platform"), Build.HARDWARE, Build.BOARD,
@@ -107,13 +99,16 @@ internal object LogSummaryReader {
     /**
      * CarLink's settings as the rows Settings shows, name to value. Read through [DefaultsContext]
      * the same code gives the defaults, so there is no second list of them to keep right. Network
-     * names are never values: only whether one is set.
+     * names are never values: only whether one is set. [androidAuto] holds the Android Auto process's own
+     * settings once they are read; null for the defaults, or when that process did not answer.
      */
-    private fun settingRows(context: Context, stored: Boolean): List<Pair<String, String>> {
+    private fun settingRows(context: Context, androidAuto: EngineAccess?): List<Pair<String, String>> {
+        val stored = context !is DefaultsContext
         fun s(id: Int) = context.getString(id)
         fun on(value: Boolean) = if (value) "on" else "off"
         fun db(value: Int) = if (value == 0) s(R.string.carlink_settings_level_normal) else "$value dB"
-        val u = UnifiedSettingsStore(context).load()
+        val store = UnifiedSettingsStore(context)
+        val u = store.load()
         val c = CarLinkPreferences(context)
         val ui = UiPreferences(context)
         val rows = mutableListOf(
@@ -145,25 +140,26 @@ internal object LogSummaryReader {
             s(R.string.carlink_settings_duck_directions) to on(u.duckMusicForDirections),
             s(R.string.carlink_settings_levels) to "media ${db(u.mediaLevelDb)}, navigation ${db(u.navigationLevelDb)}, calls ${db(u.callLevelDb)}",
             s(R.string.carlink_settings_mic_gain) to db(u.micGainDb),
-            s(R.string.carlink_settings_driving_side) to s(if (u.rightHandDrive) R.string.carlink_settings_drive_right else R.string.carlink_settings_drive_left),
+            s(R.string.carlink_settings_driving_side) to s(if (u.rightHandDrive && store.driveSideChosen) R.string.carlink_settings_drive_right else R.string.carlink_settings_drive_left),
             s(R.string.carlink_settings_car_brand) to (CarBrandStore(context).chosen()?.displayName ?: "not chosen"),
             "Steering-wheel buttons learned" to "${u.wheelKeys.size}",
             s(R.string.carlink_settings_aa_back) to on(u.androidAutoBack),
             s(R.string.carlink_settings_location) to on(u.sendCarLocation),
             s(R.string.carlink_settings_byd) to on(u.bydDirections),
             s(R.string.carlink_settings_share_battery) to on(u.shareBattery),
+            s(R.string.carlink_settings_ev_model) to (if (u.evModel == EvCarModel.AUTOMATIC) s(R.string.carlink_settings_ev_model_automatic) else u.evModel.label),
+            s(R.string.carlink_settings_charging_plugs) to s(chargingPlugsLabelRes(u.chargingPlugs)),
+            s(R.string.carlink_about_auto_updates) to on(ui.autoCheckUpdates),
+            s(R.string.carlink_about_test_versions) to on(ui.testVersions),
             s(R.string.carlink_settings_floating_switcher) to on(ui.floatingSwitcher),
             s(R.string.carlink_settings_layout) to s(layoutLabelRes(ui.uiProfileMode)),
             s(R.string.carlink_settings_carlink_size) to s(carLinkScaleLabelRes(ui.interfaceScale)),
             s(R.string.carlink_settings_appearance) to s(themeLabelRes(ui.themeMode)),
             s(R.string.carlink_settings_rendering) to s(renderingLabelRes(ui.renderingMode)),
         )
-        val access = EngineAccess(context)
-        // Its settings live in the Android Auto process: a frozen one must not cost the other rows.
-        val androidAutoRead = !stored || guarded(PART_TIMEOUT_MS / 2) { access.loadAndroidAuto() } != null
-        if (!androidAutoRead) rows += "Android Auto's advanced settings" to "not read, its process did not answer"
+        val access = androidAuto ?: EngineAccess(context)
         for (setting in AdvancedSettings.all) {
-            if (setting.engine == Engine.ANDROID_AUTO && !androidAutoRead) continue
+            if (setting.engine == Engine.ANDROID_AUTO && stored && androidAuto == null) continue
             // Unless the Essential is Custom, CarLink writes these itself: they are not the driver's.
             if (setting.overrides == Overrides.PICTURE && u.picture != Picture.CUSTOM) continue
             if (setting.overrides == Overrides.INTERFACE_SIZE && u.sizeOf(setting.engine) != InterfaceSize.CUSTOM) continue

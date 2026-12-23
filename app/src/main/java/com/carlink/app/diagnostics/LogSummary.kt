@@ -29,11 +29,8 @@ object LogSummary {
     private const val SETTINGS_LINE_CHARS = 200
     private const val MAX_SETTINGS_LINES = 6
 
-    /** What the summary must never show: phone and network [names], and saved passwords ([secrets]). */
-    class Private(val names: List<String> = emptyList(), val secrets: List<String> = emptyList())
-
-    /** The finished block. Every line goes through [GitHubIssueReport.clean]; too much of anything is cut, never the file. */
-    fun compose(parts: List<List<String>>, hide: Private): String {
+    /** The finished block. Every line goes through [GitHubIssueReport.clean], without what [hide] knows; too much of anything is cut, never the file. */
+    fun compose(parts: List<List<String>>, hide: PrivateNames): String {
         val lines = parts.flatten().map { line ->
             val clean = GitHubIssueReport.clean(line, hide.secrets).replace('\n', ' ')
             if (clean.length > MAX_LINE_CHARS) clean.take(MAX_LINE_CHARS - 1) + "…" else clean
@@ -74,6 +71,8 @@ object LogSummary {
         val pictureMillis: Long? = null,
         /** The step comes from [TryRecord], not from lines that need not name the furthest one. */
         val exactStage: Boolean = false,
+        /** Written by the process that makes the log: without a [record] it is still running. */
+        val current: Boolean = false,
     )
 
     private const val ENGINE = "(CARPLAY|ANDROID_AUTO)"
@@ -90,13 +89,17 @@ object LogSummary {
     /**
      * The tries in CarLink's own events, given in the order they were written. A [TryRecord] line says
      * it all; the other lines cover what has none: a start that was blocked, a try CarLink died in,
-     * one still running, and logs from before the record existed.
+     * one still running, and logs from before the record existed. A new process begins at [current].
      */
-    fun tries(events: List<EventLog.Entry>): List<Try> {
+    fun tries(earlier: List<EventLog.Entry>, current: List<EventLog.Entry> = emptyList()): List<Try> =
+        triesOf(earlier) + triesOf(current).map { it.copy(current = true) }
+
+    private fun triesOf(events: List<EventLog.Entry>): List<Try> {
         val out = ArrayList<Try>()
         var open: Try? = null
         var openSession = 0
         var transport: Transport? = null
+        var blockedIn: String? = null // session, engine and path of the last blocked start
         fun close() { open?.let { out += it }; open = null }
         fun end(at: Long, result: TryResult, reason: String? = null, detail: String? = null) {
             val o = open ?: return
@@ -112,6 +115,7 @@ object LogSummary {
                 out += Try(e.timeMillis - r.millis, r.engine, r.transport, r.where, r, exactStage = true)
             } ?: START.find(text)?.let {
                 transport = Transport.valueOf(it.groupValues[2])
+                blockedIn = null
                 // Session numbers begin again with the process: a lower one means the try's own process is gone.
                 if (it.groupValues[3].toInt() > openSession) end(e.timeMillis, TryResult.STOPPED) else close()
             }
@@ -125,8 +129,12 @@ object LogSummary {
                 end(e.timeMillis, TryResult.STOPPED)
                 close()
                 val where = it.groupValues[2]
-                out += Try(e.timeMillis, Engine.valueOf(it.groupValues[1]), if (where == "USB") Transport.USB else transport ?: Transport.WIRELESS, where,
+                val start = "${SESSION.find(text)?.value} ${it.groupValues[1]} $where"
+                // The same start, checked again because a network changed: one try, with what blocks it now.
+                if (start == blockedIn && out.lastOrNull()?.blocked != null) out[out.lastIndex] = out.last().copy(blocked = blockedText(it.groupValues[3]))
+                else out += Try(e.timeMillis, Engine.valueOf(it.groupValues[1]), if (where == "USB") Transport.USB else transport ?: Transport.WIRELESS, where,
                     blocked = blockedText(it.groupValues[3]))
+                blockedIn = start
             } ?: CONNECTED.find(text)?.let { m -> open = open?.let { it.copy(pictureMillis = it.pictureMillis ?: m.groupValues[2].toLong()) } }
             ?: AT_STAGE.find(text)?.let { m ->
                 val stage = ProgressStage.entries.firstOrNull { it.name == m.groupValues[2] && it != ProgressStage.PHONE_NOT_ANSWERING }
@@ -146,9 +154,9 @@ object LogSummary {
 
     /**
      * The last [MAX_TRIES] tries, newest first; the same outcome several times in a row is one line.
-     * [processStart]: a try without an end that began before it is one CarLink itself did not survive.
+     * [processAge]: how long this process runs; a running try's age is only told when it fits (the clock may have been set since).
      */
-    fun tryLines(tries: List<Try>, processStart: Long, now: Long, zone: TimeZone, hide: Private): List<String> {
+    fun tryLines(tries: List<Try>, processAge: Long, now: Long, zone: TimeZone, hide: PrivateNames): List<String> {
         if (tries.isEmpty()) return listOf("Connection tries: none in this log")
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = zone }
         val groups = ArrayList<MutableList<Try>>() // newest first
@@ -158,7 +166,7 @@ object LogSummary {
         return listOf("Last connection tries, newest first (${tries.size} in this log):") + groups.take(MAX_TRIES).map { same ->
             val t = same.first()
             "  ${time.format(Date(t.startMillis))}  ${engineName(t.engine)} ${methodName(t)}" +
-                (if (same.size > 1) " (×${same.size} since ${time.format(Date(same.last().startMillis))})" else "") + ": ${outcome(t, processStart, now, hide)}"
+                (if (same.size > 1) " (×${same.size} since ${time.format(Date(same.last().startMillis))})" else "") + ": ${outcome(t, processAge, now, hide)}"
         }
     }
 
@@ -167,13 +175,14 @@ object LogSummary {
         else a.record != null && b.record != null && a.record.pictureMillis == null && b.record.pictureMillis == null &&
             a.record.result == b.record.result && a.record.reason == b.record.reason && a.record.stage == b.record.stage
 
-    private fun outcome(t: Try, processStart: Long, now: Long, hide: Private): String {
-        t.blocked?.let { return "NOT STARTED: ${safe(it, hide) ?: "reason left out"}" }
+    private fun outcome(t: Try, processAge: Long, now: Long, hide: PrivateNames): String {
+        t.blocked?.let { return "NOT STARTED: ${safe(it, hide)}" }
         val r = t.record
         val step = (if (t.exactStage) "reached" else "reached at least") + " \"${stageName(r?.stage ?: t.stage, t.transport)}\""
         if (r == null) {
             val reached = t.pictureMillis?.let { "picture after ${duration(it)}" } ?: step
-            return if (t.startMillis >= processStart) "still running after ${duration(now - t.startMillis)}, $reached"
+            val age = (now - t.startMillis).takeIf { it in 0..processAge }
+            return if (t.current) "still running${age?.let { " after ${duration(it)}" } ?: ""}, $reached"
             else "NO END RECORDED, $reached; CarLink was closed, crashed or lost power during it"
         }
         val picture = r.pictureMillis
@@ -192,8 +201,7 @@ object LogSummary {
         }.trimEnd(';')
     }
 
-    /** Free text from the engines: the logcat filter, which also hides names and may refuse the text. */
-    private fun safe(text: String, hide: Private): String? = LogcatRedaction.redact(text, hide.names)
+    private fun safe(text: String, hide: PrivateNames): String = LogcatRedaction.detail(text, hide.mask)
 
     private fun engineName(engine: Engine) = if (engine == Engine.CARPLAY) "CarPlay" else "Android Auto"
 
@@ -227,10 +235,10 @@ object LogSummary {
     // ---- 3. The phone --------------------------------------------------------------------
 
     /** Model and OS version of the last phone of each engine, from the engines' lines in [log] (newest first). */
-    fun phones(log: List<LogLine>, hide: Private): List<String> {
+    fun phones(log: List<LogLine>): List<String> {
         val known = Engine.entries.mapNotNull { engine ->
             val (model, os) = GitHubIssueReport.phoneFromLog(log, engine, 0) ?: return@mapNotNull null
-            val name = model?.let { safe(it, hide) } ?: "model unknown"
+            val name = model ?: "model unknown"
             "${engineName(engine)}: $name, " + if (engine == Engine.CARPLAY) "iOS ${os ?: "unknown"}" else "Android version not reported"
         }
         return listOf("Phone: " + known.joinToString("; ").ifEmpty { "none has connected in this log" })
@@ -238,18 +246,22 @@ object LogSummary {
 
     // ---- 4. Settings ---------------------------------------------------------------------
 
-    /** The rows of [current] that differ from [defaults], as "name: value", both in the same order. */
-    fun settings(current: List<Pair<String, String>>, defaults: List<Pair<String, String>>): List<String> {
+    /**
+     * The rows of [current] that differ from [defaults], as "name: value", both in the same order.
+     * [androidAutoRead] false: Android Auto's own rows are missing from both, which is said, not taken for "unchanged".
+     */
+    fun settings(current: List<Pair<String, String>>, defaults: List<Pair<String, String>>, androidAutoRead: Boolean = true): List<String> {
+        val notRead = if (androidAutoRead) "" else " (advanced Android Auto settings: not read, its process did not answer)"
         val standard = defaults.toMap()
         val changed = current.filter { (name, value) -> standard[name] != value }.map { (name, value) -> "$name: $value" }
-        if (changed.isEmpty()) return listOf("Settings changed from their defaults: none")
+        if (changed.isEmpty()) return listOf("Settings changed from their defaults: none$notRead")
         val lines = ArrayList<String>()
         for ((i, row) in changed.withIndex()) {
             if (lines.isNotEmpty() && lines.last().length + row.length + 2 <= SETTINGS_LINE_CHARS) lines[lines.lastIndex] += "; $row"
             else if (lines.size < MAX_SETTINGS_LINES) lines += "  $row"
             else { lines[lines.lastIndex] += "; and ${changed.size - i} more"; break }
         }
-        return listOf("Settings changed from their defaults (${changed.size}):") + lines
+        return listOf("Settings changed from their defaults (${changed.size})$notRead:") + lines
     }
 
     // ---- 5. Wi-Fi ------------------------------------------------------------------------

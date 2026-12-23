@@ -40,7 +40,8 @@ object IssueReporter {
 
     /** Builds the report. Reads the logs and waits for the Bluetooth probe: call off the main thread. */
     fun build(context: Context, inputs: Inputs): GitHubIssueReport.Report {
-        val log = runCatching { ConnectionLog.read(context) }.getOrDefault(emptyList())
+        val hide = PrivateNames.read(context).mask
+        val log = runCatching { ConnectionLog.read(context) }.getOrDefault(emptyList()).map { it.copy(text = hide.hide(it.text)) }
         val sessions = sessions(inputs.lastSessions, inputs.health).map { s ->
             val start = s.engine?.let { GitHubIssueReport.lastStart(log, it) }
             val numbered = if (s.sessionNumber == null && start != null) s.copy(sessionNumber = GitHubIssueReport.sessionNumber(start)) else s

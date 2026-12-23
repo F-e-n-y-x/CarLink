@@ -64,8 +64,11 @@ class EngineAccess(val context: Context) {
     @Volatile var androidAuto: Bundle = Bundle()
         private set
 
-    fun loadAndroidAuto() {
-        androidAuto = AndroidAutoSettings.read(context)
+    /** False when they could not be read: every value then reads as its default. */
+    fun loadAndroidAuto(): Boolean {
+        val read = AndroidAutoSettings.readOrNull(context)
+        androidAuto = read ?: Bundle()
+        return read != null
     }
 
     fun aaInt(key: String, default: Int): Int = if (androidAuto.containsKey(key)) androidAuto.getInt(key, default) else default

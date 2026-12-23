@@ -84,12 +84,38 @@ object ConnectionLog {
      * The in-memory events start at this process's start; a report filed after a restart (the
      * ignition was off) needs the earlier ones from `files/logs/carlink*.log` too.
      */
-    fun withSaved(context: Context, entries: List<EventLog.Entry>): List<EventLog.Entry> {
-        val firstInMemory = entries.firstOrNull()?.timeMillis ?: Long.MAX_VALUE
+    fun withSaved(context: Context, entries: List<EventLog.Entry>): List<EventLog.Entry> = events(context, entries).all
+
+    /** CarLink's events in the order they were written: those of [earlier] processes, then this one's ([current]). */
+    class Events(val earlier: List<EventLog.Entry>, val current: List<EventLog.Entry>) {
+        val all: List<EventLog.Entry> get() = earlier + current
+    }
+
+    fun events(context: Context, entries: List<EventLog.Entry>, first: EventLog.Entry? = EventLog.firstSaved): Events {
         val dir = File(context.filesDir, "logs")
         val saved = listOf(File(dir, "carlink.previous.log"), File(dir, "carlink.log"))
-            .filter { it.isFile }.flatMap { tail(it) }.mapNotNull(::parseSaved).filter { it.timeMillis < firstInMemory }
-        return saved + entries
+            .filter { it.isFile }.flatMap { tail(it) }.mapNotNull(::parseSaved)
+        return split(saved, entries, first)
+    }
+
+    /**
+     * [saved] is the end of the file, [memory] this process's newest entries, most of which are in the file too;
+     * [first] is the first one it wrote there. Told apart by the entries themselves, not by time: a stereo that
+     * starts in 1970 and gets the time later would lose the earlier entries, or this process's own.
+     */
+    internal fun split(saved: List<EventLog.Entry>, memory: List<EventLog.Entry>, first: EventLog.Entry?): Events {
+        // The file holds an entry's first line, masked once more.
+        fun same(a: EventLog.Entry, b: EventLog.Entry) = a.timeMillis == b.timeMillis && a.tag == b.tag &&
+            a.message == LogMasking.mask(b.message.substringBefore('\n').trimEnd())
+        val inFile = memory.firstNotNullOfOrNull { m -> saved.indexOfLast { same(it, m) }.takeIf { it >= 0 } }
+        val started = first?.let { f -> saved.indexOfLast { same(it, f) } } ?: -1
+        val from = when {
+            started >= 0 -> started
+            inFile == null -> saved.size // nothing of this process is written yet
+            first != null -> 0 // written so much that its first entry is out of reach
+            else -> inFile
+        }
+        return Events(saved.subList(0, from), saved.subList(from, maxOf(from, inFile ?: saved.size)) + memory)
     }
 
     /** One `carlink.log` line, "epochMillis [tag] message" (EventLog.add), or null. */
@@ -228,15 +254,18 @@ object ConnectionLog {
         // Device facts and experiment states, for scripts/perf/analyze.py (docs/perf/LEDGER.md).
         val perf = runCatching { Perf.exportBlock(context) }.getOrElse { "PERF caps failed (${it.javaClass.simpleName})" }
         // CarLink's own logcat last: it shows a crash or freeze the journals above cannot (OwnLogcat).
-        val logcat = runCatching { OwnLogcat.block(context) }.getOrElse { "System log (logcat): failed (${it.javaClass.simpleName})" }
+        val private = PrivateNames.read(context)
+        val hide = private.mask
+        val logcat = runCatching { OwnLogcat.block(context, private.names) }.getOrElse { "System log (logcat): failed (${it.javaClass.simpleName})" }
         // Reaching back through the last day's DiPlay runs, up to EXPORT_LINES_PER_SOURCE per source.
         val (androidAuto, carPlay) = readEngines(context, diPlayRuns(context), EXPORT_TAIL_BYTES, EXPORT_LINES_PER_SOURCE)
-        val saved = withSaved(context, EventLog.entries.value)
-        val carLink = events(saved, EXPORT_LINES_PER_SOURCE)
-        val summary = runCatching { LogSummaryReader.block(context, saved, carLink, carPlay, androidAuto, logcat) }
+        val saved = events(context, EventLog.entries.value)
+        val carLink = events(saved.all, EXPORT_LINES_PER_SOURCE)
+        val summary = runCatching { LogSummaryReader.block(context, private, saved, carLink, carPlay, androidAuto, logcat) }
             .getOrElse { "Summary: failed (${it.javaClass.simpleName})" }
         return File(dir, "carlink-connection-log-$stamp.txt").apply {
-            writeText(format(merge(androidAuto, carPlay, withoutProbeRepeats(carLink, stereo)), withProbe("$header\n\n$summary", "$stereo\n\n$perf")) + "\n" + logcat)
+            val lines = merge(androidAuto, carPlay, withoutProbeRepeats(carLink, stereo)).map { it.copy(text = hide.hide(it.text)) }
+            writeText(format(lines, withProbe("$header\n\n$summary", "$stereo\n\n$perf")) + "\n" + logcat)
         }
     }
 

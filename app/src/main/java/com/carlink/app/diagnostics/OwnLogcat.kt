@@ -2,6 +2,7 @@ package com.carlink.app.diagnostics
 
 import android.app.ActivityManager
 import android.content.Context
+import com.carlink.core.diagnostics.LogMasking
 import com.carlink.core.diagnostics.LogcatRedaction
 import com.carlink.core.perf.LogcatNoise
 
@@ -36,10 +37,10 @@ object OwnLogcat {
     /** What a logcat run gave: [lines] null means it could not be read ([error] says why); [partial] means it was cut off. */
     internal class Dump(val lines: List<String>?, val error: String? = null, val partial: Boolean = false)
 
-    /** The titled block for the shared log. */
-    fun block(context: Context): String {
+    /** The titled block for the shared log; [names] are the phone and network names to hide. */
+    fun block(context: Context, names: Collection<String>): String {
         val dump = runCatching { dump() }.getOrElse { Dump(null, "${it.javaClass.simpleName}: ${it.message}") }
-        return format(processes(context), dump.lines, dump.error, dump.partial, phoneNames(context))
+        return format(processes(context), dump.lines, dump.error, dump.partial, names)
     }
 
     /**
@@ -62,7 +63,7 @@ object OwnLogcat {
         appendLine()
         when {
             lines == null -> appendLine("(could not read logcat${error?.let { ": ${LogcatRedaction.redact(it) ?: "error left out"}" } ?: ""})")
-            else -> when (val kept = newest(lines.filter { it.isNotBlank() && !noise(it) }.mapNotNull { LogcatRedaction.redact(it, names) })) {
+            else -> when (val kept = LogMasking.Names(names).let { hide -> newest(lines.filter { it.isNotBlank() && !noise(it) }.mapNotNull { LogcatRedaction.redact(it, hide) }) }) {
                 emptyList<String>() -> appendLine("(empty)")
                 else -> kept.forEach { appendLine(it) }
             }
@@ -87,12 +88,6 @@ object OwnLogcat {
     private fun processes(context: Context): List<String> = runCatching {
         val am = context.getSystemService(ActivityManager::class.java)
         am.runningAppProcesses.orEmpty().filter { it.uid == android.os.Process.myUid() }.map { "${it.processName} pid=${it.pid}" }
-    }.getOrDefault(emptyList())
-
-    /** The names of the phones paired with this stereo, to hide in the lines (none without the Bluetooth permission). */
-    @android.annotation.SuppressLint("MissingPermission") // a SecurityException gives no names
-    internal fun phoneNames(context: Context): List<String> = runCatching {
-        context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().mapNotNull { it.name }
     }.getOrDefault(emptyList())
 
     private fun dump(): Dump {

@@ -12,11 +12,11 @@ import java.util.TimeZone
 class LogSummaryTest {
     private val utc = TimeZone.getTimeZone("UTC")
     private val t0 = 1_798_000_000_000L // 2026-12-23 04:26:40 UTC
-    private val hide = LogSummary.Private(names = listOf("Robin's Phone", "MadeUpNet"), secrets = listOf("made-up-pass"))
+    private val hide = PrivateNames(names = listOf("Robin's Phone", "MadeUpNet"), secrets = listOf("made-up-pass"))
 
     private fun events(vararg lines: Pair<Long, String>) = lines.map { (s, m) -> EventLog.Entry(t0 + s * 1000, "CarLink", m) }
-    private fun lines(events: List<EventLog.Entry>, processStart: Long = 0, now: Long = t0 + 1_000_000) =
-        LogSummary.tryLines(LogSummary.tries(events), processStart, now, utc, hide)
+    private fun lines(earlier: List<EventLog.Entry>, current: List<EventLog.Entry> = emptyList(), processAge: Long = 200_000, now: Long = t0 + 1_000_000) =
+        LogSummary.tryLines(LogSummary.tries(earlier, current), processAge, now, utc, hide)
 
     // ---- Android version
 
@@ -84,16 +84,39 @@ class LogSummaryTest {
     }
 
     @Test fun aTryCarLinkDiedInIsToldFromOneStillRunning() {
-        val log = events(
-            0L to "start CARPLAY USB known=false #s4",
-            1L to "CARPLAY starting on USB (attempt 1, previous path none) #s4",
-            100L to "start CARPLAY USB known=false #s1", // a new process counts from 1
+        val died = events(
+            0L to "start CARPLAY USB known=false #s1",
+            1L to "CARPLAY starting on USB (attempt 1, previous path none) #s1")
+        val running = events(
             101L to "CARPLAY starting on USB (attempt 1, previous path none) #s1",
-            104L to "CARPLAY connected on USB in 3000 ms #s1",
-        )
-        val out = lines(log, processStart = t0 + 90_000, now = t0 + 221_000)
+            104L to "CARPLAY connected on USB in 3000 ms #s1")
+        val out = lines(died, running, now = t0 + 221_000)
         assertTrue(out[1], out[1].endsWith("still running after 2 min, picture after 3.0 s"))
         assertTrue(out[2], "NO END RECORDED, reached at least \"waiting for the phone\"; CarLink was closed, crashed or lost power during it" in out[2])
+    }
+
+    /** A stereo without a clock battery starts in the past and is set later. */
+    @Test fun aClockSetDuringATryDoesNotEndIt() {
+        val line = events(0L to "CARPLAY starting on USB (attempt 1, previous path none) #s1")
+        for (now in listOf(t0 + 900_000_000, t0 - 900_000_000)) {
+            val out = lines(emptyList(), line, processAge = 60_000, now = now)
+            assertTrue(out[1], out[1].endsWith("CarPlay by cable: still running, reached at least \"waiting for the phone\""))
+        }
+    }
+
+    @Test fun aBlockedStartCheckedAgainIsOneTry() {
+        val again = events(
+            0L to "start CARPLAY WIRELESS known=true #s1",
+            0L to "CARPLAY blocked on SAME_WIFI: [WIFI_OFF] #s1",
+            9L to "a network changed; checking the blocked start again #s1",
+            9L to "CARPLAY blocked on SAME_WIFI: [WIFI_OFF] #s1",
+            20L to "CARPLAY blocked on SAME_WIFI: [SAME_WIFI_NOT_JOINED] #s1")
+        assertEquals("  2026-12-23 04:26:40  CarPlay wireless (same Wi-Fi): NOT STARTED: same wifi not joined", lines(again).drop(1).single())
+        // A second tap is a second try.
+        val tapped = again + events(60L to "start CARPLAY WIRELESS known=true #s2", 60L to "CARPLAY blocked on SAME_WIFI: [SAME_WIFI_NOT_JOINED] #s2")
+        assertTrue("(×2 since 2026-12-23 04:26:40)" in lines(tapped).drop(1).single())
+        // The same number in the next process is another start.
+        assertEquals(2, LogSummary.tries(again, again).size)
     }
 
     @Test fun repeatedOutcomesAreOneLineAndTenAreKept() {
@@ -111,16 +134,18 @@ class LogSummaryTest {
         val log = listOf(
             LogLine(2, LogSource.ANDROID_AUTO, 'I', "Service Discovery Request: x brand=Robin's Phone"),
             LogLine(1, LogSource.CARPLAY, null, "Phone display peer model=iPhone15,2 ios=26.1"))
-        val line = LogSummary.phones(log, hide).single()
+        val line = LogSummary.phones(log).single()
         assertTrue(line, line.startsWith("Phone: CarPlay: iPhone15,2, iOS 26.1; Android Auto: "))
         assertFalse(line, "Robin" in line)
-        assertEquals(listOf("Phone: none has connected in this log"), LogSummary.phones(emptyList(), hide))
+        assertEquals(listOf("Phone: none has connected in this log"), LogSummary.phones(emptyList()))
     }
 
     @Test fun onlyChangedSettingsAreListedAndManyAreCut() {
         assertEquals(listOf("Settings changed from their defaults: none"), LogSummary.settings(listOf("A" to "on"), listOf("A" to "on")))
         assertEquals(listOf("Settings changed from their defaults (1):", "  B: off"),
             LogSummary.settings(listOf("A" to "on", "B" to "off"), listOf("A" to "on", "B" to "on")))
+        assertEquals(listOf("Settings changed from their defaults: none (advanced Android Auto settings: not read, its process did not answer)"),
+            LogSummary.settings(emptyList(), emptyList(), androidAutoRead = false))
         val many = LogSummary.settings((1..90).map { "A setting with a long name $it" to "on" }, emptyList())
         assertEquals(7, many.size)
         assertTrue(many.last(), Regex("; and \\d+ more$").containsMatchIn(many.last()))
@@ -168,7 +193,7 @@ class LogSummaryTest {
     }
 
     @Test fun anEmptyLogStillGivesASummary() {
-        val text = LogSummary.compose(listOf(lines(emptyList()), LogSummary.phones(emptyList(), hide),
+        val text = LogSummary.compose(listOf(lines(emptyList()), LogSummary.phones(emptyList()),
             LogSummary.coverage(emptyList(), emptyList(), emptyList(), "", utc)), hide)
         assertTrue(text, text.startsWith("===== Summary =====\nConnection tries: none in this log\n"))
         assertTrue(text, text.endsWith("System log (logcat): no lines\n===== End of summary ====="))
@@ -178,11 +203,21 @@ class LogSummaryTest {
         val out = lines(events(
             1L to "try CARPLAY WIRELESS SAME_WIFI stage=HANDSHAKE ms=1000 picture=none result=FAILED reason=BLUETOOTH detail=Robin's Phone at AA:BB:CC:00:11:22 on MadeUpNet from 10.1.2.3 lat=12.345678 #s1",
             2L to "try CARPLAY WIRELESS SAME_WIFI stage=JOINING_WIFI ms=1000 picture=none result=FAILED reason=PHONE_REFUSED_WIFI detail=password made-up-pass refused #s2",
+            // Written by an earlier version, unmasked.
+            3L to "CARPLAY starting on CAR_HOTSPOT (attempt 1) #s3",
+            4L to "CARPLAY failed: WIFI_SETUP_FAILED (Manual hotspot SSID does not match the active local AP configuration: 'OtherNet') #s3",
         ))
         val text = LogSummary.compose(listOf(out, listOf("x made-up-pass serial=ABC123 psk=zzz")), hide)
-        for (secret in listOf("Robin", "AA:BB", "MadeUpNet", "10.1.2.3", "12.345678", "made-up-pass", "ABC123", "zzz")) assertFalse("$secret in $text", secret in text)
+        for (secret in listOf("Robin", "AA:BB", "MadeUpNet", "OtherNet", "10.1.2.3", "12.345678", "made-up-pass", "ABC123", "zzz")) assertFalse("$secret in $text", secret in text)
         assertTrue(text, "BLUETOOTH: [name] at [address] on [name]" in text)
-        assertTrue(text, "PHONE_REFUSED_WIFI: the iPhone refused the car's Wi-Fi" in text)
+        assertTrue(text, "PHONE_REFUSED_WIFI: password [hidden] refused" in text)
+        assertTrue(text, "Manual hotspot SSID does not match the active local AP configuration: '[name]'" in text)
+    }
+
+    @Test fun aReasonThatMentionsAPasswordIsKept() {
+        val out = lines(events(1L to "try CARPLAY WIRELESS SAME_WIFI stage=WAITING_FOR_PHONE ms=1000 picture=none result=FAILED reason=WIFI_SETUP_FAILED " +
+            "detail=the network is open; iPhones start wireless CarPlay only on a network with a password #s1"))
+        assertTrue(out[1], out[1].endsWith("only on a network with a password"))
     }
 
     @Test fun theBlockStaysWithinItsLinesAndCharacters() {

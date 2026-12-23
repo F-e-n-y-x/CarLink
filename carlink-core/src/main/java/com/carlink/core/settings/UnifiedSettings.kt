@@ -122,6 +122,10 @@ class UnifiedSettingsStore(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     // The single entry older versions kept loads as the first saved network (migration).
+    /** False: [UnifiedSettings.rightHandDrive] is what the stereo reported, or the default. */
+    val driveSideChosen: Boolean get() =
+        prefs.getBoolean(KEY_DRIVE_SIDE_CHOSEN, false) || prefs.getBoolean("right_hand_drive", false) // as in driveSide()
+
     fun load(): UnifiedSettings {
         val savedWifis = SameWifiNetworks.merge(SameWifiNetworks.decode(prefs.getString("home_wifis", null)),
             WifiDetails(prefs.getString("home_wifi_ssid", "")!!, prefs.getString("home_wifi_password", "")!!))

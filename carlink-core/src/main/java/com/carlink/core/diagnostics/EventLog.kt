@@ -27,6 +27,10 @@ object EventLog {
 
     @Volatile private var file: java.io.File? = null
 
+    /** The first entry this process wrote to carlink.log: what the file holds before it is an earlier process's. Null when none yet. */
+    @Volatile var firstSaved: Entry? = null
+        private set
+
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "carlink-eventlog").apply { isDaemon = true } }
     private const val FILE_LIMIT_BYTES = 1_000_000L
 
@@ -42,6 +46,7 @@ object EventLog {
     fun add(tag: String, message: String, timeMillis: Long) {
         val entry = Entry(timeMillis, tag, LogMasking.mask(message))
         file?.let { target ->
+            synchronized(lock) { if (firstSaved == null) firstSaved = entry }
             writer.execute {
                 runCatching {
                     if (target.length() > FILE_LIMIT_BYTES) target.renameTo(java.io.File(target.parentFile, "carlink.previous.log"))

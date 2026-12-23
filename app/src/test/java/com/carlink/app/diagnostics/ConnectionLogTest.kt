@@ -179,4 +179,87 @@ class ConnectionLogTest {
         assertEquals("CarLink: External Bluetooth probe: classification=NONE took=9ms (details as in the probe snapshot at the top)", same.text)
         assertEquals(line(2), other)
     }
+
+    // ---- This process's events and earlier ones
+
+    private fun entry(at: Long, text: String) = EventLog.Entry(at, "CarLink", text)
+
+    @Test fun earlierEventsAreKeptWhenTheClockWentBack() {
+        val saved = listOf(entry(9_000_000_000_000, "earlier"), entry(1_000_000_000, "mine 1"), entry(1_793_734_323_164, "mine 2"))
+        val memory = saved.drop(1)
+        val split = ConnectionLog.split(saved, memory, first = memory[0])
+        assertEquals(listOf("earlier"), split.earlier.map { it.message })
+        assertEquals(memory, split.current)
+    }
+
+    @Test fun thisProcessesOlderEntriesStayItsOwn() {
+        val saved = listOf("old", "first", "second", "third").mapIndexed { i, t -> entry(10L + i, t) }
+        // Memory lost "first" and holds one not written yet; "third" has a second line, which the file keeps apart.
+        val memory = listOf(saved[2], entry(13, "third\n  detail"), entry(14, "pending"))
+        val split = ConnectionLog.split(saved, memory, first = saved[1])
+        assertEquals(listOf("old"), split.earlier.map { it.message })
+        assertEquals(listOf("first", "second", "third\n  detail", "pending"), split.current.map { it.message })
+        // Its first entry fell out of the part that is read: then everything there is this process's.
+        assertEquals(4, ConnectionLog.split(saved.drop(1), memory, first = entry(1, "gone")).current.size)
+        // Nothing written yet: all of the file is older.
+        assertEquals(saved, ConnectionLog.split(saved, listOf(entry(20, "new")), first = entry(20, "new")).earlier)
+    }
+
+    // ---- What a stereo knows
+
+    private val aSettings get() = ConnectionLog.export(context, "header").readText().substringAfter("Settings changed").substringBefore("Wi-Fi: ")
+
+    @Test fun aDrivingSideTheStereoReportedIsNotTheDriversChange() {
+        val store = com.carlink.core.settings.UnifiedSettingsStore(context)
+        store.saveStereoDriveSide(true)
+        assertTrue(store.load().rightHandDrive)
+        assertTrue(aSettings, "Driving side" !in aSettings)
+        store.save(store.load().copy(rightHandDrive = false)); store.save(store.load().copy(rightHandDrive = true))
+        assertTrue(aSettings, "Driving side: " in aSettings)
+    }
+
+    /** The ":aa" process, with [answer] for every call. */
+    private fun androidAutoAnswers(answer: () -> android.os.Bundle?) = org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(
+        com.carlink.core.engine.AndroidAutoSettingsProvider.authority(context), object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun call(method: String, arg: String?, extras: android.os.Bundle?) = answer()
+            override fun query(uri: android.net.Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = null
+            override fun getType(uri: android.net.Uri) = null
+            override fun insert(uri: android.net.Uri, values: android.content.ContentValues?) = null
+            override fun delete(uri: android.net.Uri, s: String?, a: Array<String>?) = 0
+            override fun update(uri: android.net.Uri, v: android.content.ContentValues?, s: String?, a: Array<String>?) = 0
+        })
+
+    @Test fun androidAutosSettingsAreNotTakenForDefaultsWhenTheyCannotBeRead() {
+        val notRead = "(advanced Android Auto settings: not read"
+        androidAutoAnswers { throw IllegalStateException("the process is gone") }
+        assertTrue(aSettings, notRead in aSettings)
+        androidAutoAnswers { null }
+        assertTrue(aSettings, notRead in aSettings)
+        androidAutoAnswers { android.os.Bundle() } // nothing saved: the defaults
+        assertTrue(aSettings, notRead !in aSettings)
+    }
+
+    @Test fun theLateSettingsAreListedToo() {
+        com.carlink.core.settings.UnifiedSettingsStore(context).let {
+            it.save(it.load().copy(evModel = com.carlink.core.ev.EvCarModel.SEAL_82, chargingPlugs = com.carlink.core.ev.EvPlugs.GB_T))
+        }
+        com.carlink.app.ui.UiPreferences(context).let { it.autoCheckUpdates = !it.autoCheckUpdates; it.testVersions = true }
+        for (name in listOf("Car model: ", "Charging plugs: GB/T", "Automatically check for updates: ", "Get test versions: on")) assertTrue("$name in $aSettings", name in aSettings)
+    }
+
+    @Test fun knownPhonesAreHiddenWithoutBluetooth() {
+        com.carlink.core.detect.KnownPhones(context).rememberName("02:11:22:33:44:55", "Robin Fone")
+        assertTrue("Robin Fone" in PrivateNames.read(context).names)
+        File(context.filesDir, "logs").apply { mkdirs() }.resolve("carlink.log").writeText("1793734323164 [CarLink] waiting for Robin Fone to answer #s1\n")
+        val text = ConnectionLog.export(context, "header").readText()
+        assertTrue("waiting for [name] to answer" in text && "Robin" !in text)
+    }
+
+    @Test fun namesInOlderSavedLogsAreHiddenWhenRead() {
+        val line = "CARPLAY failed: X (Manual hotspot SSID does not match the active local AP configuration: 'HomeNet') #s1"
+        assertTrue("HomeNet" !in ConnectionLog.parseSaved("1793734323164 [CarLink] $line")!!.message)
+        assertTrue("Robin" !in ConnectionLog.parseDiAuto(listOf("1793734323164 [4] NativeAA: Manual poke to Robin's Pixel finished (OK).")).single().text)
+        assertTrue("Robin" !in ConnectionLog.parseDiPlay(listOf("10:00:00.000  wireless RFCOMM connected address=module phone=Robin"), 0).single().text)
+    }
 }

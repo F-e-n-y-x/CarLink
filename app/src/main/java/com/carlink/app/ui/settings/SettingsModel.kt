@@ -361,3 +361,13 @@ internal fun clockText(minute: Int): String {
     val m = ((minute % (24 * 60)) + 24 * 60) % (24 * 60)
     return String.format(Locale.ROOT, "%02d:%02d", m / 60, m % 60)
 }
+
+@StringRes
+internal fun chargingPlugsLabelRes(plugs: com.carlink.core.ev.EvPlugs): Int = when (plugs) {
+    com.carlink.core.ev.EvPlugs.CCS2_TYPE2 -> R.string.carlink_settings_plugs_ccs2
+    com.carlink.core.ev.EvPlugs.GB_T -> R.string.carlink_settings_plugs_gbt
+    com.carlink.core.ev.EvPlugs.CCS1_J1772 -> R.string.carlink_settings_plugs_ccs1
+}
+
+@Composable
+internal fun chargingPlugsLabel(plugs: com.carlink.core.ev.EvPlugs): String = stringResource(chargingPlugsLabelRes(plugs))
