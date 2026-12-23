@@ -33,6 +33,12 @@ class LogMaskingPositionTest {
         assertEquals("lat=[position] lon=[position]", LogMasking.mask("lat=-12.34 lon=98.76"))
     }
 
+    @Test fun otherSpellingsOfCoordinatesAreHidden() {
+        assertEquals("{\"latitude\":[position],\"longitude\":[position]}", LogMasking.mask("{\"latitude\":12.345,\"longitude\":-98.765}"))
+        assertEquals("latitudeDegrees=[position] mLongitude=[position]", LogMasking.mask("latitudeDegrees=12.345 mLongitude=-98.765"))
+        assertEquals("latitude: [position]", LogMasking.mask("latitude: 123456789"))
+    }
+
     @Test fun ordinaryLinesStay() {
         for (line in listOf("GpsLocation: first fix after 12s", "raw-body=24 47 00 01", "latency=12.5 ms", "flat=1.0", "Location: last 10 s updates=9 withPosition=9")) {
             assertEquals(line, LogMasking.mask(line))

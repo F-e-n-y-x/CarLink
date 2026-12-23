@@ -76,7 +76,7 @@ object LogMasking {
     private val location = Regex("(\\bLocation\\[\\w* ?).*")
     private val nmea = Regex("\\$?\\b[A-Z]{2}(?:GGA|RMC|GLL|GNS),[0-9A-Za-z.,*+-]*")
     private val nmeaBytes = Regex("(?i)\\b24 [0-9a-f]{2} [0-9a-f]{2} (?:47 47 41|52 4d 43)\\b.*")
-    private val coordinate = Regex("(?i)\\b(lat|latitude|lon|lng|longitude)(\\s*[=:]\\s*)[-+]?[0-9]+[.,][0-9]+")
+    private val coordinate = Regex("(?i)(\\b(?:lat|lon|lng)|(?:latitude|longitude)[a-z0-9]*)(\"?\\s*[=:]\\s*)[-+]?(?:[0-9]+[.,][0-9]+|[0-9]{6,})")
 
     fun mask(text: String): String = text.replace(mac, "[address]")
         .replace(location) { "${it.groupValues[1]}[position]" }
