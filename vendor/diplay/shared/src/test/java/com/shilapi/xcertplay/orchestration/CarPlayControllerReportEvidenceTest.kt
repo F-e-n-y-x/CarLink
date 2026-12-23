@@ -124,7 +124,13 @@ class CarPlayControllerReportEvidenceTest {
         assertEquals(before + 1, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
         onRouteFrame.invoke(controller, status(1)) // playing again
         assertFalse(com.shilapi.xcertplay.media.PhonePausedMusic.isPaused)
-        assertEquals(listOf("Audio: phone playing (NowPlaying)", "Audio: phone paused (NowPlaying)", "Audio: phone playing (NowPlaying)"),
+        onRouteFrame.invoke(controller, status(3)) // seeking forward: the scan audio plays on (#180 review)
+        onRouteFrame.invoke(controller, status(1))
+        onRouteFrame.invoke(controller, status(0)) // stopped at the end: the last seconds play out
+        assertEquals("no drop for seek or stop", before + 1, com.shilapi.xcertplay.media.PhonePausedMusic.pauses)
+        assertFalse(com.shilapi.xcertplay.media.PhonePausedMusic.isPaused)
+        assertEquals(listOf("Audio: phone playing (NowPlaying)", "Audio: phone paused (NowPlaying)", "Audio: phone playing (NowPlaying)",
+            "Audio: phone stopped or seeking (NowPlaying)", "Audio: phone playing (NowPlaying)", "Audio: phone stopped or seeking (NowPlaying)"),
             logs.filter { it.startsWith("Audio: phone ") })
         controller.close()
     }
@@ -133,8 +139,11 @@ class CarPlayControllerReportEvidenceTest {
         val controller = controller(CarPlayTransport.WIRELESS)
         val onRouteFrame = controller.javaClass.getDeclaredMethod("onRouteFrame", Iap2Frame::class.java)
             .apply { isAccessible = true }
-        fun status(code: Int, elapsed: Long) = com.shilapi.xcertplay.iap2.message.Iap2Messages.buildRaw(
-            com.shilapi.xcertplay.media.CarPlayPlaybackStatus.NOW_PLAYING_UPDATE) { group(1) { u8(0, code); u32(1, elapsed) } }
+        fun status(code: Int, elapsed: Long, title: String? = null) = com.shilapi.xcertplay.iap2.message.Iap2Messages.buildRaw(
+            com.shilapi.xcertplay.media.CarPlayPlaybackStatus.NOW_PLAYING_UPDATE) {
+            if (title != null) group(0) { string(1, title) }
+            group(1) { u8(0, code); u32(1, elapsed) }
+        }
         onRouteFrame.invoke(controller, status(2, 0)) // at connect, before the real position
         onRouteFrame.invoke(controller, status(2, 60_000)) // paused at 1:00
         onRouteFrame.invoke(controller, status(2, 0))
@@ -143,12 +152,20 @@ class CarPlayControllerReportEvidenceTest {
         onRouteFrame.invoke(controller, status(1, 50_000)) // skipped back 10 s
         onRouteFrame.invoke(controller, status(2, 47_900)) // paused: the app steps back 2.1 s
         onRouteFrame.invoke(controller, status(2, 77_900)) // skipped forward while paused
+        onRouteFrame.invoke(controller, status(2, 77_900, "Chapter 2"))
+        onRouteFrame.invoke(controller, status(2, 0, "Chapter 2"))
+        onRouteFrame.invoke(controller, status(1, 0, "Chapter 2"))
+        onRouteFrame.invoke(controller, status(1, 0, "Chapter 3")) // the next chapter: no skip
+        onRouteFrame.invoke(controller, status(1, 0, "Chapter 3"))
         val jumps = logs.filter { it.startsWith("Audio: phone position") }
         assertEquals(jumps.toString(), 2, jumps.size)
-        // Playing on for the few ms the test takes moves the expected position on as well.
-        assertTrue(jumps[0], Regex("Audio: phone position jumped jumpMs=-100\\d\\d positionMs=50000 playing=true").matches(jumps[0]))
+        // Playing on for the time the test takes moves the expected position on as well (#180 review: a slow
+        // CI may take more than 100 ms between two calls).
+        val back = Regex("Audio: phone position jumped jumpMs=(-\\d+) positionMs=50000 playing=true").matchEntire(jumps[0])
+        assertTrue(jumps[0], back != null && back.groupValues[1].toLong() in -20_000L..-10_000L)
         assertEquals("Audio: phone position jumped jumpMs=30000 positionMs=77900 playing=false", jumps[1])
         controller.close()
+        com.shilapi.xcertplay.media.PhonePausedMusic.playing() // leave no pause behind for other tests
     }
 
     @Test fun anEndedSessionSummarizesItsRouteGuidanceOnce() {

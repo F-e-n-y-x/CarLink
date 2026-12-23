@@ -40,6 +40,7 @@ class PhonePausedMusicTest {
     private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media"): Pair<Any, AudioTrack> {
         FlushTrack.flushes = 0
         FlushTrack.pauses = 0
+        FlushTrack.plays = 0
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().build())
             .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(48_000)
@@ -129,14 +130,19 @@ class PhonePausedMusicTest {
         }
     }
 
-    @Test fun aStoppedTrackIsDroppedEvenWhenPlayCameFirst() {
+    @Test fun aQuickPlayResumesTheStoppedTrackWithItsMusic() { // #180 review
         val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 48_000 * 4 * 2)
         PhonePausedMusic.listen(renderer.listener())
         try {
             PhonePausedMusic.paused()
-            PhonePausedMusic.playing()
+            assertEquals("stopped at once", 1, FlushTrack.pauses)
+            PhonePausedMusic.playing() // before the worker got to the drop
             renderer.dropMusicOnPause()
-            assertEquals(1, FlushTrack.flushes)
+            assertEquals("the music on the car is kept", 0, FlushTrack.flushes)
+            assertEquals("and plays on", 1, FlushTrack.plays)
+            assertTrue(renderer.get("playbackStarted") as Boolean)
+            assertFalse(renderer.get("pauseDropPending") as Boolean)
+            assertTrue(reports.none { "music buffer dropped" in it })
             assertFalse("playing: nothing held back", renderer.heldForPause())
         } finally {
             PhonePausedMusic.unlisten(renderer.listener())
@@ -155,6 +161,11 @@ class PhonePausedMusicTest {
             assertFalse(renderer.get("pauseDropPending") as Boolean)
             renderer.dropMusicOnPause()
             assertEquals("one pause, one drop", 1, FlushTrack.flushes)
+            // The race: the report's thread checked before the drop and stopped the track after it.
+            renderer.set("pauseDropPending", true)
+            renderer.dropMusicOnPause()
+            assertEquals("still one drop", 1, FlushTrack.flushes)
+            assertFalse(renderer.get("pauseDropPending") as Boolean)
             assertEquals(1, reports.count { "music buffer dropped" in it })
         } finally {
             track.release()
@@ -233,8 +244,8 @@ class PhonePausedMusicTest {
     class FlushTrack {
         @Implementation fun getPlaybackHeadPosition() = 0
         @Implementation fun pause() { pauses++ }
-        @Implementation fun play() {}
+        @Implementation fun play() { plays++ }
         @Implementation fun flush() { flushes++ }
-        companion object { var flushes = 0; var pauses = 0 }
+        companion object { var flushes = 0; var pauses = 0; var plays = 0 }
     }
 }

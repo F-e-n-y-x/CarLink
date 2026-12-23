@@ -14,6 +14,8 @@ data class CarPlayNowPlaying(
     val durationMillis: Long? = null,
     val elapsedMillis: Long? = null,
     val playing: Boolean = false,
+    /** CarLink: #97 the iPhone reported Paused (2), not Stopped (0) or seeking (3, 4): only then is music dropped. */
+    val paused: Boolean = false,
 )
 
 /**
@@ -43,6 +45,7 @@ class CarPlayPlaybackStatus {
             durationMillis = media.updatedU32(DURATION, previous.durationMillis),
             elapsedMillis = playback.updatedU32(ELAPSED, previous.elapsedMillis),
             playing = playback.updatedStatus(previous.playing),
+            paused = playback.updatedPaused(previous.paused), // CarLink: #97
         )
         if (next == previous) return null
         nowPlaying = next
@@ -85,6 +88,11 @@ class CarPlayPlaybackStatus {
         return runCatching { u8(id) }.getOrElse { previous }
     }
 
+    private fun Iap2BodyReader?.updatedPaused(previous: Boolean): Boolean {
+        if (this == null || !has(STATUS)) return previous
+        return runCatching { u8(STATUS) == STATUS_PAUSED }.getOrElse { previous }
+    }
+
     private fun Iap2BodyReader?.updatedStatus(previous: Boolean): Boolean {
         if (this == null || !has(STATUS)) return previous
         return runCatching { u8(STATUS) == STATUS_PLAYING }.getOrElse { previous }
@@ -105,5 +113,6 @@ class CarPlayPlaybackStatus {
         private const val ELAPSED = 1
         private const val SOURCE_APP = 7
         private const val STATUS_PLAYING = 1
+        private const val STATUS_PAUSED = 2 // CarLink: #97
     }
 }

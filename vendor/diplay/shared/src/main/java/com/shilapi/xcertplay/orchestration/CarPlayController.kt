@@ -293,6 +293,7 @@ class CarPlayController(
     private val playbackStatus = com.shilapi.xcertplay.media.CarPlayPlaybackStatus()
     /** CarLink: #97 the iPhone's last reported position and when it came, to log skips. */
     private var positionMillis: Long? = null
+    private var positionTitle: String? = null
     private var positionAtMillis = 0L
 
     private val albumReplayLock = Any()
@@ -496,6 +497,7 @@ class CarPlayController(
                 videoListener?.onVideoSessionEnded()
                 synchronized(playbackStatus) {
                     positionMillis = null // CarLink: #97 the next session's first position is no skip
+                    positionTitle = null
                     val wasPlaying = playbackStatus.playing
                     playbackStatus.clearAll()?.let { it to wasPlaying }
                 }?.let { (cleared, wasPlaying) ->
@@ -1074,17 +1076,26 @@ class CarPlayController(
         routeGuidance.accept(frame.messageId, frame.payload)
         BydNavigationOutputs.onFrame(frame)
         com.shilapi.xcertplay.glance.CarPlayGlance.onFrame(frame)
+        var previousPaused = false // CarLink: #97
         synchronized(playbackStatus) {
             val previousPlaying = playbackStatus.playing
+            previousPaused = playbackStatus.nowPlaying.paused
             playbackStatus.acceptUpdate(frame)?.let { it to (it.playing != previousPlaying) }
         }?.let { (update, playingChanged) ->
             nowPlayingListener?.invoke(update)
             if (playingChanged) playbackListener?.invoke(update.playing)
             if (playingChanged) onPhonePlaying?.invoke(update.playing) // CarLink
-            if (playingChanged) { // CarLink: #97
-                if (update.playing) com.shilapi.xcertplay.media.PhonePausedMusic.playing()
-                else com.shilapi.xcertplay.media.PhonePausedMusic.paused()
-                runCatching { sessionListener.onDebugLog("Audio: phone ${if (update.playing) "playing" else "paused"} (NowPlaying)") }
+            // CarLink: #97 only Paused drops a long music buffer: at Stopped (the end of a playlist or book) the
+            // last seconds still play out, and holding seek keeps its scan audio (#180 review).
+            if (playingChanged && update.playing) {
+                com.shilapi.xcertplay.media.PhonePausedMusic.playing()
+                runCatching { sessionListener.onDebugLog("Audio: phone playing (NowPlaying)") }
+            }
+            if (update.paused && !previousPaused) {
+                com.shilapi.xcertplay.media.PhonePausedMusic.paused()
+                runCatching { sessionListener.onDebugLog("Audio: phone paused (NowPlaying)") }
+            } else if (playingChanged && !update.playing && !update.paused) {
+                runCatching { sessionListener.onDebugLog("Audio: phone stopped or seeking (NowPlaying)") }
             }
             reportPositionJump(update, playingChanged) // CarLink: #97
         }
@@ -1094,7 +1105,8 @@ class CarPlayController(
      * CarLink: #97 logs a skip: the iPhone reports its position when it changes other than by playing on. A
      * position that moved more than [POSITION_JUMP_MILLIS] from where playing on would put it is logged.
      * Not logged: a paused position of 0, which the iPhone reports at connect before the real one, and the
-     * position a pause or play reports (Plappa steps back about 2 s at a pause).
+     * position a pause or play reports (Plappa steps back about 2 s at a pause), and a new title (the next
+     * track or chapter, #180 review).
      */
     private fun reportPositionJump(update: com.shilapi.xcertplay.media.CarPlayNowPlaying, playingChanged: Boolean) {
         val position = update.elapsedMillis ?: return
@@ -1103,9 +1115,11 @@ class CarPlayController(
         val previous = positionMillis
         val previousAt = positionAtMillis
         if (previous == position && !playingChanged) return
+        val previousTitle = positionTitle
         positionMillis = position
         positionAtMillis = now
-        if (previous == null || playingChanged) return
+        positionTitle = update.title
+        if (previous == null || playingChanged || update.title != previousTitle) return
         // Paused before this update: the position stood still; playing: it moved on with the clock.
         val wasPlaying = update.playing != playingChanged
         val expected = previous + if (wasPlaying) now - previousAt else 0L
