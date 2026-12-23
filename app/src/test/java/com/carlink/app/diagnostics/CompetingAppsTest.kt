@@ -8,7 +8,7 @@ import org.junit.Test
 class CompetingAppsTest {
     @Test fun vendorProjectionAppsAreNamed() {
         listOf("com.zjinnova.zlink", "com.syu.carlink", "cn.manstep.autokit", "net.easyconn.carman", "com.carbit.http",
-            "com.hpplay.happycast")
+            "com.hpplay.happycast", "com.google.android.projection.sink", "com.autochips.carplayapp")
             .forEach { assertTrue(it, Checks.isCompeting(it)) }
     }
 
