@@ -270,7 +270,7 @@
     <string name="carlink_about_components">Components</string>
     <string name="carlink_about_read_agpl">GNU Affero General Public License v3</string>
     <string name="carlink_about_read_gpl">GNU General Public License v3</string>
-    <string name="carlink_about_read_bydmate">PolyForm Noncommercial License 1.0.0 (BYD HUD icons)</string>
+    <string name="carlink_about_read_apache">Apache License 2.0</string>
     <string name="carlink_about_full_texts">Full license texts</string>
     <string name="carlink_about_text_unavailable">This build doesn’t include the license text.</string>
 
@@ -278,8 +278,6 @@
     <string name="carlink_about_lic_diplay">GNU GPL v3. A modified version of xcertplay by shilapi (GNU GPL v3).</string>
     <string name="carlink_about_lic_diauto_name" translatable="false">DiAuto</string>
     <string name="carlink_about_lic_diauto">GNU AGPL v3. Keeps the Open Headunit and Michael A. Reid copyright notices.</string>
-    <string name="carlink_about_lic_bydmate_name">BYD HUD maneuver icons</string>
-    <string name="carlink_about_lic_bydmate">Copyright AndyShaman (BYDMate, github.com/AndyShaman/BYDMate). PolyForm Noncommercial License 1.0.0. These images are not covered by CarLink’s license. Upstream describes them as donor assets; their original source is not independently established.</string>
     <string name="carlink_about_lic_ffmpeg_name" translatable="false">FFmpeg 7.1.1</string>
     <string name="carlink_about_lic_ffmpeg">GNU LGPL v2.1 or later. Software HEVC decoding on 64-bit ARM.</string>
     <string name="carlink_about_lic_libusb_name" translatable="false">libusb</string>
@@ -295,7 +293,7 @@
     <string name="carlink_about_lic_slf4j_name" translatable="false">SLF4J</string>
     <string name="carlink_about_lic_slf4j">MIT license.</string>
     <string name="carlink_about_lic_apache_name">Apache License 2.0</string>
-    <string name="carlink_about_lic_apache">Material Symbols, AndroidX, Jetpack Compose, Material Components, Kotlin, Conscrypt, ZXing, JmDNS, DexMaker, Shizuku API and libsu.</string>
+    <string name="carlink_about_lic_apache">Material Symbols (also the BYD HUD maneuver icons, adapted), AndroidX, Jetpack Compose, Material Components, Kotlin, Conscrypt, ZXing, JmDNS, DexMaker, Shizuku API and libsu.</string>
     <string name="carlink_about_lic_others">Each library keeps its original notices. The full list of dependencies is in the build files of the source code.</string>
 
     <!-- Credits sheet -->
@@ -305,8 +303,6 @@
     <string name="carlink_about_credit_openheadunit">Formerly Headunit Revived. © 2025 André Rinas and contributors.</string>
     <string name="carlink_about_credit_headunit_name" translatable="false">headunit</string>
     <string name="carlink_about_credit_headunit">The original software head unit for Android Auto. © 2011–2015 Michael A. Reid. GNU AGPL v3.</string>
-    <string name="carlink_about_credit_bydmate_name" translatable="false">BYDMate</string>
-    <string name="carlink_about_credit_bydmate">BYD HUD maneuver icons. Copyright AndyShaman.</string>
     <string name="carlink_about_credit_symbols_name" translatable="false">Material Symbols</string>
     <string name="carlink_about_credit_symbols">Icons by Google, Apache License 2.0.</string>
     <!-- Diagnostics › Phones: each known phone's connection record (SessionManager.health). -->
