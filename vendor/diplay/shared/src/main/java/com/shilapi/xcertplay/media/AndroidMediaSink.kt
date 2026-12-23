@@ -2938,7 +2938,8 @@ private class AudioRenderer(
         runCatching { report("Audio: phone paused, music buffer dropped audioType=${format.audioType} droppedMs=$droppedMs droppedPackets=$droppedPackets") }
     }
 
-    private fun dropsMusicOnPause() = format.audioType == "media" && mediaBufferMillis > MediaAudioBuffer.MOST_STABLE_MILLIS &&
+    private fun dropsMusicOnPause() = // CarLink: #97
+        format.audioType == "media" && mediaBufferMillis > MediaAudioBuffer.MOST_STABLE_MILLIS &&
         mappedChannel.let { it == null || it == AudioChannel.MEDIA }
 
     /**

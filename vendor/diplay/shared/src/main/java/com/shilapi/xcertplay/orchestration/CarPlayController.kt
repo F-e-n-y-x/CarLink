@@ -1079,7 +1079,7 @@ class CarPlayController(
         var previousPaused = false // CarLink: #97
         synchronized(playbackStatus) {
             val previousPlaying = playbackStatus.playing
-            previousPaused = playbackStatus.nowPlaying.paused
+            previousPaused = playbackStatus.nowPlaying.paused // CarLink: #97
             playbackStatus.acceptUpdate(frame)?.let { it to (it.playing != previousPlaying) }
         }?.let { (update, playingChanged) ->
             nowPlayingListener?.invoke(update)

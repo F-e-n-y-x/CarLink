@@ -104,7 +104,7 @@ class MediaAudioBufferTest {
     }
 
     @Test
-    fun `very high buffers 3 s of wireless music`() {
+    fun `very high buffers 3 s of wireless music`() { // CarLink: #97
         assertEquals(3000, MediaAudioBuffer.sanitizeWireless(MediaAudioBuffer.VERY_HIGH_MILLIS))
         val plan = MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 7_680, mediaMillis = 3000)
         assertEquals(576_000, plan.startBytes)

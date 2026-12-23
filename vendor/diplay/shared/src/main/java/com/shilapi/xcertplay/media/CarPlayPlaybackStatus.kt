@@ -88,7 +88,7 @@ class CarPlayPlaybackStatus {
         return runCatching { u8(id) }.getOrElse { previous }
     }
 
-    private fun Iap2BodyReader?.updatedPaused(previous: Boolean): Boolean {
+    private fun Iap2BodyReader?.updatedPaused(previous: Boolean): Boolean { // CarLink: #97 only Paused (2) drops music
         if (this == null || !has(STATUS)) return previous
         return runCatching { u8(STATUS) == STATUS_PAUSED }.getOrElse { previous }
     }
