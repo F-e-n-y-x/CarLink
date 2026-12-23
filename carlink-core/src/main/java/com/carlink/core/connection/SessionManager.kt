@@ -907,6 +907,7 @@ class SessionManager(
     fun forgetPhone(phoneAddress: String) {
         profiles.forget(phoneAddress)
         forgetServiceRead(phoneAddress) // and nothing starts it again after the read
+        Engine.entries.forEach { bluetoothFailures.remove(failureKey(it, phoneAddress)) }
         startedAfterRead -= phoneAddress.uppercase()
     }
 

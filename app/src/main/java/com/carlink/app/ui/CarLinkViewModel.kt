@@ -693,6 +693,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     /** Forgets [phone] and unpairs it; where Android refuses the unpair, its Bluetooth settings open. */
     fun forgetPhone(phone: PairedPhone) {
+        session.forgetPhone(phone.address)
         if (!phonesRepository.forget(phone.address)) openBluetoothSettings()
     }
 

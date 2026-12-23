@@ -2519,4 +2519,12 @@ class SessionManagerTest {
         assertEquals("AA:BB", m.pendingSwitch.value?.phoneAddress)
         assertEquals("never taken over", 2, starts.size)
     }
+
+    @Test fun aForgottenPhoneStartsWithoutItsMisses() {
+        val m = manager()
+        failCarPlay(m)
+        assertEquals(2, failCarPlay(m).toLinkState().bluetoothFailures)
+        m.forgetPhone("aa:bb")
+        assertEquals(1, failCarPlay(m).toLinkState().bluetoothFailures)
+    }
 }
