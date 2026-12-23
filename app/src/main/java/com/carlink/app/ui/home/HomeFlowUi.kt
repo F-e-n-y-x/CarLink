@@ -505,7 +505,7 @@ private fun FlowLineRows(line: ConnectionLine, ui: HomeUi, modifier: Modifier = 
 
 @Composable
 private fun lineLabels(line: ConnectionLine) = listOf(
-    stringResource(if (line.bluetooth.value == LineValue.CABLE || line.bluetooth.value == LineValue.USE_CABLE) R.string.carlink_home_line_cable
+    stringResource(if (line.network.value == LineValue.USB_CABLE) R.string.carlink_home_line_cable
         else R.string.carlink_home_chip_bluetooth),
     stringResource(R.string.carlink_home_chip_network), stringResource(R.string.carlink_home_chip_phone),
     stringResource(R.string.carlink_home_step_picture))
@@ -555,6 +555,11 @@ private fun lineValueText(stop: LineStop, ui: HomeUi): String {
         LineValue.ENGINE -> stop.engine?.let { engineName(it) } ?: ""
         LineValue.STARTING -> stringResource(R.string.carlink_home_line_starting)
         LineValue.NOT_STARTED -> stringResource(R.string.carlink_home_line_not_started)
+        LineValue.NO_LINK -> stringResource(R.string.carlink_home_line_no_link)
+        LineValue.PHONE_NOT_JOINED -> stringResource(R.string.carlink_home_line_phone_not_joined)
+        LineValue.NO_START -> stringResource(R.string.carlink_home_line_no_start)
+        LineValue.UNUSABLE -> stringResource(R.string.carlink_home_line_unusable)
+        LineValue.BLOCKED -> stringResource(R.string.carlink_home_line_blocked)
     }
 }
 
@@ -890,8 +895,8 @@ private fun Dock(mode: HomeMode, ui: HomeUi, line: ConnectionLine, actions: Home
     val c = flowColors
     val s = flowSizes
     val items = statusItems(mode, ui, StatusTaps(actions::chooseBluetooth, local.network, actions::openPhones))
-    val networkFailed = line.network.state == NodeState.FAIL
-    val bluetoothFailed = line.bluetooth.state == NodeState.FAIL && line.bluetooth.value != LineValue.CABLE
+    val networkFailed = line.network.state == NodeState.FAIL && !line.network.value.aboutTheAttempt
+    val bluetoothFailed = line.bluetooth.state == NodeState.FAIL && line.network.value != LineValue.USB_CABLE && !line.bluetooth.value.aboutTheAttempt
     val cells = listOf(
         DockCell(items[0].icon, items[0].label, if (bluetoothFailed) lineValueText(line.bluetooth, ui) else items[0].value, bluetoothFailed,
             actions::chooseBluetooth),

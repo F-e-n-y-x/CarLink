@@ -8,6 +8,7 @@ import com.carlink.core.core.Transport
 import com.carlink.core.detect.BluetoothAvailability
 import com.carlink.core.settings.WirelessPath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +63,19 @@ class HomeFlowTest {
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH)).bluetooth.state)
         assertEquals(LineValue.WIFI_OFF, line(HomeMode.FAILED, failed(LinkProblem.WIFI_OFF)).network.value)
         assertEquals(LineStop(NodeState.FAIL, LineValue.MODULE), line(HomeMode.FAILED, failed(LinkProblem.EXTERNAL_BLUETOOTH)).bluetooth)
+        // Never a red "On", "Same Wi-Fi" or "Plugged in": what failed has its own words.
+        assertEquals(LineValue.NO_LINK, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH)).bluetooth.value)
+        assertEquals(LineValue.NO_LINK, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH), module = true).bluetooth.value)
+        assertEquals(LineValue.UNUSABLE, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH_UNUSABLE)).bluetooth.value)
+        assertEquals(LineValue.NO_LINK, line(HomeMode.FAILED, failed(LinkProblem.USB).copy(transport = Transport.USB)).bluetooth.value)
+        LinkProblem.entries.forEach { problem ->
+            val l = line(HomeMode.FAILED, failed(problem))
+            assertFalse(problem.name, l.bluetooth == LineStop(NodeState.FAIL, LineValue.ON))
+            assertFalse(problem.name, l.network.state == NodeState.FAIL && l.network.value == LineValue.PATH)
+        }
+        // The dock repeats a setting's own fault, not the attempt's.
+        assertTrue(LineValue.NO_LINK.aboutTheAttempt && LineValue.PHONE_NOT_JOINED.aboutTheAttempt)
+        assertFalse(LineValue.OFF.aboutTheAttempt || LineValue.PASSWORD_NEEDED.aboutTheAttempt)
         // No step of its own: the step the attempt was on.
         assertEquals(LineNode.PHONE, failedNode(failed(LinkProblem.ENGINE, step = 2)))
         assertEquals(LineNode.PICTURE, failedNode(failed(LinkProblem.ENGINE, step = 4)))
