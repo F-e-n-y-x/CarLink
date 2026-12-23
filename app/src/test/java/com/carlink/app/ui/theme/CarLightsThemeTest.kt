@@ -39,7 +39,9 @@ class CarLightsThemeTest {
     }
 
     @Test fun theLightsTurnCarLinksScreensDarkAndLightAgain() {
-        lights("1")
+        lights("0")
+        HeadUnitSignals.install(app)
+        lights("1") // both seen: trusted
         HeadUnitSignals.install(app)
         val dark = shows(ThemeMode.FOLLOW_SYSTEM)
         assertEquals("lights already on: dark from the first frame", true, dark())
@@ -50,7 +52,9 @@ class CarLightsThemeTest {
     }
 
     @Test fun aFixedThemeIgnoresTheLights() {
-        lights("1")
+        lights("0")
+        HeadUnitSignals.install(app)
+        lights("1") // both seen: trusted
         HeadUnitSignals.install(app)
         assertEquals(false, shows(ThemeMode.LIGHT)())
     }

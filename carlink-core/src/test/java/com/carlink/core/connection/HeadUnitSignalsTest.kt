@@ -40,7 +40,11 @@ class HeadUnitSignalsTest {
     private fun pass(millis: Long) = shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(millis))
     @org.junit.After fun noLights() { lights(null); pass(3_000) }
 
+    /** A stereo whose lights have been seen both on and off. */
+    private fun knownLights() { lights("0"); HeadUnitSignals.install(app); lights("1"); lights("0"); pass(3_000) }
+
     @Test fun aScreenIllUnitsLightsReachCarPlayAndCarLinksOwnScreens() { // #125
+        knownLights()
         lights("1")
         HeadUnitSignals.install(app)
         assertEquals("a start at night is dark at once", true, HeadUnitSignals.night.value)
@@ -55,24 +59,30 @@ class HeadUnitSignalsTest {
     }
 
     @Test fun aStereoThatRepeatsItsValueStillSettles() {
-        lights("1")
-        HeadUnitSignals.install(app)
+        knownLights()
+        lights("1"); pass(3_000)
         lights("0")
         repeat(4) { pass(600); lights("0") }
         assertEquals(false, HeadUnitSignals.night.value)
     }
 
-    @Test fun dayIsTrustedOnlyOnceTheStereoHasReportedLightsOn() {
-        lights("0") // may be a key the firmware never changes: Android's own mode decides, as before
-        HeadUnitSignals.install(app)
-        assertNull(HeadUnitSignals.night.value)
-        assertEquals("CarPlay's own rule is unchanged", false, CarPlayHostIntegration.stereoNight)
+    @Test fun theLightsAreTrustedOnlyOnceBothValuesWereSeen() {
+        for (stuck in listOf("0", "1")) { // may be a key the firmware never changes: Android's own mode decides, as before
+            lights(stuck)
+            repeat(2) { HeadUnitSignals.install(app) } // also at the next start
+            assertNull(stuck, HeadUnitSignals.night.value)
+            assertEquals("CarPlay's own rule is unchanged", stuck == "1", CarPlayHostIntegration.stereoNight)
+            app.getSharedPreferences("carlink_head_unit_signals", 0).edit().clear().commit()
+        }
+        lights("0"); pass(3_000) // the first drive began at night; now the lights go off
         lights("1"); pass(3_000)
         assertEquals(true, HeadUnitSignals.night.value)
         lights("0"); pass(3_000)
         assertEquals(false, HeadUnitSignals.night.value)
         HeadUnitSignals.install(app) // the next app start, by day
         assertEquals(false, HeadUnitSignals.night.value)
+        lights("1"); HeadUnitSignals.install(app)
+        assertEquals("and at night", true, HeadUnitSignals.night.value)
     }
 
     @Test fun joyingCallbackGivesTheDriverSideOnlyForItsId() {

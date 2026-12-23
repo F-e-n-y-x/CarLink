@@ -59,15 +59,15 @@ object HeadUnitSignals {
     }
 
     /**
-     * Lights on count at once, "day" only on a stereo that has reported lights on before (remembered
-     * across starts): a light key its firmware never changes would otherwise hold CarLink light where
-     * Android's own dark mode worked.
+     * The signal counts once the stereo has reported its lights both on and off (remembered across
+     * starts). Until then Android's own mode decides, as without a signal: a key the firmware never
+     * changes would otherwise hold CarLink light, or dark, for good.
      */
     private fun trusted(context: Context, night: Boolean?): Boolean? {
         val prefs = context.getSharedPreferences("carlink_head_unit_signals", Context.MODE_PRIVATE)
-        val seen = prefs.getBoolean("lights_on_seen", false)
-        if (night == true && !seen) prefs.edit().putBoolean("lights_on_seen", true).apply()
-        return if (night == false && !seen) null else night
+        val value = when (night) { true -> "lights_on_seen"; false -> "lights_off_seen"; null -> return null }
+        if (!prefs.getBoolean(value, false)) prefs.edit().putBoolean(value, true).apply()
+        return night.takeIf { prefs.getBoolean("lights_on_seen", false) && prefs.getBoolean("lights_off_seen", false) }
     }
 
     /** FYT or Joying firmware. */
