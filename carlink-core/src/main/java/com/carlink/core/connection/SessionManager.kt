@@ -354,6 +354,8 @@ class SessionManager(
     private var quickRetries = 0
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
     private var wirelessRecoveryCount = 0
+    /** Recoveries of the current request after its engine's process died; a stable picture does not give these back ([MAX_ENGINE_DEATHS]). */
+    private var engineDeaths = 0
     /** The wireless path the last session ran on, its phone and when it ended ([SwitchJoinPolicy]). In memory only: a switch is minutes apart. */
     private var lastPath: WirelessPath? = null
     private var lastPathPhone: String? = null
@@ -696,7 +698,7 @@ class SessionManager(
         val engine = kind.engine ?: return
         if (readingServices(address, linkCameUp = true)) return note("Bluetooth $engine phone: CarLink's own service read brought its link up; not starting")
         val failed = _state.value as? SessionState.Failed
-        if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
+        if (failed != null && (wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES || engineDeaths >= MAX_ENGINE_DEATHS) &&
             clock() - lastFailedAt < QUIET_AFTER_FAILURE_MILLIS &&
             failed.request.engine == engine && failed.request.transport == Transport.WIRELESS &&
             (failed.request.phoneAddress == null || failed.request.phoneAddress.equals(address, ignoreCase = true))) {
@@ -1121,6 +1123,7 @@ class SessionManager(
         phoneAnswered = false
         answered = null
         quickRetries = 0
+        engineDeaths = 0
         wirelessRecoveryCount = 0
         // Before any engine, warm-up or path: a wireless start cannot work on this stereo.
         if (request.transport == Transport.WIRELESS && !request.selfMode && environment.wirelessUnavailable(request.engine)) {
@@ -1726,10 +1729,12 @@ class SessionManager(
         recordProjectionLoss()
         if (!recoveringWireless(a) ||
             environment.autoConnectPaused || reason !in RECOVERABLE_WIRELESS_FAILURES ||
-            wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES) return false
+            wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES ||
+            reason == FailureReason.ENGINE_STOPPED && engineDeaths >= MAX_ENGINE_DEATHS) return false
         val current = _state.value as? SessionState.Active ?: return false
         val delay = WIRELESS_RECOVERY_DELAY_MILLIS
         wirelessRecoveryCount++
+        if (reason == FailureReason.ENGINE_STOPPED) engineDeaths++
         val sessionToken = token
         endAttempt(TryResult.RETRIED, reason, detail)
         // Retain cleanup ownership during the pause: Disconnect must release a kept P2P group
@@ -1908,6 +1913,8 @@ class SessionManager(
         const val RADIOS_OFF_WINDOW_MILLIS = 2_000L
 
         private const val MAX_WIRELESS_RECOVERIES = 4
+        /** Above the four in a row, so a few low-memory kills on a long trip still recover; an engine that dies every minute ends in about 10. */
+        private const val MAX_ENGINE_DEATHS = 6
         private const val WIRELESS_RECOVERY_DELAY_MILLIS = 10_000L
         private val RECOVERABLE_WIRELESS_FAILURES = setOf(
             FailureReason.LINK_TOO_WEAK, FailureReason.PHONE_DID_NOT_ANSWER,

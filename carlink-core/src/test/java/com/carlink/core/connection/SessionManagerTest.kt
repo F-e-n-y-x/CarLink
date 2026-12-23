@@ -401,6 +401,31 @@ class SessionManagerTest {
         assertEquals(2, applied.size)
     }
 
+    /** Each crash after a stable minute gives the ordinary budget back; the crashes of one request have their own end. */
+    @Test fun anEngineThatKeepsDyingAfterAStablePictureIsGivenUp() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        fun crashAfterAMinute() {
+            androidAuto.emit(AdapterEvent.Connected); idle()
+            advance(61_000)
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        }
+        repeat(6) { n ->
+            crashAfterAMinute()
+            assertTrue("crash ${n + 1}: ${m.state.value}", m.state.value is SessionState.Active)
+            advance(10_000)
+            assertEquals(n + 2, starts.size)
+        }
+        crashAfterAMinute()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("its Bluetooth coming back does not start the loop again", 7, starts.size)
+        m.retry(); idle()
+        crashAfterAMinute()
+        assertTrue("Try again counts from the start", m.state.value is SessionState.Active)
+    }
+
     @Test fun anEngineThatDoesNotTakeItsSettingsWhileDrivingIsTriedAgain() {
         paths = listOf(WirelessPath.WIFI_DIRECT)
         val m = manager()
