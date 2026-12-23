@@ -106,6 +106,11 @@ class KnownPhones(context: Context) {
     fun label(address: String, name: String?): String? =
         PhoneIdentity.label(name, peerOf(address))
 
+    /** Every name a known phone has shown, as stored: what a shared log must hide, also without the Bluetooth permission. */
+    fun allNames(): Set<String> =
+        (names.all.values.mapNotNull { it as? String } + peers.all.values.mapNotNull { (it as? String)?.substringBefore('\t') } +
+            allFacts().values.mapNotNull { it.name?.value }).filter { it.isNotBlank() }.toSet()
+
     fun rememberName(address: String, name: String?): Unit = synchronized(LOCK) {
         val clean = name?.trim()?.takeIf { it.isNotEmpty() && !it.equals(address, ignoreCase = true) } ?: return
         val stored = names.getString(normalize(address), null)

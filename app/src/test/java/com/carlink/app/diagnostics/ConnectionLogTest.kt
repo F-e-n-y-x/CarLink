@@ -115,7 +115,8 @@ class ConnectionLogTest {
     @Test fun theSharedLogCarriesTheStereoBluetoothBlockAfterTheHeader() {
         val file = ConnectionLog.export(context, "CarLink connection log")
         val text = file.readText()
-        assertTrue(text, text.startsWith("CarLink connection log\n\nBluetooth: Home choice=not chosen; "))
+        assertTrue(text, text.startsWith("CarLink connection log\n\n===== Summary =====\nAndroid: "))
+        assertTrue(text, "\n===== End of summary =====\n\nBluetooth: Home choice=not chosen; " in text)
         assertTrue(text, Regex("\nBluetooth now \\(\\d{4}-\\d{2}-\\d{2} [^)]+\\): adapter enabled=.* bonded=.* knownPhones=.*; stock apps ").containsMatchIn(text))
         assertTrue(text, Regex("\nProbe snapshot below: taken \\d+ (s|min) before sharing\nExternal Bluetooth probe: classification=").containsMatchIn(text))
         for (part in listOf("Android Auto route=NORMAL", "diauto.evidence=", "prop sys.fyt.bluetooth_type=", "node /dev/auto_serial=", "port 127.0.0.1:3152=",
@@ -138,5 +139,196 @@ class ConnectionLogTest {
         org.junit.Assert.assertNull(ConnectionLog.parseSaved("  signals=none"))
         // Written by an older CarLink; the position is made up.
         assertEquals("fix lat=[position]", ConnectionLog.parseSaved("1793734323164 [CarLink] fix lat=12.345678")!!.message)
+    }
+
+    @Test fun theSummarySurvivesARestartAndNamesNoNetwork() {
+        com.carlink.core.settings.UnifiedSettingsStore(context).let {
+            it.save(it.load().copy(carHotspot = com.carlink.core.settings.WifiDetails("MadeUpHotspot", "made-up-pass"), resumeMusic = true))
+        }
+        // Written by the process before this one.
+        File(context.filesDir, "logs").apply { mkdirs() }.resolve("carlink.log").writeText(
+            "1793734323164 [CarLink] try CARPLAY WIRELESS WIFI_DIRECT stage=HANDSHAKE ms=24000 picture=none result=FAILED reason=BLUETOOTH detail=no answer on MadeUpHotspot #s1\n")
+        val summary = ConnectionLog.export(context, "header").readText().substringBefore("===== End of summary")
+        assertTrue(summary, "CarPlay wireless (Wi-Fi Direct): FAILED, reached \"Bluetooth handshake\", 24 s; BLUETOOTH: no answer on [name]" in summary)
+        assertTrue(summary, "Settings changed from their defaults (2):\n  Car hotspot: set; Resume music after reconnecting: on\n" in summary)
+        assertTrue(summary, "MadeUp" !in summary && "made-up" !in summary)
+        assertTrue(summary, ": unknown\n" !in summary)
+    }
+
+    @Test fun aFreshInstallHasNoChangedSettings() {
+        assertTrue("Settings changed from their defaults: none\n" in ConnectionLog.export(context, "header").readText())
+    }
+
+    @Test fun aPartThatThrowsOrHangsSaysUnknown() {
+        assertEquals(listOf("Wi-Fi: unknown"), LogSummaryReader.part("Wi-Fi") { error("odd firmware") })
+        assertEquals(null, LogSummaryReader.guarded(50) { Thread.sleep(5_000); "late" })
+    }
+
+    @Test fun aLongClipKeepsTheWholeSummaryAndTheNewestLines() {
+        val head = "version\n\n" + "s".repeat(LogSummary.MAX_CHARS) + "END-OF-SUMMARY"
+        val clip = ConnectionLog.clip(head + "x".repeat(ConnectionLog.CLIP_MAX_CHARS) + "NEWEST")
+        assertTrue("END-OF-SUMMARY" in clip && clip.endsWith("NEWEST"))
+        assertTrue(clip.length <= ConnectionLog.CLIP_MAX_CHARS + 3)
+        assertEquals("short", ConnectionLog.clip("short"))
+    }
+
+    @Test fun aProbeBlockRepeatedInTheLogIsCutToItsFirstLineOnlyWhenIdentical() {
+        val top = "choice\nExternal Bluetooth probe: classification=NONE took=5ms\n  signals=none\n  bonded=1"
+        fun line(bonded: Int) = LogLine(1, LogSource.CARLINK, null, "CarLink: External Bluetooth probe: classification=NONE took=9ms\n  signals=none\n  bonded=$bonded")
+        val (same, other) = ConnectionLog.withoutProbeRepeats(listOf(line(1), line(2)), top)
+        assertEquals("CarLink: External Bluetooth probe: classification=NONE took=9ms (details as in the probe snapshot at the top)", same.text)
+        assertEquals(line(2), other)
+    }
+
+    // ---- This process's events and earlier ones
+
+    private fun entry(at: Long, text: String) = EventLog.Entry(at, "CarLink", text)
+
+    @Test fun earlierEventsAreKeptWhenTheClockWentBack() {
+        val saved = listOf(entry(9_000_000_000_000, "earlier"), entry(1_000_000_000, "mine 1"), entry(1_793_734_323_164, "mine 2"))
+        val memory = saved.drop(1)
+        val split = ConnectionLog.split(saved, memory, first = memory[0])
+        assertEquals(listOf("earlier"), split.earlier.map { it.message })
+        assertEquals(memory, split.current)
+    }
+
+    @Test fun thisProcessesOlderEntriesStayItsOwn() {
+        val saved = listOf("old", "first", "second", "third").mapIndexed { i, t -> entry(10L + i, t) }
+        // Memory lost "first" and holds one not written yet; "third" has a second line, which the file keeps apart.
+        val memory = listOf(saved[2], entry(13, "third\n  detail"), entry(14, "pending"))
+        val split = ConnectionLog.split(saved, memory, first = saved[1])
+        assertEquals(listOf("old"), split.earlier.map { it.message })
+        assertEquals(listOf("first", "second", "third\n  detail", "pending"), split.current.map { it.message })
+        // Its first entry fell out of the part that is read: then everything there is this process's.
+        assertEquals(4, ConnectionLog.split(saved.drop(1), memory, first = entry(1, "gone")).current.size)
+        // Nothing written yet: all of the file is older.
+        assertEquals(saved, ConnectionLog.split(saved, listOf(entry(20, "new")), first = entry(20, "new")).earlier)
+    }
+
+    // ---- What a stereo knows
+
+    private val aSettings get() = ConnectionLog.export(context, "header").readText().substringAfter("Settings changed").substringBefore("Wi-Fi: ")
+
+    @Test fun aDrivingSideTheStereoReportedIsNotTheDriversChange() {
+        val store = com.carlink.core.settings.UnifiedSettingsStore(context)
+        store.saveStereoDriveSide(true)
+        assertTrue(store.load().rightHandDrive)
+        assertTrue(aSettings, "Driving side" !in aSettings)
+        store.save(store.load().copy(rightHandDrive = false)); store.save(store.load().copy(rightHandDrive = true))
+        assertTrue(aSettings, "Driving side: " in aSettings)
+    }
+
+    /** The ":aa" process, with [answer] for every call. */
+    private fun androidAutoAnswers(answer: () -> android.os.Bundle?) = org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(
+        com.carlink.core.engine.AndroidAutoSettingsProvider.authority(context), object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun call(method: String, arg: String?, extras: android.os.Bundle?) = answer()
+            override fun query(uri: android.net.Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = null
+            override fun getType(uri: android.net.Uri) = null
+            override fun insert(uri: android.net.Uri, values: android.content.ContentValues?) = null
+            override fun delete(uri: android.net.Uri, s: String?, a: Array<String>?) = 0
+            override fun update(uri: android.net.Uri, v: android.content.ContentValues?, s: String?, a: Array<String>?) = 0
+        })
+
+    @Test fun androidAutosSettingsAreNotTakenForDefaultsWhenTheyCannotBeRead() {
+        val notRead = "(advanced Android Auto settings: not read"
+        androidAutoAnswers { throw IllegalStateException("the process is gone") }
+        assertTrue(aSettings, notRead in aSettings)
+        androidAutoAnswers { null }
+        assertTrue(aSettings, notRead in aSettings)
+        androidAutoAnswers { android.os.Bundle() } // nothing saved: the defaults
+        assertTrue(aSettings, notRead !in aSettings)
+    }
+
+    @Test fun theLateSettingsAreListedToo() {
+        com.carlink.core.settings.UnifiedSettingsStore(context).let {
+            it.save(it.load().copy(evModel = com.carlink.core.ev.EvCarModel.SEAL_82, chargingPlugs = com.carlink.core.ev.EvPlugs.GB_T))
+        }
+        com.carlink.app.ui.UiPreferences(context).let { it.autoCheckUpdates = !it.autoCheckUpdates; it.testVersions = true }
+        for (name in listOf("Car model: ", "Charging plugs: GB/T", "Automatically check for updates: ", "Get test versions: on")) assertTrue("$name in $aSettings", name in aSettings)
+    }
+
+    @Test fun knownPhonesAreHiddenWithoutBluetooth() {
+        com.carlink.core.detect.KnownPhones(context).rememberName("02:11:22:33:44:55", "Robin Fone")
+        assertTrue("Robin Fone" in PrivateNames.read(context).names)
+        File(context.filesDir, "logs").apply { mkdirs() }.resolve("carlink.log").writeText("1793734323164 [CarLink] waiting for Robin Fone to answer #s1\n")
+        val text = ConnectionLog.export(context, "header").readText()
+        assertTrue("waiting for [name] to answer" in text && "Robin" !in text)
+    }
+
+    @Test fun namesInOlderSavedLogsAreHiddenWhenRead() {
+        val line = "CARPLAY failed: X (Manual hotspot SSID does not match the active local AP configuration: 'HomeNet') #s1"
+        assertTrue("HomeNet" !in ConnectionLog.parseSaved("1793734323164 [CarLink] $line")!!.message)
+        assertTrue("Robin" !in ConnectionLog.parseDiAuto(listOf("1793734323164 [4] NativeAA: Manual poke to Robin's Pixel finished (OK).")).single().text)
+        assertTrue("Robin" !in ConnectionLog.parseDiPlay(listOf("10:00:00.000  wireless RFCOMM connected address=module phone=Robin"), 0).single().text)
+    }
+
+    // ---- A clock that went back between two runs
+
+    private fun saveCarLink(vararg lines: Pair<Long, String>) =
+        File(context.filesDir, "logs").apply { mkdirs() }.resolve("carlink.log").writeText(lines.joinToString("") { "${it.first} [CarLink] ${it.second}\n" })
+
+    private fun saveAndroidAuto(vararg lines: Pair<Long, String>) =
+        File(context.filesDir, "diagnostics").apply { mkdirs() }.resolve("current.log").writeText(lines.joinToString("") { "${it.first} [4] ${it.second}\n" })
+
+    private val lastDrive = 1_793_734_000_000
+
+    @Test fun theNewestDriveIsThisProcessesWhenTheClockWentBack() {
+        val today = lastDrive - 300L * 24 * 3_600_000
+        saveCarLink(lastDrive to "start ANDROID_AUTO WIRELESS known=true #s7", lastDrive + 9_000 to "old drive ends #s7")
+        saveAndroidAuto(lastDrive + 5_000 to "old engine line", today + 1_000 to "new engine line 1", today + 3_000 to "new engine line 2")
+        val log = ConnectionLog.read(context, listOf(entry(today, "start ANDROID_AUTO USB known=true #s1"), entry(today + 2_000, "opening #s1")))
+        assertEquals(listOf("new engine line 2", "CarLink: opening #s1", "new engine line 1", "CarLink: start ANDROID_AUTO USB known=true #s1",
+            "CarLink: old drive ends #s7", "old engine line", "CarLink: start ANDROID_AUTO WIRELESS known=true #s7"), log.map { it.text })
+        assertEquals(1, GitHubIssueReport.sessionNumber(GitHubIssueReport.lastStart(log, com.carlink.core.core.Engine.ANDROID_AUTO)!!))
+        // The older drive's later dates do not make its lines steps of this one.
+        assertTrue("old" !in GitHubIssueReport.timeline(log, com.carlink.core.core.Engine.ANDROID_AUTO)!!)
+    }
+
+    /** No clock battery: each start is in 1970 until the network gives the time. */
+    @Test fun aStereoThatStartsIn1970KeepsItsRunsApart() {
+        saveCarLink(20_000L to "boot one", lastDrive to "drive one")
+        saveAndroidAuto(21_000L to "aa boot one", lastDrive + 1_000 to "aa drive one", 31_000L to "aa boot two", lastDrive + 86_401_000 to "aa drive two")
+        val log = ConnectionLog.read(context, listOf(entry(30_000, "boot two"), entry(lastDrive + 86_400_000, "drive two")))
+        assertEquals(listOf("CarLink: boot one", "aa boot one", "CarLink: drive one", "aa drive one",
+            "CarLink: boot two", "aa boot two", "CarLink: drive two", "aa drive two"), log.asReversed().map { it.text })
+    }
+
+    @Test fun theSharedFileKeepsTheRunsInOrderToo() {
+        saveCarLink(lastDrive to "old drive")
+        saveAndroidAuto(lastDrive + 1_000 to "old engine line", 31_000L to "new engine line")
+        EventLog.clear()
+        EventLog.add("CarLink", "new drive", 30_000)
+        val text = ConnectionLog.export(context, "header").readText()
+        EventLog.clear()
+        assertTrue(text, text.indexOf("old engine line") in 0 until text.indexOf("CarLink: new drive"))
+        assertTrue(text, text.indexOf("CarLink: new drive") < text.indexOf("new engine line"))
+    }
+
+    @Test fun engineLinesStayInTimeOrderWhenTheClockWasRight() {
+        saveCarLink(lastDrive to "old drive")
+        saveAndroidAuto(lastDrive + 1_000 to "old engine line", lastDrive + 50_000 to "new engine line")
+        assertEquals(listOf("CarLink: old drive", "old engine line", "CarLink: new drive", "new engine line"),
+            ConnectionLog.read(context, listOf(entry(lastDrive + 40_000, "new drive"))).asReversed().map { it.text })
+    }
+
+    @Test fun anOldTryIsNotRunningWhenThisProcessWroteMoreThanIsRead() {
+        val logs = File(context.filesDir, "logs").apply { mkdirs() }
+        logs.resolve("carlink.previous.log").writeText("$lastDrive [CarLink] CARPLAY starting on USB (attempt 1, previous path none) #s4\n")
+        val mine = List(3_000) { entry(lastDrive + 60_000 + it, "a line of this process, long enough to push the first one out of reach $it") }
+        logs.resolve("carlink.log").writeText(mine.joinToString("") { "${it.timeMillis} [${it.tag}] ${it.message}\n" })
+        val events = ConnectionLog.events(context, mine.takeLast(400), first = mine.first())
+        assertEquals(1, events.earlier.size)
+        assertEquals(listOf(false), LogSummary.tries(events.earlier, events.current).map { it.current })
+        // Its first entry is in the older file: then the newer one is all its own.
+        logs.resolve("carlink.log").renameTo(logs.resolve("carlink.previous.log"))
+        logs.resolve("carlink.log").writeText("${lastDrive + 90_000} [CarLink] newest\n")
+        assertEquals(0, ConnectionLog.events(context, listOf(entry(lastDrive + 90_000, "newest")), first = mine.first()).earlier.size)
+    }
+
+    @Test fun knownPasswordsAreHiddenInTheSystemLog() {
+        val hide = PrivateNames(listOf("Robin Fone"), listOf("20262027"))
+        val block = OwnLogcat.block(context, hide) { OwnLogcat.Dump(listOf("12-03 16:59:05.817  1911  1911 I CarLink : joining Robin Fone with 20262027 now")) }
+        assertTrue(block, "joining [name] with [hidden] now" in block)
     }
 }

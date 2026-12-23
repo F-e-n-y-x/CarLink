@@ -172,12 +172,102 @@ class SessionManagerTest {
     private fun manager() = SessionManager(
         mapOf(Engine.CARPLAY to carPlay, Engine.ANDROID_AUTO to androidAuto), env,
         applySettings = { applied += it }, worker = { it.run() }, profiles = profiles,
-        startPerfSession = { perfDecisions++ },
+        startPerfSession = { perfDecisions++ }, elapsed = { android.os.SystemClock.uptimeMillis() + sleptMillis },
     )
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
     private fun advance(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
     private val starts get() = log.filter { "start" in it }
+
+    // --- The try records for the shared log's summary ------------------------------------------
+
+    private val tries get() = notes.mapNotNull(TryRecord::parse)
+    /** Deep sleep so far: real time passes, the uptime clock stands still. */
+    private var sleptMillis = 0L
+
+    @Test fun aRecordCountsTheTimeTheStereoSlept() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        advance(2_000)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        advance(60_000); sleptMillis += 3_600_000
+        m.disconnect(); idle()
+        assertEquals(3_662_000, tries.single().millis)
+        assertEquals(2_000L, tries.single().pictureMillis)
+    }
+
+    @Test fun theTimeToThePictureStartsWhenTheScreenCanOpen() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.HostDeferred(true)); idle()
+        advance(40_000)
+        carPlay.emit(AdapterEvent.HostDeferred(false)); idle()
+        advance(5_000)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        advance(10_000)
+        m.disconnect(); idle()
+        assertEquals(5_000L, tries.single().pictureMillis)
+        assertEquals(15_000, tries.single().millis)
+    }
+
+    @Test fun aNetworkNameInAFailureReachesNoLine() {
+        paths = listOf(WirelessPath.CAR_HOTSPOT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.WIFI_SETUP_FAILED, "Could not establish MANUAL hotspot: Manual hotspot SSID does not match " +
+            "the active local AP configuration: 'A rather long made-up network name'")); idle()
+        assertTrue(notes.none { "made-up" in it || "rather" in it })
+        assertEquals("Could not establish MANUAL hotspot: Manual hotspot SSID does not match the active local AP configuration: '[name]'", tries.single().detail)
+    }
+
+    @Test fun everyFinishedTryLeavesOneRecordWithItsFurthestStep() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Progress(2, 4, ProgressStage.JOINING_WIFI)); idle()
+        advance(3_000)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no TCP")); idle() // the next path starts
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "no answer")); idle()
+        assertEquals(listOf(TryResult.RETRIED, TryResult.FAILED), tries.map { it.result })
+        val (first, second) = tries
+        assertEquals("WIFI_DIRECT", first.where)
+        assertEquals(ProgressStage.JOINING_WIFI, first.stage)
+        assertEquals(3_000, first.millis)
+        assertEquals(null, first.pictureMillis)
+        assertEquals(FailureReason.PHONE_NEVER_REACHED_CAR to "no TCP", first.reason to first.detail)
+        assertEquals("CAR_HOTSPOT", second.where)
+        assertEquals(ProgressStage.WAITING_FOR_PHONE, second.stage)
+    }
+
+    @Test fun aRecordSaysWhoEndedAWorkingSession() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        fun session(end: () -> Unit) {
+            m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+            advance(2_000)
+            carPlay.emit(AdapterEvent.Connected); idle()
+            advance(60_000)
+            end(); idle()
+        }
+        session { m.disconnect() }
+        session { carPlay.emit(AdapterEvent.Ended(byUser = false)) }
+        session { carPlay.emit(AdapterEvent.Ended(byUser = true)) }
+        session { m.connect("CC:DD", PhoneKind.ANDROID, "Pixel") }
+        assertEquals(listOf(TryResult.DRIVER, TryResult.PHONE_LEFT, TryResult.DRIVER, TryResult.STOPPED), tries.map { it.result })
+        assertTrue(tries.all { it.pictureMillis == 2_000L && it.millis == 62_000L })
+        // Tagged with its own session, not with the one that replaced it.
+        assertTrue(notes.last { it.startsWith("try ") }.endsWith("#s4"))
+    }
+
+    @Test fun anUnpluggedPhoneIsRecordedAsUnplugged() {
+        val m = manager()
+        projectingWiredIphone(m)
+        usbPresent = false; m.onUsbDetached()
+        advance(SessionManager.USB_GONE_CONNECTED_GRACE_MILLIS)
+        assertEquals(TryResult.UNPLUGGED, tries.single().result)
+        assertEquals("USB", tries.single().where)
+    }
 
     // --- Basic flow ---------------------------------------------------------------------------
 

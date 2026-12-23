@@ -236,7 +236,13 @@ Timing lines (always on, INFO, also in logcat):
   ms`, `<ENGINE> stopped in <ms> ms`, `<ENGINE> retrying at <STAGE> (attempt n, REASON: detail)`,
   `the phone has not answered for N s`, `stall: <ENGINE> <phase> on <PATH> has taken <ms> ms
   (deadline …, usual …); <ACTION>`, `wireless paths [...] re-ordered by this phone's record`,
-  `Bluetooth warm-up finished in <ms> ms`.
+  `Bluetooth warm-up finished in <ms> ms`, and one `try <ENGINE> <TRANSPORT> <PATH> stage=… ms=…
+  picture=<ms>|none result=… [reason=… detail=…]` per finished engine attempt (`TryRecord`).
+- The shared log starts with a plain-English summary (`app/.../diagnostics/LogSummary`: Android
+  version and API level, last tries, changed settings, Wi-Fi, other CarPlay apps, why CarLink's
+  processes ended, what the log covers). Read it before asking a reporter for ADB output.
+- A log or failure text that can hold a network, phone or serial name must be masked by `LogMasking`
+  (`carlink-core/.../diagnostics/EventLog.kt`): add its real format to `LogMaskingNamesTest`.
 
 Measured on the tablet (2026-10-09, plug-in/Connect to picture): USB CarPlay ≈ 3.4 s, USB Android
 Auto ≈ 3.8 s, wireless Android Auto ≈ 5 s, wireless CarPlay ≈ 16-20 s (mostly paging the iPhone

@@ -67,6 +67,14 @@ class GitHubIssueReportTest {
         assertTrue(log, log.contains("-- last session #s7, CarLink --\n") && log.contains("SessionManager: ANDROID_AUTO failed #s7"))
     }
 
+    /** They repeat the session's own lines; the shared log's summary is their only reader. */
+    @Test fun leavesTheTryRecordsOut() {
+        val failed = line(1_000, LogSource.CARLINK, "CarLink: ANDROID_AUTO failed: PHONE_DID_NOT_ANSWER (no answer) #s7")
+        val record = line(1_000, LogSource.CARLINK, "CarLink: try ANDROID_AUTO WIRELESS WIFI_DIRECT stage=WAITING_FOR_PHONE ms=30000 " +
+            "picture=none result=FAILED reason=PHONE_DID_NOT_ANSWER detail=no answer #s7")
+        assertEquals(GitHubIssueReport.build(facts(log = listOf(failed))), GitHubIssueReport.build(facts(log = listOf(record, failed))))
+    }
+
     @Test fun titleWithoutAFailureSaysDiagnostics() {
         assertEquals("Report from Diagnostics", GitHubIssueReport.title(facts(session = null)))
         assertEquals("Report from Diagnostics", GitHubIssueReport.title(facts(session = failedSession.copy(failed = false))))
