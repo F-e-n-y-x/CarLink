@@ -38,7 +38,7 @@ class BluetoothRouteMemoryTest {
             BluetoothRouteMemory.written = BluetoothRoute.MODULE
             env.onReachedOverBluetooth(Engine.ANDROID_AUTO, null)
             assertEquals(BluetoothRoute.MODULE, memory.last(Engine.ANDROID_AUTO))
-            assertEquals("not certain yet which phone came", false, memory.viaModule(phone))
+            assertEquals("the phone's address is not known", false, memory.viaModule(phone))
             env.onReachedOverBluetooth(Engine.ANDROID_AUTO, phone)
             assertEquals(true, memory.viaModule(phone))
         } finally { BluetoothRouteMemory.written = null }

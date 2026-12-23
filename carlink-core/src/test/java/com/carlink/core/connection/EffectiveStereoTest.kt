@@ -75,6 +75,21 @@ class EffectiveStereoTest {
         assertEquals("no daemon answers", false, worth(markersOnly))
     }
 
+    /** Any app can listen on the port and would be handed the Wi-Fi password; a system property or device node it cannot fake. */
+    @Test fun anOpenPortAloneNeverGetsTheAutomaticTry() {
+        fun worth(vararg signals: StereoBluetoothSignal, stereo: Boolean = false) = report(true).copy(signals = signals.toList()).let {
+            assertEquals(StereoBluetooth.ZLINK_DAEMON, it.moduleOnly)
+            DeviceEnvironment.moduleWorthTrying(Engine.ANDROID_AUTO, false, stereo, true, it, null)
+        }
+        val answers = StereoBluetoothSignal.MODULE_SERVICE_ANSWERS
+        assertEquals(false, worth(answers))
+        assertEquals("rw.zlink.bt.type=extra", true, worth(answers, StereoBluetoothSignal.MODULE_SETTING))
+        assertEquals("/dev/rf_serial", true, worth(answers, StereoBluetoothSignal.MODULE_SERIAL_PORT))
+        assertEquals("sys.fyt.bluetooth_type", true, worth(answers, StereoBluetoothSignal.FYT_SETTING))
+        // The driver's own choice of the module needs no second sign.
+        assertEquals(StereoBluetooth.ZLINK_DAEMON, DeviceEnvironment.effective(false, true, report(true).copy(signals = listOf(answers))))
+    }
+
     @Test fun anAndroidPhoneIsKeptByItsModelOnlyWhereTheModuleCarriesIt() { // #97
         val phone = "MODULE:XIAOMI 1" to "Xiaomi 13T Pro"
         assertEquals(phone, DeviceEnvironment.androidModulePhone(StereoBluetooth.ZJ_SOCKET, true, phone))

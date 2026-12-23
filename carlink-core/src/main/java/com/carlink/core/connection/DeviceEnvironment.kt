@@ -22,6 +22,7 @@ import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.ExternalBluetoothProbe
 import com.carlink.core.detect.HeadUnitDetector
 import com.carlink.core.detect.StereoBluetooth
+import com.carlink.core.detect.StereoBluetoothSignal
 import com.carlink.core.detect.FactSource
 import com.carlink.core.detect.KindEvidence
 import com.carlink.core.detect.KnownPhones
@@ -235,7 +236,7 @@ class DeviceEnvironment(
         bluetoothRoutes.remember(engine, route, phone)
         // Only a stereo with a module has two to tell apart.
         if (before != route && ExternalBluetoothProbe.current(app).classification.hasSignals) {
-            EventLog.add("CarLink", "$engine reached the phone over ${if (route == BluetoothRoute.MODULE) "the stereo's module" else "this screen's own Bluetooth"}; the next starts use it")
+            EventLog.add("CarLink", "$engine connected over ${if (route == BluetoothRoute.MODULE) "the stereo's module" else "this screen's own Bluetooth"}; the next starts use it")
         }
     }
 
@@ -385,13 +386,16 @@ class DeviceEnvironment(
         /**
          * Whether [engine]'s request, unanswered over this screen's own Bluetooth, is tried once over the
          * module: only where a paired phone alone made the probe call the module unused, the module answers,
-         * no session has shown yet which Bluetooth works ([last]) and the driver chose none.
+         * no session has shown yet which Bluetooth works ([last]) and the driver chose none. The module must
+         * also show in a system property or device node: any app can answer on a local port, and the try
+         * hands whoever answers the Wi-Fi name and password.
          */
         fun moduleWorthTrying(engine: Engine, useAndroidBluetooth: Boolean, useStereoBluetooth: Boolean, moduleOn: Boolean,
                               report: com.carlink.core.detect.StereoBluetoothReport, last: BluetoothRoute?): Boolean =
             !useAndroidBluetooth && !useStereoBluetooth && last == null &&
                 report.classification == StereoBluetooth.LIKELY_FALSE_POSITIVE &&
                 report.moduleOnly.let { it == StereoBluetooth.ZLINK_DAEMON || it == StereoBluetooth.ZJ_SOCKET } &&
+                report.signals.any { it != StereoBluetoothSignal.MODULE_SERVICE_ANSWERS } &&
                 !wirelessBlocked(report.moduleOnly, moduleOn, engine)
 
         /**

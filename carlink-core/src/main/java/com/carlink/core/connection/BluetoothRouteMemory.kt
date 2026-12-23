@@ -8,7 +8,7 @@ import com.carlink.core.detect.KnownPhones
 enum class BluetoothRoute { OWN, MODULE }
 
 /**
- * Over which Bluetooth a wireless session last really reached a phone, per engine, and which phones
+ * Over which Bluetooth a wireless session last connected, per engine, and which phones
  * came through the stereo's module. It decides before the probe's guess: a phone reached over the
  * module and also paired with Android made the probe call the module unused, and every later start
  * went out over a radio that never reached the phone (#183).
@@ -19,7 +19,7 @@ class BluetoothRouteMemory(context: Context) {
     fun last(engine: Engine): BluetoothRoute? =
         prefs.getString(engine.name, null)?.let { runCatching { BluetoothRoute.valueOf(it) }.getOrNull() }
 
-    /** [engine] reached a phone over [route]; [phoneAddress] is null while it is not certain which phone it is. */
+    /** [engine] connected over [route]; [phoneAddress] is null when the phone's address is not known. */
     fun remember(engine: Engine, route: BluetoothRoute, phoneAddress: String?) {
         prefs.edit().apply {
             putString(engine.name, route.name)

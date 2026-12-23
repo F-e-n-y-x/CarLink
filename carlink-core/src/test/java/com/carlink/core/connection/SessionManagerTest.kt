@@ -123,6 +123,7 @@ class SessionManagerTest {
         var moduleWait: Long? = null
         var modulePhone: Pair<String, String?>? = null
         override fun modulePhone(engine: Engine) = modulePhone
+        /** The sessions that connected over Bluetooth. */
         val reached = mutableListOf<Pair<Engine, String?>>()
         override fun onReachedOverBluetooth(engine: Engine, phoneAddress: String?) { reached += engine to phoneAddress }
         var moduleWorthTrying = false
@@ -1389,9 +1390,10 @@ class SessionManagerTest {
         m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
         carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "refused")); idle()
         carPlay.emit(AdapterEvent.Progress(3, 4, ProgressStage.JOINING_WIFI)); idle()
+        assertTrue("sending the Wi-Fi details proves nothing yet", env.reached.isEmpty())
         carPlay.emit(AdapterEvent.Connected); idle()
         assertEquals(SessionState.Phase.Connected, (m.state.value as SessionState.Active).phase)
-        assertEquals(listOf<Pair<Engine, String?>>(Engine.CARPLAY to null, Engine.CARPLAY to "AA:BB"), env.reached)
+        assertEquals(listOf<Pair<Engine, String?>>(Engine.CARPLAY to "AA:BB"), env.reached)
     }
 
     @Test fun aModuleThatCannotBeReachedShowsWhatFailedFirst() {

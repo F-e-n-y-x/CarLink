@@ -264,9 +264,9 @@ class SessionManager(
         fun modulePhone(engine: Engine): Pair<String, String?>? = null
 
         /**
-         * A wireless attempt got its phone's answer over Bluetooth (the Wi-Fi details went over it, or the
-         * session connected): the Bluetooth it used is what this stereo's phones are on ([BluetoothRouteMemory]).
-         * [phoneAddress] is the request's phone once connected, null before.
+         * A session that started over Bluetooth connected: the Bluetooth it used is the one that works on this
+         * stereo ([BluetoothRouteMemory]). Not earlier: a service that only takes the Wi-Fi details proves nothing.
+         * [phoneAddress] is the request's phone, null when it named none.
          */
         fun onReachedOverBluetooth(engine: Engine, phoneAddress: String?) {}
 
@@ -1443,10 +1443,6 @@ class SessionManager(
         var notice = current.notice
         var stageMillis = current.stageMillis
         if (order(stage) >= order(ProgressStage.HANDSHAKE)) phoneAnswered = true
-        // Sent over Bluetooth once the phone asked for them: this Bluetooth works, whatever the Wi-Fi does next.
-        if (stage == ProgressStage.JOINING_WIFI && order(a.furthest) < order(stage) && usesBluetooth(a)) {
-            environment.onReachedOverBluetooth(a.plan.engine, null)
-        }
         if (stage != a.stage) {
             if (order(stage) > order(a.stage)) {
                 stageMillis = stageMillis + (a.stage to now - a.stageSince)
@@ -1696,7 +1692,7 @@ class SessionManager(
     /**
      * Nothing answered over this screen's own Bluetooth on a stereo whose module does: the same request
      * goes on over the module, once (#183: the phone was on the module, and every start failed until it
-     * was forgotten). A module that then reaches the phone is remembered; one that does not is not.
+     * was forgotten). It is remembered only if the session then connects.
      */
     private fun triedOverModule(a: Attempt, reason: FailureReason, detail: String?): Boolean {
         if (triedModuleAfter != null || everConnected || phoneAnswered || !usesBluetooth(a) ||
