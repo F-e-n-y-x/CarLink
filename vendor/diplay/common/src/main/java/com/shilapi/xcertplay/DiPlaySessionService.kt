@@ -52,7 +52,7 @@ class DiPlaySessionService : Service() {
                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
             }
-            startForeground(1, notification, types)
+            startWithTypes(types) { startForeground(1, notification, it) } // CarLink
         } else startForeground(1, notification)
         foreground = true
         // CarLink (from the j0hann3sk/CarLink-ZLINK_fix fork): the session ended before this service
@@ -91,6 +91,20 @@ class DiPlaySessionService : Service() {
         fun stop(context: Context) {
             requested = false
             if (foreground) context.stopService(Intent(context, DiPlaySessionService::class.java))
+        }
+
+        /**
+         * CarLink: Android 14+ refuses the microphone and location types to a service that starts just
+         * after the app left the screen. The session then runs without them instead of crashing the app.
+         */
+        internal fun startWithTypes(types: Int, enter: (Int) -> Unit) {
+            try {
+                enter(types)
+            } catch (e: SecurityException) {
+                if (types == ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) throw e
+                android.util.Log.w("DiPlaySessionService", "started without the microphone and location types: ${e.message}")
+                enter(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            }
         }
 
         const val ACTION_STOP = "com.shihab.diplay.DISCONNECT"
