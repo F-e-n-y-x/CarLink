@@ -182,7 +182,7 @@ object LogMasking {
      * named "Home" would take the sense out of every line.
      */
     class Names(names: Collection<String>, secrets: Collection<String> = emptyList()) {
-        private val name = pattern(names.map { it.trim() }.filter { it.length >= 3 && it.lowercase() !in ordinary && !genericPhone.matches(it) })
+        private val name = pattern(names.map { it.trim() }.filter(::telling))
         private val secret = pattern(secrets.filter { it.length >= 8 })
 
         fun hide(text: String): String {
@@ -192,13 +192,38 @@ object LogMasking {
             return out
         }
 
+        /** Whether hiding [name] takes away the name and not the log's own words, counts and ports. */
+        private fun telling(name: String): Boolean = when {
+            name.lowercase() in ordinary || genericPhone.matches(name) -> false
+            name.all { it.isDigit() } -> name.length > 6
+            // Two Latin characters stand in too many words; two Chinese ones are a whole name.
+            else -> name.length >= 3 || (name.codePointCount(0, name.length) == 2 && name.any(::foreign))
+        }
+
         private fun pattern(words: List<String>): Regex? = words.distinct().sortedByDescending { it.length }.takeIf { it.isNotEmpty() }
-            ?.joinToString("|", "(?<![\\p{L}\\p{N}])(?:", ")(?![\\p{L}\\p{N}])") { Regex.escape(it) }?.let { Regex(it, RegexOption.IGNORE_CASE) }
+            ?.joinToString("|") { word ->
+                // The log's own text is Latin: another script's name ends where it ends, with or without a space.
+                (if (foreign(word.first())) "" else "(?<![\\p{L}\\p{N}])") + Regex.escape(word) + (if (foreign(word.last())) "" else "(?![\\p{L}\\p{N}])")
+            }?.let { Regex(it, RegexOption.IGNORE_CASE) }
+
+        private fun foreign(c: Char) = c.isLetter() && Character.UnicodeScript.of(c.code) != Character.UnicodeScript.LATIN
 
         private companion object {
             val genericPhone = Regex("(?i)(iPhone|iPad|Android( phone)?)( \\(\\d+\\))?")
-            val ordinary = setOf("phone", "car", "auto", "carplay", "android auto", "carlink", "wifi", "wi-fi", "wireless", "hotspot",
-                "bluetooth", "usb", "home", "stereo", "network", "name", "direct", "start", "failed", "connected", "null", "true", "false")
+            /** Words CarLink's and the engines' own lines are made of. */
+            val ordinary = ("""
+                phone car auto carplay carlink wifi wi-fi wireless hotspot bluetooth usb home stereo network name direct null true false
+                start starting started stop stopped stopping restart retry failed failure error exception connected connecting connection connect
+                disconnect disconnected ready running active enabled disabled available unavailable open closed lost found left ended
+                video audio media music stream sound volume call calls navigation microphone mic speaker focus playback decoder codec frame hevc
+                screen display surface window picture overlay projection view size resolution map cluster hud dashboard night day
+                service server client session request response message channel control setup handshake discovery endpoint gateway port socket
+                state status mode type event action result reason step stage attempt probe scan group band link transport interface module
+                device devices driver user system engine app android google apple mobile smartphone tablet radio adapter accessory unit host
+                headunit version build config settings permission location sensor gps battery key keys button wheel input output
+                native debug test default unknown unnamed none normal standard manual automatic internal external main root
+                sdk api adb vpn hfp obd diplay diauto nativeaa airplay zlink 5ghz 2.4ghz
+            """.trim().split(Regex("\\s+")) + "android auto").toSet()
         }
     }
 }

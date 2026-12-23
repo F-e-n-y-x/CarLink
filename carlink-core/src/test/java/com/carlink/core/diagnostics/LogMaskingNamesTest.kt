@@ -129,6 +129,20 @@ class LogMaskingNamesTest {
         assertEquals("nothing known", LogMasking.Names(emptyList()).hide("nothing known"))
     }
 
+    @Test fun shortNamesInOtherScriptsAreHidden() {
+        val known = LogMasking.Names(listOf("我家", "Ян", "家", "S8", "é8"))
+        assertEquals("joined [name] with [name], 家 S8 é8", known.hide("joined 我家 with Ян, 家 S8 é8"))
+        assertEquals("no spaces between words there", "在[name]里", known.hide("在我家里"))
+    }
+
+    @Test fun namesThatAreTheLogsOwnWordsOrShortNumbersAreLeft() {
+        val line = "Video decoder: audio service started, android phone, session 1234, port 5000, media stream ready, 123456 bytes"
+        val names = listOf("Video", "AUDIO", "Service", "Android", "Session", "Media", "Stream", "Decoder", "1234", "5000", "123456")
+        assertEquals(line, LogMasking.Names(names).hide(line))
+        assertEquals("call [name]", LogMasking.Names(listOf("5551234")).hide("call 5551234"))
+        assertEquals("a password is hidden whatever it is", "key [hidden] on [hidden]", LogMasking.Names(names, listOf("12345678", "bluetooth")).hide("key 12345678 on bluetooth"))
+    }
+
     @Test fun nothingIsStoredUnmasked() {
         EventLog.clear()
         EventLog.add("CarLink", "CARPLAY failed: X (Manual hotspot SSID does not match the active local AP configuration: 'HomeNet') #s1")
