@@ -148,7 +148,7 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
                         Column(Modifier.heightIn(min = columnHeight).padding(start = ring), verticalArrangement = Arrangement.SpaceBetween) {
                             Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = s.gap), top = s.gap * 1.8f)
                             Column {
-                                Notice(mode, ui)
+                                Notice(mode, ui, actions)
                                 FlowLine(line, ui, Modifier.padding(bottom = s.gap))
                             }
                         }
@@ -159,7 +159,7 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.margin / 2)) {
                     Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = s.gap * 2), top = s.gap)
-                    Notice(mode, ui)
+                    Notice(mode, ui, actions)
                     // Too narrow for four stops side by side (split screen, phone portrait): one stop per row.
                     if (narrowLine) FlowLineRows(line, ui, Modifier.padding(bottom = s.gap))
                     else FlowLine(line, ui, Modifier.padding(bottom = s.gap))
@@ -389,29 +389,41 @@ private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = whe
 
 // --- Notice and line -------------------------------------------------------------------------
 
-/** One notice at a time, above the line: why the attempt waits and what CarLink does about it. */
+/**
+ * One notice at a time, above the line: why the attempt waits and what CarLink does about it, else
+ * the message waiting to be read ([HomeUi.message]), with its close button.
+ */
 @Composable
-private fun Notice(mode: HomeMode, ui: HomeUi) {
+private fun Notice(mode: HomeMode, ui: HomeUi, actions: HomeActions) {
     val text = if (mode == HomeMode.CONNECTING && ui.home.link.notice?.kind != LinkNoticeKind.USB_DROPPING) noticeText(ui.home.link) else null
-    if (text == null) return
     val s = flowSizes
-    NoticeBox(text, noticeIcon(ui.home.link), Modifier.padding(bottom = s.gap).widthIn(max = s.panelWidth * 1.64f))
+    val modifier = Modifier.padding(bottom = s.gap).widthIn(max = s.panelWidth * 1.64f)
+    if (text != null) return NoticeBox(text, noticeIcon(ui.home.link), modifier)
+    // A failure has its own thing to say; the message waits.
+    val message = ui.message?.takeIf { mode != HomeMode.FAILED } ?: return
+    NoticeBox(stringResource(message.text), R.drawable.carlink_ic_info, modifier, onClose = actions::closeMessage)
 }
 
 /** The notice's box: its glyph and sentence on the raised grey (also in the floating switcher). */
 @Composable
-internal fun NoticeBox(text: String, @DrawableRes icon: Int, modifier: Modifier = Modifier) {
+internal fun NoticeBox(text: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
     val c = flowColors
     val s = flowSizes
     Row(
         modifier.background(c.hi, RoundedCornerShape(s.radius))
-            .padding(horizontal = s.gap * 1.3f, vertical = s.gap * 0.9f)
+            .padding(start = s.gap * 1.3f, end = if (onClose == null) s.gap * 1.3f else 0.dp, top = if (onClose == null) s.gap * 0.9f else 0.dp,
+                bottom = if (onClose == null) s.gap * 0.9f else 0.dp)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), null, Modifier.size(s.icon * 0.93f), tint = c.accText)
         Spacer(Modifier.width(16.dp))
-        Text(text, style = flowText(s.label, line = 1.35f), color = c.fg)
+        Text(text, style = flowText(s.label, line = 1.35f), color = c.fg, modifier = if (onClose == null) Modifier
+            else Modifier.weight(1f).padding(vertical = s.gap * 0.6f))
+        if (onClose != null) Box(Modifier.size(CarLinkTokens.dimens.minTouch).flowFocus(RoundedCornerShape(s.radius))
+            .clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.carlink_ic_close), stringResource(R.string.carlink_message_close), Modifier.size(s.icon), tint = c.fg)
+        }
     }
 }
 

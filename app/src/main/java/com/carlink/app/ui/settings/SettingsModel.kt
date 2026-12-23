@@ -49,6 +49,8 @@ data class SettingsUi(
     val advancedValues: Map<String, String>?,
     /** Android lets CarLink draw over other apps (the floating switcher needs it). */
     val overlayAllowed: Boolean = true,
+    /** Android lets CarLink change system settings ("Switch the car hotspot on" needs it). */
+    val systemSettingsAllowed: Boolean = true,
     /** Settings › Car › Car brand: the driver's choice, and what this screen looks like. */
     /** The driver's car brand; null until they choose. */
     val carBrand: CarBrand? = null,

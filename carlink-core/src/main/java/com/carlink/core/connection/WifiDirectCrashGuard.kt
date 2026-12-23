@@ -193,12 +193,19 @@ object WifiDirectCrashGuard {
                 "${com.carlink.core.settings.CarLinkPreferences.PAUSE_MILLIS / 60_000} min, or until the driver connects")
         }
         edit.apply()
-        // The stereo just came back from the restart; Home may not be on screen, so say it now as well.
-        runCatching {
-            android.widget.Toast.makeText(context.applicationContext, com.carlink.core.R.string.carlink_core_wifi_direct_restarted,
-                android.widget.Toast.LENGTH_LONG).show()
-        }
+        // The stereo just came back from the restart; Home may not be on screen. Where Home asks its
+        // question about it, saying it here too would be twice.
+        val app = context.applicationContext
+        val asks = raisesNotice(blocked, chosenByHand)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (!asks || !AppFront.inFront(app)) runCatching {
+                android.widget.Toast.makeText(app, com.carlink.core.R.string.carlink_core_wifi_direct_restarted, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }, if (asks) HOME_SHOWS_MILLIS else 0L)
     }
+
+    /** How long Home may take to come to the front after a start, before the short message speaks for its question. */
+    private const val HOME_SHOWS_MILLIS = 5_000L
 
     /** This process's facts, as a marker. */
     private fun here(): Marker {

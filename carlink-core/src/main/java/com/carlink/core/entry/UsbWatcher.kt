@@ -1,6 +1,5 @@
 package com.carlink.core.entry
 
-import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -152,10 +151,7 @@ class UsbWatcher private constructor(context: Context) {
         android.widget.Toast.makeText(app, com.carlink.core.R.string.carlink_core_usb_always_hint, android.widget.Toast.LENGTH_LONG).show()
     }
 
-    // Only the caller's own processes are listed; IMPORTANCE_FOREGROUND is a resumed activity (Android 10+).
-    private fun carLinkInFront(): Boolean = Build.VERSION.SDK_INT < 29 ||
-        app.getSystemService(ActivityManager::class.java)?.runningAppProcesses.orEmpty()
-            .any { it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND }
+    private fun carLinkInFront(): Boolean = Build.VERSION.SDK_INT < 29 || com.carlink.core.connection.AppFront.inFront(app)
 
     /** True when this routed a phone for the first time. */
     private fun route(device: UsbDevice): Boolean {

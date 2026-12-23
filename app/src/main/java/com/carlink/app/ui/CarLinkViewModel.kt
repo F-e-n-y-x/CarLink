@@ -408,7 +408,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
                         if (state.stage == LinkStage.IDLE) _attemptStartedAt.value = null
                     }
                 }
-                if (state.stage == LinkStage.CONNECTED) _attemptStartedAt.value = null
+                if (state.stage == LinkStage.CONNECTED) { _attemptStartedAt.value = null; com.carlink.app.ui.home.HomeMessages.onConnected() }
             }
         }
     }
@@ -470,6 +470,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** CarPlay sound but no picture (iOS 27, DiPlay #249): Direct video output on, then a fresh start. */
     fun turnOnDirectVideo() {
         AirPlayPersistence.saveDirectVideoOutput(app, true)
+        com.carlink.app.ui.home.HomeMessages.post(com.carlink.app.ui.home.HomeMessage.DIRECT_VIDEO_ON)
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
         session.retry()
     }

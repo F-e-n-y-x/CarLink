@@ -52,6 +52,7 @@ object CarPlayWaitingContent {
             override fun reportProblem() = openHome(context)
             override fun turnOnDirectVideo() {
                 AirPlayPersistence.saveDirectVideoOutput(context, true)
+                HomeMessages.post(HomeMessage.DIRECT_VIDEO_ON)
                 session.retry()
             }
         }
@@ -83,6 +84,7 @@ object CarPlayWaitingContent {
                             connectionPrefs.startOnBoot, connectionPrefs.autoConnectPaused),
                         network = active?.path?.let { NetworkPreview(path = it, ssid = null) },
                         permissionsNeeded = false,
+                        message = HomeMessages.current.collectAsStateWithLifecycle().value,
                     ),
                     actions,
                     ownSheets = false,

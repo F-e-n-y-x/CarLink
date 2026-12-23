@@ -14,6 +14,8 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.carlink.app.R
 import com.carlink.app.ui.HomeRequests
+import com.carlink.app.ui.home.HomeMessage
+import com.carlink.app.ui.home.HomeMessages
 import com.carlink.app.ui.HomeActivity
 import com.carlink.core.connection.CarLinkHost
 import com.carlink.core.connection.CarLinkHost.OpenReason
@@ -45,6 +47,10 @@ object HomeLauncher : CarLinkHost {
         Handler(Looper.getMainLooper()).post {
             Toast.makeText(context, R.string.carlink_notice_call_microphone, Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onEngineHint(context: Context, hint: String) {
+        HomeMessage.entries.firstOrNull { it.name == hint }?.let { HomeMessages.postOrToast(context, it) }
     }
 
     private fun notify(context: Context, intent: Intent, phoneName: String?) {

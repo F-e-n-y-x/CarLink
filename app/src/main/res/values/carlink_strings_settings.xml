@@ -49,6 +49,11 @@
     <string name="carlink_settings_root_unavailable">Root is not available or was refused, so Root mode stays off.</string>
     <string name="carlink_settings_auto_hotspot">Switch the car hotspot on</string>
     <string name="carlink_settings_auto_hotspot_detail">When a wireless connection needs the stereo\'s hotspot and it is off, CarLink tries to switch it on. Needs \"Modify system settings\" for CarLink; some stereos only allow it with debugging approved.</string>
+    <string name="carlink_settings_auto_hotspot_permission">Allow \"Modify system settings\"</string>
+    <string name="carlink_settings_auto_hotspot_permission_detail">Not allowed yet, so CarLink can’t switch the hotspot on</string>
+    <!-- On an engine setting whose edit also leaves the chosen preset (core settings Overrides). -->
+    <string name="carlink_settings_overrides_picture">Changing it sets Picture to Custom.</string>
+    <string name="carlink_settings_overrides_size">Changing it sets the size on Display to Custom.</string>
     <string name="carlink_settings_external_bt">Wireless through the stereo\'s Bluetooth module (experimental)</string>
     <string name="carlink_settings_external_bt_detail">This stereo\'s Bluetooth is a separate module. Wireless Android Auto and CarPlay reach your phone through it; on by default. Turn off if wireless misbehaves on this stereo; USB still works. Applies from the next connection.</string>
     <string name="carlink_settings_use_stereo_bt">Always use the stereo\'s Bluetooth</string>

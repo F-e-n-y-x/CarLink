@@ -131,6 +131,8 @@ internal data class HomeUi(
     val stereoSocketDenied: Boolean = false,
     /** Ask for "Display over other apps": the floating button is on but cannot show (OverlayAsk). */
     val overlayAsk: Boolean = false,
+    /** Something to know, in the notice box until it is closed ([HomeMessages]). */
+    val message: HomeMessage? = null,
 ) {
     /**
      * Wireless cannot start for the default phone's engine here (for either engine when no phone is
@@ -194,6 +196,8 @@ internal interface HomeActions {
     fun setAutoConnect(on: Boolean) {}
     /** "Not now" on the overlay ask (its Allow is [fix] with LinkProblem.OVERLAY). */
     fun dismissOverlayAsk() {}
+    /** The notice box's close button. */
+    fun closeMessage() = HomeMessages.close()
 }
 
 /** Home's idle modes, where "Run Android Auto on this screen" is offered when switched on. */
@@ -271,7 +275,8 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     }
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
     HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
-        attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk), actions,
+        attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk,
+        HomeMessages.current.collectAsStateWithLifecycle().value), actions,
         openSheet = vm.homeSheet.collectAsStateWithLifecycle().value, onSheetOpened = { vm.homeSheet.value = null })
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.

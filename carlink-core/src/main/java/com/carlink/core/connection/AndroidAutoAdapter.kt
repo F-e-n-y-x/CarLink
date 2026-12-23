@@ -102,6 +102,7 @@ class AndroidAutoAdapter internal constructor(
         val kind = intent.getStringExtra(AaProtocol.EXTRA_KIND) ?: return@receiver
         val detail = intent.getStringExtra(AaProtocol.EXTRA_DETAIL)
         Log.i(TAG, "engine event $kind${detail?.let { " ($it)" } ?: ""}")
+        if (kind == AaProtocol.KIND_HINT) return@receiver detail?.let { CarLinkCore.config.host.onEngineHint(app, it) } ?: Unit
         val s = session ?: return@receiver
         if (kind == "PHONE_INFO") return@receiver learnPhone(s.plan, detail)
         if (kind == "WIFI_DIRECT_GROUP_FAILED") WifiDirectSupport.noteAndroidAutoGroupFailure(app, detail)

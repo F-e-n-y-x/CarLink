@@ -460,6 +460,10 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
                     SwitchRow(stringResource(R.string.carlink_settings_auto_hotspot), c.autoCarHotspot, actions::setAutoCarHotspot,
                         description = stringResource(R.string.carlink_settings_auto_hotspot_detail))
                 }
+                if (hotspotShown && c.autoCarHotspot && !ui.systemSettingsAllowed) add {
+                    LinkRow(stringResource(R.string.carlink_settings_auto_hotspot_permission), { actions.setAutoCarHotspot(true) },
+                        stringResource(R.string.carlink_settings_auto_hotspot_permission_detail), external = true)
+                }
                 if (rootShown) add {
                     SwitchRow(stringResource(R.string.carlink_settings_root), c.rootMode, actions::setRootMode,
                         description = stringResource(R.string.carlink_settings_root_detail))
@@ -494,7 +498,7 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
                 SwitchRow(stringResource(R.string.carlink_settings_aa_back), u.androidAutoBack,
                     { on -> actions.update { it.copy(androidAutoBack = on) } }, description = stringResource(R.string.carlink_settings_aa_back_detail))
             }
-            rows.forEach { setting -> add { EngineSettingRow(setting, ui.advancedValues, actions, openSheet) } }
+            rows.forEach { setting -> add { EngineSettingRow(setting, ui.advancedValues, actions, openSheet, overrideNote(setting, u)) } }
         }
         // With a CarPlay | Android Auto tab above, the tab already names the engine.
         SettingsGroup(if (engineTitle) com.carlink.app.ui.components.engineName(engine) else null) { Rows(all) }
@@ -507,7 +511,7 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
                     modifier = Modifier.padding(horizontal = rowPadding))
                 lab.forEach { setting ->
                     GroupDivider()
-                    EngineSettingRow(setting, ui.advancedValues, actions, openSheet)
+                    EngineSettingRow(setting, ui.advancedValues, actions, openSheet, overrideNote(setting, u))
                 }
             }
         }
@@ -525,21 +529,32 @@ private fun Rows(rows: List<@Composable () -> Unit>) = rows.forEachIndexed { ind
 internal val SEGMENTED_IDS = setOf("cp_fps", "aa_fps", "cp_dock", "aa_codec", "aa_playback_focus", "cp_usb_charging", "cp_fingers")
 
 @Composable
-internal fun EngineSettingRow(setting: AdvancedSetting, values: Map<String, String>?, actions: SettingsActions, openSheet: (String) -> Unit) {
+internal fun EngineSettingRow(setting: AdvancedSetting, values: Map<String, String>?, actions: SettingsActions, openSheet: (String) -> Unit,
+                              @androidx.annotation.StringRes note: Int? = null) {
+    val description = listOfNotNull(setting.description, note?.let { stringResource(it) }).joinToString(" ")
     val value = values?.get(setting.id)
     val loaded = value != null
     val tags: (@Composable () -> Unit)? = if (setting.applies == Applies.NOW) ({ AppliesNowTag() }) else null
     when (val control = setting.control) {
         is Control.Toggle -> SwitchRow(setting.title, value == "true" || value == Control.Toggle.AUTOMATIC, { on -> actions.setAdvanced(setting, on.toString()) },
-            description = control.automaticNote?.takeIf { value == Control.Toggle.AUTOMATIC } ?: setting.description, enabled = loaded, tags = tags)
+            description = control.automaticNote?.takeIf { value == Control.Toggle.AUTOMATIC } ?: description, enabled = loaded, tags = tags)
         is Control.Choice -> if (setting.id in SEGMENTED_IDS) {
             SegmentedRow(setting.title, control.options.map { it.value to it.label }, value,
-                { v -> actions.setAdvanced(setting, v) }, description = setting.description, enabled = loaded, tags = tags)
+                { v -> actions.setAdvanced(setting, v) }, description = description, enabled = loaded, tags = tags)
         } else {
             ChoiceRow(setting.title, advancedValueLabel(setting, value) ?: stringResource(R.string.carlink_settings_loading),
-                { openSheet(SheetKey.of(setting)) }, description = setting.description, enabled = loaded, tags = tags)
+                { openSheet(SheetKey.of(setting)) }, description = description, enabled = loaded, tags = tags)
         }
     }
+}
+
+/** What editing [setting] changes besides itself ([Overrides]), said on its row before the tap; null once it is so already. */
+internal fun overrideNote(setting: AdvancedSetting, u: com.carlink.core.settings.UnifiedSettings): Int? = when (setting.overrides) {
+    com.carlink.core.settings.Overrides.PICTURE ->
+        R.string.carlink_settings_overrides_picture.takeIf { u.picture != com.carlink.core.settings.Picture.CUSTOM }
+    com.carlink.core.settings.Overrides.INTERFACE_SIZE ->
+        R.string.carlink_settings_overrides_size.takeIf { u.sizeOf(setting.engine) != com.carlink.core.settings.InterfaceSize.CUSTOM }
+    null -> null
 }
 
 /** Which rows apply on this stereo with these choices: hidden rows are only hidden, never deleted. */
