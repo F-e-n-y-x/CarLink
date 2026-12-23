@@ -75,4 +75,13 @@ class KnownPhonesTest {
         phones.learn(s25, PhoneFacts.fromBluetooth(null, androidAuto))
         assertEquals(PhoneKind.ANDROID, phones.kindOf(s25))
     }
+
+    /** Test builds stored any brand word as a name guess: it counts no more than the name does now. */
+    @Test fun aStoredGuessFromAnAmbiguousNameNoLongerCounts() {
+        val facts = RuntimeEnvironment.getApplication().getSharedPreferences("carlink_known_phone_facts", 0)
+        facts.edit().putString(s25, "NAME:ANDROID\t\t\t\tNAME:Honor").commit()
+        assertNull(phones.kindFactOf(s25))
+        facts.edit().putString(s25, "NAME:ANDROID\t\t\t\tNAME:Galaxy S25").commit()
+        assertEquals(Fact(PhoneKind.ANDROID, FactSource.NAME), phones.kindFactOf(s25))
+    }
 }

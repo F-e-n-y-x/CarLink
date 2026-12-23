@@ -34,7 +34,24 @@ object KindEvidence {
         RegexOption.IGNORE_CASE,
     )
 
-    /** A guess from the device name ("Ayush's S25 Ultra", "Sara's iPhone"); null when it says nothing or both. */
+    /**
+     * Names nobody gives another phone: a whole model ("Galaxy S25", "Pixel 9", "S25 Ultra") or Samsung's
+     * own code. A brand word or a bare code ("Honor", "Vivo", "BMW F30", "Audi A45") can be any phone's name.
+     */
+    private val ANDROID_MODEL = Regex(
+        """\bsm-[a-z]\d{3}|\bgalaxy (([samfj]|note ?|tab [as])\d{1,2}|z ?(fold|flip) ?\d|note \d{1,2})|\bpixel \d|\bs2\d (ultra|fe)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * The kind a name proves well enough to act on without asking: "iPhone", or a whole Android model.
+     * An iPhone called "Honor" may send no iAP2 record either (#89, #90), so it would go to Android Auto
+     * for good; such a hint ([fromName]) is only offered to the driver ([wrongType]).
+     */
+    fun fromClearName(name: String?): PhoneKind? =
+        fromName(name)?.takeIf { it == PhoneKind.IPHONE || ANDROID_MODEL.containsMatchIn(name.orEmpty()) }
+
+    /** What the device name hints at ("Ayush's S25", "Sara's iPhone"); null when it says nothing or both. */
     fun fromName(name: String?): PhoneKind? {
         val n = name?.trim().orEmpty()
         if (n.isEmpty()) return null
@@ -55,11 +72,13 @@ object KindEvidence {
         val stored: Fact<PhoneKind>?,
         val services: PhoneKind?,
         val name: PhoneKind?,
+        /** What an ambiguous name hints at ("Honor"); it decides nothing. */
+        val hint: PhoneKind?,
         /** Bluetooth services were readable (an SDP answer is cached). */
         val servicesKnown: Boolean,
     ) {
         /** Two pieces of evidence disagree: worth a fresh look at the phone's services. */
-        val contradicted: Boolean get() = listOfNotNull(stored?.value, services, name).distinct().size > 1
+        val contradicted: Boolean get() = listOfNotNull(stored?.value, services, name, hint).distinct().size > 1
 
         /** Weak enough that a fresh service record could still change it. */
         val weak: Boolean get() = source == null || source.ordinal <= FactSource.NAME.ordinal
@@ -68,14 +87,14 @@ object KindEvidence {
         fun describe(): String = "$kind from ${source?.label ?: "nothing"} (" + listOf(
             "stored ${stored?.let { "${it.value}: ${it.source.label}" } ?: "none"}",
             "services ${services ?: if (servicesKnown) "neither" else "not read"}",
-            "name ${name ?: "neutral"}",
+            "name ${name ?: hint?.let { "hints $it" } ?: "neutral"}",
         ).joinToString("; ") + (if (contradicted) "; contradicted" else "") + ")"
     }
 
     /** The phone's kind from what is stored about it ([stored]), its services and its name, strongest source first. */
     fun decide(stored: Fact<PhoneKind>?, name: String?, uuids: Set<UUID>): Decision {
         val services = fromServices(uuids)
-        val byName = fromName(name)
+        val byName = fromClearName(name)
         val candidates = listOfNotNull(
             services?.let { Fact(it, FactSource.BLUETOOTH_UUID) },
             byName?.let { Fact(it, FactSource.NAME) },
@@ -83,13 +102,13 @@ object KindEvidence {
         )
         // Strongest source wins; at the same rank what the phone shows now beats what was stored (a renamed phone).
         val best = candidates.maxByOrNull { it.source.ordinal }
-        return Decision(best?.value ?: PhoneKind.UNKNOWN, best?.source, stored, services, byName, uuids.isNotEmpty())
+        return Decision(best?.value ?: PhoneKind.UNKNOWN, best?.source, stored, services, byName, fromName(name).takeIf { byName == null }, uuids.isNotEmpty())
     }
 
     /**
      * A wireless start of [engine] failed at the Bluetooth step and the phone may be the other kind.
-     * [likely] is the kind the evidence points to. [strong]: a service record proves it, or the name
-     * and the missing service of [engine] agree, so one weak signal never decides. [explicit]: the
+     * [likely] is the kind the evidence points to. [strong]: a service record proves it, or a clear
+     * name ([fromClearName]) and the missing service of [engine] agree, so one weak signal never decides. [explicit]: the
      * driver chose the current kind for this phone, so CarLink only offers the switch.
      */
     data class WrongType(val likely: PhoneKind, val strong: Boolean, val explicit: Boolean, val evidence: String) {
@@ -123,7 +142,7 @@ object KindEvidence {
             PhoneKind.IPHONE -> byName != PhoneKind.ANDROID
             PhoneKind.ANDROID -> true
             // The phone published this engine's service before: a record read badly now is no proof against it.
-            else -> byName == other && serviceMissing && !(stored?.value == expected && stored.source == FactSource.BLUETOOTH_UUID)
+            else -> fromClearName(name) == other && serviceMissing && !(stored?.value == expected && stored.source == FactSource.BLUETOOTH_UUID)
         }
         return WrongType(other, strong, explicit = stored?.source == FactSource.DRIVER, evidence = signals.joinToString(", "))
     }

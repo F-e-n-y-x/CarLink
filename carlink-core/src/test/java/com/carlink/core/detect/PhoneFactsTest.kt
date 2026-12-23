@@ -37,7 +37,7 @@ class PhoneFactsTest {
         assertEquals("the driver's own choice stays", PhoneKind.ANDROID, driver.merge(PhoneFacts.fromBluetooth(null, iap2)).kind!!.value)
         assertEquals("they can change it", PhoneKind.IPHONE, driver.merge(PhoneFacts(kind = Fact(PhoneKind.IPHONE, FactSource.DRIVER))).kind!!.value)
         val assumed = PhoneFacts(kind = Fact(PhoneKind.IPHONE, FactSource.ASSUMED))
-        assertEquals(PhoneKind.ANDROID, assumed.merge(PhoneFacts.fromBluetooth("Pixel", emptySet())).kind!!.value)
+        assertEquals(PhoneKind.ANDROID, assumed.merge(PhoneFacts.fromBluetooth("Pixel 9", emptySet())).kind!!.value)
         assertEquals(PhoneKind.ANDROID, PhoneFacts.fromBluetooth("iPhone", emptySet()).merge(driver).kind!!.value)
     }
 

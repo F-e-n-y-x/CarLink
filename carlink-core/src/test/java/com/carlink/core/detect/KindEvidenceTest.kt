@@ -84,4 +84,29 @@ class KindEvidenceTest {
         assertNull("nothing known", wrong(Engine.CARPLAY, PhoneKind.IPHONE, FactSource.ASSUMED, "Work phone", emptySet()))
         assertNull(wrong(Engine.ANDROID_AUTO, PhoneKind.ANDROID, FactSource.SESSION, "Work phone", iap2))
     }
+
+    private val oddIphoneNames = listOf("Honor", "Vivo", "Vivo V6", "Pixel", "Galaxy", "Android", "BMW F30", "Audi A45", "Volvo S60", "S25", "Note 12",
+        "Nokia 3310", "Lenovo", "Not a Samsung", "S60 Plus", "Ford Galaxy")
+
+    /** iPhones carry any name, and a renamed one may send no iAP2 record (#89, #90): only the driver sends it to Android Auto. */
+    @Test fun aBrandWordOrModelCodeInAnIphonesNameIsOnlyOffered() {
+        for (name in oddIphoneNames) {
+            for (uuids in listOf(emptySet(), neither)) {
+                assertEquals("setup's choice stays: $name", PhoneKind.IPHONE, decide(PhoneKind.IPHONE, FactSource.ASSUMED, name, uuids).kind)
+                assertEquals("nothing known, so Home asks: $name", PhoneKind.UNKNOWN, decide(null, name = name, uuids = uuids).kind)
+                assertNull("not stored as a type: $name", PhoneFacts.fromBluetooth(name, uuids).kind)
+                val wrong = wrong(Engine.CARPLAY, PhoneKind.IPHONE, FactSource.ASSUMED, name, uuids)
+                assertFalse("$name", wrong?.strong == true)
+            }
+            assertEquals("offered: $name", PhoneKind.ANDROID, wrong(Engine.CARPLAY, PhoneKind.IPHONE, FactSource.ASSUMED, name, neither)?.likely)
+        }
+        assertTrue("a hint against the stored type is worth reading its services", decide(PhoneKind.IPHONE, FactSource.ASSUMED, "Honor").contradicted)
+    }
+
+    @Test fun anUnambiguousModelNameMaySwitchByItself() {
+        for (name in listOf(s25, "Galaxy S25", "Samsung Galaxy A55 5G", "Galaxy Z Fold6", "Galaxy Note 20", "SM-S938B", "Pixel 9 Pro", "S24 FE")) {
+            assertEquals(name, PhoneKind.ANDROID, decide(PhoneKind.IPHONE, FactSource.ASSUMED, name).kind)
+            assertTrue(name, wrong(Engine.CARPLAY, PhoneKind.IPHONE, FactSource.ASSUMED, name, neither)!!.autoSwitch)
+        }
+    }
 }

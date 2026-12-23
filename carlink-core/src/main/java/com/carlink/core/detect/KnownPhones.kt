@@ -27,7 +27,9 @@ class KnownPhones(context: Context) {
      */
     fun kindFactOf(address: String): Fact<PhoneKind>? {
         val key = normalize(address)
-        val fact = factsOf(key).kind
+        val facts = factsOf(key)
+        // A guess stored when any brand word counted ("Honor") is worth no more than its name is now.
+        val fact = facts.kind?.takeIf { it.source != FactSource.NAME || KindEvidence.fromClearName(facts.name?.value) == it.value }
         if (fact != null && fact.source != FactSource.NAME) return fact
         prefs.getString(key, null)?.let { stored -> runCatching { PhoneKind.valueOf(stored) }.getOrNull() }
             ?.let { return Fact(it, FactSource.ASSUMED) }
