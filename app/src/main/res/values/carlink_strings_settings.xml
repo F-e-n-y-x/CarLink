@@ -78,10 +78,10 @@
     <string name="carlink_settings_hotspot_applied">The car’s hotspot now uses this name and password</string>
     <string name="carlink_settings_hotspot_not_applied">Saved in CarLink. This stereo does not let CarLink change its hotspot: set the same name and password in the car’s hotspot settings.</string>
     <string name="carlink_settings_same_wifi">Same Wi-Fi network</string>
-    <string name="carlink_settings_same_wifi_detail">The router both the car and your iPhone join</string>
+    <string name="carlink_settings_same_wifi_detail">The router both the car and your phone join</string>
     <string name="carlink_settings_same_wifi_wired">Over a wired network (Ethernet)</string>
     <string name="carlink_settings_same_wifi_wired_detail">CarPlay only. This screen is on the router by cable (a USB Ethernet adapter); the iPhone still joins the Wi-Fi above.</string>
-    <string name="carlink_settings_same_wifi_sheet_body">The car must already be on this Wi-Fi. CarLink tells your iPhone to join it over Bluetooth.</string>
+    <string name="carlink_settings_same_wifi_sheet_body">The car must already be on this Wi-Fi. CarLink tells your phone to join it over Bluetooth.</string>
     <string name="carlink_settings_wifi_connected_now">Connected now</string>
     <string name="carlink_settings_wifi_saved">Saved</string>
     <string name="carlink_settings_wifi_add">Add network</string>
