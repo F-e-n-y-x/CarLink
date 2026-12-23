@@ -18,6 +18,8 @@ import android.os.Build
 
 class AapBroadcastReceiver : BroadcastReceiver() {
 
+    private val savedLocation = com.andrerinas.openheadunit.location.SavedLocation() // CarLink
+
     companion object {
         val filter: IntentFilter by lazy {
             val filter = IntentFilter()
@@ -45,15 +47,7 @@ class AapBroadcastReceiver : BroadcastReceiver() {
                 component.commManager.send(LocationUpdateEvent(location))
             }
 
-            if (location.latitude != 0.0 && location.longitude != 0.0) {
-                // Only on change: a parked head unit delivers the same coordinates every few
-                // seconds, and each write rewrites the whole preferences file. Same position in,
-                // nothing to store.
-                val stored = component.settings.lastKnownLocation
-                if (stored.latitude != location.latitude || stored.longitude != location.longitude) {
-                    component.settings.lastKnownLocation = location
-                }
-            }
+            savedLocation.onFix(component.settings, location) // CarLink: seldom, not on every fix
         } else if (intent.action == MediaKeyIntent.action) {
             val event: KeyEvent? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(KeyIntent.extraEvent, KeyEvent::class.java)
