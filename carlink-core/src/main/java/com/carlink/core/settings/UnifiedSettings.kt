@@ -79,7 +79,29 @@ data class UnifiedSettings(
         Engine.ANDROID_AUTO -> copy(androidAutoSize = size)
         null -> copy(interfaceSize = size, androidAutoSize = size)
     }
+
+    /**
+     * Setup's size step: the engine whose size alone it sets ([withSize]), or null when it sets both. Both
+     * while CarPlay's and Android Auto's sizes are the same preset, as on a fresh install, so the size chosen
+     * with one phone also fits the other. The connected [engine]'s only once they differ, or when they are
+     * Custom: two Custom sizes are separate Advanced values (a CarPlay width, Android Auto's dpi).
+     * No phone ([engine] null) sets both. Setup keeps the answer in a [SetupSizeScope], not on each tap.
+     */
+    fun setupSizeEngineOnly(engine: Engine?): Engine? =
+        engine.takeIf { interfaceSize != androidAutoSize || interfaceSize == InterfaceSize.CUSTOM }
+
+    /**
+     * Setup's size decision for [engine], the phone connected now. [previous] is kept while no phone is connected
+     * (a phone that drops and comes back) or the same one is: a tap that made the sizes equal must not make the
+     * next tap set both. Decided again only when a different phone connects (#182 review).
+     */
+    fun setupSizeScope(previous: SetupSizeScope?, engine: Engine?): SetupSizeScope =
+        if (previous != null && (engine == null || engine == previous.decidedFor)) previous
+        else SetupSizeScope(engine, setupSizeEngineOnly(engine))
 }
+
+/** Setup's size step: decided for [decidedFor] (null: no phone yet), it sets [engineOnly]'s size, or both when null. */
+data class SetupSizeScope(val decidedFor: Engine?, val engineOnly: Engine?)
 
 /** [security] is "OPEN" or "" (unknown); [lastUsed] is when a saved Same Wi-Fi network was last saved. */
 data class WifiDetails(val ssid: String = "", val password: String = "", val security: String = "", val lastUsed: Long = 0)

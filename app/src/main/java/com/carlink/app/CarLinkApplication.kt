@@ -70,7 +70,7 @@ class CarLinkApplication : App() {
             Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced ${if (shown) "shown" else "dropped"}: $text")
             !shown
         }
-        CarPlayHostIntegration.homeActivity = HomeActivity::class.java
+        com.carlink.app.ui.HomeRequests.wireDiPlay()
         CarPlayHostIntegration.appName = name
         CarPlayHostIntegration.mediaSessionTag = "CarLink CarPlay"
         CarPlayHostIntegration.toastHandler = { _, text ->

@@ -267,6 +267,14 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         if (finishOnly) vm.dismissFinishCard() else if (!pairOnly) vm.endSetupWizard()
         onExit()
     }
+    // Which size the size step sets, decided when the first phone connects and again only when a different kind of
+    // phone does; kept across a phone that drops and comes back and across a rebuilt screen (#182 review).
+    val sizeScopeState = rememberSaveable(stateSaver = SetupSizeScopeSaver) {
+        mutableStateOf(unified.setupSizeScope(null, home.link.engine))
+    }
+    val sizeScope = unified.setupSizeScope(sizeScopeState.value, home.link.engine)
+    if (sizeScope != sizeScopeState.value) sizeScopeState.value = sizeScope
+    val sizeEngineOnly = sizeScope.engineOnly
     val actions = object : SetupActions {
         override fun next() {
             // Pairing from Home returns to Home; first-time setup walks on.
@@ -309,7 +317,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             phoneKind = kind.name
             if (kind == PhoneKind.UNKNOWN) next()
         }
-        override fun setInterfaceSize(size: InterfaceSize) = vm.setInterfaceSizeLive(size)
+        override fun setInterfaceSize(size: InterfaceSize) = vm.setInterfaceSizeLive(size, sizeEngineOnly)
         override fun makeVisible() = makeVisible()
         override fun turnOnBluetooth() {
             launchOr(system, Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) { vm.openBluetoothSettings() }
@@ -371,6 +379,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         cable = cable,
         wirelessUnavailable = wirelessUnavailable,
         interfaceSize = unified.sizeOf(home.link.engine ?: Engine.CARPLAY),
+        sizeEngineOnly = sizeEngineOnly,
         otherApps = otherApps?.apps.orEmpty(),
         deviceType = device,
         phoneKind = phoneKind?.let { PhoneKind.valueOf(it) },
@@ -1091,6 +1100,12 @@ private fun DoneControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
                 .map { it to interfaceSizeLabel(it) }, ui.interfaceSize, actions::setInterfaceSize, Modifier.widthIn(max = 640.dp))
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.carlink_setup_size_body), style = flowText(flowSizes.label), color = c.faint)
+            // Always says which sizes the choice sets, so linking both is never invisible (#182 review).
+            val only = ui.sizeEngineOnly
+            Text(if (only != null) stringResource(R.string.carlink_setup_size_engine_only, engineName(only),
+                    engineName(if (only == Engine.CARPLAY) Engine.ANDROID_AUTO else Engine.CARPLAY))
+                else stringResource(R.string.carlink_setup_size_both, engineName(Engine.CARPLAY), engineName(Engine.ANDROID_AUTO)),
+                style = flowText(flowSizes.label), color = c.faint)
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
@@ -1106,3 +1121,12 @@ private fun FinishRows(ui: SetupUi, actions: SetupActions, rows: List<SetupPermi
     if (rows.isEmpty()) return
     PermissionRows(ui, actions, rows, showRefused = false)
 }
+
+/** Keeps Setup's size decision when the activity is recreated (font scale, locale). */
+private val SetupSizeScopeSaver = listSaver<com.carlink.core.settings.SetupSizeScope, String>(
+    save = { listOf(it.decidedFor?.name.orEmpty(), it.engineOnly?.name.orEmpty()) },
+    restore = { saved ->
+        fun engine(name: String) = name.takeIf { it.isNotEmpty() }?.let(com.carlink.core.core.Engine::valueOf)
+        com.carlink.core.settings.SetupSizeScope(engine(saved[0]), engine(saved[1]))
+    },
+)

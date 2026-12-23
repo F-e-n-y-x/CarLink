@@ -86,6 +86,11 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT, ssid = null)),
             actions)
     },
+    // After setup: the floating button is on but "Display over other apps" was skipped (ui/home/OverlayAsk).
+    home("ready-overlay-ask") {
+        HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT, ssid = null))
+            .copy(overlayAsk = true), actions)
+    },
     // Live steps with core's timings, on step 3 (joining Wi-Fi).
     home("connecting-steps") {
         HomeContent(ui(link = connecting(3), phones = listOf(iphoneConnected, pixel),

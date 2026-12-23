@@ -269,10 +269,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun finishSetup() { uiPreferences.setupDone = true }
 
     /** The wizard ended (not Home's "Pair a phone"): what it skipped becomes Home's "Finish setup" card. */
-    fun endSetupWizard() { uiPreferences.finishCard = true; refreshFinishCount() }
+    fun endSetupWizard() { uiPreferences.finishCard = true; refreshHomeCards() }
 
     /** The finish-up list was left: the card goes away even with items still open. */
-    fun dismissFinishCard() { uiPreferences.finishCard = false; refreshFinishCount() }
+    fun dismissFinishCard() { uiPreferences.finishCard = false; refreshHomeCards() }
 
     /** What the setup's device step saved, or null. */
     fun deviceType(): String? = uiPreferences.deviceType
@@ -282,18 +282,32 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** How many skipped or refused items Home's "Finish setup" card counts; 0 hides the card. */
     val finishCount: StateFlow<Int> = _finishCount.asStateFlow()
 
-    private fun refreshFinishCount() {
+    private val _overlayAsk = MutableStateFlow(false)
+    /** Home asks for "Display over other apps" so the floating button can show (ui/home/OverlayAsk). */
+    val overlayAsk: StateFlow<Boolean> = _overlayAsk.asStateFlow()
+
+    /** Home's "Finish setup" card and its overlay ask, re-read on resume (a permission may have changed meanwhile). */
+    private fun refreshHomeCards() {
         _finishCount.value = if (!uiPreferences.finishCard) 0
             else com.carlink.app.ui.setup.SetupPermissions.deferred(com.carlink.app.ui.setup.SetupPermissions.read(app)).size
+        _overlayAsk.value = com.carlink.app.ui.home.OverlayAsk.shouldShow(uiPreferences.floatingSwitcher,
+            android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app), uiPreferences.projectionConnected,
+            uiPreferences.overlayAskDismissed, _finishCount.value > 0)
     }
 
+    /** "Not now" on Home's overlay ask: remembered, so Home does not ask again (Settings › General still offers it). */
+    fun dismissOverlayAsk() { uiPreferences.overlayAskDismissed = true; refreshHomeCards() }
+
     /**
-     * The size the driver picks on the first picture: saved, and applied to the running session when it can
-     * take it live (the switcher's rules: CarPlay up to the width it started with, Android Auto on a turning screen).
+     * The size the driver picks on the first picture: saved for [engineOnly], or for both engines when it is
+     * null (Setup decides which when it first draws or a different phone connects,
+     * [com.carlink.core.settings.UnifiedSettings.setupSizeScope]),
+     * and applied to the running session when it can take it live (the switcher's rules: CarPlay up to the width
+     * it started with, Android Auto on a turning screen).
      */
-    fun setInterfaceSizeLive(size: com.carlink.core.settings.InterfaceSize) {
+    fun setInterfaceSizeLive(size: com.carlink.core.settings.InterfaceSize, engineOnly: Engine?) {
         val engine = link.value.engine
-        updateSettings { it.withSize(engine, size) }
+        updateSettings { it.withSize(engineOnly, size) }
         when (engine) {
             Engine.CARPLAY -> com.carlink.core.connection.CarPlaySettingsPolicy.widthMm(size)
                 ?.let { com.shilapi.xcertplay.CarPlayHostIntegration.setInterfaceSizeLive(it) }
@@ -475,7 +489,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
         phonesRepository.refresh()
         _permissionsNeeded.value = missingPermissions().isNotEmpty()
-        refreshFinishCount()
+        refreshHomeCards()
         refreshNetwork()
         val method = _unified.value.connectionMethod
         if (method == ConnectionMethod.CAR_HOTSPOT ||
@@ -650,6 +664,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
                 runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
                     // No "turn on Bluetooth" dialog on this skin: its Bluetooth settings page has the switch.
                     if (problem == com.carlink.core.core.LinkProblem.BLUETOOTH_OFF) openBluetoothSettings()
+                    // No overlay page on this stereo: CarLink's app details, as in the setup.
+                    if (problem == com.carlink.core.core.LinkProblem.OVERLAY) com.carlink.app.diagnostics.SystemScreens.openOverlaySettings(app)
                     // No hotspot screen on this skin: the wireless settings hold it everywhere.
                     if (problem == com.carlink.core.core.LinkProblem.CAR_HOTSPOT_OFF) runCatching {
                         app.startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -810,6 +826,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun setFloatingSwitcher(on: Boolean) {
         uiPreferences.floatingSwitcher = on
         _connection.value = readConnection()
+        refreshHomeCards()
         com.carlink.app.switcher.SwitcherController.onSettingChanged()
     }
 

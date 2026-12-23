@@ -90,7 +90,7 @@ object EngineChrome {
      * - WIRELESS, WIFI_METHOD, LOCATION, DRIVING_SIDE, RESOLUTION, FRAME_RATE, PHYSICAL_LENGTH:
      *   CarLink writes these into DiPlay before every session (CarPlaySettingsPolicy in
      *   connection/CarPlaySettings.kt, applied from Connection), so an edit here would silently come undone; they live in CarLink Settings.
-     * - PHYSICAL_SIZE_BASIS: CarLink's Interface size writes a screen width in millimetres; with
+     * - PHYSICAL_SIZE_BASIS: CarLink's CarPlay size writes a screen width in millimetres; with
      *   "Longest height" DiPlay would read that number as the height and CarPlay would change size.
      * - MFI_TARGET: CarLink picks it (the offline identity, or the device's own chip: BoardMfi); USB/CH341 needs an
      *   MFi chip on a serial adapter, and picking it breaks CarPlay.

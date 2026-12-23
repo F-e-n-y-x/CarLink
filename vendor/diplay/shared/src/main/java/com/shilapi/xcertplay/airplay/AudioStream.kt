@@ -106,12 +106,15 @@ class AudioStream(
         val buffer = ByteArray(DATAGRAM_BYTES)
         // CarLink: #97 the read wakes now and then to play in packets the iPhone sent again: between its bursts
         // (one every 0.4 s on a Ford/ZLink stereo) they would otherwise wait for the next one, past the player's wait.
-        if (resend != null) runCatching { socket.soTimeout = RESENT_LOOK_MILLIS }
+        // Only while an answer may still come: a paused stream keeps its read blocked (#172 review).
+        var lookMillis = 0
         var stillReading = false // CarLink: #97 a read that woke for nothing goes on, timed from its start
         try {
             while (!closed.get()) {
                 val resent = nextResent() // CarLink: #97 a packet sent again goes through like one that just arrived
                 val packet = DatagramPacket(buffer, buffer.size)
+                val look = if (resend?.expectsAnswers(android.os.SystemClock.elapsedRealtime()) == true) RESENT_LOOK_MILLIS else 0 // CarLink: #97
+                if (look != lookMillis) runCatching { socket.soTimeout = look }.onSuccess { lookMillis = look } // CarLink: #97
                 if (resent != null) stats.resent() else try { // CarLink: resent
                     if (!stillReading) stats.reading()
                     stillReading = false

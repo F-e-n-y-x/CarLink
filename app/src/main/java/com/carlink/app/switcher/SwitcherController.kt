@@ -202,7 +202,11 @@ object SwitcherController {
         // Any reconnect starts with the saved size, so nothing is waiting any more.
         if (active?.phase != SessionState.Phase.Connected) sizePending = false
         when {
-            active?.phase == SessionState.Phase.Connected -> connectedRequest = active.request
+            active?.phase == SessionState.Phase.Connected -> {
+                connectedRequest = active.request
+                // Home asks for "Display over other apps" only once the driver has seen a picture (ui/home/OverlayAsk).
+                if (!preferences.projectionConnected) preferences.projectionConnected = true
+            }
             state !is SessionState.Failed && active?.request != connectedRequest -> connectedRequest = null
         }
     }
