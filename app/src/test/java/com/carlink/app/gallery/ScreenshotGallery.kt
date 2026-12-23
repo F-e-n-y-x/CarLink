@@ -63,6 +63,7 @@ private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "ho
     "home/ready-overlay-ask", "home/failed-external-bluetooth", "home/cable-only-iphone", "diagnostics/stereo-bluetooth-external", "setup/pair-external-bluetooth",
     // Report on GitHub from the stereo itself (Diagnostics, Home's failure state).
     "diagnostics/idle", "diagnostics/report-confirm", "diagnostics/report-qr", "home/failed-engine", "home/failed-iphone-not-joined",
+    "home/failed-wrong-type", "home/failed-bluetooth-repeated",
     // Steering-wheel buttons are set up on the stereo itself.
     "settings/sheet-wheel-keys", "settings/sheet-wheel-keys-learning",
     // The Car page with and without the BYD-only Battery group (#115).

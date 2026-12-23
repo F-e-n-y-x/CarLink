@@ -101,10 +101,15 @@ import com.carlink.app.ui.flow.flowFocus
 import com.carlink.app.ui.flow.flowSizes
 import com.carlink.app.ui.flow.flowText
 import com.carlink.app.ui.home.NoticeLine
+import com.carlink.app.ui.home.FailureAction
+import com.carlink.app.ui.home.PhoneTypeDialog
+import com.carlink.app.ui.home.failureActions
 import com.carlink.app.ui.home.failureCopy
 import com.carlink.app.ui.home.noticeIcon
 import com.carlink.app.ui.home.noticeText
 import com.carlink.app.ui.home.oneTapFix
+import com.carlink.app.ui.home.otherKind
+import com.carlink.app.ui.home.useEngineLabel
 import com.carlink.app.ui.premium.Eyebrow
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.GlassCard
@@ -158,6 +163,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     var cable by rememberSaveable { mutableStateOf(false) }
     var found by rememberSaveable(stateSaver = phoneSaver) { mutableStateOf<PairedPhone?>(null) }
     var connectedFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var pairedEvidence by rememberSaveable { mutableStateOf<String?>(null) }
     var visibleUntil by rememberSaveable { mutableLongStateOf(0L) }
     var askedVisible by rememberSaveable { mutableStateOf(false) }
     var lastCarName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -244,20 +250,22 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         if (step == SetupStep.PAIR && found == null && !cable) { delay(60_000); noPhoneYet = true }
     }
 
-    // A phone bonded: remember it, give it the kind the driver chose when it is unknown, and start its first connection once the kind is known.
+    // A phone bonded: give it its type and start its first connection once that is known. Its services
+    // arrive a moment later and can correct the type; the driver's own answer (setKind) is never undone.
     LaunchedEffect(pairState) {
         val paired = pairState as? PairingSession.State.Paired ?: return@LaunchedEffect
-        val chosen = phoneKind?.let { PhoneKind.valueOf(it) }?.takeIf { it != PhoneKind.UNKNOWN }
-        var kind = if (found?.address == paired.address && found?.kind != PhoneKind.UNKNOWN) found!!.kind else paired.kind
-        found = PairedPhone(paired.address, paired.phoneName ?: found?.name.orEmpty(), kind, connected = false)
-        if (kind == PhoneKind.UNKNOWN && chosen != null) {
-            kind = chosen
-            found = found!!.copy(kind = kind)
-            vm.setPhoneKind(found!!, kind)
-        }
-        if (kind != PhoneKind.UNKNOWN && connectedFor != paired.address) {
+        val current = found?.takeIf { it.address == paired.address }?.kind
+        val evidence = "${paired.address} ${paired.kind}"
+        val chosen = phoneKind?.let { PhoneKind.valueOf(it) }
+        // The same evidence again (the screen came back): the type stays as it is now.
+        val (kind, assumed) = SetupFlow.pairedKind(if (evidence == pairedEvidence && current != null) current else paired.kind, current, chosen)
+        pairedEvidence = evidence
+        val phone = PairedPhone(paired.address, paired.phoneName ?: found?.name.orEmpty(), kind, connected = false)
+        found = phone
+        if (assumed) vm.assumePhoneKind(phone, kind)
+        if (SetupFlow.startsConnection(kind, connectedFor == paired.address, current != null && current != kind, vm.link.value)) {
             connectedFor = paired.address
-            vm.connect(found!!)
+            vm.connect(phone)
         }
     }
 
@@ -988,6 +996,14 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
     val phone = ui.phone
     val problem = session?.takeIf { it.stage == LinkStage.FAILED }?.let(::knownProblem)
     val fix = oneTapFix(problem)
+    // The same choice as Home's failure offers for a phone that may be the other kind.
+    val other = session?.let(::otherKind)
+    val typeActions = if (phone == null || session == null || other == null || problem == null) emptyList()
+        else failureActions(problem, session.path, wifiDirectHere = false, canRepair = false, likelyKind = session.likelyKind,
+            bluetoothFailures = session.bluetoothFailures)
+    val wrongType = problem == LinkProblem.WRONG_PHONE_TYPE && FailureAction.USE_OTHER_TYPE in typeActions
+    var chooseType by rememberSaveable { mutableStateOf(false) }
+    if (chooseType && phone != null) PhoneTypeDialog(phone, onPick = { chooseType = false; actions.setKind(it) }, onDismiss = { chooseType = false })
     fun missing(item: SetupItem) = ui.permissions.any { it.item == item && !it.granted } && item !in ui.declined
     val iphoneOnCable = ui.cable && (session?.engine == Engine.CARPLAY || ui.kind == PhoneKind.IPHONE)
     val vpnAsk = iphoneOnCable && missing(SetupItem.VPN)
@@ -1014,8 +1030,15 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
             // Retrying cannot help on this stereo; the cable button below can.
             problem == LinkProblem.EXTERNAL_BLUETOOTH || problem == LinkProblem.EXTERNAL_MODULE -> Unit
             problem != null && fix != null && !vpnAsk -> IonButton(stringResource(fix.first), { actions.fix(problem) }, first, icon = fix.second)
+            wrongType -> IonButton(useEngineLabel(other!!), { actions.setKind(other) }, first, icon = R.drawable.carlink_ic_smartphone)
             session?.stage == LinkStage.FAILED ->
                 IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, first, icon = R.drawable.carlink_ic_refresh)
+        }
+        if (phone != null && session != null) when {
+            wrongType -> GlassButton(stringResource(R.string.carlink_home_try_again), actions::retry, icon = R.drawable.carlink_ic_refresh)
+            FailureAction.USE_OTHER_TYPE in typeActions -> GlassButton(useEngineLabel(other!!), { actions.setKind(other) }, icon = R.drawable.carlink_ic_smartphone)
+            FailureAction.CHOOSE_TYPE in typeActions -> GlassButton(stringResource(R.string.carlink_home_wrong_type), { chooseType = true },
+                icon = R.drawable.carlink_ic_smartphone)
         }
         GlassButton(stringResource(R.string.carlink_setup_pair_other), actions::otherPhone)
         if (session?.stage == LinkStage.FAILED && !ui.cable) GlassButton(stringResource(R.string.carlink_setup_pair_cable), { actions.useCable(true) },

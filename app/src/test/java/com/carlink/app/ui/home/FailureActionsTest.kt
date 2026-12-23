@@ -1,5 +1,9 @@
 package com.carlink.app.ui.home
 
+import com.carlink.core.detect.PairedPhone
+import com.carlink.core.core.PhoneKind
+import com.carlink.core.core.LinkState
+import com.carlink.core.core.LinkStage
 import com.carlink.app.R
 import com.carlink.core.connection.DeviceEnvironment
 import com.carlink.core.core.Engine
@@ -138,5 +142,40 @@ class FailureActionsTest {
         assertEquals(failureCopyRes(LinkProblem.USB, null), failureCopyRes(LinkProblem.USB, null, socketDenied = true))
         assertEquals(R.string.carlink_home_cable_only_denied_body, cableOnlyBodyRes(socketDenied = true))
         assertEquals(R.string.carlink_home_cable_only_body, cableOnlyBodyRes(socketDenied = false))
+    }
+
+    @Test fun aWrongPhoneTypeLeadsWithTheOtherEngine() {
+        val (hero, panel) = splitFailureActions(failureActions(LinkProblem.WRONG_PHONE_TYPE, null, true, true, likelyKind = PhoneKind.ANDROID,
+            bluetoothFailures = 3))
+        assertEquals(listOf(FailureAction.USE_OTHER_TYPE, FailureAction.RETRY, FailureAction.DISMISS), hero)
+        assertEquals(listOf(FailureAction.DIAGNOSTICS), panel)
+    }
+
+    @Test fun aPhoneThatNeverAnsweredOffersItsLikelyTypeOrAsks() {
+        for (problem in listOf(LinkProblem.BLUETOOTH, LinkProblem.PHONE_DID_NOT_ANSWER)) {
+            fun split(likely: PhoneKind?, failures: Int) =
+                splitFailureActions(failureActions(problem, null, true, true, likelyKind = likely, bluetoothFailures = failures))
+            assertEquals("its signals name the other type", listOf(FailureAction.RETRY, FailureAction.USE_OTHER_TYPE, FailureAction.DISMISS),
+                split(PhoneKind.ANDROID, 1).first)
+            assertFalse("once is no pattern", FailureAction.CHOOSE_TYPE in split(null, 1).second)
+            val (hero, panel) = split(null, 2)
+            assertEquals(listOf(FailureAction.RETRY, FailureAction.REPAIR, FailureAction.DISMISS), hero)
+            assertEquals(listOf(FailureAction.CHOOSE_TYPE, FailureAction.DIAGNOSTICS), panel)
+        }
+        for (problem in LinkProblem.entries - setOf(LinkProblem.BLUETOOTH, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.WRONG_PHONE_TYPE)) {
+            val actions = failureActions(problem, null, true, true, likelyKind = PhoneKind.ANDROID, bluetoothFailures = 5)
+            assertFalse("$problem", FailureAction.USE_OTHER_TYPE in actions || FailureAction.CHOOSE_TYPE in actions)
+        }
+    }
+
+    @Test fun theTypeFixIsForTheAttemptsOwnPhone() {
+        val s25 = PairedPhone("AA:25", "S25", PhoneKind.IPHONE, connected = false)
+        val usual = PairedPhone("AA:12", "iPhone", PhoneKind.IPHONE, connected = false)
+        val link = LinkState(LinkStage.FAILED, Engine.CARPLAY, phoneName = "S25", phoneAddress = "aa:25")
+        assertEquals(s25, attemptPhone(link, listOf(usual, s25)))
+        assertEquals("not listed any more", "aa:25", attemptPhone(link, listOf(usual))!!.address)
+        assertEquals("no phone to change", null, attemptPhone(link.copy(phoneAddress = null), listOf(usual)))
+        assertEquals(PhoneKind.ANDROID, otherKind(link))
+        assertEquals(PhoneKind.IPHONE, otherKind(link.copy(engine = Engine.ANDROID_AUTO)))
     }
 }

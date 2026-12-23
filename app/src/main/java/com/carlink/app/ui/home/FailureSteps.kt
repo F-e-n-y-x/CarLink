@@ -49,7 +49,7 @@ internal fun failedStep(link: LinkState): Int? {
     val byProblem = when (link.problem) {
         LinkProblem.BLUETOOTH_OFF, LinkProblem.PHONE_NOT_PAIRED, LinkProblem.PAIRING_LOST, LinkProblem.NO_IPHONE_SELECTED,
         LinkProblem.BLUETOOTH, LinkProblem.BLUETOOTH_UNUSABLE, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE,
-        LinkProblem.USB -> 0
+        LinkProblem.WRONG_PHONE_TYPE, LinkProblem.USB -> 0
         LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN,
         LinkProblem.CAR_WIFI_SETUP_FAILED -> 2
         LinkProblem.LINK_TOO_WEAK, LinkProblem.PICTURE_DECODER -> 3
@@ -66,7 +66,8 @@ internal fun failedStep(link: LinkState): Int? {
 internal fun offersRepair(link: LinkState): Boolean =
     link.transport == Transport.WIRELESS && (failedStep(link) ?: -1) in 0..1 &&
         link.problem != LinkProblem.BLUETOOTH_OFF && link.problem != LinkProblem.EXTERNAL_BLUETOOTH && link.problem != LinkProblem.BLUETOOTH_UNUSABLE &&
-        link.problem != LinkProblem.EXTERNAL_MODULE
+        // The pairing is fine; the engine is the wrong one.
+        link.problem != LinkProblem.EXTERNAL_MODULE && link.problem != LinkProblem.WRONG_PHONE_TYPE
 
 /**
  * "Forget and re-pair": asks first, names what goes, and lets the driver pick the phone when

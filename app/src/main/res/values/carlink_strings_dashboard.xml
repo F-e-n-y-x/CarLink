@@ -45,7 +45,7 @@
     <string name="carlink_home_try_again">Try again</string>
     <string name="carlink_home_diagnostics">Diagnostics</string>
     <string name="carlink_home_error_auth_title">CarPlay can’t sign in</string>
-    <string name="carlink_home_error_auth_body">This build is missing CarPlay’s authentication files. Android Auto still works.</string>
+    <string name="carlink_home_error_auth_body">This build is missing the authentication files CarPlay needs, so it can’t connect an iPhone.</string>
     <string name="carlink_home_error_iphone_title">Pair your iPhone first</string>
     <string name="carlink_home_error_iphone_body">Pair it in the car’s Bluetooth settings, then try again. A cable works without pairing.</string>
     <string name="carlink_home_error_hotspot_details_title">Add the car hotspot</string>
@@ -106,6 +106,19 @@
     <string name="carlink_home_phones_title">Phones</string>
     <string name="carlink_home_phones_hint">Tap a phone to connect it.</string>
     <string name="carlink_home_kind_title">What kind of phone is this?</string>
+    <string name="carlink_home_kind_body">CarLink uses CarPlay for an iPhone and Android Auto for an Android phone.</string>
+    <!-- The phone never answered and looks like the other kind; the button next to it is carlink_home_use_engine. -->
+    <string name="carlink_home_error_is_android_title">This looks like an Android phone</string>
+    <string name="carlink_home_error_is_android_body">CarLink tried CarPlay, which only works with an iPhone. Use Android Auto for this phone instead.</string>
+    <string name="carlink_home_error_is_iphone_title">This looks like an iPhone</string>
+    <string name="carlink_home_error_is_iphone_body">CarLink tried Android Auto, which only works with an Android phone. Use CarPlay for this phone instead.</string>
+    <!-- %1$s: CarPlay or Android Auto. -->
+    <string name="carlink_home_use_engine">Use %1$s</string>
+    <string name="carlink_home_wrong_type">Wrong phone type?</string>
+    <!-- Screen reader label of a phone's type button in the Phones list. %1$s: the phone's name. -->
+    <string name="carlink_home_change_type">Change phone type of %1$s</string>
+    <string name="carlink_notice_type_android">Connecting with Android Auto: this phone is an Android phone</string>
+    <string name="carlink_notice_type_iphone">Connecting with CarPlay: this phone is an iPhone</string>
     <string name="carlink_home_kind_iphone">iPhone</string>
     <string name="carlink_home_kind_android">Android phone</string>
     <string name="carlink_home_switch_title">Switch to %1$s?</string>
@@ -163,6 +176,8 @@
     <!-- Home, after setup: the floating switcher is on but "Display over other apps" is not allowed (ui/home/OverlayAsk). -->
     <string name="carlink_home_overlay_ask_title">The floating switcher can\'t show</string>
     <string name="carlink_home_overlay_ask_body">Its button needs Display over other apps</string>
+    <!-- %1$s: CarPlay or Android Auto. -->
+    <string name="carlink_home_error_overlay_engine_body">So %1$s can appear as soon as your phone connects.</string>
     <string name="carlink_home_error_vpn_title">Allow the CarPlay connection</string>
     <string name="carlink_home_error_vpn_body">Wired CarPlay runs over a private link. Android asks once to allow it.</string>
     <string name="carlink_home_error_refused_title">Your phone couldn’t join the Wi-Fi</string>
@@ -170,11 +185,12 @@
     <string name="carlink_home_error_unreached_title">Couldn’t connect over Wi-Fi</string>
     <string name="carlink_home_error_unreached_body">Your phone got the Wi-Fi details but never opened %1$s on this screen. Try again. On your own Wi-Fi the router may block it: choose Wi-Fi Direct, or plug in with a cable.</string>
     <string name="carlink_home_error_not_joined_title">Your iPhone didn’t join the car’s Wi-Fi</string>
+    <string name="carlink_home_error_not_joined_phone_title">Your phone didn’t join the car’s Wi-Fi</string>
     <string name="carlink_home_error_not_joined_body">It got the Wi-Fi details but never joined. Check that Wi-Fi is on in its Settings, then try again. A cable works without Wi-Fi.</string>
     <string name="carlink_home_error_car_wifi_title">This screen couldn’t start its Wi-Fi link</string>
     <string name="carlink_home_error_car_wifi_body">Turn Wi-Fi off and on here, then try again. A USB cable works without it.</string>
     <string name="carlink_home_error_auth_failed_title">CarPlay couldn’t sign in</string>
-    <string name="carlink_home_error_auth_failed_body">CarPlay’s sign-in check failed on this screen. Try again, or plug in with a cable. Android Auto isn’t affected.</string>
+    <string name="carlink_home_error_auth_failed_body">CarPlay’s sign-in check failed on this screen. Try again, or plug in with a cable.</string>
     <string name="carlink_home_error_refused_body_direct">Try again. If it keeps happening, turn Wi-Fi off and on on the phone, or plug in with a cable.</string>
     <string name="carlink_home_error_no_answer_body_usb">Unlock your phone and accept the prompt on its screen. If nothing happens, unplug it and plug it in again.</string>
     <string name="carlink_home_error_weak_body_usb">Try again. If it keeps happening, unplug the phone and plug it in again, or try another cable.</string>
@@ -198,10 +214,10 @@
     <string name="carlink_home_error_external_module_title">Couldn’t reach the stereo’s Bluetooth module</string>
     <string name="carlink_home_error_external_module_body">Wireless through the stereo’s Bluetooth module is experimental, and it didn’t work here. On an FYT stereo, disable the stereo’s own “Car Link” app first. Otherwise connect your phone with a USB cable.</string>
     <!-- No claim that the cable "works the same": on ZLink units the stock app competes for a wired iPhone (#97). -->
-    <string name="carlink_home_error_external_bt_body">This stereo’s Bluetooth is a separate module, so CarPlay and Android Auto can’t start wirelessly through it. Connect your phone with a USB cable, or use this screen’s own Bluetooth if your phone is paired with it.</string>
+    <string name="carlink_home_error_external_bt_body">This stereo’s Bluetooth is a separate module, so phones can’t connect wirelessly through it. Connect your phone with a USB cable, or use this screen’s own Bluetooth if your phone is paired with it.</string>
     <!-- Only CarPlay is blocked: Android Auto still goes wirelessly through the module (ZLink-type stereos whose daemon has not answered, #129). -->
     <!-- #154: the same, where the module's socket exists but Android blocks apps from it. -->
-    <string name="carlink_home_error_external_bt_denied_body">This stereo’s Bluetooth is a separate module, and Android blocks apps from its Bluetooth socket, so CarPlay and Android Auto can’t start wirelessly through it. Connect your phone with a USB cable, or use this screen’s own Bluetooth if your phone is paired with it.</string>
+    <string name="carlink_home_error_external_bt_denied_body">This stereo’s Bluetooth is a separate module, and Android blocks apps from its Bluetooth socket, so phones can’t connect wirelessly through it. Connect your phone with a USB cable, or use this screen’s own Bluetooth if your phone is paired with it.</string>
     <string name="carlink_home_error_external_bt_carplay_title">Wireless CarPlay isn’t available on this stereo yet</string>
     <string name="carlink_home_error_external_bt_carplay_body">This stereo’s Bluetooth is a separate module, and CarPlay can’t start wirelessly through it. Connect your iPhone with a USB cable, or use this screen’s own Bluetooth if your iPhone is paired with it.</string>
     <string name="carlink_home_error_external_bt_carplay_denied_body">This stereo’s Bluetooth is a separate module, and Android blocks apps from its Bluetooth socket, so CarPlay can’t start wirelessly through it. Connect your iPhone with a USB cable, or use this screen’s own Bluetooth if your iPhone is paired with it.</string>

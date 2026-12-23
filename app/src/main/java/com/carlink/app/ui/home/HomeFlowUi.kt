@@ -106,6 +106,7 @@ internal class HomeLocal(
     val reportQr: () -> Unit = {},
     val wifiPassword: () -> Unit = {},
     val repair: () -> Unit = {},
+    val chooseType: () -> Unit = {},
     val switchTo: (PairedPhone) -> Unit = {},
     val network: () -> Unit = {},
 )
@@ -329,7 +330,7 @@ private fun heroActions(mode: HomeMode, ui: HomeUi, actions: HomeActions, local:
 internal fun failureActionsFor(ui: HomeUi): List<FailureAction> =
     failureActions(ui.home.link.problem, ui.home.link.path ?: ui.network?.path, wifiDirectHere(),
         failedPhone(ui) != null && offersRepair(ui.home.link), otherWifiKnown = wifiMismatch(ui.network) != null,
-        directBlocked = wifiDirectCrashesStereo())
+        directBlocked = wifiDirectCrashesStereo(), likelyKind = ui.home.link.likelyKind, bluetoothFailures = ui.home.link.bluetoothFailures)
 
 /** What a failure action says and does. */
 @Composable
@@ -360,6 +361,9 @@ private fun failureAction(action: FailureAction, ui: HomeUi, actions: HomeAction
         FailureAction.RETRY -> HeroAction(stringResource(R.string.carlink_home_try_again), actions::retry)
         FailureAction.DIAGNOSTICS -> HeroAction(stringResource(R.string.carlink_home_diagnostics)) { actions.navigate(Route.DIAGNOSTICS) }
         FailureAction.DISMISS -> HeroAction(stringResource(R.string.carlink_home_back), actions::dismissFailure)
+        FailureAction.USE_OTHER_TYPE -> attemptPhone(ui.home.link, ui.home.phones)?.let { phone ->
+            otherKind(ui.home.link)?.let { kind -> HeroAction(useEngineLabel(kind)) { actions.connectAs(phone, kind) } } }
+        FailureAction.CHOOSE_TYPE -> HeroAction(stringResource(R.string.carlink_home_wrong_type), local.chooseType)
         // The dialog opens with this network's name filled in (HomeContent); the driver types its password.
         FailureAction.USE_CURRENT_WIFI -> wifiMismatch(ui.network)?.let { (joined, _) ->
             HeroAction(stringResource(R.string.carlink_home_use_wifi_instead, isolate(joined)), local.wifiPassword) }
@@ -380,6 +384,7 @@ private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = whe
     FailureAction.DIAGNOSTICS -> R.drawable.carlink_ic_monitor_heart
     FailureAction.DISMISS -> R.drawable.carlink_ic_check
     FailureAction.USE_CURRENT_WIFI -> R.drawable.carlink_ic_wifi
+    FailureAction.USE_OTHER_TYPE, FailureAction.CHOOSE_TYPE -> R.drawable.carlink_ic_smartphone
 }
 
 // --- Notice and line -------------------------------------------------------------------------
