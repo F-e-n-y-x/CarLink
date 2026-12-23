@@ -8,6 +8,7 @@ import android.util.Log
 import com.carlink.core.core.Engine
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
+import com.carlink.core.diagnostics.LogMasking
 import com.carlink.core.settings.WirelessPath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -1659,7 +1660,8 @@ class SessionManager(
     }
 
     private fun note(message: String, session: Int = sessionId) {
-        val line = if (session > 0) "$message #s$session" else message
+        // Masked here too: a failure's text can hold a network's or phone's name, and logcat gets the line as it is.
+        val line = LogMasking.mask(if (session > 0) "$message #s$session" else message)
         Log.i(TAG, line)
         environment.log(line)
     }

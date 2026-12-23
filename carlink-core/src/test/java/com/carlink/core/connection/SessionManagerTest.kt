@@ -203,6 +203,16 @@ class SessionManagerTest {
         assertEquals(15_000, tries.single().millis)
     }
 
+    @Test fun aNetworkNameInAFailureReachesNoLine() {
+        paths = listOf(WirelessPath.CAR_HOTSPOT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.WIFI_SETUP_FAILED, "Could not establish MANUAL hotspot: Manual hotspot SSID does not match " +
+            "the active local AP configuration: 'A rather long made-up network name'")); idle()
+        assertTrue(notes.none { "made-up" in it || "rather" in it })
+        assertEquals("Could not establish MANUAL hotspot: Manual hotspot SSID does not match the active local AP configuration: '[name]'", tries.single().detail)
+    }
+
     @Test fun everyFinishedTryLeavesOneRecordWithItsFurthestStep() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()

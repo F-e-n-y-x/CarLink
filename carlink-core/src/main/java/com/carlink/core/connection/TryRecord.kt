@@ -2,6 +2,7 @@ package com.carlink.core.connection
 
 import com.carlink.core.core.Engine
 import com.carlink.core.core.Transport
+import com.carlink.core.diagnostics.LogMasking
 
 /** How one engine attempt ended. */
 enum class TryResult {
@@ -40,7 +41,8 @@ data class TryRecord(
 ) {
     fun format(): String = "$PREFIX$engine $transport $where stage=$stage ms=$millis picture=${pictureMillis ?: "none"} result=$result" +
         (reason?.let { " reason=$it" } ?: "") +
-        (detail?.lineSequence()?.first()?.trim()?.take(MAX_DETAIL)?.ifEmpty { null }?.let { " detail=$it" } ?: "")
+        (detail?.lineSequence()?.first()?.trim()?.let(LogMasking::mask)?.take(MAX_DETAIL) // masked first: a cut name or address is not recognised
+           ?.ifEmpty { null }?.let { " detail=$it" } ?: "")
 
     companion object {
         private const val PREFIX = "try "
