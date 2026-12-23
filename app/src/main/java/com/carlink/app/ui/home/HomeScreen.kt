@@ -157,6 +157,11 @@ internal interface HomeActions {
     fun connect(phone: PairedPhone) {}
     fun switchTo(phone: PairedPhone) {}
     fun setPhoneKind(phone: PairedPhone, kind: PhoneKind) {}
+    /** The driver says what [phone] is, and it connects with that engine. */
+    fun connectAs(phone: PairedPhone, kind: PhoneKind) {
+        setPhoneKind(phone, kind)
+        connect(phone.copy(kind = kind))
+    }
     fun forgetPhone(phone: PairedPhone) {}
     /** "Forget and re-pair": CarLink forgets the phone's pairing and paths, then opens Bluetooth settings. */
     fun forgetAndRepair(phone: PairedPhone) {}
@@ -453,13 +458,14 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     var reportOpen by rememberSaveable { mutableStateOf(false) }
     var wifiPassword by rememberSaveable { mutableStateOf(false) }
     var repair by rememberSaveable { mutableStateOf(false) }
+    var chooseType by rememberSaveable { mutableStateOf(false) }
     var switchTo by remember { mutableStateOf<PairedPhone?>(null) }
     val withSheets = remember(actions, ownSheets) {
         if (!ownSheets) actions else object : HomeActions by actions { override fun openPhones() { phonesOpen = true } }
     }
     val local = remember(ownSheets) {
         HomeLocal(cableHelp = { cableHelp = true }, reportQr = { reportOpen = true }, wifiPassword = { wifiPassword = true },
-            repair = { repair = true }, switchTo = { switchTo = it },
+            repair = { repair = true }, chooseType = { chooseType = true }, switchTo = { switchTo = it },
             network = if (ownSheets) ({ networkOpen = true }) else ({ actions.navigate(Route.HOME) }))
     }
     FlowHome(ui, withSheets, local)
@@ -479,6 +485,9 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     }
     if (repair) failedPhone(ui)?.let { phone ->
         ForgetRepairDialog(listOf(phone), phone, { repair = false; actions.forgetAndRepair(it) }, { repair = false })
+    }
+    if (chooseType) attemptPhone(ui.home.link, ui.home.phones)?.let { phone ->
+        PhoneTypeDialog(phone, onPick = { chooseType = false; actions.connectAs(phone, it) }, onDismiss = { chooseType = false })
     }
     switchTo?.let { phone ->
         AlertDialog(
@@ -556,6 +565,11 @@ internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, andro
         R.string.carlink_home_error_external_bt_carplay_title to R.string.carlink_home_error_external_bt_carplay_body
     LinkProblem.EXTERNAL_BLUETOOTH if socketDenied ->
         R.string.carlink_home_error_external_bt_title to R.string.carlink_home_error_external_bt_denied_body
+    LinkProblem.WRONG_PHONE_TYPE -> if (engine == Engine.ANDROID_AUTO) R.string.carlink_home_error_is_iphone_title to R.string.carlink_home_error_is_iphone_body
+        else R.string.carlink_home_error_is_android_title to R.string.carlink_home_error_is_android_body
+    LinkProblem.PHONE_DID_NOT_JOIN if engine != Engine.CARPLAY ->
+        R.string.carlink_home_error_not_joined_phone_title to R.string.carlink_home_error_not_joined_body
+    LinkProblem.OVERLAY if engine != null -> R.string.carlink_home_error_overlay_title to R.string.carlink_home_error_overlay_engine_body
     LinkProblem.CARPLAY_AUTH_MISSING -> R.string.carlink_home_error_auth_title to R.string.carlink_home_error_auth_body
     LinkProblem.NO_IPHONE_SELECTED -> R.string.carlink_home_error_iphone_title to R.string.carlink_home_error_iphone_body
     LinkProblem.CAR_HOTSPOT_DETAILS_MISSING -> R.string.carlink_home_error_hotspot_details_title to R.string.carlink_home_error_hotspot_details_body
@@ -632,20 +646,42 @@ internal fun wifiDirectCrashesStereo(): Boolean {
 }
 
 /** A failure's buttons. */
-internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, TRY_DIRECT_AGAIN, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, SCREEN_BLUETOOTH, REPAIR, RETRY, DIAGNOSTICS, DISMISS, USE_CURRENT_WIFI }
+internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, TRY_DIRECT_AGAIN, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, SCREEN_BLUETOOTH, REPAIR, RETRY, DIAGNOSTICS, DISMISS, USE_CURRENT_WIFI,
+    /** "Use Android Auto" / "Use CarPlay": sets this phone's type and connects with the right engine. */
+    USE_OTHER_TYPE,
+    /** "Wrong phone type?": opens the type question for this phone. */
+    CHOOSE_TYPE }
 
 /**
  * A failure's buttons in order, the first one filled: its fix (if any), then Try again and
  * Diagnostics, which every failure offers (the report QR sits next to them).
  */
 internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
-                            otherWifiKnown: Boolean = false, directBlocked: Boolean = false): List<FailureAction> {
-    val actions = baseFailureActions(problem, path, wifiDirectHere, canRepair, otherWifiKnown)
+                            otherWifiKnown: Boolean = false, directBlocked: Boolean = false, likelyKind: PhoneKind? = null,
+                            bluetoothFailures: Int = 0): List<FailureAction> {
+    val actions = withTypeActions(baseFailureActions(problem, path, wifiDirectHere, canRepair, otherWifiKnown), problem, likelyKind, bluetoothFailures)
     // Automatic skips Wi-Fi Direct only because the stereo restarted under it (WifiDirectCrashGuard): where Use Wi-Fi Direct
     // would be offered, offer to lift that instead (Automatic stays), in the panel so the first button doesn't walk into a restart.
     if (!directBlocked || wifiDirectHere || FailureAction.USE_DIRECT !in baseFailureActions(problem, path, true, canRepair, otherWifiKnown)) return actions
     return actions - FailureAction.DISMISS + FailureAction.TRY_DIRECT_AGAIN + FailureAction.DISMISS
 }
+
+/**
+ * A phone that never answered over Bluetooth may be the other kind of phone. When its own signals say
+ * so, the other engine is the quiet button next to Try again; when it just keeps failing, the panel
+ * asks "Wrong phone type?". ([LinkProblem.WRONG_PHONE_TYPE], the sure case, leads with the switch.)
+ */
+private fun withTypeActions(actions: List<FailureAction>, problem: LinkProblem?, likelyKind: PhoneKind?, bluetoothFailures: Int): List<FailureAction> {
+    if (problem != LinkProblem.BLUETOOTH && problem != LinkProblem.PHONE_DID_NOT_ANSWER) return actions
+    return when {
+        likelyKind?.engine != null -> actions.flatMap { if (it == FailureAction.RETRY) listOf(it, FailureAction.USE_OTHER_TYPE) else listOf(it) }
+        bluetoothFailures >= REPEATED_FAILURES -> actions.flatMap { if (it == FailureAction.DIAGNOSTICS) listOf(FailureAction.CHOOSE_TYPE, it) else listOf(it) }
+        else -> actions
+    }
+}
+
+/** From this many unanswered attempts in a row, a failure also asks whether the phone's type is right. */
+private const val REPEATED_FAILURES = 2
 
 private fun baseFailureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
                                otherWifiKnown: Boolean): List<FailureAction> {
@@ -664,6 +700,7 @@ private fun baseFailureActions(problem: LinkProblem?, path: WirelessPath?, wifiD
         LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING ->
             listOfNotNull(FailureAction.ENTER_WIFI, FailureAction.USE_DIRECT.takeIf { wifiDirectHere })
         LinkProblem.PAIRING_LOST -> listOf(FailureAction.BLUETOOTH_SETTINGS)
+        LinkProblem.WRONG_PHONE_TYPE -> listOf(FailureAction.USE_OTHER_TYPE)
         LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> listOf(FailureAction.AA_SETTINGS)
         // Or the choice sheet's "This screen's Bluetooth", for a phone paired with Android's own Bluetooth (#129).
         LinkProblem.EXTERNAL_BLUETOOTH -> listOf(FailureAction.CABLE_HELP, FailureAction.SCREEN_BLUETOOTH)

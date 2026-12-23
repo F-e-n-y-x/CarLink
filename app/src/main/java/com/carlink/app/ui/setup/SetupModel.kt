@@ -13,6 +13,7 @@ import com.carlink.core.connection.CarPlayPreflight
 import com.carlink.core.connection.DevicePreflight
 import com.carlink.core.connection.PairingSession
 import com.carlink.core.core.LinkState
+import com.carlink.core.core.LinkStage
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
 import com.carlink.core.detect.Confidence
@@ -89,8 +90,31 @@ object SetupFlow {
      * does not count. Null when nothing is known or they disagree.
      */
     fun phoneKindFrom(known: Collection<PhoneFacts>): PhoneKind? =
-        known.mapNotNull { f -> f.kind?.takeIf { it.source.ordinal >= FactSource.USB.ordinal && it.value != PhoneKind.UNKNOWN }?.value }
+        known.mapNotNull { f -> f.kind?.takeIf { it.source in PROVEN && it.value != PhoneKind.UNKNOWN }?.value }
             .distinct().singleOrNull()
+
+    private val PROVEN = setOf(FactSource.USB, FactSource.BLUETOOTH_UUID, FactSource.SESSION)
+
+    /**
+     * The type a just-paired phone gets: what it shows itself ([evidence]), else what it already had
+     * ([current]), else setup's own choice ([chosen]), which is only assumed (second value true): it is
+     * about the setup, not about this phone, and any later evidence replaces it.
+     */
+    fun pairedKind(evidence: PhoneKind, current: PhoneKind?, chosen: PhoneKind?): Pair<PhoneKind, Boolean> {
+        fun known(kind: PhoneKind?) = kind?.takeIf { it != PhoneKind.UNKNOWN }
+        (known(evidence) ?: known(current))?.let { return it to false }
+        return known(chosen)?.let { it to true } ?: (PhoneKind.UNKNOWN to false)
+    }
+
+    /**
+     * Whether setup starts the paired phone's connection: once per phone ([alreadyStarted]), and again
+     * when its type turned out different ([kindChanged]) unless the right engine runs already.
+     */
+    fun startsConnection(kind: PhoneKind, alreadyStarted: Boolean, kindChanged: Boolean, link: LinkState): Boolean = when {
+        kind.engine == null -> false
+        !alreadyStarted -> true
+        else -> kindChanged && link.stage != LinkStage.CONNECTED && !(link.isActive && link.engine == kind.engine)
+    }
 
     /**
      * Whether "Find your phone" asks for Local network: Android 17 only (the list is built from the

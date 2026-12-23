@@ -177,6 +177,8 @@ enum class FailureReason(val pathRelated: Boolean) {
     WIFI_SETUP_FAILED(true),
     /** Bluetooth: phone not reachable / not paired / RFCOMM failed. */
     BLUETOOTH(false),
+    /** The phone's own signals say it is the other kind (detect/KindEvidence.wrongType): this engine can never reach it. */
+    WRONG_PHONE_TYPE(false),
     /**
      * This head unit's Bluetooth is an external module the app cannot reach
      * (detect/ExternalBluetoothProbe); no wireless path can work until a module route is ported.

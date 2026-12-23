@@ -686,11 +686,14 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setPhoneKind(phone: PairedPhone, kind: PhoneKind) = phonesRepository.setKind(phone.address, kind)
+    /** Setup's own iPhone/Android choice for a phone that shows no evidence: a guess, not the driver's word on this phone. */
+    fun assumePhoneKind(phone: PairedPhone, kind: PhoneKind) = phonesRepository.assumeKind(phone.address, kind)
     /** Connects a phone not known yet through the stereo's module (no address: the module finds it). */
     fun connectNew(kind: PhoneKind) = session.connect(null, kind, null)
 
     /** Forgets [phone] and unpairs it; where Android refuses the unpair, its Bluetooth settings open. */
     fun forgetPhone(phone: PairedPhone) {
+        session.forgetPhone(phone.address)
         if (!phonesRepository.forget(phone.address)) openBluetoothSettings()
     }
 

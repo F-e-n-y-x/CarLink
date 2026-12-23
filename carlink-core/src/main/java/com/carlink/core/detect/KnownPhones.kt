@@ -17,32 +17,50 @@ class KnownPhones(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun kindOf(address: String): PhoneKind? {
+    /** The stored type; null for an unknown phone or one with only a name guess. */
+    fun kindOf(address: String): PhoneKind? = kindFactOf(address)?.takeIf { it.source != FactSource.NAME }?.value
+
+    /**
+     * The stored type with its source, for [KindEvidence]. A type saved before sources were kept, and
+     * the iPhone DiPlay has selected (CarLink selects every phone it starts CarPlay for, right or
+     * wrong), count as assumptions only.
+     */
+    fun kindFactOf(address: String): Fact<PhoneKind>? {
         val key = normalize(address)
-        prefs.getString(key, null)?.let { stored -> return runCatching { PhoneKind.valueOf(stored) }.getOrNull() }
-        factsOf(key).kind?.takeIf { it.source != FactSource.NAME }?.let { return it.value } // a name guess is not stored as the type
-        if (key == carPlayPhone()) return PhoneKind.IPHONE
-        return null
+        val facts = factsOf(key)
+        // A guess stored when any brand word counted ("Honor") is worth no more than its name is now.
+        val fact = facts.kind?.takeIf { it.source != FactSource.NAME || KindEvidence.fromClearName(facts.name?.value) == it.value }
+        if (fact != null && fact.source != FactSource.NAME) return fact
+        prefs.getString(key, null)?.let { stored -> runCatching { PhoneKind.valueOf(stored) }.getOrNull() }
+            ?.let { return Fact(it, FactSource.ASSUMED) }
+        if (fact == null && key == carPlayPhone()) return Fact(PhoneKind.IPHONE, FactSource.ASSUMED)
+        return fact
     }
 
-    fun remember(address: String, kind: PhoneKind, source: FactSource = FactSource.SESSION) {
+    fun remember(address: String, kind: PhoneKind, source: FactSource = FactSource.SESSION): Unit = synchronized(LOCK) {
         if (kind == PhoneKind.UNKNOWN) return
         learn(address, PhoneFacts(kind = Fact(kind, source)))
-        // A stronger earlier fact (say the iAP2 UUID) keeps its kind over a weaker later claim.
+        // A stronger earlier fact (say the driver's own choice) keeps its kind over a weaker later claim.
         factsOf(address).kind?.let { prefs.edit().putString(normalize(address), it.value.name).apply() }
     }
 
     /** Everything known about the phone, each field with its source (Diagnostics shows it). */
     fun factsOf(address: String): PhoneFacts =
-        facts.getString(normalize(address), null)?.let(PhoneFacts::decode) ?: PhoneFacts()
+        facts.getString(normalize(address), null)?.let { decode(normalize(address), it) } ?: PhoneFacts()
 
-    fun allFacts(): Map<String, PhoneFacts> = facts.all.mapNotNull { (k, v) -> (v as? String)?.let { k to PhoneFacts.decode(it) } }.toMap()
+    private fun decode(address: String, line: String) = PhoneFacts.decode(line) { kind ->
+        kind.engine?.let { com.carlink.core.connection.PathMemory(app).lastWorking(it, address) } != null
+    }
+
+    fun allFacts(): Map<String, PhoneFacts> = facts.all.mapNotNull { (k, v) -> (v as? String)?.let { k to decode(k, it) } }.toMap()
 
     /** Merges [found] into the phone's facts: a fact beats a guess, a stronger source wins, a generic value never replaces a real one. */
-    fun learn(address: String, found: PhoneFacts) {
+    fun learn(address: String, found: PhoneFacts): Unit = synchronized(LOCK) {
         val key = normalize(address)
         val merged = factsOf(key).merge(found)
         if (merged != factsOf(key)) facts.edit().putString(key, merged.encode()).apply()
+        // A listed phone's plain type follows its facts ([all] reads it).
+        merged.kind?.let { if (prefs.contains(key) && prefs.getString(key, null) != it.value.name) prefs.edit().putString(key, it.value.name).apply() }
     }
 
     /** Every phone CarLink knows, by normalized address (stored kinds, then the engines' own choices). */
@@ -55,7 +73,7 @@ class KnownPhones(context: Context) {
         return out
     }
 
-    fun forget(address: String) {
+    fun forget(address: String): Unit = synchronized(LOCK) {
         prefs.edit().remove(normalize(address)).apply()
         names.edit().remove(normalize(address)).apply()
         peers.edit().remove(normalize(address)).apply()
@@ -93,7 +111,7 @@ class KnownPhones(context: Context) {
         (names.all.values.mapNotNull { it as? String } + peers.all.values.mapNotNull { (it as? String)?.substringBefore('\t') } +
             allFacts().values.mapNotNull { it.name?.value }).filter { it.isNotBlank() }.toSet()
 
-    fun rememberName(address: String, name: String?) {
+    fun rememberName(address: String, name: String?): Unit = synchronized(LOCK) {
         val clean = name?.trim()?.takeIf { it.isNotEmpty() && !it.equals(address, ignoreCase = true) } ?: return
         val stored = names.getString(normalize(address), null)
         if (PhoneIdentity.isGeneric(clean) && !PhoneIdentity.isGeneric(stored)) return // never a generic name over a real one
@@ -121,6 +139,12 @@ class KnownPhones(context: Context) {
         app.getSharedPreferences("diplay", Context.MODE_PRIVATE).getString("phone_address", null)?.let(::normalize)
 
     companion object {
+        /**
+         * Every change reads the stored facts, merges and writes them back, from several instances and threads
+         * (CarPlay names the iPhone on its "airplay-control" thread, the phone list learns on the main one):
+         * without one lock the later write drops what the other just added.
+         */
+        private val LOCK = Any()
         private const val PREFS = "carlink_known_phones"
         private const val NAMES = "carlink_known_phone_names"
         private const val FACTS = "carlink_known_phone_facts"

@@ -103,7 +103,7 @@ public API (with CarLink's version in the user agent).
 
 - **One Home screen.** One status and one action: a permission or Bluetooth fix when one is
   needed, "Connect &lt;phone&gt;?", a step-by-step Connecting view, the running session with its timer,
-  or a plain-language problem with its one-tap fix. A Phones sheet lists paired phones.
+  or a plain-language problem with its one-tap fix. A Phones sheet lists paired phones; the pencil next to Delete changes a phone's type (iPhone or Android phone) when CarLink has it wrong.
 - **Native settings.** Every screen is CarLink's own, never an engine's settings app. Settings
   shared by both engines (picture, day/night, driving side, sound routing,
   location, connection method) are one setting written into each engine before each session; CarPlay and Android Auto each

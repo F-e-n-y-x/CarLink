@@ -36,6 +36,7 @@ half charged; nothing animates).
 | `tablet-landscape` | Phone/tablet | 1458×911dp at 240dpi; opt-in (switcher entries only) | ≈1104×690dp | dark, light |
 | `headunit-1024x600` | Car | A cheap head unit: 1024×600px at 160dpi; low-end states only | ≈1382×810dp | dark |
 | `headunit-1024x600-lite` | Car, lite rendering | The same, with lite rendering ([LOW_END_PERFORMANCE.md](../LOW_END_PERFORMANCE.md)) | ≈1382×810dp | dark, light |
+| `headunit-1024x600-large-text` | Car | The same with Android's largest font size CarLink follows (1.3); the phone-type screens only | ≈1382×810dp | dark |
 
 Each image shows the first screenful only; content below the fold of a scrolling screen is not
 captured. Sheets and dialogs (`sheet-*`) are not rendered in `car-split-third` (see Caveats).

@@ -74,6 +74,8 @@ internal fun noticeText(link: LinkState): String? {
         }
         LinkNoticeKind.NO_PICTURE -> stringResource(R.string.carlink_notice_no_picture)
         LinkNoticeKind.TURNING_ON_HOTSPOT -> stringResource(R.string.carlink_notice_turning_on_hotspot)
+        LinkNoticeKind.TYPE_CORRECTED -> stringResource(if (link.engine == Engine.CARPLAY) R.string.carlink_notice_type_iphone
+            else R.string.carlink_notice_type_android)
     }
 }
 
@@ -90,6 +92,7 @@ internal fun noticeIcon(link: LinkState): Int {
         LinkRecovery.WAKE_PHONE -> R.drawable.carlink_ic_bluetooth_searching
         LinkRecovery.RETRY, LinkRecovery.TRY_OTHER_PATH -> R.drawable.carlink_ic_refresh
         null -> if (notice.kind == LinkNoticeKind.TURNING_ON_HOTSPOT) R.drawable.carlink_ic_wifi_tethering
+            else if (notice.kind == LinkNoticeKind.TYPE_CORRECTED) R.drawable.carlink_ic_smartphone
             else if (notice.kind == LinkNoticeKind.NO_PICTURE) R.drawable.carlink_ic_display_settings
             else if (notice.kind == LinkNoticeKind.RETRYING) R.drawable.carlink_ic_refresh else R.drawable.carlink_ic_schedule
     }
