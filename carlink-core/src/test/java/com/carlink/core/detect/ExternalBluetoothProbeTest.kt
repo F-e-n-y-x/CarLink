@@ -22,6 +22,7 @@ class ExternalBluetoothProbeTest {
         val bonded: List<String>? = emptyList(),
         val known: Map<String, PhoneKind> = emptyMap(),
         val socket: PortState = PortState.CLOSED,
+        val viaModule: Set<String> = emptySet(),
     ) {
         val portChecks = mutableListOf<String>()
         val socketChecks = mutableListOf<String>()
@@ -39,12 +40,27 @@ class ExternalBluetoothProbeTest {
             knownPhones = { known },
             ownPackages = setOf("com.carlink.app.hudtest"),
             zjSocket = { socketChecks += it; socket },
+            viaModule = { it in viaModule },
         )
 
         fun probe(complete: Boolean = true) = ExternalBluetoothProbe.probe(sources(), complete)
     }
 
     private val phone = "AA:BB:CC:DD:EE:01"
+
+    /** #183: the bond of a phone that came through the module does not prove that Android's radio reaches it. */
+    @Test fun aPhoneKnownThroughTheModuleDoesNotMakeTheModuleAFalsePositive() {
+        val other = "AA:BB:CC:DD:EE:02"
+        fun stereo(viaModule: Set<String>) = Stereo(props = mapOf("rw.zlink.bt.type" to "extra"), port = PortState.OPEN,
+            adapter = AdapterFacts(true, true, true), bonded = listOf(phone, other), viaModule = viaModule,
+            known = mapOf(phone to PhoneKind.ANDROID, other to PhoneKind.IPHONE)).probe()
+        assertEquals(StereoBluetooth.LIKELY_FALSE_POSITIVE, stereo(emptySet()).classification)
+        assertEquals("the other phone's bond still counts", StereoBluetooth.LIKELY_FALSE_POSITIVE, stereo(setOf(phone)).classification)
+        val both = stereo(setOf(phone, other))
+        assertEquals(StereoBluetooth.ZLINK_DAEMON, both.classification)
+        assertTrue("viaModule=true" in both.format())
+        assertFalse("viaModule" in stereo(emptySet()).format())
+    }
 
     @Test fun anOrdinaryTabletIsNone() {
         val report = Stereo(bonded = listOf(phone), known = mapOf(phone to PhoneKind.ANDROID)).probe()

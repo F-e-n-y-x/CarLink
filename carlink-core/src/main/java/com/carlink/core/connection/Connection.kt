@@ -306,10 +306,11 @@ object Connection {
             Engine.CARPLAY -> {
                 // CarLink: wireless CarPlay's iAP2 link through the stereo's module (opt-in).
                 val route = com.shilapi.xcertplay.transport.ModuleIap2Route
-                val kind = DeviceEnvironment.moduleCarPlayKind(DeviceEnvironment.effectiveStereo(app),
+                val kind = DeviceEnvironment.moduleCarPlayKind(DeviceEnvironment.effectiveStereo(app, plan.engine),
                     com.carlink.core.settings.CarLinkPreferences(app).wirelessOnExternalBluetooth)
                     .takeIf { plan.transport == com.carlink.core.core.Transport.WIRELESS }
                 route.enabled = kind != null
+                BluetoothRouteMemory.written = if (kind != null) BluetoothRoute.MODULE else BluetoothRoute.OWN
                 kind?.let { route.kind = it }
                 // FYT's own Car Link app reads the same port; two readers split the iPhone's bytes.
                 route.refusal = if (kind == com.shilapi.xcertplay.transport.ModuleIap2Route.Kind.FYT_RF_SERIAL) {
@@ -328,8 +329,9 @@ object Connection {
                     } else null))
             }
             Engine.ANDROID_AUTO -> {
-                val moduleRoute = DeviceEnvironment.moduleRoute(DeviceEnvironment.effectiveStereo(app),
+                val moduleRoute = DeviceEnvironment.moduleRoute(DeviceEnvironment.effectiveStereo(app, plan.engine),
                     com.carlink.core.settings.CarLinkPreferences(app).wirelessOnExternalBluetooth)
+                BluetoothRouteMemory.written = if (moduleRoute != null) BluetoothRoute.MODULE else BluetoothRoute.OWN
                 if (moduleRoute != null && plan.transport == com.carlink.core.core.Transport.WIRELESS) {
                     com.carlink.core.diagnostics.EventLog.add("CarLink", "Android Auto Bluetooth through the stereo's module: $moduleRoute (experimental)")
                 }

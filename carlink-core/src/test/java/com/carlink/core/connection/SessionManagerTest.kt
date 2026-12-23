@@ -123,6 +123,13 @@ class SessionManagerTest {
         var moduleWait: Long? = null
         var modulePhone: Pair<String, String?>? = null
         override fun modulePhone(engine: Engine) = modulePhone
+        val reached = mutableListOf<Pair<Engine, String?>>()
+        override fun onReachedOverBluetooth(engine: Engine, phoneAddress: String?) { reached += engine to phoneAddress }
+        var moduleWorthTrying = false
+        var tryingModule = false
+        var moduleTries = 0
+        override fun tryModule(engine: Engine) = moduleWorthTrying.also { if (it) { moduleTries++; tryingModule = true } }
+        override fun endModuleTry() { tryingModule = false }
         var serials: (Intent?) -> String? = { null }
         override fun usbSerial(attach: Intent?) = serials(attach)
         override fun modulePhoneWaitMillis(request: SessionRequest) = moduleWait
@@ -1357,6 +1364,72 @@ class SessionManagerTest {
             // Every stereo the setting unblocks gets a module route; none is unblocked onto Android's own radio.
             if (stereo.blocksWireless) assertEquals(stereo.name, true, DeviceEnvironment.moduleRoute(stereo, true) != null)
         }
+    }
+
+    // --- The module, tried once when this screen's Bluetooth stays unanswered (#183) ---
+
+    @Test fun anUnansweredStartTriesTheModuleOnceInTheSameRequest() {
+        env.moduleWorthTrying = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        assertTrue("the driver sees it retry, not fail", (m.state.value as SessionState.Active).phase is SessionState.Phase.Retrying)
+        assertTrue(env.tryingModule)
+        assertEquals(2, starts.size)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, (m.state.value as SessionState.Failed).reason)
+        assertEquals("one switch, then it stops", 2, starts.size)
+        assertEquals(1, env.moduleTries)
+        assertFalse("the next start begins on this screen's Bluetooth again", env.tryingModule)
+    }
+
+    @Test fun aModuleTryThatConnectsGoesOnAsUsual() {
+        env.moduleWorthTrying = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "refused")); idle()
+        carPlay.emit(AdapterEvent.Progress(3, 4, ProgressStage.JOINING_WIFI)); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        assertEquals(SessionState.Phase.Connected, (m.state.value as SessionState.Active).phase)
+        assertEquals(listOf<Pair<Engine, String?>>(Engine.CARPLAY to null, Engine.CARPLAY to "AA:BB"), env.reached)
+    }
+
+    @Test fun aModuleThatCannotBeReachedShowsWhatFailedFirst() {
+        env.moduleWorthTrying = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.EXTERNAL_MODULE, "no daemon")); idle()
+        assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, (m.state.value as SessionState.Failed).reason)
+    }
+
+    @Test fun aPhoneThatAnsweredOrAnotherFailureNeverSwitchesTheBluetooth() {
+        env.moduleWorthTrying = true
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Progress(2, 4, ProgressStage.HANDSHAKE)); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "dropped")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "password")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        paths = listOf(WirelessPath.HEADUNIT_SERVER)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        assertEquals(0, env.moduleTries)
+    }
+
+    @Test fun onlySessionsThatUseBluetoothSayWhichBluetoothWorks() {
+        paths = listOf(WirelessPath.HEADUNIT_SERVER)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        m.stop(); idle()
+        m.onUsbPhone(PhoneKind.ANDROID, "Pixel", null); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        assertTrue(env.reached.isEmpty())
     }
 
     @Test fun anUnreachableModuleFailsOnceAndPointsToTheCable() {

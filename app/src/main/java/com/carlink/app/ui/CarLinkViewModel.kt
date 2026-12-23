@@ -204,8 +204,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             "auto-connect USB ${on(c.autoConnectUsb)}, Bluetooth ${on(c.autoConnectBluetooth)}, on boot ${on(c.startOnBoot)}",
             "car ${(v.brand ?: v.detected)?.name ?: "not chosen"} (${v.profile})",
             "UI profile ${d.uiProfileMode}, scale ${d.interfaceScale}",
-            com.carlink.core.connection.DeviceEnvironment.bluetoothChoice(c.useAndroidBluetooth, c.useStereoBluetooth,
-                c.wirelessOnExternalBluetooth, com.carlink.core.detect.ExternalBluetoothProbe.current(app)),
+            com.carlink.core.connection.DeviceEnvironment.bluetoothChoice(app),
         ).joinToString("; ")
     }
 
@@ -336,7 +335,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     val wirelessUnavailable: StateFlow<Boolean> = combine(_stereoBluetooth, _connection) { report, prefs ->
         // Setup's pairing step: the module setting only ever unblocks Android Auto.
         report != null && com.carlink.core.connection.DeviceEnvironment.wirelessBlocked(
-            com.carlink.core.connection.DeviceEnvironment.effective(prefs.useAndroidBluetooth, prefs.useStereoBluetooth, report),
+            com.carlink.core.connection.DeviceEnvironment.effective(app, com.carlink.core.core.Engine.ANDROID_AUTO, report),
             prefs.wirelessOnExternalBluetooth, com.carlink.core.core.Engine.ANDROID_AUTO)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 

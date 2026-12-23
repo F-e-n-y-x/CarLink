@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Stereos with a separate Bluetooth module (ZLink-type): a phone that connected through the module and was also paired with Android's own Bluetooth no longer stops connecting after the next app start. CarLink now remembers over which Bluetooth CarPlay and Android Auto last reached a phone and keeps using it. If your phone is already in that state, you don't have to forget it: when this screen's own Bluetooth gets no answer, CarLink tries the module once by itself in the same start. Your own choice on Home always wins (#183).
 - On AC8227L stereos, setup, Settings and Diagnostics now warn about the stereo's own built-in Android Auto and CarPlay apps, which may take the phone before CarLink can. The advice for such apps now also says what to do when Android doesn't let you disable them: force-stop them.
 - Share log and Copy full log now start with a short summary in plain English: the stereo's real Android version, the last connection tries and how each ended, changed settings, Wi-Fi state, other CarPlay and Android Auto apps on the stereo, why CarLink's processes last ended (Android 11 and newer) and which period the log covers. It contains no network names, phone names or passwords. Many problems can then be looked into without ADB commands.
 - DS can now be chosen as the car brand during setup or in Settings › Car › Car brand. Like every make except BYD it is only a label.

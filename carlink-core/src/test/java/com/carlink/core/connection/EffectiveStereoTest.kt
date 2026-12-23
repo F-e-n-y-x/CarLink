@@ -1,5 +1,6 @@
 package com.carlink.core.connection
 
+import com.carlink.core.core.Engine
 import com.carlink.core.detect.AdapterFacts
 import com.carlink.core.detect.ExternalBluetoothProbe
 import com.carlink.core.detect.KnownPhoneBond
@@ -30,6 +31,48 @@ class EffectiveStereoTest {
         assertEquals(StereoBluetooth.LIKELY_FALSE_POSITIVE, DeviceEnvironment.effective(false, false, report(true)))
         assertEquals(StereoBluetooth.ZLINK_DAEMON, DeviceEnvironment.effective(false, true, report(true)))
         assertEquals(StereoBluetooth.NONE, DeviceEnvironment.effective(true, false, report(true)))
+    }
+
+    // #183: the phone connected over the module, was also paired with Android, and the next start used Android's radio.
+    @Test fun aModuleThatLastReachedThePhoneIsKeptDespiteTheBond() {
+        assertEquals(StereoBluetooth.ZLINK_DAEMON, DeviceEnvironment.effective(false, false, report(true), BluetoothRoute.MODULE))
+        assertEquals("Home's choice wins", StereoBluetooth.NONE, DeviceEnvironment.effective(true, false, report(true), BluetoothRoute.MODULE))
+    }
+
+    @Test fun aModuleThatIsGoneForGoodGivesWayToTheBond() {
+        val markersOnly = report(true).copy(signals = listOf(StereoBluetoothSignal.MODULE_SETTING), daemonPort = PortState.CLOSED)
+        assertEquals("still starting", StereoBluetooth.EXTERNAL_UNKNOWN,
+            DeviceEnvironment.effective(false, false, markersOnly, BluetoothRoute.MODULE, settled = false))
+        assertEquals(StereoBluetooth.LIKELY_FALSE_POSITIVE,
+            DeviceEnvironment.effective(false, false, markersOnly, BluetoothRoute.MODULE, settled = true))
+    }
+
+    @Test fun thisScreensBluetoothThatLastReachedThePhoneIsKept() {
+        assertEquals(StereoBluetooth.LIKELY_FALSE_POSITIVE, DeviceEnvironment.effective(false, false, report(true), BluetoothRoute.OWN))
+        // Bluetooth still off after a boot: no bond is readable, and the probe says "module".
+        val booting = report(false).copy(adapter = AdapterFacts(true, false, true))
+        assertEquals(StereoBluetooth.LIKELY_FALSE_POSITIVE, DeviceEnvironment.effective(false, false, booting, BluetoothRoute.OWN))
+        assertEquals("the driver chose the stereo's", StereoBluetooth.ZLINK_DAEMON,
+            DeviceEnvironment.effective(false, true, report(true), BluetoothRoute.OWN))
+        assertEquals("no phone is paired with this screen any more", StereoBluetooth.ZLINK_DAEMON,
+            DeviceEnvironment.effective(false, false, report(false), BluetoothRoute.OWN))
+        val ordinary = report(true).copy(classification = StereoBluetooth.NONE, signals = emptyList())
+        assertEquals(StereoBluetooth.NONE, DeviceEnvironment.effective(false, false, ordinary, BluetoothRoute.OWN))
+    }
+
+    @Test fun theModuleIsTriedOnlyWhereItAnswersAndNothingIsKnownYet() {
+        fun worth(report: StereoBluetoothReport = report(true), engine: Engine = Engine.ANDROID_AUTO, android: Boolean = false,
+                  stereo: Boolean = false, moduleOn: Boolean = true, last: BluetoothRoute? = null) =
+            DeviceEnvironment.moduleWorthTrying(engine, android, stereo, moduleOn, report, last)
+        assertEquals(true, worth())
+        assertEquals(true, worth(engine = Engine.CARPLAY))
+        assertEquals("CarPlay needs the module switch", false, worth(engine = Engine.CARPLAY, moduleOn = false))
+        assertEquals("the driver chose this screen's", false, worth(android = true))
+        assertEquals("the driver chose the stereo's", false, worth(stereo = true))
+        assertEquals("own Bluetooth is proven", false, worth(last = BluetoothRoute.OWN))
+        assertEquals("already the module", false, worth(report(false)))
+        val markersOnly = report(true).copy(signals = listOf(StereoBluetoothSignal.MODULE_SETTING), daemonPort = PortState.CLOSED)
+        assertEquals("no daemon answers", false, worth(markersOnly))
     }
 
     @Test fun anAndroidPhoneIsKeptByItsModelOnlyWhereTheModuleCarriesIt() { // #97
@@ -70,6 +113,16 @@ class BluetoothChoiceTest {
             "probe LIKELY_FALSE_POSITIVE -> LIKELY_FALSE_POSITIVE", "route=NORMAL (a known phone is bonded to this screen's Bluetooth)")
         assertHas(DeviceEnvironment.bluetoothChoice(false, true, true, fyt(phoneBondedToAndroid = true)),
             "Home choice=the stereo's", "-> FYT_MODULE", "route=BLINK (module switch on)")
+    }
+
+    @Test fun theLastSessionsBluetoothIsNamedAsTheReason() {
+        assertHas(DeviceEnvironment.bluetoothChoice(false, false, true, fyt(phoneBondedToAndroid = true), { BluetoothRoute.MODULE }),
+            "probe LIKELY_FALSE_POSITIVE -> FYT_MODULE", "route=BLINK (a phone last connected over the module)", "CarPlay=module FYT_RF_SERIAL")
+        assertHas(DeviceEnvironment.bluetoothChoice(false, false, true, fyt(phoneBondedToAndroid = true), { BluetoothRoute.OWN }),
+            "route=NORMAL (a phone last connected over this screen's Bluetooth)")
+        assertHas(DeviceEnvironment.bluetoothChoice(false, false, true, fyt(phoneBondedToAndroid = true),
+            { if (it == Engine.CARPLAY) BluetoothRoute.MODULE else null }),
+            "route=NORMAL (a known phone is bonded to this screen's Bluetooth)", "CarPlay=module FYT_RF_SERIAL")
     }
 
     @Test fun noModuleIsSaidPlainly() {

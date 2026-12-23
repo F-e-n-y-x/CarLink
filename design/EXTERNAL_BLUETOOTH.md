@@ -97,7 +97,7 @@ launcher apps).
 | Classification | Rule (in this order) | Wireless | Future port |
 |---|---|---|---|
 | `NONE` | no signal | normal | nothing |
-| `LIKELY_FALSE_POSITIVE` | a signal, but a known phone is bonded to Android's adapter and that adapter has a real address | not blocked; Diagnostics warns "may" | none needed if wireless works; else treat as below |
+| `LIKELY_FALSE_POSITIVE` | a signal, but a known phone is bonded to Android's adapter and that adapter has a real address; a phone that last connected through the module does not count | not blocked; Diagnostics warns "may" | none needed if wireless works; else treat as below |
 | `ZLINK_DAEMON` | 127.0.0.1:3152 accepts a connection | blocked | **ZBT** |
 | `FYT_MODULE` | `sys.fyt.bluetooth_type` > 0 or `/dev/auto_serial` | blocked | **BLINK** (and disable `com.syu.carlink`) |
 | `EXTERNAL_UNKNOWN` | ZLink markers, no daemon | blocked | unknown: the log decides (a daemon on another port, or a new route) |
@@ -105,6 +105,39 @@ launcher apps).
 Android 6+ gives apps the placeholder address, so `LIKELY_FALSE_POSITIVE` mostly fires on firmware
 that still exposes the real one (`Settings.Secure` `bluetooth_address`). That is deliberate: the
 classification blocks only on positive evidence and never guesses that a module is unused.
+
+## Which Bluetooth a session uses
+
+`LIKELY_FALSE_POSITIVE` is a guess made without a report of a unit that needs it: a stereo may carry
+the markers of a second, unused module. It was wrong on a ZLink-type unit whose phone was on the
+module and also paired with Android (#183). What sessions prove therefore comes first
+(`DeviceEnvironment.effective`, per engine), in this order:
+
+1. The driver's choice (Home's Bluetooth chip, or "Always use the stereo's Bluetooth").
+2. The Bluetooth over which this engine last reached a phone (`BluetoothRouteMemory`): recorded when
+   the Wi-Fi details went to the phone over it, or the session connected. Not for USB, this screen
+   itself or the head unit server, which need no Bluetooth.
+   - Module: used although a phone is paired with Android, unless the probe is final and nothing of
+     the module answers any more.
+   - This screen's own: used although the probe says "module", while Android's Bluetooth is still
+     starting or a phone may still be paired with it.
+3. The probe's classification.
+
+| Stereo | Evidence | Bluetooth used |
+|---|---|---|
+| No module | any | this screen's own |
+| Module answers, no known phone paired with Android | none | the module |
+| Module answers, a known phone paired with Android (real address) | none | this screen's own; if unanswered, the module once in the same request |
+| The same | last session over the module | the module |
+| The same | last session over this screen's own | this screen's own, no try over the module |
+| Markers only, a known phone paired with Android | none, or a module that is gone | this screen's own |
+| Any | the driver chose one | the chosen one |
+
+**The one try.** For phones already in the broken state (paired with Android, nothing recorded yet):
+when the first wireless request gets no answer over this screen's own Bluetooth, and a ZLink daemon
+or ZJ socket answers, `SessionManager.triedOverModule` sends the same request over the module once.
+If that reaches the phone it is remembered. If not, the request fails, and the next one starts on
+this screen's own Bluetooth again. A request never changes Bluetooth twice.
 
 ## What CarLink does today
 

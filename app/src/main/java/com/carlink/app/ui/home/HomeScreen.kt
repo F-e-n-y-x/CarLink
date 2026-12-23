@@ -111,6 +111,8 @@ internal data class HomeUi(
     val usual: PhoneUsual? = null,
     /** What this stereo's Bluetooth is (null until the probe finished). */
     val stereo: StereoBluetooth? = null,
+    /** The same for CarPlay, where the two engines last connected over different Bluetooths. */
+    val stereoCarPlay: StereoBluetooth? = stereo,
     /**
      * After a failure: the prefilled GitHub report, shown as a QR code to scan with a phone (the quick
      * link small, the fullest link that still scans in the large view, and its plain text with a log excerpt).
@@ -139,8 +141,10 @@ internal data class HomeUi(
         .all(::wirelessUnavailable)
 
     /** This stereo blocks wireless [engine] (DeviceEnvironment.wirelessUnavailable); false until the probe finished. */
-    fun wirelessUnavailable(engine: Engine): Boolean = stereo != null && DeviceEnvironment.wirelessUnavailable(stereo,
-        connection.wirelessOnExternalBluetooth, network?.method == com.carlink.core.settings.ConnectionMethod.HEADUNIT_SERVER, engine)
+    fun wirelessUnavailable(engine: Engine): Boolean = (if (engine == Engine.CARPLAY) stereoCarPlay else stereo)?.let {
+        DeviceEnvironment.wirelessUnavailable(it, connection.wirelessOnExternalBluetooth,
+            network?.method == com.carlink.core.settings.ConnectionMethod.HEADUNIT_SERVER, engine)
+    } == true
 
     /** Wireless Android Auto goes through the stereo's Bluetooth module (the driver's experimental opt-in). */
     val bluetoothViaModule: Boolean get() =
@@ -230,7 +234,10 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     // The module's own markers, so the choice is offered where a phone bonded to Android made the
     // probe call the module a likely false positive.
     val moduleDetected by rememberUpdatedState(stereo?.moduleOnly?.blocksWireless == true)
-    val effectiveStereo = stereo?.let { com.carlink.core.connection.DeviceEnvironment.effective(connection.useAndroidBluetooth, connection.useStereoBluetooth, it) }
+    // Read again as a session moves on: it may have shown which Bluetooth reaches the phone.
+    fun effective(engine: Engine) = stereo?.let { DeviceEnvironment.effective(reportContext, engine, it) }
+    val effectiveStereo = remember(stereo, connection, home.link) { effective(Engine.ANDROID_AUTO) }
+    val effectiveStereoCarPlay = remember(stereo, connection, home.link) { effective(Engine.CARPLAY) }
     val actions = remember(vm) {
         object : HomeActions {
             override fun chooseBluetooth() = if (moduleDetected) choosingBluetooth = true else vm.openBluetoothSettings()
@@ -267,7 +274,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
         home.phones.mapNotNull { p -> p.kind.engine?.let { memory.lastWorking(it, p.address) }?.let { p.address to it } }.toMap()
     }
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
-    HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
+    HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, effectiveStereoCarPlay, failureReport, lastPaths, lastUsed,
         attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk), actions)
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.

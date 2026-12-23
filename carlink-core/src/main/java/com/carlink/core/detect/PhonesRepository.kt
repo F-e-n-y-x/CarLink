@@ -48,6 +48,7 @@ class PhonesRepository(
     private val app = context.applicationContext
     private val knownPhones = KnownPhones(app)
     private val paths = com.carlink.core.connection.PathMemory(app)
+    private val bluetoothRoutes = com.carlink.core.connection.BluetoothRouteMemory(app)
     private val adapter: BluetoothAdapter? = app.getSystemService(BluetoothManager::class.java)?.adapter
 
     private val _phones = MutableStateFlow<List<PairedPhone>>(emptyList())
@@ -125,6 +126,7 @@ class PhonesRepository(
     fun forget(address: String): Boolean {
         knownPhones.forget(address)
         paths.forget(address)
+        bluetoothRoutes.forget(address)
         val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull()
         val bonded = hasPermission() && device != null &&
             runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
