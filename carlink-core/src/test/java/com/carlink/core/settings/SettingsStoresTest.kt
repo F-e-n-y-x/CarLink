@@ -46,6 +46,8 @@ class SettingsStoresTest {
             duckMusicForDirections = false,
             micGainDb = 9,
             androidAutoBack = false,
+            useBoardMfi = true,
+            boardMfiPath = "/dev/i2c-3",
         )
         UnifiedSettingsStore(app).save(settings)
         // A new instance reads what the old one wrote.

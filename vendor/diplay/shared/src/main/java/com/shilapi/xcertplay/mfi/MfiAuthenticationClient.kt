@@ -33,6 +33,9 @@ interface MfiAuthenticator {
 
     fun baaCertificates(): BaaCertificatePair =
         throw MfiInvalidDataException("Authenticator does not provide BAA certificates")
+
+    /** CarLink: an authentication ended without the iPhone's yes, so a kept certificate must be read again. */
+    fun authenticationFailed() = Unit
 }
 
 /**

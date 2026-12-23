@@ -444,7 +444,7 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
         val hotspotShown = SettingsVisibility.carHotspotSwitch(method)
         val aaShown = SettingsVisibility.androidAutoOnScreen(c.androidAutoInstalled, c.androidAutoCanRunCar)
         val wiredShown = method == ConnectionMethod.SAME_WIFI
-        if (rootShown || hotspotShown || aaShown || wiredShown || ui.stereoBluetoothExternal) item("advanced-carlink") {
+        item("advanced-carlink") {
             val rows = buildList<@Composable () -> Unit> {
                 // #87: Automatic never picks Same Wi-Fi, so only the explicit choice shows the cable option.
                 if (wiredShown) add {
@@ -470,6 +470,15 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
                 if (aaShown) add {
                     SwitchRow(stringResource(R.string.carlink_settings_aa_on_screen), c.androidAutoOnScreen, actions::setAndroidAutoOnScreen,
                         description = stringResource(R.string.carlink_settings_aa_on_screen_detail))
+                }
+                add {
+                    SwitchRow(stringResource(R.string.carlink_settings_board_mfi), u.useBoardMfi,
+                        { on -> actions.update { it.copy(useBoardMfi = on, boardMfiPath = if (on) it.boardMfiPath else "") } },
+                        description = when {
+                            !u.useBoardMfi -> stringResource(R.string.carlink_settings_board_mfi_off)
+                            u.boardMfiPath.isBlank() -> stringResource(R.string.carlink_settings_board_mfi_searching)
+                            else -> stringResource(R.string.carlink_settings_board_mfi_found, u.boardMfiPath)
+                        })
                 }
             }
             SettingsGroup(stringResource(R.string.carlink_settings_group_this_stereo)) { Rows(rows) }

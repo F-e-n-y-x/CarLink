@@ -43,6 +43,7 @@ import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.hud.CarMusicLinkDrop
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.iap2.session.Iap2Session
+import com.shilapi.xcertplay.mfi.CachedCertificateAuthenticator // CarLink
 import com.shilapi.xcertplay.mfi.Iap2MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.RemoteMfiAuthenticationClient
@@ -1277,7 +1278,9 @@ class CarPlayController(
             try {
                 val transport = LinuxI2cTransport.open(config.linuxI2cPath!!)
                 try {
-                    mfiSession = MfiSession(MfiRuntime.scan(transport), transport)
+                    val chip = CachedCertificateAuthenticator(MfiRuntime.scan(transport), config.linuxI2cPath) // CarLink
+                    mfiSession = MfiSession(chip, transport) // CarLink
+                    chip.readEarly(::debugLog) // CarLink
                     debugLog("mfi Linux I2C coprocessor ready path=${config.linuxI2cPath}")
                     onStatus(CarPlayStatus.MfiReady)
                     startPhone()

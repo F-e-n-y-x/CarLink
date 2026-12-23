@@ -372,11 +372,15 @@
     <!-- Concept E Settings (ui/settings/SettingsPages.kt). -->
     <string name="carlink_settings_applies_now">Applies now</string>
     <string name="carlink_settings_advanced_intro">For experienced drivers. Changes apply at the next connection unless marked Applies now. A picture or size value set here turns Picture, CarPlay size or Android Auto size to Custom.</string>
-    <string name="carlink_settings_advanced_connection">Wi-Fi Direct channel, iPhone charging, the car hotspot, root mode</string>
+    <string name="carlink_settings_advanced_connection">Wi-Fi Direct channel, iPhone charging, the car hotspot, MFi chip, root mode</string>
     <string name="carlink_settings_advanced_sound">Audio delay, call audio, audio streams, buffer, microphone</string>
     <string name="carlink_settings_advanced_car">Session menu gesture, rotary controller, media buttons, Back button</string>
     <string name="carlink_settings_advanced_general">Debug logs and frame counter</string>
     <string name="carlink_settings_experimental">Experimental</string>
+    <string name="carlink_settings_board_mfi">Use this device\'s MFi chip</string>
+    <string name="carlink_settings_board_mfi_off">For devices with Apple\'s authentication chip on their board, such as some AI boxes. Off: CarPlay signs with CarLink\'s own files.</string>
+    <string name="carlink_settings_board_mfi_searching">Looking for the chip at each CarPlay start, on the I2C buses (/dev/i2c-N) CarLink may read and write. Once found, the next connection uses it; until then CarLink\'s own files sign.</string>
+    <string name="carlink_settings_board_mfi_found">CarPlay signs with the chip on %1$s.</string>
     <string name="carlink_settings_group_this_stereo">This stereo</string>
     <string name="carlink_settings_picture_more">Resolution, frame rate and video</string>
     <string name="carlink_settings_picture_more_detail">Sharpness, 60 fps, HEVC and the interface width, for CarPlay and Android Auto</string>
