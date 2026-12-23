@@ -130,6 +130,14 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
             notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.RETRYING,
                 reason = LinkProblem.BLUETOOTH)), phones = listOf(pixel.copy(connected = true))), actions)
     },
+    // #97: wired CarPlay lost its USB link twice in ten minutes; charging more slowly may help.
+    home("connecting-notice-usb-dropping") {
+        HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.USB, iphone.name, 2, 4,
+            notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.USB_DROPPING)), phones = listOf(iphoneConnected)), actions)
+    },
+    home("failed-usb-dropped") {
+        HomeContent(ui(link = failed(LinkProblem.USB, transport = Transport.USB).copy(step = 2, stepCount = 4, wiredDrops = true)), actions)
+    },
     // iOS 27: the iPhone plays sound but sends no picture; one tap turns on Direct video output and reconnects.
     home("connecting-notice-no-picture") {
         HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 4, 4,

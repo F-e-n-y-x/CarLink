@@ -7,6 +7,7 @@ import com.carlink.core.core.LinkProblem
 import com.carlink.core.core.LinkRecovery
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkState
+import com.carlink.core.core.Transport
 import com.carlink.core.settings.WirelessPath
 
 /**
@@ -22,7 +23,8 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
     // The step it failed on, so Home can name it (0 = unknown).
     is SessionState.Failed -> LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
         stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path,
-        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures)
+        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures,
+        wiredDrops = request.engine == Engine.CARPLAY && request.transport == Transport.USB && WiredDrops.suspected())
     is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
         stepMillis = stageMillis.mapKeys { stepOf(it.key) },
         connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
@@ -76,16 +78,21 @@ private fun SessionState.Active.linkNotice(directVideoOutput: Boolean): LinkNoti
         }
         return when (n.kind) {
             Notice.Kind.PHONE_NOT_ANSWERING -> LinkNotice(LinkNoticeKind.NOT_ANSWERING)
-            Notice.Kind.SLOW -> LinkNotice(LinkNoticeKind.SLOW)
+            Notice.Kind.SLOW -> LinkNotice(if (usbKeepsDropping) LinkNoticeKind.USB_DROPPING else LinkNoticeKind.SLOW)
             Notice.Kind.RECOVERING -> LinkNotice(LinkNoticeKind.RECOVERING, n.action?.let { recoveryOf(it, path) })
         }
     }
+    if (usbKeepsDropping) return LinkNotice(LinkNoticeKind.USB_DROPPING)
     val p = phase as? SessionState.Phase.Retrying
         ?: return if (request.correctedFrom != null) LinkNotice(LinkNoticeKind.TYPE_CORRECTED) else null
     val movedPath = p.reason.pathRelated && attempt > 1 && p.attempt == attempt && path != null
     return if (movedPath) LinkNotice(LinkNoticeKind.RECOVERING, tryPath(path))
     else LinkNotice(LinkNoticeKind.RETRYING, reason = p.reason.toLinkProblem())
 }
+
+/** #97: the charging current is a wired CarPlay setting. */
+private val SessionState.Active.usbKeepsDropping: Boolean
+    get() = request.engine == Engine.CARPLAY && request.transport == Transport.USB && WiredDrops.repeated()
 
 private fun recoveryOf(action: RecoveryAction, path: WirelessPath?): LinkRecovery? = when (action) {
     RecoveryAction.NUDGE -> LinkRecovery.WAKE_PHONE

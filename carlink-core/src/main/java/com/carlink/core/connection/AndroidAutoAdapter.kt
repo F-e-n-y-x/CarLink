@@ -104,6 +104,7 @@ class AndroidAutoAdapter internal constructor(
         Log.i(TAG, "engine event $kind${detail?.let { " ($it)" } ?: ""}")
         val s = session ?: return@receiver
         if (kind == "PHONE_INFO") return@receiver learnPhone(s.plan, detail)
+        if (kind == "WIFI_DIRECT_GROUP_FAILED") WifiDirectSupport.noteAndroidAutoGroupFailure(app, detail)
         deliver(s, s.tracker.onEvent(kind, detail, clock()))
     }
 
