@@ -395,7 +395,7 @@ class DeviceEnvironment(
          * Whether [engine]'s request, unanswered over this screen's own Bluetooth, is tried once over the
          * module: only where a paired phone alone made the probe call the module unused, the module answers,
          * no session has shown yet which Bluetooth works ([last]) and the driver chose none. The module must
-         * also show in a system property or device node: any app can answer on a local port, and the try
+         * also show in its own system property or device node (FYT's belong to another module): any app can answer on a local port, and the try
          * hands whoever answers the Wi-Fi name and password.
          */
         fun moduleWorthTrying(engine: Engine, useAndroidBluetooth: Boolean, useStereoBluetooth: Boolean, moduleOn: Boolean,
@@ -403,7 +403,7 @@ class DeviceEnvironment(
             !useAndroidBluetooth && !useStereoBluetooth && last == null &&
                 report.classification == StereoBluetooth.LIKELY_FALSE_POSITIVE &&
                 report.moduleOnly.let { it == StereoBluetooth.ZLINK_DAEMON || it == StereoBluetooth.ZJ_SOCKET } &&
-                report.signals.any { it != StereoBluetoothSignal.MODULE_SERVICE_ANSWERS } &&
+                report.signals.any { it == StereoBluetoothSignal.MODULE_SETTING || it == StereoBluetoothSignal.MODULE_SERIAL_PORT } &&
                 !wirelessBlocked(report.moduleOnly, moduleOn, engine)
 
         /**

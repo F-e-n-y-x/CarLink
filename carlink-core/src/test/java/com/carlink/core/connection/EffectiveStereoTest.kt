@@ -85,7 +85,8 @@ class EffectiveStereoTest {
         assertEquals(false, worth(answers))
         assertEquals("rw.zlink.bt.type=extra", true, worth(answers, StereoBluetoothSignal.MODULE_SETTING))
         assertEquals("/dev/rf_serial", true, worth(answers, StereoBluetoothSignal.MODULE_SERIAL_PORT))
-        assertEquals("sys.fyt.bluetooth_type", true, worth(answers, StereoBluetoothSignal.FYT_SETTING))
+        assertEquals("signs of another module, FYT's", false,
+            worth(answers, StereoBluetoothSignal.FYT_SETTING, StereoBluetoothSignal.FYT_SERIAL_PORT))
         // The driver's own choice of the module needs no second sign.
         assertEquals(StereoBluetooth.ZLINK_DAEMON, DeviceEnvironment.effective(false, true, report(true).copy(signals = listOf(answers))))
     }

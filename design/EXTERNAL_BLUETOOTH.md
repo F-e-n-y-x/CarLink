@@ -138,8 +138,8 @@ module and also paired with Android (#183). What sessions prove therefore comes 
 when a wireless request gets no answer over this screen's own Bluetooth, and a ZLink daemon
 or ZJ socket answers, `SessionManager.triedOverModule` sends the same request over the module once.
 An answering port is not enough: any app can listen on it, and it would be handed the Wi-Fi name and
-password. A system property (`rw.zlink.bt.type`, `rw.zj.bt.type`, `sys.fyt.bluetooth_type`) or a
-device node must show the module too. If the session connects it is remembered. If not, the request fails, and the next one starts on
+password. The module's own system property (`rw.zlink.bt.type`, `rw.zj.bt.type`) or device node
+(`/dev/rf_serial`, `/dev/zj_bt_serial`) must show it too; FYT's signs belong to another module. If the session connects it is remembered. If not, the request fails, and the next one starts on
 this screen's own Bluetooth again. A request never changes Bluetooth twice.
 
 ## What CarLink does today
