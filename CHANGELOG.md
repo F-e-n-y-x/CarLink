@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- On AC8227L stereos, setup, Settings and Diagnostics now warn about the stereo's own built-in Android Auto and CarPlay apps, which may take the phone before CarLink can. The advice for such apps now also says what to do when Android doesn't let you disable them: force-stop them.
 - DS can now be chosen as the car brand during setup or in Settings › Car › Car brand. Like every make except BYD it is only a label.
 - "Switch the car hotspot on" (Settings › Connection) now also works on Android 11 to 15 without ADB: "Modify system settings" for CarLink is enough. ADB stays the fallback where Android refuses, as Android 16 does (#186, burakCokyildirim).
 - CarPlay over Same Wi-Fi: on a router that offers WPA2 and WPA3 together, the iPhone was told WPA3 and then never opened the connection; it is now told WPA2, which made it connect on the reporter's router (some networks still fail for another reason). With a WPA3-only router, allow CarLink's location permission so it can tell (#184, burakCokyildirim).

@@ -245,7 +245,7 @@ Several agents may run at once (the user's go-ahead, 2026-11-18), each in its ow
 (`isolation: "worktree"`), each owning separate files or topics. This PC has 32 GB and 12 cores,
 so builds take turns:
 - `dev.sh` runs Gradle under `flock /tmp/carlink-gradle.lock` (skipped when a parent already holds
-  it). Wrap any direct `./gradlew` the same way and end it with `./gradlew --stop`; prefer one test
+  it). Wrap any direct `./gradlew` the same way with `--no-daemon`. Never run `./gradlew --stop`: it aborts every other build on this PC. Prefer one test
   class (`--tests`) and run the full `$S test` once at the end. Six parallel builds once filled
   RAM and 38 GB of swap (load 120+); `~/.gradle/gradle.properties` caps heaps at 2 GB.
 - Merge agent branches into `main` one by one and test after merging. `CHANGELOG.md` uses

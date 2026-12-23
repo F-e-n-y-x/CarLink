@@ -42,6 +42,8 @@
         <package android:name="com.syu.carlink" />
         <package android:name="com.zjinnova.zlink" />
         <package android:name="com.heytap.opluscarlink" />
+        <package android:name="com.google.android.projection.sink" />
+        <package android:name="com.autochips.carplayapp" />
         <!-- FYT's main service (toolkit binder) and floating button: FytHeadUnit. -->
         <package android:name="com.syu.ms" />
         <package android:name="com.fyt.screenbutton" />
