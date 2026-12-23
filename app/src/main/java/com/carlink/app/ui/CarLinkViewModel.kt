@@ -206,8 +206,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             "auto-connect USB ${on(c.autoConnectUsb)}, Bluetooth ${on(c.autoConnectBluetooth)}, on boot ${on(c.startOnBoot)}",
             "car ${(v.brand ?: v.detected)?.name ?: "not chosen"} (${v.profile})",
             "UI profile ${d.uiProfileMode}, scale ${d.interfaceScale}",
-            com.carlink.core.connection.DeviceEnvironment.bluetoothChoice(c.useAndroidBluetooth, c.useStereoBluetooth,
-                c.wirelessOnExternalBluetooth, com.carlink.core.detect.ExternalBluetoothProbe.current(app)),
+            com.carlink.core.connection.DeviceEnvironment.bluetoothChoice(app),
         ).joinToString("; ")
     }
 
@@ -338,7 +337,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     val wirelessUnavailable: StateFlow<Boolean> = combine(_stereoBluetooth, _connection) { report, prefs ->
         // Setup's pairing step: the module setting only ever unblocks Android Auto.
         report != null && com.carlink.core.connection.DeviceEnvironment.wirelessBlocked(
-            com.carlink.core.connection.DeviceEnvironment.effective(prefs.useAndroidBluetooth, prefs.useStereoBluetooth, report),
+            com.carlink.core.connection.DeviceEnvironment.effective(app, com.carlink.core.core.Engine.ANDROID_AUTO, report),
             prefs.wirelessOnExternalBluetooth, com.carlink.core.core.Engine.ANDROID_AUTO)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -632,7 +631,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     fun fixIntent(problem: com.carlink.core.core.LinkProblem): Intent? = when (problem) {
         com.carlink.core.core.LinkProblem.BLUETOOTH_OFF -> Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)
-        com.carlink.core.core.LinkProblem.WIFI_OFF, com.carlink.core.core.LinkProblem.SAME_WIFI_NOT_JOINED ->
+        com.carlink.core.core.LinkProblem.WIFI_OFF, com.carlink.core.core.LinkProblem.SAME_WIFI_NOT_JOINED,
+        com.carlink.core.core.LinkProblem.SAME_WIFI_PHONE_HOTSPOT ->
             Intent(if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_WIFI
                 else android.provider.Settings.ACTION_WIFI_SETTINGS)
         com.carlink.core.core.LinkProblem.LOCATION_OFF -> Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
@@ -745,11 +745,13 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
         phonesRepository.refresh()
         com.carlink.core.diagnostics.EventLog.add("CarLink", "Bluetooth: ${if (on) "this screen's own" else "the stereo's module"}")
-        // A start blocked on the stereo's module (picked from its failure card) goes ahead without another tap.
-        session.onSettingsChanged()
+        // A start the other Bluetooth blocked or failed (picked from its failure card) goes ahead without another tap.
+        session.onBluetoothChosen()
     }
     /** Settings' "Always use the stereo's Bluetooth": on pins the module; off goes back to CarLink's own judgement. */
     fun setUseStereoBluetooth(on: Boolean) {
+        // Back to CarLink's own judgement: what the pinned module taught it goes too, or nothing would change.
+        if (!on && preferences.useStereoBluetooth) com.carlink.core.connection.BluetoothRouteMemory(app).clear()
         preferences.useStereoBluetooth = on
         if (on) preferences.useAndroidBluetooth = false
         _connection.value = readConnection()

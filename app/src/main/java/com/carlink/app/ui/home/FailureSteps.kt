@@ -54,7 +54,7 @@ internal fun failedStep(link: LinkState): Int? {
         LinkProblem.CAR_WIFI_SETUP_FAILED -> 2
         LinkProblem.LINK_TOO_WEAK, LinkProblem.PICTURE_DECODER -> 3
         LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.CARPLAY_AUTH_FAILED, LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.SAME_WIFI_DETAILS_MISSING,
-        LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.CAR_HOTSPOT_OFF,
+        LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.SAME_WIFI_PHONE_HOTSPOT, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.CAR_HOTSPOT_OFF,
         LinkProblem.PERMISSIONS, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT, LinkProblem.HEAD_UNIT_SERVER_OFF,
         LinkProblem.HEAD_UNIT_SERVER_STUCK, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> return null
         LinkProblem.ENGINE, null -> null

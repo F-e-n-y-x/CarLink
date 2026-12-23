@@ -111,6 +111,8 @@ internal data class HomeUi(
     val usual: PhoneUsual? = null,
     /** What this stereo's Bluetooth is (null until the probe finished). */
     val stereo: StereoBluetooth? = null,
+    /** The same for CarPlay, where the two engines last connected over different Bluetooths. */
+    val stereoCarPlay: StereoBluetooth? = stereo,
     /**
      * After a failure: the prefilled GitHub report, shown as a QR code to scan with a phone (the quick
      * link small, the fullest link that still scans in the large view, and its plain text with a log excerpt).
@@ -139,12 +141,22 @@ internal data class HomeUi(
         .all(::wirelessUnavailable)
 
     /** This stereo blocks wireless [engine] (DeviceEnvironment.wirelessUnavailable); false until the probe finished. */
-    fun wirelessUnavailable(engine: Engine): Boolean = stereo != null && DeviceEnvironment.wirelessUnavailable(stereo,
-        connection.wirelessOnExternalBluetooth, network?.method == com.carlink.core.settings.ConnectionMethod.HEADUNIT_SERVER, engine)
+    fun wirelessUnavailable(engine: Engine): Boolean = (if (engine == Engine.CARPLAY) stereoCarPlay else stereo)?.let {
+        DeviceEnvironment.wirelessUnavailable(it, connection.wirelessOnExternalBluetooth,
+            network?.method == com.carlink.core.settings.ConnectionMethod.HEADUNIT_SERVER, engine)
+    } == true
 
     /** Wireless Android Auto goes through the stereo's Bluetooth module (the driver's experimental opt-in). */
     val bluetoothViaModule: Boolean get() =
         stereo != null && DeviceEnvironment.moduleRoute(stereo, connection.wirelessOnExternalBluetooth) != null
+
+    /** The failed wireless start went over the stereo's module, so this screen's own Bluetooth is another way. */
+    val failedOverModule: Boolean get() = home.link.transport == Transport.WIRELESS && home.link.path != WirelessPath.HEADUNIT_SERVER &&
+        when (home.link.engine) {
+            Engine.CARPLAY -> stereoCarPlay != null && DeviceEnvironment.moduleCarPlayKind(stereoCarPlay, connection.wirelessOnExternalBluetooth) != null
+            Engine.ANDROID_AUTO -> bluetoothViaModule
+            null -> false
+        }
 }
 
 internal interface HomeActions {
@@ -230,7 +242,14 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     // The module's own markers, so the choice is offered where a phone bonded to Android made the
     // probe call the module a likely false positive.
     val moduleDetected by rememberUpdatedState(stereo?.moduleOnly?.blocksWireless == true)
-    val effectiveStereo = stereo?.let { com.carlink.core.connection.DeviceEnvironment.effective(connection.useAndroidBluetooth, connection.useStereoBluetooth, it) }
+    // Read again as a session moves on: it may have shown which Bluetooth reaches the phone.
+    // For the session's phone, or the one Home offers: two phones may be on different Bluetooths.
+    fun effective(engine: Engine) = stereo?.let { report ->
+        val phone = if (home.link.engine == engine) home.link.phoneAddress else home.defaultPhone?.takeIf { it.kind.engine == engine }?.address
+        DeviceEnvironment.effective(reportContext, engine, report, phone)
+    }
+    val effectiveStereo = remember(stereo, connection, home.link, home.defaultPhone) { effective(Engine.ANDROID_AUTO) }
+    val effectiveStereoCarPlay = remember(stereo, connection, home.link, home.defaultPhone) { effective(Engine.CARPLAY) }
     val actions = remember(vm) {
         object : HomeActions {
             override fun chooseBluetooth() = if (moduleDetected) choosingBluetooth = true else vm.openBluetoothSettings()
@@ -267,7 +286,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
         home.phones.mapNotNull { p -> p.kind.engine?.let { memory.lastWorking(it, p.address) }?.let { p.address to it } }.toMap()
     }
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
-    HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, failureReport, lastPaths, lastUsed,
+    HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, effectiveStereoCarPlay, failureReport, lastPaths, lastUsed,
         attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk), actions)
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
@@ -396,7 +415,7 @@ internal fun oneTapFix(problem: LinkProblem?): Pair<Int, Int>? = when (problem) 
     LinkProblem.BLUETOOTH_OFF, LinkProblem.WIFI_OFF -> R.string.carlink_home_fix_turn_on to R.drawable.carlink_ic_check
     LinkProblem.PERMISSIONS, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT -> R.string.carlink_home_fix_allow to R.drawable.carlink_ic_check
     LinkProblem.LOCATION_OFF, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> R.string.carlink_home_fix_open_settings to R.drawable.carlink_ic_settings
-    LinkProblem.SAME_WIFI_NOT_JOINED -> R.string.carlink_home_fix_open_wifi to R.drawable.carlink_ic_wifi
+    LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> R.string.carlink_home_fix_open_wifi to R.drawable.carlink_ic_wifi
     LinkProblem.CAR_HOTSPOT_OFF -> R.string.carlink_home_fix_open_hotspot to R.drawable.carlink_ic_wifi
     else -> null
 }
@@ -578,6 +597,7 @@ internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, andro
     LinkProblem.CAR_HOTSPOT_OFF -> R.string.carlink_home_error_hotspot_off_title to R.string.carlink_home_error_hotspot_off_body
     LinkProblem.SAME_WIFI_DETAILS_MISSING -> R.string.carlink_home_error_wifi_details_title to R.string.carlink_home_error_wifi_details_body
     LinkProblem.SAME_WIFI_NOT_JOINED -> R.string.carlink_home_error_wifi_not_joined_title to R.string.carlink_home_error_wifi_not_joined_body
+    LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> R.string.carlink_home_error_own_hotspot_title to R.string.carlink_home_error_own_hotspot_body
     LinkProblem.BLUETOOTH_OFF -> R.string.carlink_home_error_bt_off_title to R.string.carlink_home_error_bt_off_body
     LinkProblem.PHONE_NOT_PAIRED -> R.string.carlink_home_error_not_paired_title to R.string.carlink_home_error_not_paired_body
     LinkProblem.PAIRING_LOST -> R.string.carlink_home_error_pairing_lost_title to R.string.carlink_home_error_pairing_lost_body
@@ -620,10 +640,15 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
     if (suggestsLessCharging(link)) return stringResource(R.string.carlink_home_error_usb_drop_title) to
         stringResource(R.string.carlink_home_error_usb_drop_body)
     val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked, socketDenied)
+    link.ownHotspot?.let { ssid ->
+        return stringResource(title) to stringResource(if (wifiDirectHere()) R.string.carlink_home_error_maybe_own_hotspot_body
+            else R.string.carlink_home_error_maybe_own_hotspot_body_no_direct, isolate(ssid))
+    }
     // A screen with no Wi-Fi Direct (#11): the hotspot is the only wireless way, so don't offer Wi-Fi Direct.
     val body = when {
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && wifiDirectCrashesStereo() -> R.string.carlink_home_error_hotspot_off_body_direct_crashes
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && !wifiDirectHere() -> R.string.carlink_home_error_hotspot_off_body_no_direct
+        link.problem == LinkProblem.SAME_WIFI_PHONE_HOTSPOT && !wifiDirectHere() -> R.string.carlink_home_error_own_hotspot_body_no_direct
         // Wi-Fi Direct has no password to check.
         link.problem == LinkProblem.PHONE_REFUSED_WIFI && link.path == WirelessPath.WIFI_DIRECT -> R.string.carlink_home_error_refused_body_direct
         // The cable has no Bluetooth or Wi-Fi to blame.
@@ -662,8 +687,10 @@ internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, TRY_DIRECT_AGAIN, E
  */
 internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
                             otherWifiKnown: Boolean = false, directBlocked: Boolean = false, likelyKind: PhoneKind? = null,
-                            bluetoothFailures: Int = 0): List<FailureAction> {
+                            bluetoothFailures: Int = 0, overModule: Boolean = false): List<FailureAction> {
     val actions = withTypeActions(baseFailureActions(problem, path, wifiDirectHere, canRepair, otherWifiKnown), problem, likelyKind, bluetoothFailures)
+        // The phone may have moved from the stereo's Bluetooth to this screen's (#183).
+        .flatMap { if (it == FailureAction.DIAGNOSTICS && overModule && problem == LinkProblem.PHONE_DID_NOT_ANSWER) listOf(FailureAction.SCREEN_BLUETOOTH, it) else listOf(it) }
     // Automatic skips Wi-Fi Direct only because the stereo restarted under it (WifiDirectCrashGuard): where Use Wi-Fi Direct
     // would be offered, offer to lift that instead (Automatic stays), in the panel so the first button doesn't walk into a restart.
     if (!directBlocked || wifiDirectHere || FailureAction.USE_DIRECT !in baseFailureActions(problem, path, true, canRepair, otherWifiKnown)) return actions
@@ -694,6 +721,11 @@ private fun baseFailureActions(problem: LinkProblem?, path: WirelessPath?, wifiD
     if (problem == LinkProblem.SAME_WIFI_NOT_JOINED && otherWifiKnown) {
         return listOfNotNull(FailureAction.USE_CURRENT_WIFI, FailureAction.USE_DIRECT.takeIf { wifiDirectHere },
             FailureAction.ONE_TAP_FIX, FailureAction.DIAGNOSTICS, FailureAction.DISMISS)
+    }
+    // On the phone's own hotspot: leaving Same Wi-Fi leads, then this screen's network.
+    if (problem == LinkProblem.SAME_WIFI_PHONE_HOTSPOT) {
+        return listOfNotNull(FailureAction.USE_DIRECT.takeIf { wifiDirectHere }, FailureAction.ONE_TAP_FIX, FailureAction.RETRY,
+            FailureAction.DIAGNOSTICS, FailureAction.DISMISS)
     }
     val fixes = if (oneTapFix(problem) != null) listOfNotNull(FailureAction.ONE_TAP_FIX,
         // Or leave Same Wi-Fi or the hotspot for Wi-Fi Direct.
