@@ -96,7 +96,7 @@
     <string name="carlink_home_error_own_hotspot_body_no_direct">Same Wi-Fi can’t work here: a phone can’t join its own hotspot. Put this screen on another Wi-Fi, or plug in with a cable.</string>
     <!-- After a failure; %1$s is the Wi-Fi network's name. -->
     <string name="carlink_home_error_maybe_own_hotspot_body">If “%1$s” is your phone’s own hotspot, that’s why: a phone can’t join its own hotspot. Use Wi-Fi Direct instead. Otherwise, check the Wi-Fi password in Settings and try again.</string>
-    <string name="carlink_home_error_maybe_own_hotspot_body_no_direct">If “%1$s” is your phone’s own hotspot, that’s why: a phone can’t join its own hotspot. Put this screen on another Wi-Fi, or plug in with a cable.</string>
+    <string name="carlink_home_error_maybe_own_hotspot_body_no_direct">If “%1$s” is your phone’s own hotspot, that’s why: a phone can’t join its own hotspot. Use another Wi-Fi or a cable. Otherwise, check the Wi-Fi password in Settings and try again.</string>
     <string name="carlink_home_net_same_wifi">Same Wi-Fi · fastest</string>
     <string name="carlink_home_net_same_wifi_named">%1$s · fastest</string>
     <string name="carlink_home_net_hotspot">Car hotspot</string>
