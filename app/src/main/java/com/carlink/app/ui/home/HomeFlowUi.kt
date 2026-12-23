@@ -157,8 +157,13 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
                     Panel(mode, ui, actions, local, Modifier.width(panelWidth).fillMaxHeight().padding(vertical = s.gap), scroll = true)
                 }
             } else {
+                // A phone on its side: the hero gives up air, so the line stays above the dock.
+                val short = !car && maxHeight < 300.dp
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.margin / 2)) {
-                    Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = s.gap * 2), top = s.gap)
+                    Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = if (short) s.gap * 0.7f else s.gap * 2),
+                        top = if (short) s.gap * 0.3f else s.gap, tight = short,
+                        // In a split screen the full-size title pushed the buttons below the fold.
+                        titleScale = if (car && narrowLine) 0.72f else 1f)
                     Notice(mode, ui, actions)
                     // Too narrow for four stops side by side (split screen, phone portrait): one stop per row.
                     if (narrowLine) FlowLineRows(line, ui, Modifier.padding(bottom = s.gap))
@@ -218,7 +223,7 @@ private class HeroAction(val text: String, val onClick: () -> Unit)
 
 @Composable
 private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLocal, primary: FocusRequester, modifier: Modifier,
-                 top: Dp) {
+                 top: Dp, titleScale: Float = 1f, tight: Boolean = false) {
     val c = flowColors
     val s = flowSizes
     val link = ui.home.link
@@ -240,14 +245,14 @@ private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLo
             }
         }
         Spacer(Modifier.height(18.dp * (s.title.value / 60f)))
-        Text(title, style = flowTitle(if (title.length > 26) s.title * 0.8f else s.title).copy(lineBreak = LineBreak.Heading),
+        Text(title, style = flowTitle(s.title * (titleScale * if (title.length > 26) 0.8f else 1f)).copy(lineBreak = LineBreak.Heading),
             color = c.fg, modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
         Spacer(Modifier.height(s.gap * 0.8f))
         // Long troubleshooting sentences step down to the smallest size, so the line stays in view.
         Text(body, Modifier.widthIn(max = s.panelWidth * 1.45f),
             style = flowText(if (long) s.label else s.body, line = 1.45f).copy(lineBreak = LineBreak.Paragraph),
             color = c.dim)
-        Spacer(Modifier.height(if (long) s.gap * 1.2f else s.gap * 2))
+        Spacer(Modifier.height(if (tight) s.gap else if (long) s.gap * 1.2f else s.gap * 2))
         val (first, second, outline, third) = heroActions(mode, ui, actions, local)
         FlowRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(s.gap),
             verticalArrangement = Arrangement.spacedBy(s.gap)) {
