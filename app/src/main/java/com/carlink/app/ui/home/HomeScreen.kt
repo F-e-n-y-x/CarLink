@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -743,9 +744,16 @@ private fun pathName(path: WirelessPath?, transport: Transport?): String = strin
 })
 
 /**
- * The password (and the network's name, when CarLink does not know it) a wireless connection
- * needs, asked right on Home: [hotspot] for the car hotspot, else Same Wi-Fi. Saving it makes the
- * blocked start check again, so the connection goes ahead without another tap.
+ * What the Wi-Fi dialog may save: a real name and password. Same Wi-Fi may be an open network
+ * (DevicePreflight checks that it is); the car hotspot always needs its password.
+ */
+internal fun canSaveWifi(hotspot: Boolean, ssid: String, password: String): Boolean =
+    WifiDetails(ssid, password).isValid() && ssid.isNotBlank() && (password.isNotEmpty() || !hotspot)
+
+/**
+ * The password (and the network's name, when CarLink does not know it or the driver changes it) a
+ * wireless connection needs, asked right on Home: [hotspot] for the car hotspot, else Same Wi-Fi.
+ * Saving it makes the blocked start check again, so the connection goes ahead without another tap.
  */
 @Composable
 internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (ssid: String, password: String) -> Unit,
@@ -754,7 +762,7 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
     var ssid by rememberSaveable { mutableStateOf(knownSsid.orEmpty()) }
     var password by rememberSaveable { mutableStateOf("") }
     var reveal by rememberSaveable { mutableStateOf(false) }
-    val valid = password.isNotEmpty() && WifiDetails(ssid, password).isValid()
+    var editName by rememberSaveable { mutableStateOf(knownSsid == null) }
     val showError = password.isNotEmpty() && password.length !in 8..63
     @Suppress("DEPRECATION") // shortcut: SecureTextField needs a TextFieldState, these fields are String-based; migrate when they move to TextFieldState.
     val mask = if (reveal) VisualTransformation.None else PasswordVisualTransformation()
@@ -763,14 +771,16 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
         title = {
             Text(when {
                 hotspot -> stringResource(R.string.carlink_home_error_hotspot_details_title)
-                knownSsid != null -> stringResource(R.string.carlink_home_same_wifi_title, isolate(knownSsid))
+                !editName && knownSsid != null -> stringResource(R.string.carlink_home_same_wifi_title, isolate(knownSsid))
                 else -> stringResource(R.string.carlink_home_wifi_dialog_title)
             })
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
+            // Scrolls: the keyboard takes half of a 7-inch screen.
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
                 Text(stringResource(R.string.carlink_home_wifi_dialog_body), color = scheme.onSurfaceVariant)
-                if (knownSsid == null) {
+                if (editName) {
                     OutlinedTextField(value = ssid, onValueChange = { ssid = it }, singleLine = true,
                         label = { Text(stringResource(R.string.carlink_settings_wifi_name)) },
                         shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth())
@@ -779,7 +789,11 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
                     value = password, onValueChange = { password = it }, singleLine = true,
                     label = { Text(stringResource(R.string.carlink_home_same_wifi_password)) },
                     isError = showError,
-                    supportingText = if (showError) {{ Text(stringResource(R.string.carlink_home_same_wifi_invalid)) }} else null,
+                    supportingText = when {
+                        showError -> {{ Text(stringResource(R.string.carlink_home_same_wifi_invalid)) }}
+                        !hotspot && password.isEmpty() -> {{ Text(stringResource(R.string.carlink_home_same_wifi_open)) }}
+                        else -> null
+                    },
                     visualTransformation = mask,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
@@ -790,11 +804,12 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (!editName) GlassButton(stringResource(R.string.carlink_home_wifi_change_name), { editName = true })
             }
         },
         confirmButton = {
-            IonButton(stringResource(R.string.carlink_home_same_wifi_save), { if (valid) onSave(ssid, password) },
-                icon = R.drawable.carlink_ic_check)
+            IonButton(stringResource(R.string.carlink_home_same_wifi_save), { onSave(ssid, password) },
+                icon = R.drawable.carlink_ic_check, enabled = canSaveWifi(hotspot, ssid, password))
         },
         dismissButton = { GlassButton(stringResource(R.string.carlink_home_cancel), onDismiss) },
         containerColor = scheme.surfaceContainerHigh,

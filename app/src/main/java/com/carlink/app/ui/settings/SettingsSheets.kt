@@ -571,8 +571,8 @@ private fun WifiSheet(title: String, body: String, initial: WifiDetails, suggest
             password = true, reveal = reveal, onReveal = { reveal = !reveal })
         Spacer(Modifier.height(CarLinkTokens.dimens.gutter * 1.5f))
         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-            IonButton(stringResource(R.string.carlink_settings_wifi_save), { if (details.isValid()) onSave(details) },
-                Modifier.alpha(if (details.isValid()) 1f else 0.4f), icon = R.drawable.carlink_ic_check)
+            IonButton(stringResource(R.string.carlink_settings_wifi_save), { onSave(details) }, icon = R.drawable.carlink_ic_check,
+                enabled = details.isValid())
             if (initial.ssid.isNotEmpty()) {
                 GlassButton(stringResource(R.string.carlink_settings_wifi_forget), { onSave(WifiDetails()) }, icon = R.drawable.carlink_ic_delete)
             }

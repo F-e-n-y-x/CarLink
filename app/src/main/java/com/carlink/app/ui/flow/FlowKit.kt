@@ -121,10 +121,10 @@ internal fun Modifier.flowFocus(shape: Shape = RoundedCornerShape(flowSizes.radi
 
 internal enum class ButtonStyle { SOLID, OUTLINE, GHOST }
 
-/** E's button: solid blue for the one next step, a grey fill for the quiet one. [compact] drops the hero's minimum width; [sidePadding] narrows it for two in a panel. */
+/** E's button: solid blue for the one next step, a grey fill for the quiet one. [compact] drops the hero's minimum width; [sidePadding] narrows it for two in a panel. Not [enabled]: grey and no tap. */
 @Composable
 internal fun FlowButton(text: String, style: ButtonStyle, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false,
-                        sidePadding: Dp = Dp.Unspecified) {
+                        sidePadding: Dp = Dp.Unspecified, enabled: Boolean = true) {
     val c = flowColors
     val s = flowSizes
     val shape = RoundedCornerShape(s.radius)
@@ -138,15 +138,15 @@ internal fun FlowButton(text: String, style: ButtonStyle, onClick: () -> Unit, m
                 else -> s.buttonMin * 1.25f
             })
             .then(when (style) {
-                ButtonStyle.SOLID -> Modifier.background(c.acc, shape)
+                ButtonStyle.SOLID -> Modifier.background(if (enabled) c.acc else c.line, shape)
                 ButtonStyle.OUTLINE -> Modifier.border(1.5.dp, c.fg, shape)
                 ButtonStyle.GHOST -> Modifier.background(c.hi, shape)
             })
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (sidePadding != Dp.Unspecified) sidePadding else if (compact) s.buttonPad * 0.7f else s.buttonPad, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = flowText(s.body, FontWeight.Medium), color = if (style == ButtonStyle.SOLID) c.onAcc else c.fg,
+        Text(text, style = flowText(s.body, FontWeight.Medium), color = if (!enabled) c.dim else if (style == ButtonStyle.SOLID) c.onAcc else c.fg,
             textAlign = TextAlign.Center)
     }
 }
