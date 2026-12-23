@@ -147,7 +147,7 @@ internal class AudioResendTracker : AudioResendWait {
      * [ANSWER_MILLIS] ago. A stream that stops keeps its last holes, so time ends this, not arrivals.
      * An answer taken but not [delivered] yet counts too: the control thread may have taken it after the read
      * loop looked for one, so the read must not block until the next data packet (#181 review). A late first
-     * copy is not counted: the data thread already has it, and nothing would clear it during a pause.
+     * copy is not counted: the data thread already has it.
      */
     @Synchronized
     fun expectsAnswers(nowMillis: Long): Boolean =

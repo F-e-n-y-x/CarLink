@@ -267,8 +267,8 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         if (finishOnly) vm.dismissFinishCard() else if (!pairOnly) vm.endSetupWizard()
         onExit()
     }
-    // Which size the size step sets, decided when Setup first draws and again only when a different phone
-    // connects; kept across a phone that drops and comes back and across a rebuilt screen (#182 review).
+    // Which size the size step sets, decided when the first phone connects and again only when a different kind of
+    // phone does; kept across a phone that drops and comes back and across a rebuilt screen (#182 review).
     val sizeScopeState = rememberSaveable(stateSaver = SetupSizeScopeSaver) {
         mutableStateOf(unified.setupSizeScope(null, home.link.engine))
     }
