@@ -398,6 +398,12 @@ class SessionManager(
         var engineMovedAt = now
         /** CarPlay video decoder failures before the first frame ([AdapterEvent.PictureDecoderFailed], #126). */
         var decoderFailures = 0
+        /** For its line in the log when it ends ([TryRecord]): its session, start, furthest step, first picture and known ending. */
+        var session = 0
+        val beganAt = now
+        var furthest = ProgressStage.WAITING_FOR_PHONE
+        var pictureMillis: Long? = null
+        var endedAs: TryResult? = null
         /** The decoder failed again and again without a frame: the picture, not the link, is why none came. */
         val decoderBroken: Boolean get() = !connectedOnce && decoderFailures >= DECODER_FAILURES
     }
@@ -423,6 +429,7 @@ class SessionManager(
         if (current.request.transport != Transport.USB) return@Runnable
         if (environment.usbPhonePresent(current.request.engine)) return@Runnable
         note("USB phone for ${current.request.engine} unplugged; ending the session")
+        attempt?.endedAs = TryResult.UNPLUGGED
         // Unplugging is the driver stopping: no automatic start right after (it started the
         // last wireless phone instead on the tablet, 2026-10-09).
         environment.autoConnectPaused = true
@@ -910,7 +917,7 @@ class SessionManager(
         connectedSince = null
         token++
         val groupUp = attempt?.plan?.path == WirelessPath.WIFI_DIRECT
-        endAttempt()
+        endAttempt(TryResult.WIFI_OFF)
         val engine = running
         running = null
         environment.onEngaged(null)
@@ -943,7 +950,7 @@ class SessionManager(
         val keepsGroup = driver && attempt?.plan?.let { it.engine == Engine.ANDROID_AUTO && it.transport == Transport.WIRELESS && !it.selfMode } == true
         attempt?.let { lastPath = it.plan.path; lastPathPhone = it.request.phoneAddress; lastPathEndedAt = clock() }
         val groupUp = attempt?.plan?.path == WirelessPath.WIFI_DIRECT
-        endAttempt()
+        endAttempt(attempt?.endedAs ?: if (driver) TryResult.DRIVER else TryResult.STOPPED)
         main.removeCallbacks(usbGoneCheck)
         val engine = running
         _state.value = SessionState.Idle
@@ -1129,6 +1136,7 @@ class SessionManager(
                     val previous = lastPath.takeIf { lastPathPhone == request.phoneAddress }
                     val switch = SwitchJoinPolicy.decide(previous, now - lastPathEndedAt, path, 0)
                     val a = Attempt(request, plan, paths, index, ++nextAttemptId, now, switch.switchedFrom)
+                    a.session = sessionId
                     attempt = a
                     note("${plan.engine} starting on ${where(path, plan.selfMode)} (attempt ${plan.attempt}, previous path ${previous ?: "none"})")
                     if (switch.switchedFrom != null) {
@@ -1193,6 +1201,7 @@ class SessionManager(
                 val took = now - a.startedAt
                 if (!a.connectedOnce) {
                     a.connectedOnce = true
+                    a.pictureMillis = now - a.beganAt
                     if (plan.engine == Engine.CARPLAY) environment.carPlayPictureCame()
                     profiles.recordStage(request, plan.path, a.stage, now - a.stageSince)
                     profiles.recordSuccess(request, plan.path, took)
@@ -1245,6 +1254,7 @@ class SessionManager(
             }
             is AdapterEvent.Ended -> {
                 note("${plan.engine} session ended${if (event.byUser) " by the driver" else ""}")
+                a.endedAs = if (event.byUser) TryResult.DRIVER else TryResult.PHONE_LEFT
                 // The phone left (unplugged, or gone from the car's Wi-Fi and Bluetooth): Home, not
                 // the engine's waiting screen.
                 if (!event.byUser && (request.transport == Transport.WIRELESS || !environment.usbPhonePresent(plan.engine))) {
@@ -1307,6 +1317,7 @@ class SessionManager(
 
     private fun enterStage(a: Attempt, stage: ProgressStage, now: Long) {
         a.stage = stage
+        if (order(stage) > order(a.furthest)) a.furthest = stage
         a.stageSince = now
         a.expiries = 0
         a.hinted = false
@@ -1473,7 +1484,8 @@ class SessionManager(
     /** Stops [a]'s engine and starts path [index] (the same one, or the next) once it has stopped. */
     private fun replaceAttempt(a: Attempt, index: Int, phase: SessionState.Phase, notice: Notice?, networkSuspect: Boolean = true) {
         recordProjectionLoss()
-        endAttempt()
+        val retry = phase as? SessionState.Phase.Retrying
+        endAttempt(if (retry == null) TryResult.RESTARTED else TryResult.RETRIED, retry?.reason, retry?.detail)
         val current = _state.value as? SessionState.Active ?: return
         _state.value = current.copy(phase = phase, notice = notice)
         running = null
@@ -1493,7 +1505,7 @@ class SessionManager(
         markDriverStop(_state.value, cableLeft = usbLeftWhileProjecting)
         lastFailedAt = clock()
         token++
-        endAttempt()
+        endAttempt(TryResult.FAILED, reason, detail)
         running = null
         environment.onEngaged(null)
         stopEngine(a.plan.engine, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
@@ -1528,7 +1540,7 @@ class SessionManager(
         val delay = WIRELESS_RECOVERY_DELAY_MILLIS
         wirelessRecoveryCount++
         val sessionToken = token
-        endAttempt()
+        endAttempt(TryResult.RETRIED, reason, detail)
         // Retain cleanup ownership during the pause: Disconnect must release a kept P2P group
         // even when the adapter has already finished stopping its service.
         running = a.plan.engine
@@ -1603,7 +1615,12 @@ class SessionManager(
     private fun recoveringWireless(a: Attempt): Boolean = everConnected &&
         a.request.transport == Transport.WIRELESS && !a.request.selfMode
 
-    private fun endAttempt() {
+    /** The one place an attempt ends, so each try leaves one [TryRecord] line in the log. */
+    private fun endAttempt(result: TryResult, reason: FailureReason? = null, detail: String? = null) {
+        attempt?.let { a ->
+            note(TryRecord(a.plan.engine, a.plan.transport, where(a.plan.path, a.plan.selfMode), a.furthest, clock() - a.beganAt,
+                a.pictureMillis, result, reason, detail).format(), a.session)
+        }
         attempt = null
         main.removeCallbacks(watchdog)
     }
@@ -1636,8 +1653,8 @@ class SessionManager(
         while (stopping == 0 && afterStop.isNotEmpty()) afterStop.removeFirst().invoke()
     }
 
-    private fun note(message: String) {
-        val line = if (sessionId > 0) "$message #s$sessionId" else message
+    private fun note(message: String, session: Int = sessionId) {
+        val line = if (session > 0) "$message #s$session" else message
         Log.i(TAG, line)
         environment.log(line)
     }

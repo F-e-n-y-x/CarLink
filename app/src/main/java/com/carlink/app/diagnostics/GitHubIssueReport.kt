@@ -2,6 +2,7 @@ package com.carlink.app.diagnostics
 
 import com.carlink.core.connection.DeviceSignals
 import com.carlink.core.connection.FailureReason
+import com.carlink.core.connection.TryRecord
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkProblem
 import com.carlink.core.core.Transport
@@ -196,7 +197,9 @@ object GitHubIssueReport {
     fun sentRecently(key: String, sentKey: String?, sentAtMillis: Long, nowMillis: Long): Boolean =
         key == sentKey && nowMillis - sentAtMillis in 0 until RESEND_WINDOW_MILLIS
 
-    fun build(facts: Facts): Report {
+    fun build(all: Facts): Report {
+        // The try records repeat the session's own lines; in a report every character counts.
+        val facts = all.copy(log = all.log.filterNot { it.source == LogSource.CARLINK && TryRecord.parse(it.text.removePrefix("CarLink: ")) != null })
         val title = title(facts)
         val head = linkedMapOf("title" to title, "version" to version(facts), "screen" to screen(facts.device))
         phone(facts.session)?.let { head["phone"] = it }
