@@ -728,7 +728,9 @@ private fun baseFailureActions(problem: LinkProblem?, path: WirelessPath?, wifiD
     }
     // "Forget and re-pair" for a stuck Bluetooth or handshake step, where the problem has no other fix for it.
     val repair = FailureAction.REPAIR.takeIf { canRepair && (problem == LinkProblem.PAIRING_LOST || (fixes.isEmpty() && oneTapFix(problem) == null)) }
-    return (fixes + FailureAction.RETRY + listOfNotNull(repair) + FailureAction.DIAGNOSTICS + FailureAction.DISMISS).distinct()
+    // Missing CarPlay files stay missing: trying again can only fail the same way.
+    val retry = FailureAction.RETRY.takeIf { problem != LinkProblem.CARPLAY_AUTH_MISSING }
+    return (fixes + listOfNotNull(retry, repair) + FailureAction.DIAGNOSTICS + FailureAction.DISMISS).distinct()
 }
 
 @Composable
@@ -736,6 +738,7 @@ private fun pathName(path: WirelessPath?, transport: Transport?): String = strin
     transport == Transport.USB -> R.string.carlink_home_path_usb
     path == WirelessPath.SAME_WIFI -> R.string.carlink_home_path_same_wifi
     path == WirelessPath.CAR_HOTSPOT -> R.string.carlink_home_path_hotspot
+    path == WirelessPath.HEADUNIT_SERVER -> R.string.carlink_home_path_server
     else -> R.string.carlink_home_path_direct
 })
 

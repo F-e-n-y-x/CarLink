@@ -21,7 +21,9 @@ class FailureActionsTest {
         for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.WIFI_DIRECT, WirelessPath.SAME_WIFI))
             for (direct in listOf(true, false)) for (repair in listOf(true, false)) {
                 val actions = failureActions(problem, path, direct, repair)
-                assertEquals("$problem $path", 1, actions.count { it == FailureAction.RETRY })
+                // Missing CarPlay files: only a build with them helps, so no Try again that fails the same way.
+                val retries = if (problem == LinkProblem.CARPLAY_AUTH_MISSING) 0 else 1
+                assertEquals("$problem $path", retries, actions.count { it == FailureAction.RETRY })
                 assertEquals("$problem $path", 1, actions.count { it == FailureAction.DIAGNOSTICS })
             }
     }
