@@ -33,8 +33,8 @@
 
     <!-- Connection -->
     <string name="carlink_settings_group_start">Start</string>
-    <string name="carlink_settings_auto_bluetooth">Connect over Bluetooth automatically</string>
-    <string name="carlink_settings_auto_bluetooth_detail">Start CarPlay or Android Auto when a paired phone’s Bluetooth connects</string>
+    <string name="carlink_settings_auto_bluetooth">Connect automatically</string>
+    <string name="carlink_settings_auto_bluetooth_detail">Known phones connect over Bluetooth as they come near</string>
     <string name="carlink_settings_auto_usb">Connect over USB automatically</string>
     <string name="carlink_settings_auto_usb_detail">Start as soon as a phone is connected with a USB cable</string>
     <string name="carlink_settings_start_boot">Start when the car turns on</string>
