@@ -4,20 +4,24 @@ import com.carlink.core.core.PhoneKind
 import java.util.UUID
 
 /**
- * Where a fact about a phone came from, weakest first. A stronger source replaces a weaker one,
- * never the other way round ([PhoneFacts.merge]).
+ * Where a fact came from, weakest first. A stronger source replaces a weaker one, never the other
+ * way round ([PhoneFacts.merge]). For the phone's type the order is the precedence KindEvidence
+ * applies: the driver's choice for this phone, a session, Bluetooth services, USB, a name, and last
+ * a setup-wide assumption. Stored by name, so the order can change without a migration.
  */
 enum class FactSource(val label: String) {
-    /** Read out of a device name ("Ayush's iPhone"): a guess, kept only until a fact arrives. */
+    /** Setup's "I use an iPhone / Android phone", applied to a phone that showed nothing yet: a default, not a choice for this phone. */
+    ASSUMED("setup choice"),
+    /** Read out of a device name ("Ayush's iPhone", "Ayush's S25 Ultra"): a guess. */
     NAME("name guess"),
-    /** The driver picked it; can be wrong, so any proof replaces it. */
-    DRIVER("you chose"),
     /** USB vendor ID, interfaces and strings of the plugged phone. */
     USB("USB"),
-    /** Bluetooth service UUIDs the phone published (iAP2 for Apple, Android Auto's wireless service). */
+    /** Bluetooth service UUIDs the phone published (Android Auto's wireless service; iAP2 for Apple). */
     BLUETOOTH_UUID("Bluetooth services"),
     /** What the phone itself said in a CarPlay or Android Auto session (or that the session ran at all). */
     SESSION("phone's own report"),
+    /** The driver picked the type for this phone (phones list, a failure's fix, Setup's question about it): it stays until they change it. */
+    DRIVER("you chose"),
 }
 
 data class Fact<T>(val value: T, val source: FactSource)
@@ -85,15 +89,11 @@ data class PhoneFacts(
             )
         }
 
-        /** Bluetooth service UUIDs and the device name (a name is the phone's own text; as a type it is only a guess). */
+        /** Bluetooth service UUIDs and the device name (a name is the phone's own text; as a type it is only a guess, KindEvidence). */
         fun fromBluetooth(name: String?, uuids: Set<UUID>): PhoneFacts {
-            val kind = when {
-                PhoneClassifier.IAP2_BLUETOOTH_UUID in uuids -> Fact(PhoneKind.IPHONE, FactSource.BLUETOOTH_UUID)
-                PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID in uuids -> Fact(PhoneKind.ANDROID, FactSource.BLUETOOTH_UUID)
-                name.orEmpty().contains("iphone", ignoreCase = true) -> Fact(PhoneKind.IPHONE, FactSource.NAME)
-                else -> null
-            }
-            // iAP2 is published by Apple devices only, so the maker follows the UUID.
+            val kind = KindEvidence.fromServices(uuids)?.let { Fact(it, FactSource.BLUETOOTH_UUID) }
+                ?: KindEvidence.fromName(name)?.let { Fact(it, FactSource.NAME) }
+            // iAP2 without Android Auto's service: an Apple device, so the maker follows the UUID.
             val maker = if (kind?.value == PhoneKind.IPHONE && kind.source == FactSource.BLUETOOTH_UUID) Fact("Apple", FactSource.BLUETOOTH_UUID) else null
             return PhoneFacts(kind = kind, maker = maker, name = name?.trim()?.takeIf { it.isNotEmpty() }?.let { Fact(it, FactSource.NAME) })
         }

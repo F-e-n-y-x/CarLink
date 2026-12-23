@@ -91,6 +91,8 @@ class PhonesRepository(
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
             addAction(BluetoothDevice.ACTION_NAME_CHANGED)
+            // Fresh service records (an SDP answer): the types are decided again with them.
+            addAction(BluetoothDevice.ACTION_UUID)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
@@ -133,10 +135,28 @@ class PhonesRepository(
         return unpaired
     }
 
-    /** The driver corrected the detected type (Phone detail). */
+    /** The driver chose this phone's type (the phones list, a failure's fix, Setup's question): it stays until they change it. */
     fun setKind(address: String, kind: PhoneKind) {
         knownPhones.remember(address, kind, FactSource.DRIVER)
         refresh()
+    }
+
+    /**
+     * Setup's "I use an iPhone / Android phone", for a paired phone that shows no evidence yet. Only an
+     * assumption: its services, its name or a session replace it (a Galaxy paired in an iPhone setup
+     * stayed an iPhone for good, 2026-12-23).
+     */
+    fun assumeKind(address: String, kind: PhoneKind) {
+        knownPhones.remember(address, kind, FactSource.ASSUMED)
+        refresh()
+    }
+
+    /** The last decision logged per phone, so a refresh logs only what changed. */
+    private val logged = mutableMapOf<String, String>()
+
+    private fun logDecision(address: String, decision: KindEvidence.Decision) {
+        val line = decision.describe()
+        if (logged.put(address, line) != line) com.carlink.core.diagnostics.EventLog.add("CarLink", "paired phone type: $line")
     }
 
     @SuppressLint("MissingPermission") // hasPermission() checked first.
@@ -165,13 +185,16 @@ class PhonesRepository(
                     uuids = runCatching { device.uuids?.map { it.uuid }?.toSet() }.getOrNull().orEmpty(),
                     majorClass = runCatching { device.bluetoothClass?.majorDeviceClass }.getOrNull(),
                 )
+                // Before learning from it, so the log shows what the new evidence met.
+                val decision = PhoneClassifier.decideBluetooth(info, knownPhones.kindFactOf(address))
+                logDecision(address, decision)
                 knownPhones.rememberName(address, info.name)
                 knownPhones.learn(address, PhoneFacts.fromBluetooth(info.name, info.uuids))
                 val btName = knownPhones.label(address, info.name?.takeIf { it.isNotBlank() }) ?: knownPhones.nameOf(address)
                 PairedPhone(
                     address = address,
                     name = btName ?: address,
-                    kind = PhoneClassifier.classifyBluetooth(info, knownPhones.kindOf(address)),
+                    kind = decision.kind,
                     connected = address in connected,
                     detail = knownPhones.factsOf(address).detail(),
                 )

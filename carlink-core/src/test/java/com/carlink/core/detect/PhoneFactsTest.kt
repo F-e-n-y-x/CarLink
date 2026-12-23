@@ -27,14 +27,17 @@ class PhoneFactsTest {
 
     @Test fun aWeakerSourceNeverOverwritesAStrongerOne() {
         val strong = PhoneFacts().merge(PhoneFacts.fromCarPlay(session))
-        val merged = strong.merge(PhoneFacts.fromBluetooth("iPhone", iap2)).merge(PhoneFacts(kind = Fact(PhoneKind.ANDROID, FactSource.DRIVER)))
+        val merged = strong.merge(PhoneFacts.fromBluetooth("iPhone", iap2)).merge(PhoneFacts(kind = Fact(PhoneKind.ANDROID, FactSource.ASSUMED)))
         assertEquals(Fact(PhoneKind.IPHONE, FactSource.SESSION), merged.kind)
         assertEquals("iPhone 12 mini", merged.modelLabel())
     }
 
     @Test fun aStrongerSourceOverwritesAWeakerOne() {
         val driver = PhoneFacts(kind = Fact(PhoneKind.ANDROID, FactSource.DRIVER))
-        assertEquals(PhoneKind.IPHONE, driver.merge(PhoneFacts.fromBluetooth(null, iap2)).kind!!.value)
+        assertEquals("the driver's own choice stays", PhoneKind.ANDROID, driver.merge(PhoneFacts.fromBluetooth(null, iap2)).kind!!.value)
+        assertEquals("they can change it", PhoneKind.IPHONE, driver.merge(PhoneFacts(kind = Fact(PhoneKind.IPHONE, FactSource.DRIVER))).kind!!.value)
+        val assumed = PhoneFacts(kind = Fact(PhoneKind.IPHONE, FactSource.ASSUMED))
+        assertEquals(PhoneKind.ANDROID, assumed.merge(PhoneFacts.fromBluetooth("Pixel", emptySet())).kind!!.value)
         assertEquals(PhoneKind.ANDROID, PhoneFacts.fromBluetooth("iPhone", emptySet()).merge(driver).kind!!.value)
     }
 
@@ -48,7 +51,7 @@ class PhoneFactsTest {
 
     @Test fun unknownKindIsNeverStored() {
         assertNull(PhoneFacts().merge(PhoneFacts(kind = Fact(PhoneKind.UNKNOWN, FactSource.SESSION))).kind)
-        assertNull(PhoneFacts.fromBluetooth("Pixel", emptySet()).kind)
+        assertNull(PhoneFacts.fromBluetooth("Work phone", emptySet()).kind)
     }
 
     @Test fun androidAutoGivesTheKindAndWhateverTheModelSays() {
@@ -84,11 +87,13 @@ class PhoneFactsTest {
         phones.learn(a, PhoneFacts.fromBluetooth("iPhone", iap2))
         phones.rememberPeer(a, session)
         phones.rememberName(a, "iPhone (2)")
-        phones.remember(a, PhoneKind.ANDROID, FactSource.DRIVER) // a wrong tap does not beat the phone's own word
+        phones.remember(a, PhoneKind.ANDROID, FactSource.ASSUMED) // setup's default does not beat the phone's own word
         val facts = phones.factsOf(a)
         assertEquals("Ayush's iPhone", facts.name!!.value)
         assertEquals("iPhone 12 mini · iOS 26.5.2", facts.detail())
         assertEquals(PhoneKind.IPHONE, phones.kindOf(a))
+        phones.remember(a, PhoneKind.ANDROID, FactSource.DRIVER)
+        assertEquals("a type the driver chose for this phone wins", PhoneKind.ANDROID, phones.kindOf(a))
     }
 
     @Test fun olderIPhonesHaveNames() {
