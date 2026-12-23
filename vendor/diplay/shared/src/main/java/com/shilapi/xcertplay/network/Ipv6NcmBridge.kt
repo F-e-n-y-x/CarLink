@@ -2,6 +2,10 @@ package com.shilapi.xcertplay.network
 
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
 import android.util.Log
 import com.shilapi.xcertplay.orchestration.ConnectionDiagnosticLines
 import com.shilapi.xcertplay.transport.EthernetIpv6Codec
@@ -42,11 +46,44 @@ private class UsbIpv6NcmTransport(private val bridge: NcmUsbBridge) : Ipv6NcmTra
 internal interface Ipv6Tun : Closeable {
     fun input(): InputStream
     fun output(): OutputStream
+    // CarLink: #175 — waits up to timeoutMillis for a packet, so the reader never blocks in read() past close().
+    fun awaitReadable(timeoutMillis: Int): TunReadiness = TunReadiness.READABLE
+}
+
+// CarLink: #175
+internal enum class TunReadiness { READABLE, TIMEOUT, CLOSED }
+
+/** CarLink: #175 — a readable tunnel is read even when it also reports a hang-up, so its last packet and EOF arrive. */
+internal fun tunReadiness(revents: Int, readable: Int, hangUp: Int): TunReadiness = when {
+    revents and readable != 0 -> TunReadiness.READABLE
+    revents and hangUp != 0 -> TunReadiness.CLOSED
+    else -> TunReadiness.TIMEOUT
 }
 
 private class DescriptorIpv6Tun(private val descriptor: ParcelFileDescriptor) : Ipv6Tun {
     override fun input(): InputStream = FileInputStream(descriptor.fileDescriptor)
     override fun output(): OutputStream = FileOutputStream(descriptor.fileDescriptor)
+
+    // CarLink: #175 — on Android 7 closing the descriptor does not wake a thread blocked in read(); that read kept
+    // the old tun alive and the next wired attempt's tunnel (same fe80::2) lost the iPhone's SYNs. The fd stays
+    // blocking (writes must block); only reads wait here first. After close the descriptor is -1, which poll()
+    // ignores, so this returns TIMEOUT and the reader sees running == false.
+    private val pollIn = OsConstants.POLLIN
+    private val hangUp = OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL
+    private val pollFd = StructPollfd().apply { events = OsConstants.POLLIN.toShort() }
+    private val pollFds = arrayOf(pollFd)
+
+    override fun awaitReadable(timeoutMillis: Int): TunReadiness {
+        pollFd.fd = descriptor.fileDescriptor
+        pollFd.revents = 0
+        return try {
+            if (Os.poll(pollFds, timeoutMillis) == 0) TunReadiness.TIMEOUT
+            else tunReadiness(pollFd.revents.toInt(), pollIn, hangUp)
+        } catch (_: ErrnoException) {
+            TunReadiness.CLOSED // libcore retries EINTR itself; any other poll error means the tunnel is gone
+        }
+    }
+
     override fun close() = descriptor.close()
 }
 
@@ -59,7 +96,7 @@ internal class Ipv6NcmBridge(
     private val raisePumpPriority: () -> Unit = ::raiseToAudioPriority,
     /** The scheduling priority the calling thread really has, read after the raise for the report. */
     private val pumpPriority: () -> Int = ::currentThreadPriority,
-    /** Takes one report line per pump thread when it starts; it must not block. */
+    /** Takes one report line per pump thread when it starts (and one if the tun reader outlives close); it must not block. */
     private val onDiagnostic: (String) -> Unit = {},
     private val onError: (Throwable) -> Unit,
 ) : Closeable {
@@ -109,7 +146,12 @@ internal class Ipv6NcmBridge(
         try {
             tun.close()
         } finally {
-            join(tunToNcmThread)
+            // CarLink: #175 — a reader still alive here still holds the old tun, which the next tunnel loses to.
+            if (join(tunToNcmThread)) {
+                val line = "ncm tun reader still blocked after close (join ${JOIN_TIMEOUT_MILLIS} ms)"
+                Log.w(TAG, line)
+                runCatching { onDiagnostic(line) }
+            }
             try {
                 ncm.close()
             } finally {
@@ -171,6 +213,16 @@ internal class Ipv6NcmBridge(
         val buffer = ByteArray(TUN_READ_BYTES)
         try {
             while (running.get()) {
+                // CarLink: #175 — read only a readable tunnel; re-check running after each short poll.
+                when (tun.awaitReadable(TUN_POLL_MILLIS)) {
+                    TunReadiness.TIMEOUT -> continue
+                    TunReadiness.CLOSED -> {
+                        if (running.get()) onError(IOException("NCM IPv6 tunnel hung up"))
+                        return
+                    }
+                    TunReadiness.READABLE -> Unit
+                }
+                if (!running.get()) return
                 val length = input.read(buffer)
                 if (length == -1) {
                     if (running.get()) onError(IOException("NCM IPv6 tunnel closed"))
@@ -230,14 +282,16 @@ internal class Ipv6NcmBridge(
         }
     }
 
-    private fun join(thread: Thread) {
-        if (thread === Thread.currentThread()) return
+    /** CarLink: #175 — returns true when [thread] is still alive after the join timeout. */
+    private fun join(thread: Thread): Boolean {
+        if (thread === Thread.currentThread()) return false
         try {
             thread.join(JOIN_TIMEOUT_MILLIS)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         }
         if (thread.isAlive) thread.interrupt()
+        return thread.isAlive
     }
 
     private fun ByteArray.macString(): String =
@@ -269,6 +323,7 @@ internal class Ipv6NcmBridge(
         const val TUN_READ_BYTES = 4_096
         const val ZERO_READ_BACKOFF_NANOS = 1_000_000L
         const val JOIN_TIMEOUT_MILLIS = 2_000L
+        const val TUN_POLL_MILLIS = 200 // CarLink: #175
     }
 }
 

@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- Wired CarPlay on Android 7 stereos: only the first USB connection after CarLink started could connect; every later one (after a replug or a retry) stayed stuck because the previous connection's network was never fully closed. CarLink now closes it promptly (to be confirmed on the reporter's stereo), and the report notes any network left over from an earlier connection (#175, reported by lasseholland).
 - Opening CarLink from a steering-wheel app that doesn't open it the way the stereo's app list does (such as FYT's Mod Config App) while CarPlay or Android Auto is connected now also goes straight back to CarPlay or Android Auto instead of stopping on Home. CarLink's report now also notes how each app opened it, to help with any app that still stops on Home (#176, reported by wipika).
 - Wired CarPlay diagnostics: when CarLink resets the iPhone's USB because CarPlay has not started 8 seconds after plugging in, the report now first records what went over the USB network and whether the iPhone's USB status notifications could be read, which the reset used to cut off (#175, reported by lasseholland).
 - Wired CarPlay: when the iPhone's USB network is already up before CarLink asks it to start CarPlay and the iPhone then stays silent, CarLink now asks once more after 10 seconds instead of waiting out the 30-second limit (upstream DiPlay 23788bd3, PR #1463).

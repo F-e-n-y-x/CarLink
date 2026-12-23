@@ -109,6 +109,10 @@ class CarPlayVpnService : VpnService() {
                 throw IllegalArgumentException("linkLocal must be a link-local IPv6 literal")
             }
             require(hostMac.size == 6) { "hostMac must be 6 bytes" }
+            existingTunnelsLine(linkLocal, tunnelCandidates()).let { line -> // CarLink: #175
+                Log.i(TAG, line)
+                runCatching { listener.onDebugLog(line) }
+            }
 
             val tunFd = Builder()
                 .addAddress(linkLocal, LINK_PREFIX)
@@ -496,6 +500,21 @@ class CarPlayVpnService : VpnService() {
                 }
             }
             return owners.firstOrNull { it.name.startsWith("tun") } ?: owners.firstOrNull()
+        }
+
+        /**
+         * CarLink: #175 — the tun interfaces left before a wired tunnel is established, marking those that still
+         * carry the wired address. A leftover one means an earlier tunnel was never released.
+         */
+        internal fun existingTunnelsLine(linkLocal: String, interfaces: List<TunnelCandidate>): String {
+            val wired = InetAddress.getByName(linkLocal).address
+            val tunnels = interfaces.filter { it.name.startsWith("tun") }.joinToString(", ") { tunnel ->
+                val owns = tunnel.addresses.any { owned ->
+                    owned is Inet6Address && owned.address.contentEquals(wired)
+                }
+                "${tunnel.name}#${tunnel.index}" + if (owns) " has $linkLocal" else ""
+            }.ifEmpty { "none" }
+            return "wired tun before establish: $tunnels"
         }
 
         /** Returns the VPN consent intent, or null when consent is already granted. */

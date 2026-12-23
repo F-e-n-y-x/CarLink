@@ -35,6 +35,9 @@ RELEASE_PKG="com.carlink.app"
 SHOTS="/tmp/carlink-shots"
 export ANDROID_HOME="$HOME/android-sdk"
 export ANDROID_SDK_ROOT="$HOME/android-sdk"  # Gradle refuses to configure when the two disagree (the shell sets /opt/android-sdk).
+# The debug key lives in ~/.android. AGP looks in $XDG_CONFIG_HOME/.android first when that is set, and makes a new
+# key there, so test builds would be signed differently and not install over earlier ones.
+export ANDROID_USER_HOME="${ANDROID_USER_HOME:-$HOME/.android}"
 
 case "$SERIAL" in emulator-*|"$TABLET") ;; *) echo "refusing unknown target $SERIAL" >&2; exit 2 ;; esac
 adb_e() { "$ADB" -s "$SERIAL" "$@"; }
