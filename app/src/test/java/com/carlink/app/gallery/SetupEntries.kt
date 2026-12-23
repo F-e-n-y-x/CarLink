@@ -69,6 +69,9 @@ internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
             ui(SetupStep.CONNECT, pairedIphone, failed(com.carlink.core.core.LinkProblem.WRONG_PHONE_TYPE)
                 .copy(phoneAddress = iphone.address, likelyKind = PhoneKind.ANDROID), iphone.copy(name = "Galaxy S25"), perms = granted)
         },
+        entry("connect-failed-wifi-password") {
+            ui(SetupStep.CONNECT, pairedIphone, failed(com.carlink.core.core.LinkProblem.CAR_HOTSPOT_DETAILS_MISSING), iphone, perms = granted)
+        },
         entry("done") {
             ui(SetupStep.DONE, pairedIphone, LinkState(LinkStage.CONNECTED, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 4, 4), iphone,
                 perms = found)

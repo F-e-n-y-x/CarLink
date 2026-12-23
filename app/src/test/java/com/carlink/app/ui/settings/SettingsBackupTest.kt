@@ -157,7 +157,7 @@ class SettingsBackupTest {
         val width = AdvancedSettings.all.first { it.id == "cp_width" }
         val backup = SettingsBackup.parse(backupFile("""{"cp_width":"235"}"""))
         assertEquals(mapOf("cp_width" to "235"), backup.advanced)
-        assertEquals("235 mm", advancedValueLabel(width, "235"))
+        assertEquals("235 mm", advancedValueLabel(width, "235")?.of(app))
         val choice = width.control as Control.Choice
         assertTrue("the sheet offers the current custom width", advancedOptions(choice, "235").any { it.value == "235" })
         assertEquals(choice.options, advancedOptions(choice, "180"))

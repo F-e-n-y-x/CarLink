@@ -91,6 +91,11 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT, ssid = null))
             .copy(overlayAsk = true), actions)
     },
+    // Something CarLink changed on the driver's tap, until it is closed (ui/home/HomeMessages).
+    home("ready-message") {
+        HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT, ssid = null))
+            .copy(message = com.carlink.app.ui.home.HomeMessage.DIRECT_VIDEO_ON), actions)
+    },
     // Live steps with core's timings, on step 3 (joining Wi-Fi).
     home("connecting-steps") {
         HomeContent(ui(link = connecting(3), phones = listOf(iphoneConnected, pixel),
@@ -374,6 +379,13 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
         SettingsContent(settingsPreviewUi().copy(rootAvailable = true), SettingsPreviewActions, onBack = {},
             startCategory = SettingsCategory.CONNECTION, initialAdvanced = Engine.CARPLAY)
     },
+    // "Switch the car hotspot on" is on, but Android's permission for it was never given.
+    GalleryEntry("settings", "connection-hotspot-not-allowed") {
+        val ui = settingsPreviewUi()
+        SettingsContent(ui.copy(systemSettingsAllowed = false, connection = ui.connection.copy(autoCarHotspot = true),
+            unified = ui.unified.copy(connectionMethod = com.carlink.core.settings.ConnectionMethod.CAR_HOTSPOT)), SettingsPreviewActions, onBack = {},
+            startCategory = SettingsCategory.CONNECTION, initialAdvanced = Engine.CARPLAY)
+    },
     GalleryEntry("settings", "connection-external-module") {
         SettingsContent(settingsPreviewUi().copy(stereoBluetoothExternal = true, stereoBluetoothFyt = true,
             connection = settingsPreviewUi().connection.copy(wirelessOnExternalBluetooth = true)), SettingsPreviewActions, onBack = {},
@@ -391,6 +403,10 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
     GalleryEntry("settings", "display-schedule") {
         SettingsContent(settingsPreviewUi(schedule = true), SettingsPreviewActions, onBack = {},
             startCategory = SettingsCategory.DISPLAY)
+    },
+    // A phone is connected: the rows read at the start of a session say so.
+    GalleryEntry("settings", "display-live") {
+        SettingsContent(settingsPreviewUi().copy(liveEngine = "CarPlay"), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.DISPLAY)
     },
     // Display › Resolution, frame rate and video: the picture settings power users change.
     GalleryEntry("settings", "display-advanced") {

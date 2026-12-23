@@ -1,11 +1,13 @@
 package com.carlink.app.ui.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.carlink.app.gallery.HomeFakes
 import com.carlink.app.ui.diagnostics.problemName
 import com.carlink.app.ui.setup.SetupActions
@@ -84,6 +86,36 @@ class PhoneTypeTest {
         rule.onNodeWithContentDescription("Change phone type of S25 Ultra").performClick()
         rule.onNodeWithText("Android phone").performClick()
         assertEquals(listOf("S25 Ultra is ANDROID"), calls)
+    }
+
+    /** The Phones sheet closes and Home asks: one question, and a tap on Switch is the last one. */
+    @Test fun anotherPhoneFromThePhonesSheetIsAskedAboutOnce() {
+        val live = LinkState(LinkStage.CONNECTED, Engine.CARPLAY, Transport.WIRELESS, HomeFakes.iphone.name, phoneAddress = HomeFakes.iphone.address)
+        val asked = mutableListOf<PairedPhone>()
+        show {
+            PhonesSheet(HomeFakes.ui(link = live, phones = listOf(HomeFakes.iphone, s25)), actions, onSwitch = { asked += it }, onDismiss = { calls += "closed" })
+        }
+        rule.onNodeWithText("S25 Ultra", substring = true).performClick()
+        rule.onNodeWithText("Switch to", substring = true).assertDoesNotExist()
+        assertEquals(listOf(s25), asked)
+        assertEquals(listOf("closed"), calls)
+    }
+
+    /** F15: setup's first connection waits for a Wi-Fi password; its dialog is Home's. */
+    @Test fun setupSavesAMissingWifiPassword() {
+        val saved = mutableListOf<String>()
+        show {
+            SetupContent(SetupUi(SetupStep.CONNECT, emptyList(), null, null, pairing = PairingSession.State.Paired(s25.address, s25.name, PhoneKind.IPHONE),
+                carName = "CarLink", visible = true, link = failed(LinkProblem.CAR_HOTSPOT_DETAILS_MISSING), phone = s25,
+                network = com.carlink.app.ui.NetworkPreview(WirelessPath.CAR_HOTSPOT, null, savedHotspot = "MyCar")),
+                object : SetupActions {
+                    override fun saveWifi(hotspot: Boolean, ssid: String, password: String) { saved += "$hotspot $ssid $password" }
+                })
+        }
+        rule.onNodeWithText("Add password").performScrollTo().performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("drive2024")
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf("true MyCar drive2024"), saved)
     }
 
     @Test fun setupFixesAWrongTypeInOneTap() {
