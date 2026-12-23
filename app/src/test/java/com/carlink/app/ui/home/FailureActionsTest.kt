@@ -2,6 +2,7 @@ package com.carlink.app.ui.home
 
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.core.PhoneKind
+import com.carlink.core.core.Transport
 import com.carlink.core.core.LinkState
 import com.carlink.core.core.LinkStage
 import com.carlink.app.R
@@ -83,6 +84,18 @@ class FailureActionsTest {
             splitFailureActions(failureActions(LinkProblem.SAME_WIFI_NOT_JOINED, null, false, false, otherWifiKnown = true)).first)
     }
 
+    /** #183: on the phone's own hotspot only another connection type or network helps. */
+    @Test fun onThePhonesOwnHotspotWifiDirectLeads() {
+        val all = failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, true, false)
+        assertEquals(listOf(FailureAction.USE_DIRECT, FailureAction.RETRY, FailureAction.DISMISS), splitFailureActions(all).first)
+        assertTrue("this screen's Wi-Fi list", FailureAction.ONE_TAP_FIX in splitFailureActions(all).second)
+        assertEquals(listOf(FailureAction.ONE_TAP_FIX, FailureAction.RETRY, FailureAction.DISMISS),
+            splitFailureActions(failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, false, false)).first)
+        // Where Wi-Fi Direct restarted the stereo, its one way back is offered as everywhere else.
+        assertTrue(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, false, false,
+            directBlocked = true))
+    }
+
     @Test fun theFixLeads() {
         assertEquals(FailureAction.ONE_TAP_FIX, failureActions(LinkProblem.BLUETOOTH_OFF, null, true, false).first())
         assertEquals(FailureAction.CABLE_HELP, failureActions(LinkProblem.EXTERNAL_MODULE, null, true, false).first())
@@ -106,6 +119,21 @@ class FailureActionsTest {
         assertEquals(listOf(FailureAction.SCREEN_BLUETOOTH, FailureAction.DIAGNOSTICS), panel)
         for (problem in LinkProblem.entries - LinkProblem.EXTERNAL_BLUETOOTH)
             assertFalse("$problem", FailureAction.SCREEN_BLUETOOTH in failureActions(problem, null, true, true))
+    }
+
+    @Test fun aPhoneSilentOnTheModuleCanUseThisScreensBluetooth() {
+        fun actions(over: Boolean, problem: LinkProblem = LinkProblem.PHONE_DID_NOT_ANSWER) =
+            failureActions(problem, WirelessPath.WIFI_DIRECT, true, true, overModule = over)
+        assertEquals(listOf(FailureAction.RETRY, FailureAction.REPAIR, FailureAction.SCREEN_BLUETOOTH, FailureAction.DIAGNOSTICS, FailureAction.DISMISS), actions(true))
+        assertFalse(FailureAction.SCREEN_BLUETOOTH in actions(false))
+        assertFalse(FailureAction.SCREEN_BLUETOOTH in actions(true, LinkProblem.PHONE_REFUSED_WIFI))
+        fun ui(engine: Engine, transport: Transport = Transport.WIRELESS, moduleOn: Boolean = true) = com.carlink.app.gallery.HomeFakes.ui(
+            link = com.carlink.core.core.LinkState(com.carlink.core.core.LinkStage.FAILED, engine, transport, problem = LinkProblem.PHONE_DID_NOT_ANSWER),
+            stereo = StereoBluetooth.ZLINK_DAEMON).let { it.copy(connection = it.connection.copy(wirelessOnExternalBluetooth = moduleOn)) }
+        assertTrue(ui(Engine.CARPLAY).failedOverModule)
+        assertFalse("CarPlay needs the switch", ui(Engine.CARPLAY, moduleOn = false).failedOverModule)
+        assertTrue(ui(Engine.ANDROID_AUTO, moduleOn = false).failedOverModule)
+        assertFalse(ui(Engine.CARPLAY, Transport.USB).failedOverModule)
     }
 
     /** The blocked card names only the engine(s) the stereo really blocks (#129: ZJ socket blocks only CarPlay). */

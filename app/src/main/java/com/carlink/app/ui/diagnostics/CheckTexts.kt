@@ -117,6 +117,9 @@ private fun stereoText(result: CheckResult): CheckText {
     if (classification == StereoBluetooth.NONE) {
         return CheckText(stringResource(R.string.carlink_diag_stereo_bt_ok), stringResource(stereoBodyRes(classification, false)))
     }
+    result.provenBluetooth?.let {
+        return CheckText(stringResource(R.string.carlink_diag_stereo_bt_ok), stringResource(provenBodyRes(it)))
+    }
     val evidence = report!!.signals.map { stringResource(signalText(it)) }
         .joinToString(stringResource(R.string.carlink_diag_stereo_signal_separator))
     val note = if (result.overridden) stringResource(R.string.carlink_diag_stereo_bt_override_note) else null
@@ -126,6 +129,12 @@ private fun stereoText(result: CheckResult): CheckText {
     } else {
         CheckText(stringResource(R.string.carlink_diag_stereo_bt_external), body, note)
     }
+}
+
+/** Sessions connected over this Bluetooth, so CarLink stays with it. */
+internal fun provenBodyRes(route: com.carlink.core.connection.BluetoothRoute): Int = when (route) {
+    com.carlink.core.connection.BluetoothRoute.MODULE -> R.string.carlink_diag_stereo_bt_proven_module
+    com.carlink.core.connection.BluetoothRoute.OWN -> R.string.carlink_diag_stereo_bt_proven_own
 }
 
 /** The check's sentence; a module socket Android keeps apps from is said plainly (#154). */

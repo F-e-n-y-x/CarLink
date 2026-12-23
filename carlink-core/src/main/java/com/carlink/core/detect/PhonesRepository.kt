@@ -43,11 +43,13 @@ enum class BluetoothAvailability { READY, OFF, NO_PERMISSION, UNSUPPORTED }
  */
 class PhonesRepository(
     context: Context,
-    private val viaModule: () -> Boolean = { com.carlink.core.connection.DeviceEnvironment.moduleCarriesBluetooth(context) },
+    private val viaModule: (com.carlink.core.core.Engine, String?) -> Boolean =
+        { engine, phone -> com.carlink.core.connection.DeviceEnvironment.moduleCarriesBluetooth(context, engine, phone) },
 ) {
     private val app = context.applicationContext
     private val knownPhones = KnownPhones(app)
     private val paths = com.carlink.core.connection.PathMemory(app)
+    private val bluetoothRoutes = com.carlink.core.connection.BluetoothRouteMemory(app)
     private val adapter: BluetoothAdapter? = app.getSystemService(BluetoothManager::class.java)?.adapter
 
     private val _phones = MutableStateFlow<List<PairedPhone>>(emptyList())
@@ -125,6 +127,7 @@ class PhonesRepository(
     fun forget(address: String): Boolean {
         knownPhones.forget(address)
         paths.forget(address)
+        bluetoothRoutes.forget(address)
         val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull()
         val bonded = hasPermission() && device != null &&
             runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
@@ -167,7 +170,7 @@ class PhonesRepository(
             !adapter.isEnabled -> BluetoothAvailability.OFF
             else -> BluetoothAvailability.READY
         }
-        val module = runCatching(viaModule).getOrDefault(false)
+        val module = runCatching { com.carlink.core.core.Engine.entries.any { viaModule(it, null) } }.getOrDefault(false)
         val androidReady = _availability.value == BluetoothAvailability.READY
         if (module) _availability.value = BluetoothAvailability.READY
         if (!androidReady && !module) {
@@ -212,7 +215,8 @@ class PhonesRepository(
      */
     private fun modulePhones(listed: Set<String>): List<PairedPhone> = knownPhones.all()
         .filterKeys { it !in listed }
-        .filterValues { it != PhoneKind.UNKNOWN }
+        // The other engine may be on Android's Bluetooth, which only reaches paired phones (#18).
+        .filter { (address, kind) -> kind.engine?.let { viaModule(it, address) } == true }
         .filter { (address, kind) ->
             address.equals(com.carlink.core.connection.DeviceEnvironment.lastPhoneAddress(app), ignoreCase = true) ||
                 kind.engine?.let { paths.lastWorking(it, address) } != null

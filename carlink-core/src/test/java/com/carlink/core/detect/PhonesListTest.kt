@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 class PhonesListTest {
     private val app = RuntimeEnvironment.getApplication()
     private val adapter = app.getSystemService(BluetoothManager::class.java).adapter
-    private val phones = PhonesRepository(app, viaModule = { false })
+    private val phones = PhonesRepository(app, viaModule = { _, _ -> false })
     private val iphone = "AA:AA:AA:AA:AA:43"
 
     @Before fun aWiredIphoneThatNeverPaired() {
