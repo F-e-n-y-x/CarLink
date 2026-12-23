@@ -114,7 +114,7 @@ class AudioStream(
                 val resent = nextResent() // CarLink: #97 a packet sent again goes through like one that just arrived
                 val packet = DatagramPacket(buffer, buffer.size)
                 val look = if (resend?.expectsAnswers(android.os.SystemClock.elapsedRealtime()) == true) RESENT_LOOK_MILLIS else 0 // CarLink: #97
-                if (look != lookMillis) { lookMillis = look; runCatching { socket.soTimeout = look } } // CarLink: #97
+                if (look != lookMillis) runCatching { socket.soTimeout = look }.onSuccess { lookMillis = look } // CarLink: #97
                 if (resent != null) stats.resent() else try { // CarLink: resent
                     if (!stillReading) stats.reading()
                     stillReading = false

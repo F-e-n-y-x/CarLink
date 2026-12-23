@@ -89,8 +89,8 @@ class AudioStreamResendTest {
                 // The iPhone sends music in bursts 0.4 s apart: the answer must not wait for the next one.
                 waitFor("the packets sent again, with no music after them") { played.containsAll(listOf(2, 3)) }
                 val millis = (System.nanoTime() - sent) / 1_000_000
-                // Without the wake-up it is never played; the margin is for a slow test machine (#172 review).
-                assertTrue("played after $millis ms", millis < 1_000)
+                // Without the wake-up it is never played; within the hole wait, or waiting gains nothing (#181 review).
+                assertTrue("played after $millis ms", millis < com.shilapi.xcertplay.media.RtpReorderQueue.RESEND_HOLE_WAIT_MILLIS)
             }
         }
     }

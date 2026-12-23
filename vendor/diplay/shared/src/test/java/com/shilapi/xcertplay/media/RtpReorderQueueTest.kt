@@ -317,6 +317,22 @@ class RtpReorderQueueTest {
         assertEquals(listOf(9), queue.ready())
     }
 
+    @Test fun aSecondLossQueuedDuringTheFirstWaitGetsItsOwnWait() { // #181 review
+        val clock = Clock()
+        val asked = ((10..19) + (25..27)).toMutableSet()
+        val queue = askingQueue(clock, asked)
+        ((0..9) + (20..24) + 28).forEach { queue.insert(packet(it)) }
+        assertEquals((0..9).toList(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(299)
+        assertEquals(emptyList<Int>(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(1)
+        assertEquals("the first loss waited its 300 ms", (20..24).toList(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(299)
+        assertEquals("25..27 get a wait of their own", emptyList<Int>(), queue.ready())
+        clock.nanos += TimeUnit.MILLISECONDS.toNanos(1)
+        assertEquals(listOf(28), queue.ready())
+    }
+
     @Test fun musicWaitsAtAHoleOnlyForWhatTheBufferCanSpare() {
         assertEquals(300L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 1000))
         assertEquals(200L, RtpReorderQueue.resendHoleWaitMillis(bufferMillis = 500))
