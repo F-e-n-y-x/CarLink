@@ -79,6 +79,8 @@ class CarPlayAdapter internal constructor(
     private val wiredStartListener: () -> Unit = { main.post { onWiredStartSession() } }
     /** Wired: CarPlay had started, so losing the iPhone now is a drop ([WiredDrops]). */
     private var wiredUp = false
+    /** When it was lost; counted once the iPhone is back on the cable by itself. A pulled cable ends the session first (SessionManager). */
+    private var lostAt: Long? = null
     private val decoderListener: (String) -> Unit = { detail -> main.post { onDecoderFailed(detail) } }
 
     /** Wireless CarPlay on Wi-Fi Direct only: stuck starts and a departed iPhone ([CarPlayLinkWatch]). */
@@ -116,6 +118,7 @@ class CarPlayAdapter internal constructor(
         this.tracker = tracker
         this.plan = plan
         wiredUp = false
+        lostAt = null
         if (plan.transport == Transport.USB && chargingLow()) WiredDrops.clear()
         this.listener = listener
         hooks.addHostStateListener(hostStateListener)
@@ -183,6 +186,12 @@ class CarPlayAdapter internal constructor(
         val tracker = tracker ?: return
         if (listener == null) return
         if (status is CarPlayStatus.HotspotReady) logApIpv6(status)
+        val lost = lostAt
+        if (lost != null && status != null && CarPlayEventMapping.stageOf(status, Transport.USB) == ProgressStage.HANDSHAKE) {
+            // Before the listener: the screens read it with the state this event makes.
+            WiredDrops.note(lost)
+            lostAt = null
+        }
         deliver(tracker.onStatus(status))
     }
 
@@ -229,8 +238,7 @@ class CarPlayAdapter internal constructor(
         }
         val events = tracker.onHostState(state)
         if (state is HostState.Retrying) {
-            // Before the listener: the screens read it with the state this event makes.
-            if (wiredUp && tracker.lastFailure?.reason == FailureReason.USB && !chargingLow()) WiredDrops.note()
+            if (wiredUp && tracker.lastFailure?.reason == FailureReason.USB && !chargingLow()) lostAt = SystemClock.elapsedRealtime()
             wiredUp = false
         }
         deliver(events)

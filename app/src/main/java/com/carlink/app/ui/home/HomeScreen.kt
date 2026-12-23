@@ -527,6 +527,8 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
         HomeMode.CONNECTING -> stringResource(R.string.carlink_home_connecting_title, engine) to
             // Android phones only start wireless Android Auto when their Bluetooth connects.
             when {
+                // Its hint takes this sentence's place, not a box below: a short screen shows it whole (#97).
+                link.notice?.kind == com.carlink.core.core.LinkNoticeKind.USB_DROPPING -> stringResource(R.string.carlink_notice_usb_dropping)
                 headUnitServer(ui) -> stringResource(R.string.carlink_home_server_waiting, phoneName)
                 !androidWaiting(ui) -> stringResource(R.string.carlink_home_connecting_body, phoneName)
                 // Apps cannot open a phone's Bluetooth link; the driver connects it once.
@@ -615,6 +617,8 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
         return stringResource(R.string.carlink_home_error_wifi_other_title, isolate(saved)) to
             stringResource(R.string.carlink_home_error_wifi_other_body, isolate(joined), isolate(saved))
     }
+    if (suggestsLessCharging(link)) return stringResource(R.string.carlink_home_error_usb_drop_title) to
+        stringResource(R.string.carlink_home_error_usb_drop_body)
     val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked, socketDenied)
     // A screen with no Wi-Fi Direct (#11): the hotspot is the only wireless way, so don't offer Wi-Fi Direct.
     val body = when {
@@ -624,7 +628,6 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
         link.problem == LinkProblem.PHONE_REFUSED_WIFI && link.path == WirelessPath.WIFI_DIRECT -> R.string.carlink_home_error_refused_body_direct
         // The cable has no Bluetooth or Wi-Fi to blame.
         link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.transport == Transport.USB -> R.string.carlink_home_error_no_answer_body_usb
-        suggestsLessCharging(link) -> R.string.carlink_home_error_usb_drop_body
         link.problem == LinkProblem.LINK_TOO_WEAK && link.transport == Transport.USB -> R.string.carlink_home_error_weak_body_usb
         else -> copyBody
     }

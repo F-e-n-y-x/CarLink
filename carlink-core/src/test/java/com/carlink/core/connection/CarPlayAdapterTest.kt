@@ -199,8 +199,24 @@ class CarPlayAdapterTest {
         assertFalse(WiredDrops.repeated())
         hooks.status(CarPlayStatus.RunningControl); hooks.wiredStart!!() // gone right after start-session
         dropsAgain()
+        assertFalse("not back yet: the driver may have pulled the cable", WiredDrops.repeated())
+        hooks.status(CarPlayStatus.WaitingForIphone); idle()
+        assertFalse(WiredDrops.repeated())
+        hooks.status(CarPlayStatus.SelectingConfiguration); idle()
         assertTrue(WiredDrops.repeated())
         WiredDrops.clear()
+    }
+
+    @Test fun aCableTheDriverPullsIsNotADrop() {
+        WiredDrops.clear()
+        repeat(3) {
+            adapter.start(usbPlan) { events += it }
+            hooks.status(CarPlayStatus.RunningControl); hooks.host(HostState.FirstFrame)
+            dropsAgain()
+            adapter.stop {} // SessionManager.usbGoneCheck: the phone is off the cable
+            hooks.finishTeardown(); idle()
+        }
+        assertFalse(WiredDrops.repeated())
     }
 
     @Test fun anIphoneThatNeverGotToStartIsNotADrop() {

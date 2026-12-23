@@ -241,7 +241,10 @@ object AdvancedSettings {
                 options(UsbChargingCurrent.NORMAL.key to "Normal", UsbChargingCurrent.REDUCED.key to "Reduced (1.5 A)",
                     UsbChargingCurrent.LOW.key to "Low (0.5 A)"),
                 { AirPlayPersistence.loadUsbChargingCurrent(it.context).key },
-                { access, value -> AirPlayPersistence.saveUsbChargingCurrent(access.context, UsbChargingCurrent.fromKey(value)) })),
+                { access, value ->
+                    AirPlayPersistence.saveUsbChargingCurrent(access.context, UsbChargingCurrent.fromKey(value))
+                    com.carlink.core.connection.WiredDrops.clear()
+                })),
         AdvancedSetting("cp_fingers", Engine.CARPLAY, SettingsCategory.CAR, Tier.ADVANCED,
             "Gesture for the session menu", "Swipe down with this many fingers on CarPlay to open its menu.",
             Applies.NOW, carPlayIntChoice(options(2 to "Two fingers", 3 to "Three fingers", 4 to "Four fingers"),

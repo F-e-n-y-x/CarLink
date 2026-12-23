@@ -20,7 +20,7 @@ it unlocked and near the screen; Android Auto starts by itself once it connects.
 screen ("Use CarPlay", or Android Auto's screens). If nothing happens, unplug it and plug it in
 again. **"USB connection failed"**: try another cable.
 
-**Wired CarPlay starts and then drops, again and again.** The USB port may be too weak to charge
+**"USB dropped", or wired CarPlay starts and then drops again and again.** The USB port may be too weak to charge
 the iPhone normally. Set **Settings › Connection › Advanced › iPhone charging over USB** to **Low
 (0.5 A)**; that cured it on one stereo (#97). If the iPhone flashes "Allow CarPlay while locked?"
 for a moment as it drops, that question is not the cause. Otherwise try another cable or USB port.

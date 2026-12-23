@@ -22,6 +22,7 @@ class UsbPowerHintTest {
 
     @Test fun otherFailuresDoNot() {
         assertFalse("no USB permission: it never started", suggestsLessCharging(failed(step = 1), chargingLow = false, droppedRepeatedly = false))
+        assertFalse("Trust still unanswered, or refused", suggestsLessCharging(failed(step = 2), chargingLow = false, droppedRepeatedly = false))
         assertFalse("already Low", suggestsLessCharging(failed(), chargingLow = true, droppedRepeatedly = true))
         assertFalse("the setting is CarPlay's", suggestsLessCharging(failed(engine = Engine.ANDROID_AUTO), chargingLow = false, droppedRepeatedly = true))
         assertFalse("wireless", suggestsLessCharging(failed(LinkProblem.LINK_TOO_WEAK, transport = Transport.WIRELESS), chargingLow = false, droppedRepeatedly = true))

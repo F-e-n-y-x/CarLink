@@ -99,6 +99,9 @@ val galleryConfigs = listOf(
     GalleryConfig("headunit-1024x600-lite", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", lite = true,
         themes = listOf(ThemeMode.DARK, ThemeMode.LIGHT), entries = lowEndEntries),
     GalleryConfig("headunit-1024x600-large-text", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", entries = phoneTypeEntries, fontScale = 1.3f),
+    // The smallest common head unit: 800×480px at 160dpi.
+    GalleryConfig("headunit-800x480", UiProfile.CAR, "w800dp-h480dp-land-mdpi", entries = setOf("home/connecting-notice-usb-dropping",
+        "home/failed-usb-dropped")),
     // An ultrawide 1920×720px head unit: a 2160×810dp car canvas.
     GalleryConfig("headunit-ultrawide", UiProfile.CAR, "w1920dp-h720dp-land-mdpi", entries = setOf("home/ready-phone",
         "home/connecting-steps", "home/failed-car-hotspot-off", "home/connected-carplay")),
