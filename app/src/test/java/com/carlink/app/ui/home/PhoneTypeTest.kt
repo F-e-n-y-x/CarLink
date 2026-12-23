@@ -134,6 +134,19 @@ class PhoneTypeTest {
         for ((what, _, text) in texts) assertFalse("$what: $text", "%1" in text)
     }
 
+    /** #183: after a failed join, a network that may be the phone's own hotspot is named, in doubt and with the way out. */
+    @Test fun aNetworkThatMayBeThePhonesHotspotIsNamedAfterTheFailure() {
+        val bodies = mutableListOf<String>()
+        show {
+            HomeContent(HomeFakes.ui(link = failed(LinkProblem.PHONE_NEVER_REACHED_CAR).copy(path = WirelessPath.SAME_WIFI)), actions)
+            for (hotspot in listOf(null, "Weekend"))
+                bodies += failureCopy(failed(LinkProblem.PHONE_REFUSED_WIFI, Engine.ANDROID_AUTO).copy(path = WirelessPath.SAME_WIFI, ownHotspot = hotspot)).second
+        }
+        rule.waitForIdle()
+        assertFalse(bodies[0], "own hotspot" in bodies[0])
+        assertTrue(bodies[1], "Weekend" in bodies[1] && bodies[1].startsWith("If ") && "own hotspot" in bodies[1])
+    }
+
     /** The one failure about both: it names the phone it is and the engine to use. */
     @Test fun aWrongTypeNamesThePhoneItIsAndTheEngineToUse() {
         val copy = mutableMapOf<Engine, Pair<String, String>>()

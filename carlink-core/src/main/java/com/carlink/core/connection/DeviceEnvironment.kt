@@ -109,6 +109,14 @@ class DeviceEnvironment(
         return (DevicePreflight.check(request, path, facts, settings, wifi, viaModule) + engine + privacy).distinct()
     }
 
+    override fun possibleOwnHotspot(request: SessionRequest): String? {
+        val settings = unified.load()
+        // Over Ethernet the phone joins a router, not the network this screen's Wi-Fi is on (#87).
+        if (request.engine == Engine.CARPLAY && settings.sameWifiWired) return null
+        val wifi = WifiEnvironmentReader.read(app, settings)
+        return wifi.joinedSsid?.takeIf { PhoneHotspot.sign(request.engine, request.phoneName, wifi) != PhoneHotspot.Sign.NONE }
+    }
+
     override fun wirelessPaths(request: SessionRequest): List<WirelessPath> {
         val settings = unified.load()
         return WirelessPolicy.candidates(WirelessPolicy.Inputs(

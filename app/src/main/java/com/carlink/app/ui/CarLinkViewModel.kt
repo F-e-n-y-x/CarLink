@@ -629,7 +629,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      */
     fun fixIntent(problem: com.carlink.core.core.LinkProblem): Intent? = when (problem) {
         com.carlink.core.core.LinkProblem.BLUETOOTH_OFF -> Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)
-        com.carlink.core.core.LinkProblem.WIFI_OFF, com.carlink.core.core.LinkProblem.SAME_WIFI_NOT_JOINED ->
+        com.carlink.core.core.LinkProblem.WIFI_OFF, com.carlink.core.core.LinkProblem.SAME_WIFI_NOT_JOINED,
+        com.carlink.core.core.LinkProblem.SAME_WIFI_PHONE_HOTSPOT ->
             Intent(if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_WIFI
                 else android.provider.Settings.ACTION_WIFI_SETTINGS)
         com.carlink.core.core.LinkProblem.LOCATION_OFF -> Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)

@@ -126,6 +126,8 @@ class SessionManagerTest {
         /** The sessions that connected over Bluetooth. */
         val reached = mutableListOf<Pair<Engine, String?>>()
         override fun onReachedOverBluetooth(engine: Engine, phoneAddress: String?) { reached += engine to phoneAddress }
+        var ownHotspot: String? = null
+        override fun possibleOwnHotspot(request: SessionRequest) = ownHotspot
         var moduleWorthTrying = false
         var tryingModule = false
         var moduleTries = 0
@@ -1365,6 +1367,25 @@ class SessionManagerTest {
             // Every stereo the setting unblocks gets a module route; none is unblocked onto Android's own radio.
             if (stereo.blocksWireless) assertEquals(stereo.name, true, DeviceEnvironment.moduleRoute(stereo, true) != null)
         }
+    }
+
+    @Test fun aFailedJoinOnSameWifiNamesTheNetworkThatMayBeThePhonesOwn() {
+        env.ownHotspot = "Weekend"
+        fun fail(path: WirelessPath, reason: FailureReason): SessionState.Failed {
+            paths = listOf(path)
+            val m = manager()
+            m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+            androidAuto.emit(AdapterEvent.Failed(reason, null)); idle()
+            return m.state.value as SessionState.Failed
+        }
+        val refused = fail(WirelessPath.SAME_WIFI, FailureReason.PHONE_REFUSED_WIFI)
+        assertEquals("Weekend", refused.ownHotspot)
+        assertEquals("Weekend", refused.toLinkState().ownHotspot)
+        assertEquals("Weekend", fail(WirelessPath.SAME_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR).ownHotspot)
+        assertEquals("not about the Wi-Fi", null, fail(WirelessPath.SAME_WIFI, FailureReason.PHONE_DID_NOT_ANSWER).ownHotspot)
+        assertEquals("not this network", null, fail(WirelessPath.WIFI_DIRECT, FailureReason.PHONE_REFUSED_WIFI).ownHotspot)
+        assertEquals("uses the phone's hotspot on purpose", null,
+            fail(WirelessPath.HEADUNIT_SERVER, FailureReason.PHONE_NEVER_REACHED_CAR).ownHotspot)
     }
 
     // --- The module, tried once when this screen's Bluetooth stays unanswered (#183) ---

@@ -266,7 +266,7 @@ object Checks {
      */
     fun phoneHotspot(joinedSsid: String?, phoneNames: List<String>): CheckResult {
         val ssid = joinedSsid?.trim()?.removeSurrounding("\"")?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" }
-        val onPhone = ssid != null && phoneNames.any { it.isNotBlank() && it.trim().equals(ssid, ignoreCase = true) }
+        val onPhone = ssid != null && phoneNames.any { com.carlink.core.connection.PhoneHotspot.sameName(it, ssid) }
         return CheckResult(CheckId.PHONE_HOTSPOT, if (onPhone) CheckStatus.WARN else CheckStatus.PASS,
             fix = CheckFix.OpenWifiSettings.takeIf { onPhone }, apps = listOfNotNull(ssid.takeIf { onPhone }))
     }

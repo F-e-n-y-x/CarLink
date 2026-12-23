@@ -59,6 +59,8 @@ enum class LinkProblem {
     SAME_WIFI_DETAILS_MISSING,
     /** Same Wi-Fi is chosen, but this device is not on the saved network. */
     SAME_WIFI_NOT_JOINED,
+    /** Same Wi-Fi is chosen, but this device is on the phone's own hotspot, which the phone cannot join. */
+    SAME_WIFI_PHONE_HOTSPOT,
     // Pre-flight (connection v2): each has a one-tap fix.
     BLUETOOTH_OFF,
     PHONE_NOT_PAIRED,
@@ -139,6 +141,8 @@ data class LinkState(
     val likelyKind: PhoneKind? = null,
     /** Wireless attempts in a row this phone did not answer, this failure included. */
     val bluetoothFailures: Int = 0,
+    /** After a Wi-Fi failure on Same Wi-Fi: the network's name when it may be the phone's own hotspot. */
+    val ownHotspot: String? = null,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 

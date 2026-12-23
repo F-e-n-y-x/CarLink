@@ -403,7 +403,7 @@ internal fun oneTapFix(problem: LinkProblem?): Pair<Int, Int>? = when (problem) 
     LinkProblem.BLUETOOTH_OFF, LinkProblem.WIFI_OFF -> R.string.carlink_home_fix_turn_on to R.drawable.carlink_ic_check
     LinkProblem.PERMISSIONS, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT -> R.string.carlink_home_fix_allow to R.drawable.carlink_ic_check
     LinkProblem.LOCATION_OFF, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> R.string.carlink_home_fix_open_settings to R.drawable.carlink_ic_settings
-    LinkProblem.SAME_WIFI_NOT_JOINED -> R.string.carlink_home_fix_open_wifi to R.drawable.carlink_ic_wifi
+    LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> R.string.carlink_home_fix_open_wifi to R.drawable.carlink_ic_wifi
     LinkProblem.CAR_HOTSPOT_OFF -> R.string.carlink_home_fix_open_hotspot to R.drawable.carlink_ic_wifi
     else -> null
 }
@@ -583,6 +583,7 @@ internal fun failureCopyRes(problem: LinkProblem?, engine: Engine? = null, andro
     LinkProblem.CAR_HOTSPOT_OFF -> R.string.carlink_home_error_hotspot_off_title to R.string.carlink_home_error_hotspot_off_body
     LinkProblem.SAME_WIFI_DETAILS_MISSING -> R.string.carlink_home_error_wifi_details_title to R.string.carlink_home_error_wifi_details_body
     LinkProblem.SAME_WIFI_NOT_JOINED -> R.string.carlink_home_error_wifi_not_joined_title to R.string.carlink_home_error_wifi_not_joined_body
+    LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> R.string.carlink_home_error_own_hotspot_title to R.string.carlink_home_error_own_hotspot_body
     LinkProblem.BLUETOOTH_OFF -> R.string.carlink_home_error_bt_off_title to R.string.carlink_home_error_bt_off_body
     LinkProblem.PHONE_NOT_PAIRED -> R.string.carlink_home_error_not_paired_title to R.string.carlink_home_error_not_paired_body
     LinkProblem.PAIRING_LOST -> R.string.carlink_home_error_pairing_lost_title to R.string.carlink_home_error_pairing_lost_body
@@ -623,10 +624,15 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
             stringResource(R.string.carlink_home_error_wifi_other_body, isolate(joined), isolate(saved))
     }
     val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked, socketDenied)
+    link.ownHotspot?.let { ssid ->
+        return stringResource(title) to stringResource(if (wifiDirectHere()) R.string.carlink_home_error_maybe_own_hotspot_body
+            else R.string.carlink_home_error_maybe_own_hotspot_body_no_direct, isolate(ssid))
+    }
     // A screen with no Wi-Fi Direct (#11): the hotspot is the only wireless way, so don't offer Wi-Fi Direct.
     val body = when {
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && wifiDirectCrashesStereo() -> R.string.carlink_home_error_hotspot_off_body_direct_crashes
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && !wifiDirectHere() -> R.string.carlink_home_error_hotspot_off_body_no_direct
+        link.problem == LinkProblem.SAME_WIFI_PHONE_HOTSPOT && !wifiDirectHere() -> R.string.carlink_home_error_own_hotspot_body_no_direct
         // Wi-Fi Direct has no password to check.
         link.problem == LinkProblem.PHONE_REFUSED_WIFI && link.path == WirelessPath.WIFI_DIRECT -> R.string.carlink_home_error_refused_body_direct
         // The cable has no Bluetooth or Wi-Fi to blame.
@@ -697,6 +703,11 @@ private fun baseFailureActions(problem: LinkProblem?, path: WirelessPath?, wifiD
     if (problem == LinkProblem.SAME_WIFI_NOT_JOINED && otherWifiKnown) {
         return listOfNotNull(FailureAction.USE_CURRENT_WIFI, FailureAction.USE_DIRECT.takeIf { wifiDirectHere },
             FailureAction.ONE_TAP_FIX, FailureAction.DIAGNOSTICS, FailureAction.DISMISS)
+    }
+    // On the phone's own hotspot: leaving Same Wi-Fi leads, then this screen's network.
+    if (problem == LinkProblem.SAME_WIFI_PHONE_HOTSPOT) {
+        return listOfNotNull(FailureAction.USE_DIRECT.takeIf { wifiDirectHere }, FailureAction.ONE_TAP_FIX, FailureAction.RETRY,
+            FailureAction.DIAGNOSTICS, FailureAction.DISMISS)
     }
     val fixes = if (oneTapFix(problem) != null) listOfNotNull(FailureAction.ONE_TAP_FIX,
         // Or leave Same Wi-Fi or the hotspot for Wi-Fi Direct.

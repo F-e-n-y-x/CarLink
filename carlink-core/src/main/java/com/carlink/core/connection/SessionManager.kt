@@ -48,6 +48,8 @@ enum class Problem {
     SAME_WIFI_DETAILS,
     /** Same Wi-Fi: this device is not on the saved network (another one, none, or two at once). */
     SAME_WIFI_NOT_JOINED,
+    /** Same Wi-Fi is chosen, and this device is on the connecting phone's own hotspot, which that phone cannot join (PhoneHotspot). */
+    SAME_WIFI_PHONE_HOTSPOT,
     CAR_HOTSPOT_DETAILS,
     CAR_HOTSPOT_OFF,
     /**
@@ -101,6 +103,8 @@ sealed interface SessionState {
         val likelyKind: PhoneKind? = null,
         /** Wireless attempts in a row this phone did not answer, this one included. */
         val bluetoothFailures: Int = 0,
+        /** The joined Wi-Fi's name when the phone did not get onto it and it may be the phone's own hotspot (PhoneHotspot). */
+        val ownHotspot: String? = null,
     ) : SessionState
 
     sealed interface Phase {
@@ -219,6 +223,8 @@ class SessionManager(
 
         /** Problems that prevent [request] on [path] (pre-flight; does not open anything). */
         fun preflight(request: SessionRequest, path: WirelessPath?): List<Problem>
+        /** The name of the Wi-Fi this screen is on when it may be [request]'s phone's own hotspot ([PhoneHotspot]), else null. */
+        fun possibleOwnHotspot(request: SessionRequest): String? = null
         /** Wireless paths to try for [request], in order (see [WirelessPolicy]). */
         fun wirelessPaths(request: SessionRequest): List<WirelessPath>
         /** A CarPlay attempt that never showed a picture is given up in the picture step ([CarPlayHevcMemory]). */
@@ -1721,6 +1727,8 @@ class SessionManager(
         if (wrong?.strong == true && endedAsWrongType(a, reason)) return
         if (likely == null && triedOverModule(a, reason, detail)) return
         endModuleTry()
+        val ownHotspot = if (a.plan.path == WirelessPath.SAME_WIFI && reason in NOT_ON_WIFI_FAILURES) environment.possibleOwnHotspot(a.request) else null
+        if (ownHotspot != null) note("the Wi-Fi this screen is on may be the phone's own hotspot, which the phone cannot join")
         val phone = a.request.phoneAddress?.takeIf { a.request.transport == Transport.WIRELESS }
         val misses = if (phone != null && reason in NO_ANSWER_FAILURES) (bluetoothFailures[failureKey(a.plan.engine, phone)] ?: 0) + 1 else 0
         if (phone != null && misses > 0) bluetoothFailures[failureKey(a.plan.engine, phone)] = misses
@@ -1734,7 +1742,7 @@ class SessionManager(
         running = null
         environment.onEngaged(null)
         stopEngine(a.plan.engine, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
-        val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses)
+        val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses, ownHotspot)
         _state.value = failed
         // Its cached services may be old or missing: read them while the failure shows, and decide again.
         if (phone != null && misses > 0 && !everConnected) readServices(phone, failed)
@@ -1936,7 +1944,9 @@ class SessionManager(
         const val DECODER_FAILURES = 3
 
         /** Problems a network coming up can fix by itself (#144). */
-        private val NETWORK_PROBLEMS = setOf(Problem.WIFI_OFF, Problem.SAME_WIFI_NOT_JOINED)
+        private val NETWORK_PROBLEMS = setOf(Problem.WIFI_OFF, Problem.SAME_WIFI_NOT_JOINED, Problem.SAME_WIFI_PHONE_HOTSPOT)
+        /** The phone got the Wi-Fi details and did not get onto the network. */
+        private val NOT_ON_WIFI_FAILURES = setOf(FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR, FailureReason.PHONE_DID_NOT_JOIN)
         /** How long a start blocked on [NETWORK_PROBLEMS] watches for a network: a wake's DHCP took 20-30 s. */
         const val NETWORK_WAIT_MILLIS = 180_000L
         /** Network changes this close together are one re-check. */

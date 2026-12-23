@@ -83,6 +83,18 @@ class FailureActionsTest {
             splitFailureActions(failureActions(LinkProblem.SAME_WIFI_NOT_JOINED, null, false, false, otherWifiKnown = true)).first)
     }
 
+    /** #183: on the phone's own hotspot only another connection type or network helps. */
+    @Test fun onThePhonesOwnHotspotWifiDirectLeads() {
+        val all = failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, true, false)
+        assertEquals(listOf(FailureAction.USE_DIRECT, FailureAction.RETRY, FailureAction.DISMISS), splitFailureActions(all).first)
+        assertTrue("this screen's Wi-Fi list", FailureAction.ONE_TAP_FIX in splitFailureActions(all).second)
+        assertEquals(listOf(FailureAction.ONE_TAP_FIX, FailureAction.RETRY, FailureAction.DISMISS),
+            splitFailureActions(failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, false, false)).first)
+        // Where Wi-Fi Direct restarted the stereo, its one way back is offered as everywhere else.
+        assertTrue(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, false, false,
+            directBlocked = true))
+    }
+
     @Test fun theFixLeads() {
         assertEquals(FailureAction.ONE_TAP_FIX, failureActions(LinkProblem.BLUETOOTH_OFF, null, true, false).first())
         assertEquals(FailureAction.CABLE_HELP, failureActions(LinkProblem.EXTERNAL_MODULE, null, true, false).first())

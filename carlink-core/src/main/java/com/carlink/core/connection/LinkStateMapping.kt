@@ -22,7 +22,7 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
     // The step it failed on, so Home can name it (0 = unknown).
     is SessionState.Failed -> LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
         stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path,
-        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures)
+        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures, ownHotspot = ownHotspot)
     is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
         stepMillis = stageMillis.mapKeys { stepOf(it.key) },
         connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
@@ -134,6 +134,7 @@ fun Problem.toLinkProblem(): LinkProblem = when (this) {
     Problem.NO_IPHONE_SELECTED -> LinkProblem.NO_IPHONE_SELECTED
     Problem.SAME_WIFI_DETAILS -> LinkProblem.SAME_WIFI_DETAILS_MISSING
     Problem.SAME_WIFI_NOT_JOINED -> LinkProblem.SAME_WIFI_NOT_JOINED
+    Problem.SAME_WIFI_PHONE_HOTSPOT -> LinkProblem.SAME_WIFI_PHONE_HOTSPOT
     Problem.CAR_HOTSPOT_DETAILS -> LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
     Problem.CAR_HOTSPOT_OFF -> LinkProblem.CAR_HOTSPOT_OFF
     Problem.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH

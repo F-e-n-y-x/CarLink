@@ -89,6 +89,13 @@ Wi-Fi Direct**, or plug in with a cable.
 **"Your phone couldn't join the Wi-Fi".** Check the Wi-Fi password in **Settings › Connection**,
 or switch the connection type to Wi-Fi Direct.
 
+**"The Wi-Fi is your phone's hotspot".** Same Wi-Fi is chosen, but this screen's Wi-Fi is the
+hotspot of the phone that should connect, and a phone can't join its own hotspot. Tap **Use Wi-Fi
+Direct**, or put this screen on another network. CarLink stops the start only when it is sure (an
+iPhone's hotspot with that iPhone's name). Otherwise it says so after a failure, as "If "…" is your
+phone's own hotspot". Android Auto's head unit server uses the phone's hotspot on purpose and is not
+affected.
+
 **"The car hotspot is off" / "Add the car hotspot".** Turn the hotspot on in the car's settings
 and add its name and password once (**Add password** on Home), or plug your phone in with a cable.
 
