@@ -12,6 +12,8 @@ import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
 import com.carlink.core.detect.KindEvidence
 import com.carlink.core.settings.WirelessPath
+import com.shilapi.xcertplay.CarPlayHostIntegration.HostState
+import com.shilapi.xcertplay.orchestration.CarPlayStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -1651,6 +1653,59 @@ class SessionManagerTest {
         val failed = m.state.value as SessionState.Failed
         assertEquals(FailureReason.USB, failed.reason)
         assertTrue(failed.detail!!.startsWith("unplug the phone and plug it in again"))
+    }
+
+    // --- A wired start that is lost once (#97) ---------------------------------------------------
+
+    private val carPlayHooks = FakeCarPlayHooks()
+    private fun wiredManager(): SessionManager {
+        WiredDrops.clear()
+        usbPresent = true
+        return SessionManager(mapOf(Engine.CARPLAY to CarPlayAdapter(carPlayHooks), Engine.ANDROID_AUTO to androidAuto), env,
+            applySettings = { applied += it }, worker = { it.run() }, profiles = profiles)
+            .also { it.onUsbPhone(PhoneKind.IPHONE, "iPhone", Intent()); idle() }
+    }
+    /** Waits for the failure; the playbook starts the step over once on the way, and [comeUp] is how far it gets then. */
+    private fun untilFailed(m: SessionManager, comeUp: () -> Unit): SessionState.Failed {
+        comeUp()
+        repeat(30) {
+            if (m.state.value is SessionState.Failed) return@repeat
+            advance(5_000)
+            if (carPlayHooks.pendingStops.isNotEmpty() && m.state.value is SessionState.Active) {
+                carPlayHooks.finishTeardown(); idle()
+                comeUp()
+            }
+        }
+        return m.state.value as SessionState.Failed
+    }
+    private fun handshake() { carPlayHooks.status(CarPlayStatus.SelectingConfiguration); idle() }
+    private fun startSession() { carPlayHooks.status(CarPlayStatus.RunningControl); carPlayHooks.wiredStart!!(); idle() }
+
+    /** The reporter's log: CarPlay asked to start, 8 s without a session, DiPlay's USB reset, back at once, no handshake. */
+    @Test fun aWiredStartLostOnceThenStuckInTheHandshakePointsAtTheDrop() {
+        val m = wiredManager()
+        startSession()
+        advance(8_000)
+        carPlayHooks.host(HostState.Retrying(1, null, 2_000L,
+            CarPlayStatus.Failed("The iPhone did not start CarPlay over USB; its USB was reset"), "r")); idle()
+        advance(250)
+        carPlayHooks.status(CarPlayStatus.DiscoveringIphone); idle()
+        val failed = untilFailed(m, ::handshake)
+        assertEquals(FailureReason.USB, failed.reason)
+        assertEquals(ProgressStage.HANDSHAKE, failed.stage)
+        assertTrue(failed.toLinkState().wiredDrops)
+
+        carPlayHooks.finishTeardown(); idle()
+        m.retry(); idle()
+        assertFalse("the next try lost nothing: its prompt may be waiting", untilFailed(m, ::handshake).toLinkState().wiredDrops)
+        WiredDrops.clear()
+    }
+
+    @Test fun aWiredStartWithoutAPictureIsNotADrop() {
+        val failed = untilFailed(wiredManager(), ::startSession)
+        assertEquals(FailureReason.USB, failed.reason)
+        assertEquals(ProgressStage.STARTING_PROJECTION, failed.stage)
+        assertFalse(failed.toLinkState().wiredDrops)
     }
 
     @Test fun aSilentWirelessPhoneIsWokenTwiceThenReportedWithAReason() {

@@ -122,7 +122,8 @@ class PhoneTypeTest {
                 val notices = LinkNoticeKind.entries.filter { it != LinkNoticeKind.TYPE_CORRECTED }.map { LinkNotice(it) } +
                     LinkRecovery.entries.map { LinkNotice(LinkNoticeKind.RECOVERING, it) } +
                     LinkProblem.entries.map { LinkNotice(LinkNoticeKind.RETRYING, reason = it) }
-                for (notice in notices) for (step in 1..4)
+                // USB_DROPPING names CarPlay's own charging setting; Android Auto never gets it (LinkNoticeMappingTest).
+                for (notice in notices) if (notice.kind != LinkNoticeKind.USB_DROPPING || engine == Engine.CARPLAY) for (step in 1..4)
                     texts += Triple("$notice", engine, noticeText(active.copy(notice = notice, step = step)).orEmpty())
                 for (reason in FailureReason.entries) if (reason != FailureReason.AUTHENTICATION || engine == Engine.CARPLAY)
                     texts += Triple("health $reason", engine, problemName(ProblemRecord(0L, "USB", null, reason.name, null)))

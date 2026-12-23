@@ -235,8 +235,8 @@
     <string name="carlink_home_cable_ok">Got it</string>
     <string name="carlink_home_error_usb_title">USB connection failed</string>
     <!-- Wired CarPlay that started and then lost the cable link: the port may be too weak for normal charging (#97). -->
-    <string name="carlink_home_error_usb_drop_title">USB dropped</string>
-    <string name="carlink_home_error_usb_drop_body">Try another cable, or less charging: Settings › Connection › Advanced › iPhone charging over USB › Low.</string>
+    <string name="carlink_home_error_usb_drop_title">USB problem</string>
+    <string name="carlink_home_error_usb_drop_body">Plug in again, or try less charging: Settings › Connection › Advanced › iPhone charging over USB › Low.</string>
     <string name="carlink_home_error_usb_body">Unlock your phone and accept its prompt. If it keeps failing, unplug it and plug it in again, or try another cable.</string>
     <string name="carlink_home_fix_turn_on">Turn on</string>
     <string name="carlink_home_fix_allow">Allow</string>
@@ -281,7 +281,7 @@
     <string name="carlink_notice_retry_dropped">Trying again: the connection dropped</string>
     <string name="carlink_notice_retry_decoder">Trying again: this screen couldn’t show the picture</string>
     <!-- Wired CarPlay dropped twice or more in ten minutes (#97). The setting's place and name are AdvancedSettings' cp_usb_charging. -->
-    <string name="carlink_notice_usb_dropping">USB keeps dropping. Try less charging: Settings › Connection › Advanced › iPhone charging over USB › Low.</string>
+    <string name="carlink_notice_usb_dropping">CarPlay keeps restarting. Try less charging: Settings › Connection › Advanced › iPhone charging over USB › Low.</string>
     <string name="carlink_notice_retry_usb">Trying again: the USB link restarted</string>
     <string name="carlink_notice_retry_plain">Trying again…</string>
     <!-- A known phone's record under Home's headline: "Usually connects in 5 s by Wi-Fi Direct". -->

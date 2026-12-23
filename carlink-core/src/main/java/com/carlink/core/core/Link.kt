@@ -139,6 +139,8 @@ data class LinkState(
     val likelyKind: PhoneKind? = null,
     /** Wireless attempts in a row this phone did not answer, this failure included. */
     val bluetoothFailures: Int = 0,
+    /** A failed wired CarPlay session that had started CarPlay and then lost it, once or more (connection/WiredDrops). */
+    val wiredDrops: Boolean = false,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 
@@ -162,7 +164,7 @@ data class LinkNotice(
 enum class LinkNoticeKind {
     /** The phone has been silent for a while (wireless or USB). */
     NOT_ANSWERING,
-    /** Wired CarPlay lost its USB link again and again (connection/WiredDrops): charging the iPhone more slowly may help. */
+    /** Wired CarPlay started and was lost again and again (connection/WiredDrops): charging the iPhone more slowly may help. */
     USB_DROPPING,
     /** A later step is slower than this phone usually is. */
     SLOW,

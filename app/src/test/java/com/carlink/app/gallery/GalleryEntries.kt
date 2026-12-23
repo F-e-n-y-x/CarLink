@@ -136,7 +136,7 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
             notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.USB_DROPPING)), phones = listOf(iphoneConnected)), actions)
     },
     home("failed-usb-dropped") {
-        HomeContent(ui(link = failed(LinkProblem.USB, transport = Transport.USB).copy(step = 4, stepCount = 4)), actions)
+        HomeContent(ui(link = failed(LinkProblem.USB, transport = Transport.USB).copy(step = 2, stepCount = 4, wiredDrops = true)), actions)
     },
     // iOS 27: the iPhone plays sound but sends no picture; one tap turns on Direct video output and reconnects.
     home("connecting-notice-no-picture") {

@@ -28,6 +28,19 @@ class WiredDropsTest {
         org.junit.Assert.assertNotEquals("Home maps the running session again", before, WiredDrops.changes.value)
     }
 
+    @Test fun oneDropExplainsOnlyItsOwnSessionsFailure() {
+        WiredDrops.newSession()
+        assertFalse(WiredDrops.suspected(1_000))
+        WiredDrops.note(1_000)
+        assertTrue(WiredDrops.suspected(2_000))
+        assertFalse("not enough for the notice while connecting", WiredDrops.repeated(2_000))
+        WiredDrops.newSession()
+        assertFalse(WiredDrops.suspected(3_000))
+        WiredDrops.note(4_000)
+        WiredDrops.newSession()
+        assertTrue("two within minutes explain the next one too", WiredDrops.suspected(5_000))
+    }
+
     @Test fun oldDropsAreForgotten() {
         WiredDrops.note(0)
         WiredDrops.note(WiredDrops.WINDOW_MILLIS + 1)

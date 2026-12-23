@@ -32,7 +32,7 @@ class UsbDroppingHomeTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { CarLinkTheme(UiProfile.HANDHELD, ThemeMode.DARK) { HomeContent(HomeFakes.ui(link = link), HomeFakes.actions) } }
         rule.mainClock.advanceTimeBy(1_000)
-        rule.onAllNodesWithText("USB keeps dropping", substring = true).assertCountEquals(1)
+        rule.onAllNodesWithText("CarPlay keeps restarting", substring = true).assertCountEquals(1)
         rule.onAllNodesWithText("usually takes a few seconds", substring = true).assertCountEquals(0)
     }
 }
