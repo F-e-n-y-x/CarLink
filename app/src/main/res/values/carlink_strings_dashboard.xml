@@ -10,7 +10,7 @@
     <string name="carlink_home_eyebrow_problem">Needs attention</string>
 
     <string name="carlink_home_permission_title">One quick permission</string>
-    <string name="carlink_home_permission_body">CarLink needs nearby devices, location and the microphone to find your phone and run CarPlay or Android Auto.</string>
+    <string name="carlink_home_permission_body">CarLink needs nearby devices and location to find your phone and run CarPlay or Android Auto.</string>
     <string name="carlink_home_permission_action">Allow</string>
 
     <string name="carlink_home_bt_off_title">Bluetooth is off</string>
@@ -172,7 +172,7 @@
     <string name="carlink_home_error_camera_privacy_title">Camera access is off</string>
     <string name="carlink_home_error_camera_privacy_body">Android blocks this phone on USB while Camera access is off. Turn it on in Quick settings, then plug in again.</string>
     <string name="carlink_home_error_permissions_title">Permissions needed</string>
-    <string name="carlink_home_error_permissions_body">CarLink needs Nearby devices, Location and Microphone to connect your phone.</string>
+    <string name="carlink_home_error_permissions_body">CarLink needs Nearby devices and Location to connect your phone.</string>
     <string name="carlink_home_error_overlay_title">Allow CarLink to open over other apps</string>
     <string name="carlink_home_error_overlay_body">So CarPlay or Android Auto can appear as soon as your phone connects.</string>
     <!-- Home, after setup: the floating switcher is on but "Display over other apps" is not allowed (ui/home/OverlayAsk). -->
