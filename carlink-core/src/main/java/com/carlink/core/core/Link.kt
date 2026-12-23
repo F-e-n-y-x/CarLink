@@ -162,6 +162,8 @@ data class LinkNotice(
 enum class LinkNoticeKind {
     /** The phone has been silent for a while (wireless or USB). */
     NOT_ANSWERING,
+    /** Wired CarPlay lost its USB link again and again (connection/WiredDrops): charging the iPhone more slowly may help. */
+    USB_DROPPING,
     /** A later step is slower than this phone usually is. */
     SLOW,
     /** A step passed its deadline and a recovery ([LinkNotice.recovery]) runs. */

@@ -185,6 +185,38 @@ class CarPlayAdapterTest {
         assertEquals(FailureReason.LINK_TOO_WEAK, (events.last() as AdapterEvent.Stalled).reason)
     }
 
+    // --- Wired drops (#97) -----------------------------------------------------------------------
+
+    private val usbPlan = SessionPlan(Engine.CARPLAY, Transport.USB, null, null, null, usbAttach = Intent())
+    private val usbmux = CarPlayStatus.Failed("Android could not queue USBMUX read request (api=29)")
+    private fun dropsAgain() { hooks.host(HostState.Retrying(1, null, 2_000L, usbmux, "r")); idle() }
+
+    @Test fun aWiredSessionThatKeepsLosingTheIphoneCountsAsDropping() {
+        WiredDrops.clear()
+        adapter.start(usbPlan) { events += it }
+        hooks.status(CarPlayStatus.RunningControl); hooks.host(HostState.FirstFrame)
+        dropsAgain()
+        assertFalse(WiredDrops.repeated())
+        hooks.status(CarPlayStatus.RunningControl); hooks.wiredStart!!() // gone right after start-session
+        dropsAgain()
+        assertTrue(WiredDrops.repeated())
+        WiredDrops.clear()
+    }
+
+    @Test fun anIphoneThatNeverGotToStartIsNotADrop() {
+        WiredDrops.clear()
+        adapter.start(usbPlan) { events += it }
+        repeat(3) { hooks.status(CarPlayStatus.RunningControl); dropsAgain() }
+        assertFalse(WiredDrops.repeated())
+    }
+
+    @Test fun noDropsAreCountedWhileTheIphoneAlreadyChargesSlowly() {
+        WiredDrops.clear()
+        CarPlayAdapter(hooks, chargingLow = { true }).start(usbPlan) { events += it }
+        repeat(3) { hooks.host(HostState.FirstFrame); dropsAgain() }
+        assertFalse(WiredDrops.repeated())
+    }
+
     @Test fun otherPathsAreNotWatched() {
         adapter.start(wirelessPlan) { events += it }; idle()
         assertEquals(null, hooks.clients)
@@ -221,6 +253,8 @@ internal class FakeCarPlayHooks : CarPlayEngineHooks {
         if (openError == null) session = true
         return openError
     }
+    var wiredStart: (() -> Unit)? = null
+    override fun setWiredStartSessionListener(listener: (() -> Unit)?) { wiredStart = listener }
     var milestones: ((WirelessStartupTimeline.Phase) -> Unit)? = null
     override fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) { milestones = listener }
     fun status(status: CarPlayStatus?) = statusListeners.toList().forEach { it(status) }

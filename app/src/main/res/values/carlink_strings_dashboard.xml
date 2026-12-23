@@ -234,6 +234,8 @@
     <string name="carlink_home_cable_body">1. Plug your phone into the stereo’s USB port with a cable that carries data (not a charge-only cable).\n2. iPhone: CarPlay starts by itself. Android phone: unlock it and allow Android Auto if it asks.\n\nWireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use.</string>
     <string name="carlink_home_cable_ok">Got it</string>
     <string name="carlink_home_error_usb_title">USB connection failed</string>
+    <!-- Wired CarPlay that started and then lost the cable link: the port may be too weak for normal charging (#97). -->
+    <string name="carlink_home_error_usb_drop_body">Unlock your iPhone and try again. If it keeps dropping, this USB port may not give enough power: choose Low in Settings › Connection › Advanced › iPhone charging over USB, or try another cable.</string>
     <string name="carlink_home_error_usb_body">Unlock your phone and accept its prompt. If it keeps failing, unplug it and plug it in again, or try another cable.</string>
     <string name="carlink_home_fix_turn_on">Turn on</string>
     <string name="carlink_home_fix_allow">Allow</string>
@@ -277,6 +279,8 @@
     <string name="carlink_notice_retry_unreached">Trying again: the %1$s didn’t connect over the car’s Wi-Fi</string>
     <string name="carlink_notice_retry_dropped">Trying again: the connection dropped</string>
     <string name="carlink_notice_retry_decoder">Trying again: this screen couldn’t show the picture</string>
+    <!-- Wired CarPlay dropped twice or more in ten minutes (#97). The setting's place and name are AdvancedSettings' cp_usb_charging. -->
+    <string name="carlink_notice_usb_dropping">USB keeps dropping. Low may help: Settings › Connection › Advanced › iPhone charging over USB</string>
     <string name="carlink_notice_retry_usb">Trying again: the USB link restarted</string>
     <string name="carlink_notice_retry_plain">Trying again…</string>
     <!-- A known phone's record under Home's headline: "Usually connects in 5 s by Wi-Fi Direct". -->

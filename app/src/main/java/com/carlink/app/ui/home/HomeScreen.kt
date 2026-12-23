@@ -624,6 +624,7 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
         link.problem == LinkProblem.PHONE_REFUSED_WIFI && link.path == WirelessPath.WIFI_DIRECT -> R.string.carlink_home_error_refused_body_direct
         // The cable has no Bluetooth or Wi-Fi to blame.
         link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.transport == Transport.USB -> R.string.carlink_home_error_no_answer_body_usb
+        suggestsLessCharging(link) -> R.string.carlink_home_error_usb_drop_body
         link.problem == LinkProblem.LINK_TOO_WEAK && link.transport == Transport.USB -> R.string.carlink_home_error_weak_body_usb
         else -> copyBody
     }

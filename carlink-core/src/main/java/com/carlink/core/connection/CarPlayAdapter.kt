@@ -27,6 +27,7 @@ import com.shilapi.xcertplay.AirPlayPersistence
 import com.shilapi.xcertplay.CarPlayHostActivity
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import com.shilapi.xcertplay.CarPlayHostIntegration.HostState
+import com.shilapi.xcertplay.UsbChargingCurrent
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.orchestration.CarPlayStatus
 import com.shilapi.xcertplay.orchestration.CarPlayStatusBus
@@ -52,11 +53,15 @@ class CarPlayAdapter internal constructor(
     private val externalBluetooth: () -> Boolean = { false },
     /** Sees why each session failed (WifiDirectSupport.noteFailure). */
     private val onFailure: (CarPlayFailure?) -> Unit = {},
+    /** The iPhone is already offered the lowest charging current, so less charging is no advice. */
+    private val chargingLow: () -> Boolean = { false },
 ) : EngineAdapter {
 
     constructor(context: Context) : this(DiPlayEngineHooks(context.applicationContext), {
         com.carlink.core.detect.ExternalBluetoothProbe.current(context.applicationContext).classification.hasSignals
-    }, { WifiDirectSupport.noteFailure(context.applicationContext, it) })
+    }, { WifiDirectSupport.noteFailure(context.applicationContext, it) }, {
+        AirPlayPersistence.loadUsbChargingCurrent(context.applicationContext) == UsbChargingCurrent.LOW
+    })
 
     override val engine: Engine = Engine.CARPLAY
 
@@ -72,6 +77,8 @@ class CarPlayAdapter internal constructor(
     private val hostStateListener: (HostState) -> Unit = { state -> main.post { onHostState(state) } }
     private val milestoneListener: (WirelessStartupTimeline.Phase) -> Unit = { phase -> main.post { onMilestone(phase) } }
     private val wiredStartListener: () -> Unit = { main.post { onWiredStartSession() } }
+    /** Wired: CarPlay had started, so losing the iPhone now is a drop ([WiredDrops]). */
+    private var wiredUp = false
     private val decoderListener: (String) -> Unit = { detail -> main.post { onDecoderFailed(detail) } }
 
     /** Wireless CarPlay on Wi-Fi Direct only: stuck starts and a departed iPhone ([CarPlayLinkWatch]). */
@@ -108,6 +115,8 @@ class CarPlayAdapter internal constructor(
             externalBluetooth = plan.transport == Transport.WIRELESS && runCatching(externalBluetooth).getOrDefault(false))
         this.tracker = tracker
         this.plan = plan
+        wiredUp = false
+        if (plan.transport == Transport.USB && chargingLow()) WiredDrops.clear()
         this.listener = listener
         hooks.addHostStateListener(hostStateListener)
         hooks.addStatusListener(statusListener)
@@ -199,6 +208,7 @@ class CarPlayAdapter internal constructor(
     private fun onWiredStartSession() {
         val tracker = tracker ?: return
         if (listener == null) return
+        wiredUp = plan?.transport == Transport.USB
         deliver(tracker.onWiredStartSession())
     }
 
@@ -214,10 +224,16 @@ class CarPlayAdapter internal constructor(
         Log.i(TAG, "host state $state")
         when (state) {
             is HostState.Retrying -> linkWatch.reset() // DiPlay brings the link up again
-            HostState.FirstFrame -> { linkWatch.onConnected(); hooks.setStartSessionAgain(null) }
+            HostState.FirstFrame -> { linkWatch.onConnected(); wiredUp = plan?.transport == Transport.USB; hooks.setStartSessionAgain(null) }
             else -> Unit
         }
-        deliver(tracker.onHostState(state))
+        val events = tracker.onHostState(state)
+        if (state is HostState.Retrying) {
+            // Before the listener: the screens read it with the state this event makes.
+            if (wiredUp && tracker.lastFailure?.reason == FailureReason.USB && !chargingLow()) WiredDrops.note()
+            wiredUp = false
+        }
+        deliver(events)
     }
 
     private fun onLinkVerdict(verdict: CarPlayLinkWatch.Verdict) {
