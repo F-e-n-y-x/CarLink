@@ -261,6 +261,8 @@ the file from **Share log**.
 **By hand:**
 
 1. Reproduce it, then open **Diagnostics** (at the foot of the Settings rail) and tap **Share log**. The log
+   starts with a short summary (the stereo's Android version, the last connection tries, changed
+   settings, Wi-Fi, other CarPlay apps), without network or phone names. Then it
    merges CarPlay, Android Auto and CarLink's own decisions, with addresses hidden. It ends with
    CarLink's own lines from Android's system log (a crash or a freeze shows there), with names,
    addresses and identifiers hidden and any line that could hold a password left out.

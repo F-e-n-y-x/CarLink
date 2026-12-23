@@ -115,7 +115,8 @@ class ConnectionLogTest {
     @Test fun theSharedLogCarriesTheStereoBluetoothBlockAfterTheHeader() {
         val file = ConnectionLog.export(context, "CarLink connection log")
         val text = file.readText()
-        assertTrue(text, text.startsWith("CarLink connection log\n\nBluetooth: Home choice=not chosen; "))
+        assertTrue(text, text.startsWith("CarLink connection log\n\n===== Summary =====\nAndroid: "))
+        assertTrue(text, "\n===== End of summary =====\n\nBluetooth: Home choice=not chosen; " in text)
         assertTrue(text, Regex("\nBluetooth now \\(\\d{4}-\\d{2}-\\d{2} [^)]+\\): adapter enabled=.* bonded=.* knownPhones=.*; stock apps ").containsMatchIn(text))
         assertTrue(text, Regex("\nProbe snapshot below: taken \\d+ (s|min) before sharing\nExternal Bluetooth probe: classification=").containsMatchIn(text))
         for (part in listOf("Android Auto route=NORMAL", "diauto.evidence=", "prop sys.fyt.bluetooth_type=", "node /dev/auto_serial=", "port 127.0.0.1:3152=",
@@ -138,5 +139,44 @@ class ConnectionLogTest {
         org.junit.Assert.assertNull(ConnectionLog.parseSaved("  signals=none"))
         // Written by an older CarLink; the position is made up.
         assertEquals("fix lat=[position]", ConnectionLog.parseSaved("1793734323164 [CarLink] fix lat=12.345678")!!.message)
+    }
+
+    @Test fun theSummarySurvivesARestartAndNamesNoNetwork() {
+        com.carlink.core.settings.UnifiedSettingsStore(context).let {
+            it.save(it.load().copy(carHotspot = com.carlink.core.settings.WifiDetails("MadeUpHotspot", "made-up-pass"), resumeMusic = true))
+        }
+        // Written by the process before this one.
+        File(context.filesDir, "logs").apply { mkdirs() }.resolve("carlink.log").writeText(
+            "1793734323164 [CarLink] try CARPLAY WIRELESS WIFI_DIRECT stage=HANDSHAKE ms=24000 picture=none result=FAILED reason=BLUETOOTH detail=no answer on MadeUpHotspot #s1\n")
+        val summary = ConnectionLog.export(context, "header").readText().substringBefore("===== End of summary")
+        assertTrue(summary, "CarPlay wireless (Wi-Fi Direct): FAILED, reached \"Bluetooth handshake\", 24 s; BLUETOOTH: no answer on [name]" in summary)
+        assertTrue(summary, "Settings changed from their defaults (2):\n  Car hotspot: set; Resume music after reconnecting: on\n" in summary)
+        assertTrue(summary, "MadeUp" !in summary && "made-up" !in summary)
+        assertTrue(summary, ": unknown\n" !in summary)
+    }
+
+    @Test fun aFreshInstallHasNoChangedSettings() {
+        assertTrue("Settings changed from their defaults: none\n" in ConnectionLog.export(context, "header").readText())
+    }
+
+    @Test fun aPartThatThrowsOrHangsSaysUnknown() {
+        assertEquals(listOf("Wi-Fi: unknown"), LogSummaryReader.part("Wi-Fi") { error("odd firmware") })
+        assertEquals(null, LogSummaryReader.guarded(50) { Thread.sleep(5_000); "late" })
+    }
+
+    @Test fun aLongClipKeepsTheWholeSummaryAndTheNewestLines() {
+        val head = "version\n\n" + "s".repeat(LogSummary.MAX_CHARS) + "END-OF-SUMMARY"
+        val clip = ConnectionLog.clip(head + "x".repeat(ConnectionLog.CLIP_MAX_CHARS) + "NEWEST")
+        assertTrue("END-OF-SUMMARY" in clip && clip.endsWith("NEWEST"))
+        assertTrue(clip.length <= ConnectionLog.CLIP_MAX_CHARS + 3)
+        assertEquals("short", ConnectionLog.clip("short"))
+    }
+
+    @Test fun aProbeBlockRepeatedInTheLogIsCutToItsFirstLineOnlyWhenIdentical() {
+        val top = "choice\nExternal Bluetooth probe: classification=NONE took=5ms\n  signals=none\n  bonded=1"
+        fun line(bonded: Int) = LogLine(1, LogSource.CARLINK, null, "CarLink: External Bluetooth probe: classification=NONE took=9ms\n  signals=none\n  bonded=$bonded")
+        val (same, other) = ConnectionLog.withoutProbeRepeats(listOf(line(1), line(2)), top)
+        assertEquals("CarLink: External Bluetooth probe: classification=NONE took=9ms (details as in the probe snapshot at the top)", same.text)
+        assertEquals(line(2), other)
     }
 }

@@ -211,7 +211,8 @@ object ConnectionLog {
 
     /**
      * Writes the combined log into the shared cache folder and returns it (see CarLinkFileProvider).
-     * The car stereo's Bluetooth probe follows the header as one block: it says which external
+     * The summary ([LogSummary]) comes first, right after the version line.
+     * The car stereo's Bluetooth probe follows as one block: it says which external
      * module route a stereo needs (design/EXTERNAL_BLUETOOTH.md).
      */
     fun export(context: Context, header: String): File {
@@ -228,16 +229,34 @@ object ConnectionLog {
         val perf = runCatching { Perf.exportBlock(context) }.getOrElse { "PERF caps failed (${it.javaClass.simpleName})" }
         // CarLink's own logcat last: it shows a crash or freeze the journals above cannot (OwnLogcat).
         val logcat = runCatching { OwnLogcat.block(context) }.getOrElse { "System log (logcat): failed (${it.javaClass.simpleName})" }
+        // Reaching back through the last day's DiPlay runs, up to EXPORT_LINES_PER_SOURCE per source.
+        val (androidAuto, carPlay) = readEngines(context, diPlayRuns(context), EXPORT_TAIL_BYTES, EXPORT_LINES_PER_SOURCE)
+        val saved = withSaved(context, EventLog.entries.value)
+        val carLink = events(saved, EXPORT_LINES_PER_SOURCE)
+        val summary = runCatching { LogSummaryReader.block(context, saved, carLink, carPlay, androidAuto, logcat) }
+            .getOrElse { "Summary: failed (${it.javaClass.simpleName})" }
         return File(dir, "carlink-connection-log-$stamp.txt").apply {
-            writeText(format(readForExport(context), withProbe(header, "$stereo\n\n$perf")) + "\n" + logcat)
+            writeText(format(merge(androidAuto, carPlay, withoutProbeRepeats(carLink, stereo)), withProbe("$header\n\n$summary", "$stereo\n\n$perf")) + "\n" + logcat)
         }
     }
 
-    /** [read], reaching back through the last day's DiPlay runs and keeping [EXPORT_LINES_PER_SOURCE] per source. */
-    fun readForExport(context: Context, entries: List<EventLog.Entry> = EventLog.entries.value): List<LogLine> {
-        val engines = readEngines(context, diPlayRuns(context), EXPORT_TAIL_BYTES, EXPORT_LINES_PER_SOURCE)
-        return merge(*(engines + listOf(events(withSaved(context, entries), EXPORT_LINES_PER_SOURCE))).toTypedArray())
+    /** The probe writes its whole block to the log too; where that is word for word the one [atTop], its first line is enough. */
+    internal fun withoutProbeRepeats(lines: List<LogLine>, atTop: String): List<LogLine> = lines.map { line ->
+        val detail = line.text.substringAfter('\n', "")
+        if ("External Bluetooth probe: " in line.text.substringBefore('\n') && detail.isNotEmpty() && atTop.endsWith("\n$detail"))
+            line.copy(text = line.text.substringBefore('\n') + " (details as in the probe snapshot at the top)")
+        else line
     }
+
+    /**
+     * Copy full log: a clipboard clip holds at most [CLIP_MAX_CHARS] (it travels through one 1 MB Binder
+     * transaction), so a longer log keeps its head (versions, summary, stereo probe) and its newest lines.
+     */
+    fun clip(text: String): String = if (text.length <= CLIP_MAX_CHARS) text
+        else text.take(CLIP_HEAD_CHARS) + "\n…\n" + text.takeLast(CLIP_MAX_CHARS - CLIP_HEAD_CHARS)
+
+    const val CLIP_MAX_CHARS = 300_000
+    const val CLIP_HEAD_CHARS = 12_000
 
     private fun headerFormat() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 

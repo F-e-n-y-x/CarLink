@@ -23,7 +23,7 @@ object OwnLogcat {
     const val MAX_LINES = 8_000
 
     /**
-     * The block's size. Copy full log keeps the shared file's last ~296,000 characters, and this
+     * The block's size. Copy full log keeps the shared file's last ~288,000 characters, and this
      * block is its end: at half of that, the journals' newest lines still fit in the clip.
      */
     const val MAX_CHARS = 150_000
@@ -91,7 +91,7 @@ object OwnLogcat {
 
     /** The names of the phones paired with this stereo, to hide in the lines (none without the Bluetooth permission). */
     @android.annotation.SuppressLint("MissingPermission") // a SecurityException gives no names
-    private fun phoneNames(context: Context): List<String> = runCatching {
+    internal fun phoneNames(context: Context): List<String> = runCatching {
         context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().mapNotNull { it.name }
     }.getOrDefault(emptyList())
 
