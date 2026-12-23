@@ -495,6 +495,7 @@ class CarPlayController(
                 com.shilapi.xcertplay.glance.CarPlayGlance.setConnected(false)
                 videoListener?.onVideoSessionEnded()
                 synchronized(playbackStatus) {
+                    positionMillis = null // CarLink: #97 the next session's first position is no skip
                     val wasPlaying = playbackStatus.playing
                     playbackStatus.clearAll()?.let { it to wasPlaying }
                 }?.let { (cleared, wasPlaying) ->
@@ -1092,16 +1093,19 @@ class CarPlayController(
     /**
      * CarLink: #97 logs a skip: the iPhone reports its position when it changes other than by playing on. A
      * position that moved more than [POSITION_JUMP_MILLIS] from where playing on would put it is logged.
+     * Not logged: a paused position of 0, which the iPhone reports at connect before the real one, and the
+     * position a pause or play reports (Plappa steps back about 2 s at a pause).
      */
     private fun reportPositionJump(update: com.shilapi.xcertplay.media.CarPlayNowPlaying, playingChanged: Boolean) {
         val position = update.elapsedMillis ?: return
+        if (position == 0L && !update.playing) return
         val now = SystemClock.elapsedRealtime()
         val previous = positionMillis
         val previousAt = positionAtMillis
         if (previous == position && !playingChanged) return
         positionMillis = position
         positionAtMillis = now
-        if (previous == null) return
+        if (previous == null || playingChanged) return
         // Paused before this update: the position stood still; playing: it moved on with the clock.
         val wasPlaying = update.playing != playingChanged
         val expected = previous + if (wasPlaying) now - previousAt else 0L

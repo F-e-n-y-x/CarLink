@@ -135,16 +135,19 @@ class CarPlayControllerReportEvidenceTest {
             .apply { isAccessible = true }
         fun status(code: Int, elapsed: Long) = com.shilapi.xcertplay.iap2.message.Iap2Messages.buildRaw(
             com.shilapi.xcertplay.media.CarPlayPlaybackStatus.NOW_PLAYING_UPDATE) { group(1) { u8(0, code); u32(1, elapsed) } }
+        onRouteFrame.invoke(controller, status(2, 0)) // at connect, before the real position
         onRouteFrame.invoke(controller, status(2, 60_000)) // paused at 1:00
+        onRouteFrame.invoke(controller, status(2, 0))
+        onRouteFrame.invoke(controller, status(2, 60_000))
         onRouteFrame.invoke(controller, status(1, 60_000)) // plays on from there
         onRouteFrame.invoke(controller, status(1, 50_000)) // skipped back 10 s
-        onRouteFrame.invoke(controller, status(2, 50_000)) // paused at once
-        onRouteFrame.invoke(controller, status(2, 80_000)) // skipped forward while paused
+        onRouteFrame.invoke(controller, status(2, 47_900)) // paused: the app steps back 2.1 s
+        onRouteFrame.invoke(controller, status(2, 77_900)) // skipped forward while paused
         val jumps = logs.filter { it.startsWith("Audio: phone position") }
         assertEquals(jumps.toString(), 2, jumps.size)
         // Playing on for the few ms the test takes moves the expected position on as well.
         assertTrue(jumps[0], Regex("Audio: phone position jumped jumpMs=-100\\d\\d positionMs=50000 playing=true").matches(jumps[0]))
-        assertEquals("Audio: phone position jumped jumpMs=30000 positionMs=80000 playing=false", jumps[1])
+        assertEquals("Audio: phone position jumped jumpMs=30000 positionMs=77900 playing=false", jumps[1])
         controller.close()
     }
 
