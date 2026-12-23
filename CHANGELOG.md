@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- "Switch the car hotspot on" (Settings › Connection) now also works on Android 11 and newer without ADB: "Modify system settings" for CarLink is enough. ADB stays the fallback where Android refuses.
 - Security: other apps on the stereo can no longer send key presses straight to the Android Auto screen (the stereo key receivers stay open for wheel-key apps), and can no longer connect to the CarPlay dashboard-map service meant for other launchers (it was already refused, since CarLink never offered the switch that allows it).
 - Licence: the maneuver icons CarLink sends to BYD head-up displays are now its own set, based on Google's Material Symbols (Apache License 2.0), with the same directions as before. The previous icons were under a noncommercial licence that can't be shipped in an AGPL app. About › Licenses now shows the Apache License 2.0 instead of that licence.
 - Wired CarPlay on Android 7 stereos: only the first USB connection after CarLink started could connect; every later one (after a replug or a retry) stayed stuck because the previous connection's network was never fully closed. CarLink now closes it promptly (to be confirmed on the reporter's stereo), and the report notes any network left over from an earlier connection (#175, reported by lasseholland).
