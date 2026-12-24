@@ -649,7 +649,8 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
         // "Sara's iPhone · Wi-Fi Direct": what runs and how (the panel has the time).
         HomeMode.CONNECTED -> stringResource(R.string.carlink_home_connected_title, engine) to
             listOfNotNull(phoneName, sessionPathLabel(ui)).joinToString(" · ")
-        HomeMode.FAILED -> failureCopy(link, ui.network, ui.wirelessUnavailable(Engine.ANDROID_AUTO), ui.stereoSocketDenied, ui.carLinkApp, ui.lightPicture)
+        HomeMode.FAILED -> failureCopy(link, ui.network, ui.wirelessUnavailable(Engine.ANDROID_AUTO), ui.stereoSocketDenied, ui.carLinkApp, ui.lightPicture,
+            failureActionsFor(ui).first())
     }
 }
 
@@ -715,7 +716,7 @@ internal fun cableOnlyBodyRes(socketDenied: Boolean): Int =
 @Composable
 internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPreview? = null,
                          androidAutoBlocked: Boolean = false, socketDenied: Boolean = false, carLinkApp: Boolean = false,
-                         lightPicture: Boolean = false): Pair<String, String> {
+                         lightPicture: Boolean = false, main: FailureAction? = null): Pair<String, String> {
     if (link.problem == LinkProblem.SAME_WIFI_NOT_JOINED) wifiMismatch(network)?.let { (joined, saved) ->
         return stringResource(R.string.carlink_home_error_wifi_other_title, isolate(saved)) to
             stringResource(R.string.carlink_home_error_wifi_other_body, isolate(joined), isolate(saved))
@@ -723,8 +724,9 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
     if (suggestsLessCharging(link)) return stringResource(R.string.carlink_home_error_usb_drop_title) to
         stringResource(R.string.carlink_home_error_usb_drop_body)
     val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked, socketDenied)
-    link.ownHotspot?.let { ssid ->
-        return stringResource(title) to stringResource(R.string.carlink_home_error_maybe_own_hotspot_body, isolate(ssid))
+    link.ownHotspot?.takeIf { main != FailureAction.ENTER_WIFI }?.let { ssid ->
+        return stringResource(title) to stringResource(if (main == FailureAction.DIRECT_ONCE) R.string.carlink_home_error_maybe_own_hotspot_body_try_direct
+            else R.string.carlink_home_error_maybe_own_hotspot_body, isolate(ssid))
     }
     if (carLinkApp && link.problem == LinkProblem.EXTERNAL_MODULE)
         return stringResource(R.string.carlink_home_error_car_link_title) to stringResource(R.string.carlink_home_error_car_link_body)
@@ -741,12 +743,32 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
         link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.transport == Transport.USB -> R.string.carlink_home_error_no_answer_body_usb
         link.problem == LinkProblem.LINK_TOO_WEAK && link.transport == Transport.USB -> R.string.carlink_home_error_weak_body_usb
         link.problem == LinkProblem.PICTURE_DECODER && lightPicture -> R.string.carlink_home_error_decoder_body_light
-        else -> copyBody
+        else -> main?.let { bodyFor(it, link.problem) } ?: copyBody
     }
     // Only the pairing-lost title takes an argument (the phone); the others ignore it.
     val phone = link.phoneName ?: stringResource(R.string.carlink_home_error_pairing_lost_phone)
     val shownTitle = if (link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.engine == Engine.CARPLAY) R.string.carlink_home_error_no_answer_title_iphone else title
     return stringResource(shownTitle, phone) to stringResource(body, link.engine?.let { engineName(it) } ?: stringResource(R.string.app_name))
+}
+
+/** The sentence that explains the blue button [main], where [problem]'s usual one is about another fix. */
+@androidx.annotation.StringRes
+private fun bodyFor(main: FailureAction, problem: LinkProblem?): Int? = when (main) {
+    FailureAction.DIRECT_ONCE -> when (problem) {
+        LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> R.string.carlink_home_error_own_hotspot_body_try_direct
+        LinkProblem.PHONE_REFUSED_WIFI -> R.string.carlink_home_error_refused_body_try_direct
+        LinkProblem.PHONE_NEVER_REACHED_CAR -> R.string.carlink_home_error_unreached_body_try_direct
+        LinkProblem.PHONE_DID_NOT_JOIN -> R.string.carlink_home_error_not_joined_body_try_direct
+        LinkProblem.CAR_WIFI_SETUP_FAILED -> R.string.carlink_home_error_car_wifi_body_try_direct
+        else -> null
+    }
+    FailureAction.ENTER_WIFI -> R.string.carlink_home_error_password_missing_body.takeUnless { needsWifiDetails(problem) }
+    FailureAction.RETRY -> when (problem) {
+        LinkProblem.PHONE_REFUSED_WIFI -> R.string.carlink_home_error_refused_body_retry
+        LinkProblem.PHONE_NEVER_REACHED_CAR -> R.string.carlink_home_error_unreached_body_retry
+        else -> null
+    }
+    else -> null
 }
 
 @Composable

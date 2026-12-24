@@ -146,7 +146,7 @@ Setup takes about two minutes, and **Skip to Home** works on every step.
 3. **Connect.** One **Allow** for what CarLink needs to find your phone (Bluetooth, nearby Wi-Fi
    devices, location). Then pair from the phone: open its Bluetooth settings and tap the name shown
    on screen. A tablet cannot start the car-kit side of pairing itself, so pairing is always
-   started on the phone. A cable works without pairing.
+   started on the phone. A USB cable needs no pairing.
 4. **Done.** CarLink connects. On the phone, accept "Use CarPlay" or Android Auto's prompt the first
    time, and keep it unlocked during the first connection.
 

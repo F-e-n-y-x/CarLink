@@ -12,6 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -21,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.height
+import com.carlink.app.R
 import com.carlink.app.gallery.HomeFakes
 import com.carlink.app.ui.NetworkPreview
 import com.carlink.app.ui.theme.CarLinkTheme
@@ -55,6 +60,7 @@ class FailureScreenTest {
         override fun connectDirectOnce() { calls += "direct once" }
         override fun retryUsualWay() { calls += "usual way" }
         override fun keepWifiDirect() { calls += "keep" }
+        override fun retry() { calls += "retry" }
         override fun useLightPicture() { calls += "light" }
         override fun setUsbCharging(current: UsbChargingCurrent) { calls += "charging $current" }
         override fun fix(problem: LinkProblem) { calls += "fix $problem" }
@@ -122,6 +128,62 @@ class FailureScreenTest {
     /** Another language needs about 30 % more room. */
     @Test @Config(qualifiers = "w1350dp-h810dp-land-mdpi") fun theLineIsInViewWithLongerTexts() = lineInView(true)
 
+    /** What went wrong is whole in the connection line and the dock. */
+    @Test @Config(qualifiers = "w1350dp-h810dp-land-mdpi") fun theLineAndDockCutNoProblem() = nothingCut(false, bluetoothProblems + listOf(
+        R.string.carlink_home_line_wifi_off, R.string.carlink_home_line_hotspot_off, R.string.carlink_home_line_password,
+        R.string.carlink_home_line_location_off, R.string.carlink_home_line_not_joined, R.string.carlink_home_line_phone_hotspot,
+        R.string.carlink_home_line_no_link, R.string.carlink_home_line_phone_not_joined, R.string.carlink_home_line_no_start, R.string.carlink_home_line_blocked))
+    /** Bluetooth's words, also in a language that needs 30 % more room. */
+    @Test @Config(qualifiers = "w1350dp-h810dp-land-mdpi") fun theLineAndDockCutNoLongerBluetoothProblem() = nothingCut(true, bluetoothProblems)
+
+    private val bluetoothProblems = listOf(R.string.carlink_home_bt_chip_module, R.string.carlink_home_bt_no_permission,
+        R.string.carlink_home_line_unusable, R.string.carlink_home_bt_chip_off)
+
+    private fun nothingCut(longer: Boolean, ids: List<Int>) {
+        var shown by mutableStateOf(FailureCases.all.first())
+        val words = mutableSetOf<String>()
+        show { Longer(longer) { ids.forEach { words += androidx.compose.ui.res.stringResource(it) }; key(shown) { HomeContent(shown.ui, actions) } } }
+        val cut = mutableSetOf<String>()
+        var seen = 0
+        for (case in FailureCases.all) {
+            shown = case
+            rule.waitForIdle()
+            rule.onAllNodes(SemanticsMatcher("text") { it.config.getOrNull(SemanticsProperties.Text) != null }, useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+                val text = node.config[SemanticsProperties.Text].joinToString("")
+                if (text !in words) return@forEach
+                seen++
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                if (layouts.any { it.isLineEllipsized(0) }) cut += text
+            }
+        }
+        assertTrue("$seen", seen >= ids.size)
+        assertEquals(emptySet<String>(), cut)
+    }
+
+    /** The sentence and the blue button are about the same fix. */
+    @Test fun theSentenceExplainsTheButton() {
+        val wrong = mutableListOf<String>()
+        show {
+            for (case in FailureCases.all) {
+                val body = heroCopy(HomeMode.FAILED, case.ui).second
+                val main = failureActionsFor(case.ui).first()
+                if (main == FailureAction.DIRECT_ONCE != ("Wi-Fi Direct" in body)) wrong += "$main: $body"
+                if (main == FailureAction.CABLE_HELP && "cable" !in body) wrong += "$main: $body"
+                if ("then try again" in body && main != FailureAction.RETRY) wrong += "$main: $body"
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    /** "CarPlay starts by itself" is wrong for a phone that looks like an Android phone. */
+    @Test fun theCableRowNamesWhatThePhoneLooksLike() {
+        show { HomeContent(ui(LinkProblem.WRONG_PHONE_TYPE, "an Android phone set as iPhone"), actions) }
+        rule.onNodeWithText("Android Auto starts by itself").assertExists()
+        rule.onNodeWithText("CarPlay starts by itself").assertDoesNotExist()
+    }
+
     @Test fun wifiDirectIsForOnceAndTheRowsSayWhatStays() {
         show { HomeContent(ui(LinkProblem.SAME_WIFI_PHONE_HOTSPOT), actions) }
         rule.onNodeWithText("Same Wi-Fi stays your choice").assertDoesNotExist() // the blue button has no second line
@@ -132,9 +194,9 @@ class FailureScreenTest {
 
     @Test fun afterWifiDirectOnceFailedTheUsualWayIsOneTap() {
         show { HomeContent(ui(LinkProblem.PHONE_REFUSED_WIFI, "after Use Wi-Fi Direct once"), actions) }
-        rule.onNodeWithText("Try Wi-Fi Direct again").assertExists()
+        rule.onNodeWithText("Try Wi-Fi Direct again").performClick()
         rule.onNodeWithText("Go back to Same Wi-Fi").performClick()
-        assertEquals(listOf("usual way"), calls)
+        assertEquals(listOf("direct once", "usual way"), calls)
     }
 
     @Test fun lessChargingIsChosenRightThere() {
@@ -198,6 +260,9 @@ class FailureScreenTest {
         assertEquals(ConnectionMethod.SAME_WIFI, same.connectionMethod)
         assertEquals("MyCar" to "drive2024", same.homeWifi.ssid to same.homeWifi.password)
         assertTrue(NetworkPreview(WirelessPath.WIFI_DIRECT, null, hotspotMissing = true).missesWifi(ConnectionMethod.CAR_HOTSPOT))
+        val saved = NetworkPreview(WirelessPath.WIFI_DIRECT, null, savedSameWifi = "Cafe", passwordUnsure = true)
+        assertTrue(saved.copy(passwordMissing = true).missesWifi(ConnectionMethod.SAME_WIFI))
+        assertEquals("the driver saved it as open", false, saved.missesWifi(ConnectionMethod.SAME_WIFI))
     }
 
     private companion object { const val DOCK = 112 }

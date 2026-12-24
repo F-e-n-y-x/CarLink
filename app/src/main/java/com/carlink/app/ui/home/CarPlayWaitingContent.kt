@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.carlink.core.settings.CarLinkPreferences
+import com.carlink.core.settings.Picture
 import com.carlink.core.settings.UnifiedSettingsStore
 import com.carlink.app.ui.UiPreferences
 import com.carlink.app.ui.ConnectionPrefs
@@ -78,7 +79,7 @@ object CarPlayWaitingContent {
             val profile = UiProfileDetector.detect(context, preferences.uiProfileMode)
             CarLinkTheme(profile, preferences.themeMode, preferences.interfaceScale,
                 com.carlink.app.ui.theme.RenderingPolicy.lite(context, preferences.renderingMode)) {
-                val method = remember(state) { UnifiedSettingsStore(context).load().connectionMethod }
+                val settings = remember(state) { UnifiedSettingsStore(context).load() }
                 val link = state.toLinkState(AirPlayPersistence.loadDirectVideoOutput(context))
                 // The session's own phone: the paired one, or (USB has no Bluetooth address) one named by the session.
                 val active = state as? SessionState.Active
@@ -92,9 +93,11 @@ object CarPlayWaitingContent {
                         home = HomeState(link, phones, bluetooth, phone, null),
                         connection = ConnectionPrefs(connectionPrefs.autoConnectUsb, connectionPrefs.autoConnectBluetooth,
                             connectionPrefs.startOnBoot, connectionPrefs.autoConnectPaused),
-                        network = (link.path ?: active?.path)?.let { NetworkPreview(path = it, ssid = null, method = method) },
+                        network = (link.path ?: active?.path)?.let { NetworkPreview(path = it, ssid = null, method = settings.connectionMethod) },
                         permissionsNeeded = false,
                         message = HomeMessages.current.collectAsStateWithLifecycle().value,
+                        lightPicture = settings.picture == Picture.LIGHT,
+                        carLinkApp = remember(state) { link.problem == LinkProblem.EXTERNAL_MODULE && carLinkAppEnabled(context) },
                     ),
                     actions,
                     ownSheets = false,

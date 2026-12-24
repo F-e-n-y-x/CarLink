@@ -57,7 +57,7 @@ object HomeMessages {
             // Kept after the drive: that is when the driver sees Home again.
             request == null -> saidOnceFor = null
             !request.directOnce -> { saidOnceFor = null; closeDirectOnce() }
-            request != saidOnceFor && state.toLinkState().stage == LinkStage.CONNECTED -> { saidOnceFor = request; post(HomeMessage.DIRECT_ONCE) }
+            !sameAttempt(saidOnceFor, request) && state.toLinkState().stage == LinkStage.CONNECTED -> { saidOnceFor = request; post(HomeMessage.DIRECT_ONCE) }
         }
     }
     /** A new connection type is saved, or another way was taken: the offer to keep Wi-Fi Direct is over. */

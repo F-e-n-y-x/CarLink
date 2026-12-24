@@ -5,9 +5,9 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
-- New screen after a failed connection: one line says what happened, one short sentence what to do, the most likely fix is the blue button with Back next to it, and "Other things to try" lists the rest. Each failure now offers something else than trying the same thing again, and the connection line stays in view on 7-inch stereos.
+- New screen after a failed connection: one line says what happened, one short sentence what to do, the most likely fix is the blue button with Back next to it, and "Other things to try" lists the rest. Each failure now offers something else than trying the same thing again, the sentence says why the blue button may help, and the connection line stays in view on 7-inch stereos.
 - "Use Wi-Fi Direct once" replaces "Use Wi-Fi Direct" after a failure: it is for that attempt only and your connection type stays. Before, the button changed the setting without saying so. Once connected, Home says so and offers "Keep using it".
-- Choosing Same Wi-Fi or Car hotspot while its password is missing now asks for it right away, on Home and in Settings; the choice is saved together with the password.
+- Choosing Same Wi-Fi or Car hotspot while its password is missing now asks for it right away, on Home and in Settings; the choice is saved together with the password. With no connection under way it only saves; a wireless connection that failed starts again, for the car hotspot once the stereo has the new password. A connection over the cable is left alone.
 - When wired CarPlay keeps dropping, less iPhone charging can be chosen right on the failure screen. When this screen can't show the picture, "Use Light picture" sets it, says so and connects again.
 - FYT stereos: when the stereo's own Car Link app may be holding the Bluetooth module, a button opens that app's page to disable it, and CarLink tries again when you come back.
 - After a failed connection "Report this problem" is one row that shows the code for your phone at full size. "Report on GitHub" on the stereo itself is in Diagnostics.

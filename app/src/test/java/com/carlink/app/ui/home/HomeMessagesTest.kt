@@ -92,6 +92,8 @@ class HomeMessagesTest {
         HomeMessages.onSession(once(SessionState.Phase.Starting))
         HomeMessages.onSession(once(SessionState.Phase.Connected))
         assertNull("closed stays closed when the link comes back", HomeMessages.current.value)
+        HomeMessages.onSession(once(SessionState.Phase.Connected).let { it.copy(request = it.request.copy(phoneName = "Sara's phone")) })
+        assertNull("also when CarLink learned the phone's name meanwhile", HomeMessages.current.value)
         HomeMessages.onSession(SessionState.Idle)
         HomeMessages.onSession(once(SessionState.Phase.Connected))
         HomeMessages.onSession(SessionState.Idle)

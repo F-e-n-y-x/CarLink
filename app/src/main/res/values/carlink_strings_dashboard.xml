@@ -45,9 +45,9 @@
     <string name="carlink_home_try_again">Try again</string>
     <string name="carlink_home_diagnostics">Diagnostics</string>
     <string name="carlink_home_error_auth_title">CarPlay can’t sign in</string>
-    <string name="carlink_home_error_auth_body">This build of CarLink lacks the files CarPlay needs, so no iPhone can connect.</string>
+    <string name="carlink_home_error_auth_body">This build of CarLink lacks the files CarPlay needs, so no iPhone can connect. Diagnostics has the details.</string>
     <string name="carlink_home_error_iphone_title">Pair your iPhone first</string>
-    <string name="carlink_home_error_iphone_body">Pair it once over Bluetooth. A cable works without pairing.</string>
+    <string name="carlink_home_error_iphone_body">Pair it once over Bluetooth, or try a USB cable: that needs no pairing.</string>
     <string name="carlink_home_error_hotspot_details_title">Add the car hotspot</string>
     <string name="carlink_home_error_hotspot_details_body">Your phone needs its name and password once. Then it joins by itself.</string>
     <string name="carlink_home_error_hotspot_off_title">The car hotspot is off</string>
@@ -85,16 +85,16 @@
     <string name="carlink_choose_bt_module_body">Pair phones in the stereo’s own Bluetooth app</string>
     <string name="carlink_choose_bt_android">This screen’s Bluetooth</string>
     <string name="carlink_choose_bt_android_body">Android’s own Bluetooth; pair phones in Android’s settings</string>
-    <string name="carlink_home_bt_chip_module">Stereo’s module</string>
+    <string name="carlink_home_bt_chip_module">Module</string>
     <string name="carlink_home_ready_module_body">This stereo’s Bluetooth is a separate module. Pair your phone in the stereo’s own Bluetooth settings or phone app; after its first connection CarLink lists it here.</string>
     <string name="carlink_home_bt_chip_off">Off</string>
-    <string name="carlink_home_bt_no_permission">Needs permission</string>
+    <string name="carlink_home_bt_no_permission">No access</string>
     <string name="carlink_home_bt_chip_unsupported">Not available</string>
     <!-- Same Wi-Fi while this screen is on the phone's own hotspot. -->
     <string name="carlink_home_error_own_hotspot_title">The Wi-Fi is your phone’s hotspot</string>
-    <string name="carlink_home_error_own_hotspot_body">A phone can’t join its own hotspot, so Same Wi-Fi can’t work here.</string>
+    <string name="carlink_home_error_own_hotspot_body">A phone can’t join its own hotspot. Same Wi-Fi needs another network here.</string>
     <!-- After a failure; %1$s is the Wi-Fi network's name. -->
-    <string name="carlink_home_error_maybe_own_hotspot_body">If “%1$s” is your phone’s own hotspot, that is why: a phone can’t join it. If not, check the password.</string>
+    <string name="carlink_home_error_maybe_own_hotspot_body">If “%1$s” is your phone’s own hotspot, the phone can’t join it. If not, check the password and try again.</string>
     <string name="carlink_home_net_same_wifi">Same Wi-Fi · fastest</string>
     <string name="carlink_home_net_same_wifi_named">%1$s · fastest</string>
     <string name="carlink_home_net_hotspot">Car hotspot</string>
@@ -207,6 +207,21 @@
     <string name="carlink_home_error_no_answer_body_usb">Unlock it and accept the prompt on its screen.</string>
     <string name="carlink_home_error_weak_body_usb">Unplug the phone and plug it in again, or try another cable.</string>
     <string name="carlink_home_back">Back</string>
+    <!-- The bodies below stand above "Use Wi-Fi Direct once" and say why it may help. Wi-Fi Direct: this screen's own link to the phone. -->
+    <string name="carlink_home_error_own_hotspot_body_try_direct">A phone can’t join its own hotspot. Wi-Fi Direct doesn’t need it.</string>
+    <!-- %1$s: the Wi-Fi network's name. -->
+    <string name="carlink_home_error_maybe_own_hotspot_body_try_direct">“%1$s” may be your phone’s own hotspot, which it can’t join. Wi-Fi Direct doesn’t need it.</string>
+    <string name="carlink_home_error_refused_body_try_direct">The password may be wrong, or the network turned the phone away. Wi-Fi Direct needs no password.</string>
+    <!-- %1$s: CarPlay or Android Auto. -->
+    <string name="carlink_home_error_unreached_body_try_direct">Your phone never opened %1$s over this Wi-Fi. The network may block it. Wi-Fi Direct goes around it.</string>
+    <string name="carlink_home_error_not_joined_body_try_direct">It got the Wi-Fi details but stayed off that Wi-Fi. Wi-Fi Direct is another link to try.</string>
+    <string name="carlink_home_error_car_wifi_body_try_direct">Its hotspot didn’t start. Wi-Fi Direct works without the hotspot.</string>
+    <!-- Above "Add password". -->
+    <string name="carlink_home_error_password_missing_body">This Wi-Fi is saved without a password. If it has one, add it.</string>
+    <!-- Above "Try again". -->
+    <string name="carlink_home_error_refused_body_retry">On the phone, turn Wi-Fi off and on, then try again. If that fails, check the Wi-Fi password.</string>
+    <!-- Above "Try again". %1$s: CarPlay or Android Auto. -->
+    <string name="carlink_home_error_unreached_body_retry">Your phone got the Wi-Fi details but never opened %1$s. Turn its Wi-Fi off and on, then try again.</string>
     <string name="carlink_home_error_wifi_other_title">This screen isn’t on %1$s</string>
     <string name="carlink_home_error_wifi_other_body">It’s on %1$s, but Same Wi-Fi is set up for %2$s.</string>
     <string name="carlink_home_use_wifi_instead">Add %1$s</string>
@@ -224,15 +239,15 @@
     <!-- The stereo's Bluetooth is an external module apps cannot use (detect/ExternalBluetoothProbe). -->
     <string name="carlink_home_error_external_bt_title">Wireless isn’t available on this stereo yet</string>
     <string name="carlink_home_error_external_module_title">Couldn’t reach the stereo’s Bluetooth module</string>
-    <string name="carlink_home_error_external_module_body">Wireless through this module is experimental and didn’t work here. A cable does.</string>
+    <string name="carlink_home_error_external_module_body">Wireless through this module is experimental and didn’t work here. Try a USB cable.</string>
     <!-- No claim that the cable "works the same": on ZLink units the stock app competes for a wired iPhone (#97). -->
-    <string name="carlink_home_error_external_bt_body">Its Bluetooth is a separate module that phones can’t use for this. A cable works.</string>
+    <string name="carlink_home_error_external_bt_body">Its Bluetooth is a separate module that phones can’t use for this. Try a USB cable.</string>
     <!-- Only CarPlay is blocked: Android Auto still goes wirelessly through the module (ZLink-type stereos whose daemon has not answered, #129). -->
     <!-- #154: the same, where the module's socket exists but Android blocks apps from it. -->
-    <string name="carlink_home_error_external_bt_denied_body">Its Bluetooth is a separate module, and Android blocks apps from it. A cable works.</string>
+    <string name="carlink_home_error_external_bt_denied_body">Its Bluetooth is a separate module, and Android blocks apps from it. Try a USB cable.</string>
     <string name="carlink_home_error_external_bt_carplay_title">Wireless CarPlay isn’t available on this stereo yet</string>
-    <string name="carlink_home_error_external_bt_carplay_body">Its Bluetooth is a separate module that can’t start CarPlay. A cable works.</string>
-    <string name="carlink_home_error_external_bt_carplay_denied_body">Its Bluetooth is a separate module, and Android blocks apps from it. A cable works.</string>
+    <string name="carlink_home_error_external_bt_carplay_body">Its Bluetooth is a separate module that can’t start CarPlay. Try a USB cable.</string>
+    <string name="carlink_home_error_external_bt_carplay_denied_body">Its Bluetooth is a separate module, and Android blocks apps from it. Try a USB cable.</string>
     <string name="carlink_home_use_screen_bt">Use this screen’s Bluetooth</string>
     <string name="carlink_home_how_to_connect">How to connect with a cable</string>
     <string name="carlink_home_cable_only_title">Plug in your phone</string>
@@ -334,7 +349,7 @@
     <string name="carlink_home_line_no_link">No link</string>
     <string name="carlink_home_line_phone_not_joined">Didn’t join</string>
     <string name="carlink_home_line_no_start">Didn’t start</string>
-    <string name="carlink_home_line_unusable">Can’t be used</string>
+    <string name="carlink_home_line_unusable">Unusable</string>
     <string name="carlink_home_line_blocked">Blocked</string>
     <string name="carlink_home_steps_title">Steps</string>
     <string name="carlink_home_steps_joining_wifi">Joining Wi-Fi</string>

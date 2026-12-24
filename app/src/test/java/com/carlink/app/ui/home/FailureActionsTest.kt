@@ -82,6 +82,14 @@ class FailureActionsTest {
         }
     }
 
+    /** Automatic tried Wi-Fi Direct first and the car hotspot after it: Wi-Fi Direct is not a new way then. */
+    @Test fun wifiDirectThatWasTriedBeforeTheLastPathIsNotOffered() {
+        val tried = listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)
+        for (problem in problems) assertFalse("$problem", FailureAction.DIRECT_ONCE in actions(problem, WirelessPath.CAR_HOTSPOT) { copy(tried = tried) })
+        for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN))
+            assertEquals("$problem", FailureAction.RETRY, actions(problem, WirelessPath.CAR_HOTSPOT) { copy(tried = tried) }.first())
+    }
+
     @Test fun afterWifiDirectOnceTheUsualWayIsOffered() {
         for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.WIFI_OFF, null))
             assertTrue("$problem", FailureAction.USUAL_WAY in actions(problem, WirelessPath.WIFI_DIRECT) { copy(directOnce = true) })

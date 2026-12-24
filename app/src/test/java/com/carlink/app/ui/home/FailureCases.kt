@@ -53,7 +53,7 @@ internal object FailureCases {
         case("Wi-Fi Direct", LinkProblem.PHONE_REFUSED_WIFI, direct),
         case("after Use Wi-Fi Direct once", LinkProblem.PHONE_REFUSED_WIFI, same, link = { copy(path = WirelessPath.WIFI_DIRECT, directOnce = true) }),
         case("Same Wi-Fi", LinkProblem.PHONE_NEVER_REACHED_CAR),
-        case("Same Wi-Fi saved without a password", LinkProblem.PHONE_NEVER_REACHED_CAR, same.copy(passwordUnsure = true)),
+        case("Same Wi-Fi saved without a password", LinkProblem.PHONE_NEVER_REACHED_CAR, same.copy(passwordUnsure = true, passwordMissing = true)),
         case("car hotspot", LinkProblem.PHONE_DID_NOT_JOIN, hotspot),
         case("Wi-Fi Direct", LinkProblem.CAR_WIFI_SETUP_FAILED, direct),
         case("car hotspot", LinkProblem.CAR_WIFI_SETUP_FAILED, hotspot),
@@ -79,5 +79,9 @@ internal object FailureCases {
         case("", LinkProblem.HEAD_UNIT_SERVER_STUCK, NetworkPreview(WirelessPath.HEADUNIT_SERVER, null, method = ConnectionMethod.HEADUNIT_SERVER), Engine.ANDROID_AUTO),
         case("", LinkProblem.ENGINE, direct),
         case("Android Auto on this screen", null, direct, Engine.ANDROID_AUTO, link = { copy(transport = null, path = null, phoneAddress = null) }),
+        case("car hotspot, after Wi-Fi Direct failed too", LinkProblem.PHONE_REFUSED_WIFI, hotspot.copy(method = ConnectionMethod.AUTOMATIC),
+            link = { copy(tried = listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)) }),
+        case("car hotspot, after Wi-Fi Direct failed too", LinkProblem.PHONE_NEVER_REACHED_CAR, hotspot.copy(method = ConnectionMethod.AUTOMATIC),
+            link = { copy(tried = listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)) }),
     )
 }

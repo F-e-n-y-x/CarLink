@@ -60,6 +60,8 @@ internal data class FailureFacts(
     val directBlocked: Boolean = false,
     /** The failed attempt was "Use Wi-Fi Direct once". */
     val directOnce: Boolean = false,
+    /** The wireless paths tried before this failure: Automatic may have tried Wi-Fi Direct first. */
+    val tried: List<WirelessPath> = emptyList(),
     val canRepair: Boolean = false,
     val otherWifiKnown: Boolean = false,
     val passwordUnsure: Boolean = false,
@@ -91,7 +93,8 @@ internal fun failureActions(f: FailureFacts): List<FailureAction> {
     val usb = f.transport == Transport.USB
     // This screen's own link, where the attempt was not on it. The head unit server needs no Bluetooth, Wi-Fi Direct does.
     val direct = when {
-        f.transport != Transport.WIRELESS || f.directOnce || f.path == WirelessPath.WIFI_DIRECT || f.path == WirelessPath.HEADUNIT_SERVER -> null
+        f.transport != Transport.WIRELESS || f.directOnce || f.path == WirelessPath.WIFI_DIRECT || WirelessPath.WIFI_DIRECT in f.tried ||
+            f.path == WirelessPath.HEADUNIT_SERVER -> null
         f.wifiDirectHere -> FailureAction.DIRECT_ONCE
         f.directBlocked -> FailureAction.TRY_DIRECT_AGAIN
         else -> null

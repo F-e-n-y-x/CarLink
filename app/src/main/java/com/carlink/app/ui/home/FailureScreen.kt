@@ -83,6 +83,7 @@ internal fun failureActionsFor(ui: HomeUi): List<FailureAction> {
         wifiDirectHere = wifiDirectHere(),
         directBlocked = wifiDirectCrashesStereo(),
         directOnce = ui.directOnce,
+        tried = link.tried,
         canRepair = failedPhone(ui) != null && offersRepair(link),
         otherWifiKnown = wifiMismatch(ui.network) != null,
         passwordUnsure = ui.network?.passwordUnsure == true,
@@ -114,7 +115,6 @@ internal fun failureFix(action: FailureAction, ui: HomeUi, actions: HomeActions,
     val link = ui.home.link
     val problem = link.problem
     val context = LocalContext.current
-    val engine = link.engine?.let { engineName(it) }
     val savedType = ui.network?.method?.let { connectionMethodLabel(it) }
     @Composable fun fix(@StringRes text: Int, @DrawableRes icon: Int, @StringRes sub: Int? = null, onClick: () -> Unit) =
         FailureFix(stringResource(text), sub?.let { stringResource(it) }, icon, onClick)
@@ -122,7 +122,8 @@ internal fun failureFix(action: FailureAction, ui: HomeUi, actions: HomeActions,
         FailureAction.ONE_TAP_FIX -> oneTapFix(problem)?.let { (label, icon) -> fix(label, icon) { problem?.let(actions::fix) } }
         FailureAction.RETRY -> fix(if (ui.directOnce) R.string.carlink_diag_p2p_try_again else R.string.carlink_home_try_again,
             if (ui.directOnce) R.drawable.carlink_ic_p2p else R.drawable.carlink_ic_refresh,
-            R.string.carlink_home_fix_replug_sub.takeIf { suggestsLessCharging(link) }, actions::retry)
+            R.string.carlink_home_fix_replug_sub.takeIf { suggestsLessCharging(link) },
+            if (ui.directOnce) actions::connectDirectOnce else actions::retry)
         FailureAction.DIRECT_ONCE -> FailureFix(stringResource(R.string.carlink_home_fix_direct_once),
             savedType?.let { stringResource(R.string.carlink_home_fix_direct_once_sub, it) }, R.drawable.carlink_ic_p2p, actions::connectDirectOnce)
         FailureAction.TRY_DIRECT_AGAIN -> fix(R.string.carlink_diag_p2p_try_again, R.drawable.carlink_ic_p2p, R.string.carlink_home_fix_direct_blocked_sub) {
@@ -157,7 +158,7 @@ internal fun failureFix(action: FailureAction, ui: HomeUi, actions: HomeActions,
             R.drawable.carlink_ic_smartphone, local.chooseType)
         FailureAction.CABLE_HELP -> if (link.transport == Transport.USB)
             fix(R.string.carlink_home_fix_cable_tips, R.drawable.carlink_ic_usb, R.string.carlink_home_fix_cable_tips_sub, local.cableHelp)
-        else FailureFix(stringResource(R.string.carlink_home_fix_cable), engine?.let { stringResource(R.string.carlink_home_fix_cable_sub, it) },
+        else FailureFix(stringResource(R.string.carlink_home_fix_cable), (link.likelyKind?.engine ?: link.engine)?.let { stringResource(R.string.carlink_home_fix_cable_sub, engineName(it)) },
             R.drawable.carlink_ic_usb, local.cableHelp)
         FailureAction.GO_WIRELESS -> {
             val phones = wirelessPhones(ui)
