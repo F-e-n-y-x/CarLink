@@ -1,5 +1,9 @@
 package com.carlink.core.detect
 
+import android.content.Context
+import com.carlink.core.R
+import com.carlink.core.core.PhoneKind
+
 /** What an iPhone says about itself in a CarPlay session (AirPlay SETUP `name`, `model`, `osVersion`). */
 data class PhonePeer(val name: String, val model: String, val osVersion: String) {
     /** "iPhone 12 mini · iOS 26.5.2", whatever part is known; null when neither is. */
@@ -12,7 +16,18 @@ object PhoneIdentity {
     // Android Auto's discovery names an unnamed phone "Android".
     private val generic = Regex("(?i)(iPhone|Android( phone)?)( \\(\\d+\\))?")
 
-    fun isGeneric(name: String?): Boolean = name.isNullOrBlank() || generic.matches(name.trim())
+    fun isGeneric(name: String?): Boolean = name.isNullOrBlank() || generic.matches(name.trim()) || name.trim() in standIns
+
+    /** The stand-ins given out in CarLink's language; no phone's own name either. */
+    private val standIns: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** What a phone without a known name is called on screen: "iPhone", "Samsung phone" when only its [maker] is known, "Android phone". */
+    fun unnamed(context: Context, kind: PhoneKind, maker: String? = null): String {
+        if (kind == PhoneKind.IPHONE) return "iPhone"
+        val app = context.applicationContext ?: context
+        if (maker != null) return app.getString(R.string.carlink_core_phone_of_maker, maker)
+        return app.getString(R.string.carlink_core_phone_android).also { standIns += it }
+    }
 
     // shortcut: iPhone 7 to 17 only; an unlisted model falls back to "iPhone", extend with each new release.
     private val models = mapOf(

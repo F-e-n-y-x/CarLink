@@ -9,18 +9,19 @@
     <string name="carlink_setup_step_of">Step %1$d of %2$d</string>
     <string name="carlink_setup_chapter_device">Your device</string>
     <string name="carlink_setup_chapter_phone">Your phone</string>
+    <!-- Name of a setup step. -->
     <string name="carlink_setup_chapter_connect">Connect</string>
     <string name="carlink_setup_chapter_done">Done</string>
-    <string name="carlink_setup_badge">%1$s · %2$s</string>
+    <string name="carlink_setup_badge" translatable="false">%1$s · %2$s</string>
 
     <!-- 1 Hello -->
-    <string name="carlink_setup_welcome_eyebrow">CARLINK</string>
+    <string name="carlink_setup_welcome_eyebrow" translatable="false">CARLINK</string>
     <string name="carlink_setup_welcome_title">Your phone, on this screen.</string>
     <string name="carlink_setup_welcome_body">CarLink shows CarPlay for an iPhone and Android Auto for an Android phone. Setup takes about two minutes. You can stop any time.</string>
     <string name="carlink_setup_welcome_start">Start</string>
     <string name="carlink_setup_welcome_time">About 2 minutes</string>
 
-    <!-- 2 Device -->
+    <!-- 2 Device. An eyebrow is the small line above a title: written in capitals, with the number of the step. -->
     <string name="carlink_setup_device_eyebrow">1 · YOUR DEVICE</string>
     <string name="carlink_setup_device_title">What is this screen in?</string>
     <string name="carlink_setup_device_body">Pick one. The brand is optional and only labels your screen.</string>
@@ -28,6 +29,7 @@
     <string name="carlink_setup_device_two_wheeler">Two-wheeler</string>
     <string name="carlink_setup_device_tablet">Tablet</string>
     <string name="carlink_setup_device_mobile">Mobile</string>
+    <!-- Heading, in capitals. -->
     <string name="carlink_setup_brand_label">BRAND (OPTIONAL)</string>
     <string name="carlink_setup_brand_detected">Detected: %1$s</string>
     <string name="carlink_setup_brand_skip">Skip brand</string>
@@ -39,7 +41,7 @@
     <string name="carlink_setup_phone_title">Which phone will you connect?</string>
     <string name="carlink_setup_phone_title_mobile">Which phone will you connect to this one?</string>
     <string name="carlink_setup_phone_body">We\'ll show the right steps. Not sure? Plug it in and we\'ll find out.</string>
-    <string name="carlink_setup_phone_iphone">iPhone</string>
+    <string name="carlink_setup_phone_iphone" translatable="false">iPhone</string>
     <string name="carlink_setup_phone_iphone_detail">Opens Apple CarPlay</string>
     <string name="carlink_setup_phone_android">Android phone</string>
     <string name="carlink_setup_phone_android_detail">Opens Android Auto</string>
@@ -55,7 +57,7 @@
     <string name="carlink_setup_cable_instead">Use a cable instead</string>
     <string name="carlink_setup_permission_allowed">Allowed</string>
     <string name="carlink_setup_permission_allow">Allow</string>
-    <string name="carlink_setup_perm_bluetooth">Bluetooth</string>
+    <string name="carlink_setup_perm_bluetooth" translatable="false">Bluetooth</string>
     <string name="carlink_setup_perm_bluetooth_detail">Finds your iPhone and wakes it for wireless</string>
     <string name="carlink_setup_perm_bluetooth_detail_phone">Finds your phone and wakes it for wireless</string>
     <string name="carlink_setup_perm_wifi">Nearby Wi-Fi devices</string>
@@ -69,9 +71,11 @@
     <string name="carlink_setup_denied_wifi">Without Nearby Wi-Fi devices, CarLink can\'t set up the Wi-Fi link.</string>
     <string name="carlink_setup_denied_location">Without Location, Android won\'t allow Wi-Fi Direct.</string>
     <string name="carlink_setup_denied_local_network">Without Local network, CarLink can\'t reach your phone.</string>
+    <!-- %1$s = a permission: Bluetooth, Location… -->
     <string name="carlink_setup_blocked_title">CarLink can\'t use %1$s yet</string>
     <string name="carlink_setup_blocked_body">Android won\'t ask again. Open settings and allow it, or plug your phone in with a cable.</string>
-    <string name="carlink_setup_blocked_card">%1$s are off for CarLink</string>
+    <!-- %1$s = one or more permission names, separated by commas -->
+    <string name="carlink_setup_blocked_card">Turned off for CarLink: %1$s</string>
     <string name="carlink_setup_blocked_open">Open Android settings</string>
 
     <!-- Later: finish up -->
@@ -90,6 +94,7 @@
 
     <!-- 5 Pair -->
     <string name="carlink_setup_pair_eyebrow">3 · CONNECT</string>
+    <!-- %1$s = this screen's Bluetooth name; it must be in the text -->
     <string name="carlink_setup_pair_waiting_title_iphone">On your iPhone, open Bluetooth and tap %1$s</string>
     <string name="carlink_setup_pair_waiting_title">On your phone, open Bluetooth and tap %1$s</string>
     <string name="carlink_setup_pair_waiting_title_unnamed">On your phone, open Bluetooth and tap this screen\'s name</string>
@@ -99,6 +104,7 @@
     <string name="carlink_setup_pair_waiting_status">Waiting for your phone</string>
     <string name="carlink_setup_pair_none_status">No phone found yet</string>
     <string name="carlink_setup_pair_none_body">Keep this screen open. Check that Bluetooth is on and the phone is unlocked.</string>
+    <!-- %1$s = the phone's name -->
     <string name="carlink_setup_pair_pairing_title">Pairing with %1$s…</string>
     <string name="carlink_setup_pair_pairing_title_unnamed">Pairing with your phone…</string>
     <string name="carlink_setup_pair_pairing_body">Confirm the code on the phone and on this screen.</string>
@@ -124,15 +130,16 @@
     <string name="carlink_setup_pair_found_iphone">iPhone found → CarPlay</string>
     <string name="carlink_setup_pair_found_android">Android phone found → Android Auto</string>
     <string name="carlink_setup_pair_found">Phone found</string>
+    <!-- %1$s = the phone's name -->
     <string name="carlink_setup_pair_kind_title">%1$s is paired</string>
     <string name="carlink_setup_pair_kind_body">Is it an iPhone or an Android phone?</string>
 
     <!-- ZLink (a vendor projection app is on) -->
     <string name="carlink_setup_other_eyebrow">BEFORE WE PAIR</string>
+    <!-- %1$s = an app's name -->
     <string name="carlink_setup_other_app_title">Turn off %1$s first</string>
     <string name="carlink_setup_other_app_body">%1$s is on and takes the phone before CarLink can. Tap Disable in its app info. If Disable is grey, tap Force stop, then come back and continue.</string>
-    <string name="carlink_setup_other_app_card">%1$s is enabled</string>
-    <string name="carlink_setup_other_app_card_detail">Two projection apps on one phone block each other.</string>
+    <string name="carlink_setup_other_app_card">%1$s is enabled. Two projection apps on one phone block each other.</string>
     <string name="carlink_setup_other_app_action">Open %1$s settings</string>
     <string name="carlink_setup_other_app_anyway">Continue anyway</string>
     <!-- The vendor app is the stereo's zLink: its own pause command (connection/ZLinkPause) instead of its app info. -->
@@ -148,24 +155,33 @@
     <string name="carlink_setup_row_link">Link up</string>
     <string name="carlink_setup_row_link_wireless">Wireless</string>
     <string name="carlink_setup_row_link_cable">USB cable</string>
+    <!-- State of a step: it is running now. -->
     <string name="carlink_setup_row_now">Now</string>
+    <!-- State of a step: it comes after this one. -->
     <string name="carlink_setup_row_next">Next</string>
     <string name="carlink_setup_row_picture">First picture</string>
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_setup_row_picture_detail">%1$s starts by itself</string>
     <string name="carlink_setup_pair_failed_title">Couldn\'t connect</string>
     <string name="carlink_setup_pair_failed_body">The phone didn\'t answer. Unlock it and try again.</string>
+    <!-- %1$s = the phone's name -->
     <string name="carlink_setup_pair_connected_title">%1$s is connected</string>
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_setup_pair_connected_body">%1$s is running. Next time it starts by itself.</string>
 
     <!-- 7 Done -->
     <string name="carlink_setup_done_eyebrow">4 · DONE</string>
+    <!-- %1$s = the phone's name -->
     <string name="carlink_setup_done_title">%1$s is connected</string>
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_setup_done_body">%1$s is on this screen. Next time, get in and it connects by itself.</string>
     <string name="carlink_setup_done_label">FINISH UP, WHENEVER YOU LIKE</string>
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_setup_done_open">Open %1$s</string>
     <string name="carlink_setup_done_action">Go to Home</string>
     <string name="carlink_setup_size_title">Size</string>
     <string name="carlink_setup_size_body">If the picture looks too small or too big, change it here.</string>
+    <!-- %1$s and %2$s = CarPlay and Android Auto -->
     <string name="carlink_setup_size_both">This sets %1$s\'s and %2$s\'s size.</string>
     <string name="carlink_setup_size_engine_only">This sets %1$s\'s size. %2$s keeps its own, in Settings.</string>
 

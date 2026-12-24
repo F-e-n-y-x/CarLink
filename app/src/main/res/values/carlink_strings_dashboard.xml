@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home dashboard (design/RESEARCH_PREMIUM_UX.md §7.3). English only. -->
+<!-- Home dashboard (design/RESEARCH_PREMIUM_UX.md §7.3). -->
 <resources>
     <string name="carlink_home_settings">Settings</string>
 
@@ -21,23 +21,30 @@
     <string name="carlink_home_ready_body">iPhone starts CarPlay. Android phones start Android Auto.</string>
     <string name="carlink_home_pair_action">Pair a phone</string>
 
+    <!-- %1$s = the phone's name -->
     <string name="carlink_home_ready_phone_title">Connect %1$s?</string>
+    <!-- %1$s = CarPlay or Android Auto, %2$s = one of the carlink_home_path_* texts -->
     <string name="carlink_home_ready_phone_body">%1$s over %2$s. Plugging in a cable works too.</string>
     <string name="carlink_home_connect">Connect</string>
     <string name="carlink_home_paused">Automatic connection is paused</string>
     <string name="carlink_home_resume">Resume</string>
 
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_home_connecting_title">Starting %1$s</string>
+    <!-- %1$s = the phone's name -->
     <string name="carlink_home_connecting_body">Keep %1$s unlocked. This usually takes a few seconds.</string>
     <string name="carlink_home_cancel">Cancel</string>
     <!-- The attempt's steps (LinkState.step 1-4): waiting for the phone, the phone answered, Wi-Fi link, picture. -->
     <string name="carlink_home_step_reaching">Reaching phone</string>
     <string name="carlink_home_step_answered">Phone answered</string>
+    <!-- A connection step: the phone and this screen join over Wi-Fi or USB. -->
     <string name="carlink_home_step_linking">Linking</string>
+    <!-- A connection step: the picture starts. "Picture" is what CarPlay or Android Auto shows. -->
     <string name="carlink_home_step_picture">Picture</string>
     <!-- Under the progress line when the step names do not fit: "Step 2 of 4 · Identified". -->
     <string name="carlink_home_step_of">Step %1$d of %2$d · %3$s</string>
 
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_home_connected_title">%1$s is running</string>
     <string name="carlink_home_return">Return to %1$s</string>
     <string name="carlink_home_disconnect">Disconnect</string>
@@ -59,19 +66,23 @@
     <string name="carlink_home_error_wifi_not_joined_title">This screen isn’t on your Wi-Fi</string>
     <string name="carlink_home_error_wifi_not_joined_body">Same Wi-Fi needs this screen on the network saved in Settings › Connection. Join that network, or use Wi-Fi Direct.</string>
     <string name="carlink_home_error_engine_title">Couldn’t connect</string>
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_home_error_engine_body">%1$s stopped unexpectedly. Try again. If it keeps happening, send a report.</string>
 
-    <string name="carlink_home_chip_bluetooth">Bluetooth</string>
+    <string name="carlink_home_chip_bluetooth" translatable="false">Bluetooth</string>
     <string name="carlink_battery_car">Car</string>
     <string name="carlink_battery_phone">Phone</string>
     <string name="carlink_battery_device">This device</string>
+    <!-- Read aloud. %1$s = This device, Car or Phone -->
     <string name="carlink_battery_desc">%1$s battery, %2$d percent</string>
     <string name="carlink_battery_charging_desc">%1$s battery, %2$d percent, charging</string>
     <string name="carlink_home_chip_network">Network</string>
     <string name="carlink_home_chip_phone">Phone</string>
     <string name="carlink_home_bt_chip_on">On</string>
+    <!-- "Forget": remove the phone from CarLink. %1$s = its name -->
     <string name="carlink_home_forget_title">Forget %1$s?</string>
     <string name="carlink_home_forget_body">CarLink unpairs it from this screen’s Bluetooth and forgets how it connected. If Android does not allow that, Bluetooth settings open to unpair it there. On a stereo with a separate Bluetooth module, remove it in the stereo’s own Bluetooth settings too.</string>
+    <!-- Button: remove the phone from CarLink. -->
     <string name="carlink_home_forget_action">Forget</string>
     <string name="carlink_home_add_phone">Add a new phone</string>
     <string name="carlink_home_new_iphone">Connect a new iPhone (through the stereo’s Bluetooth)</string>
@@ -79,7 +90,7 @@
     <string name="carlink_choose_phone_title">Two phones are trying to connect</string>
     <string name="carlink_choose_phone_body">An iPhone and an Android phone are both connecting to this stereo. Pick the one to use.</string>
     <string name="carlink_choose_phone_later">Not now</string>
-    <string name="carlink_choose_bt_title">Bluetooth</string>
+    <string name="carlink_choose_bt_title" translatable="false">Bluetooth</string>
     <string name="carlink_choose_bt_body">This stereo has two: its own module and Android’s. Use the one your phone is paired with.</string>
     <string name="carlink_choose_bt_module">Stereo’s Bluetooth module</string>
     <string name="carlink_choose_bt_module_body">Pair phones in the stereo’s own Bluetooth app</string>
@@ -98,9 +109,10 @@
     <string name="carlink_home_error_maybe_own_hotspot_body">If “%1$s” is your phone’s own hotspot, that’s why: a phone can’t join its own hotspot. Use Wi-Fi Direct instead. Otherwise, check the Wi-Fi password in Settings and try again.</string>
     <string name="carlink_home_error_maybe_own_hotspot_body_no_direct">If “%1$s” is your phone’s own hotspot, that’s why: a phone can’t join its own hotspot. Use another Wi-Fi or a cable. Otherwise, check the Wi-Fi password in Settings and try again.</string>
     <string name="carlink_home_net_same_wifi">Same Wi-Fi · fastest</string>
+    <!-- %1$s = the Wi-Fi network's name -->
     <string name="carlink_home_net_same_wifi_named">%1$s · fastest</string>
     <string name="carlink_home_net_hotspot">Car hotspot</string>
-    <string name="carlink_home_net_direct">Wi-Fi Direct</string>
+    <string name="carlink_home_net_direct" translatable="false">Wi-Fi Direct</string>
     <string name="carlink_home_net_server">Head unit server</string>
     <string name="carlink_home_network_sheet_title">Connection type</string>
     <string name="carlink_home_network_sheet_now">Bluetooth starts the connection; the picture and sound travel over Wi-Fi. Now using: %1$s.</string>
@@ -126,18 +138,22 @@
     <string name="carlink_home_change_type">Change phone type of %1$s</string>
     <string name="carlink_notice_type_android">Connecting with Android Auto: this phone is an Android phone</string>
     <string name="carlink_notice_type_iphone">Connecting with CarPlay: this phone is an iPhone</string>
-    <string name="carlink_home_kind_iphone">iPhone</string>
+    <string name="carlink_home_kind_iphone" translatable="false">iPhone</string>
     <string name="carlink_home_kind_android">Android phone</string>
+    <!-- %1$s = the phone's name -->
     <string name="carlink_home_switch_title">Switch to %1$s?</string>
+    <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_home_switch_body">%1$s will stop.</string>
     <string name="carlink_home_switch_action">Switch</string>
 
+    <!-- The way the phone connects, inserted after "over" and in lists. -->
     <string name="carlink_home_path_same_wifi">your Wi-Fi</string>
     <string name="carlink_home_path_hotspot">the car hotspot</string>
-    <string name="carlink_home_path_direct">Wi-Fi Direct</string>
+    <string name="carlink_home_path_direct" translatable="false">Wi-Fi Direct</string>
     <string name="carlink_home_path_server">the head unit server</string>
-    <string name="carlink_home_path_usb">USB</string>
+    <string name="carlink_home_path_usb" translatable="false">USB</string>
 
+    <!-- %1$s = the Wi-Fi network's name -->
     <string name="carlink_home_same_wifi_title">Password for %1$s</string>
     <string name="carlink_home_wifi_dialog_title">Add your Wi-Fi</string>
     <string name="carlink_home_wifi_dialog_body">CarLink saves it on this screen and connects again.</string>
@@ -210,6 +226,7 @@
     <string name="carlink_home_error_weak_body_usb">Try again. If it keeps happening, unplug the phone and plug it in again, or try another cable.</string>
     <string name="carlink_home_back">Back</string>
     <string name="carlink_home_error_wifi_other_title">This screen isn’t on %1$s</string>
+    <!-- %1$s and %2$s = Wi-Fi network names -->
     <string name="carlink_home_error_wifi_other_body">It’s on %1$s, but Same Wi-Fi is set up for %2$s. Add %1$s, or use Wi-Fi Direct, which needs no network.</string>
     <string name="carlink_home_use_wifi_instead">Add %1$s</string>
     <string name="carlink_home_error_bt_unusable_title">This screen’s Bluetooth can’t reach phones</string>
@@ -260,23 +277,27 @@
     <string name="carlink_home_fix_open_hotspot">Open hotspot settings</string>
 
     <string name="carlink_switch_keep">Not now</string>
-    <string name="carlink_switch_how">%1$s · %2$s</string>
+    <string name="carlink_switch_how" translatable="false">%1$s · %2$s</string>
     <string name="carlink_switch_via_usb">Plugged in by USB</string>
     <string name="carlink_switch_via_wireless">Available wirelessly</string>
     <!--
       Why an attempt is waiting (SessionState.Active.notice as core.LinkNotice), in the driver's
-      words. %1$s is "iPhone" or "phone" (carlink_notice_phone_*).
+      words. Each sentence about the phone comes twice: …_iphone for CarPlay, …_phone for Android Auto.
     -->
-    <string name="carlink_notice_phone_iphone">iPhone</string>
+    <!-- Stand-ins for a phone without a name. -->
+    <string name="carlink_notice_phone_iphone" translatable="false">iPhone</string>
     <string name="carlink_notice_phone_other">phone</string>
-    <string name="carlink_notice_slow_reaching">Taking longer than usual to reach the %1$s…</string>
-    <string name="carlink_notice_slow_handshake">Taking longer than usual: the %1$s is still answering…</string>
+    <string name="carlink_notice_slow_reaching_iphone">Taking longer than usual to reach the iPhone…</string>
+    <string name="carlink_notice_slow_reaching_phone">Taking longer than usual to reach the phone…</string>
+    <string name="carlink_notice_slow_handshake_iphone">Taking longer than usual: the iPhone is still answering…</string>
+    <string name="carlink_notice_slow_handshake_phone">Taking longer than usual: the phone is still answering…</string>
     <string name="carlink_notice_slow_linking">Taking longer than usual: joining Wi-Fi…</string>
     <string name="carlink_notice_slow_picture">Taking longer than usual: starting the picture…</string>
     <!-- iOS 27 black screen with sound (DiPlay #249); the button turns the setting on and reconnects. -->
     <string name="carlink_notice_no_picture">Sound but no picture? Turn on Direct video output</string>
     <string name="carlink_home_direct_video_action">Turn on and reconnect</string>
-    <string name="carlink_notice_wake">Taking longer than usual: calling the %1$s again…</string>
+    <string name="carlink_notice_wake_iphone">Taking longer than usual: calling the iPhone again…</string>
+    <string name="carlink_notice_wake_phone">Taking longer than usual: calling the phone again…</string>
     <string name="carlink_notice_restart_usb">Taking longer than usual: restarting the USB link…</string>
     <string name="carlink_notice_retry">Taking longer than usual: trying again…</string>
     <string name="carlink_notice_fresh_wifi">Taking longer than usual: reconnecting Wi-Fi…</string>
@@ -285,11 +306,16 @@
     <string name="carlink_notice_turning_on_hotspot">Turning on the car hotspot…</string>
     <string name="carlink_notice_try_same_wifi">Trying your Wi-Fi instead</string>
     <string name="carlink_notice_try_other">Trying another way to connect</string>
-    <string name="carlink_notice_replug">Unplug the %1$s and plug it in again</string>
-    <string name="carlink_notice_not_answering">The %1$s isn’t answering yet</string>
-    <string name="carlink_notice_retry_bluetooth">Trying again: the %1$s didn’t answer over Bluetooth</string>
-    <string name="carlink_notice_retry_refused">Trying again: the %1$s didn’t accept the car’s Wi-Fi</string>
-    <string name="carlink_notice_retry_unreached">Trying again: the %1$s didn’t connect over the car’s Wi-Fi</string>
+    <string name="carlink_notice_replug_iphone">Unplug the iPhone and plug it in again</string>
+    <string name="carlink_notice_replug_phone">Unplug the phone and plug it in again</string>
+    <string name="carlink_notice_not_answering_iphone">The iPhone isn’t answering yet</string>
+    <string name="carlink_notice_not_answering_phone">The phone isn’t answering yet</string>
+    <string name="carlink_notice_retry_bluetooth_iphone">Trying again: the iPhone didn’t answer over Bluetooth</string>
+    <string name="carlink_notice_retry_bluetooth_phone">Trying again: the phone didn’t answer over Bluetooth</string>
+    <string name="carlink_notice_retry_refused_iphone">Trying again: the iPhone didn’t accept the car’s Wi-Fi</string>
+    <string name="carlink_notice_retry_refused_phone">Trying again: the phone didn’t accept the car’s Wi-Fi</string>
+    <string name="carlink_notice_retry_unreached_iphone">Trying again: the iPhone didn’t connect over the car’s Wi-Fi</string>
+    <string name="carlink_notice_retry_unreached_phone">Trying again: the phone didn’t connect over the car’s Wi-Fi</string>
     <string name="carlink_notice_retry_dropped">Trying again: the connection dropped</string>
     <string name="carlink_notice_retry_decoder">Trying again: this screen couldn’t show the picture</string>
     <!-- Wired CarPlay dropped twice or more in ten minutes (#97). The setting's place and name are AdvancedSettings' cp_usb_charging. -->
@@ -308,6 +334,7 @@
     <!-- A failure's timeline: the step it stopped on is red. -->
     <!-- Forget and re-pair (Home's failure card, Settings › Connection). -->
     <string name="carlink_repair_action">Forget and re-pair</string>
+    <!-- %1$s = the phone's name -->
     <string name="carlink_repair_title">Forget %1$s and pair again?</string>
     <string name="carlink_repair_body">CarLink forgets this phone: its Bluetooth pairing, the connection that worked last and its connection history. Bluetooth settings open next: pair the phone again there. On the phone, forget this car in its Bluetooth list too.</string>
     <string name="carlink_repair_confirm">Forget and re-pair</string>
@@ -315,7 +342,7 @@
 
     <!-- Home, Concept E "Flow Pro": strip, connection line, right panel and dock. -->
     <string name="carlink_home_another_phone">Another phone</string>
-    <string name="carlink_home_kind_android_short">Android</string>
+    <string name="carlink_home_kind_android_short" translatable="false">Android</string>
     <string name="carlink_home_last_used">last used</string>
     <string name="carlink_home_add_phone_hint">Pair it in the phone’s Bluetooth</string>
     <string name="carlink_home_add_phone_module_hint">Pair it in the stereo’s own Bluetooth</string>
@@ -338,9 +365,11 @@
     <string name="carlink_home_line_phone_not_joined">Didn’t join</string>
     <string name="carlink_home_line_no_start">Didn’t start</string>
     <string name="carlink_home_line_unusable">Can’t be used</string>
+    <!-- State of a stop on Home's line, at most about 12 letters. -->
     <string name="carlink_home_line_blocked">Blocked</string>
     <string name="carlink_home_steps_title">Steps</string>
     <string name="carlink_home_steps_joining_wifi">Joining Wi-Fi</string>
+    <!-- %1$s = a time ("5 s") -->
     <string name="carlink_home_steps_usually">usually %1$s</string>
     <string name="carlink_home_connection_title">This connection</string>
     <plurals name="carlink_home_connection_minutes">
@@ -348,13 +377,17 @@
         <item quantity="other">%d min</item>
     </plurals>
     <string name="carlink_home_kv_phone">Phone</string>
+    <!-- Label before CarPlay or Android Auto: what is running. -->
     <string name="carlink_home_kv_running">Running</string>
+    <!-- Label before the way of connecting: Wi-Fi Direct, USB… -->
     <string name="carlink_home_kv_path">Path</string>
     <string name="carlink_home_switch_phone_heading">Switch phone</string>
+    <!-- Small button: change to this phone. -->
     <string name="carlink_home_switch_mini">Switch</string>
     <string name="carlink_home_report_title">Report this problem</string>
     <string name="carlink_home_report_preparing">Preparing the report…</string>
     <string name="carlink_home_diagnostics_sub">Run the connection checks</string>
+    <!-- Under "Diagnostics" in Home's bottom row: it checks the connection. A noun. -->
     <string name="carlink_home_dock_diagnostics_value">Checks</string>
     <string name="carlink_home_dock_settings_value">All settings</string>
 </resources>

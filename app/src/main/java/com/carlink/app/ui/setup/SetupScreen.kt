@@ -881,8 +881,7 @@ private fun isSingleAsk(item: SetupItem) = item.group != SetupGroup.FIND
 private fun OtherAppControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
     val dimens = CarLinkTokens.dimens
     val name = ui.otherApps.first()
-    NoticeLine(stringResource(R.string.carlink_setup_other_app_card, name) + ". " +
-        stringResource(R.string.carlink_setup_other_app_card_detail), R.drawable.carlink_ic_warning)
+    NoticeLine(stringResource(R.string.carlink_setup_other_app_card, name), R.drawable.carlink_ic_warning)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
         // The stereo's zLink is paused with its own command; its app info usually cannot disable it.
         IonButton(stringResource(if (ui.otherAppPausesZLink) R.string.carlink_setup_other_app_pause

@@ -32,13 +32,12 @@ object UsbPhoneNames {
         val last = DeviceEnvironment.lastPhoneAddress(app)
         paired.firstOrNull { it.first.equals(last, ignoreCase = true) }?.let { return it.second }
         if (paired.size == 1) return paired.single().second
-        return fallback(kind, runCatching { device.manufacturerName }.getOrNull())
+        return fallback(app, kind, runCatching { device.manufacturerName }.getOrNull())
     }
 
-    internal fun fallback(kind: PhoneKind, manufacturer: String?): String = when (kind) {
-        PhoneKind.IPHONE -> "iPhone"
-        else -> manufacturer?.takeIf { it.isNotBlank() }
-            ?.lowercase(Locale.ROOT)?.replaceFirstChar { it.titlecase(Locale.ROOT) }?.let { "$it phone" }
-            ?: "Android phone"
+    internal fun fallback(app: Context, kind: PhoneKind, manufacturer: String?): String = when (kind) {
+        PhoneKind.IPHONE -> PhoneIdentity.unnamed(app, kind)
+        else -> PhoneIdentity.unnamed(app, kind, manufacturer?.takeIf { it.isNotBlank() }
+            ?.lowercase(Locale.ROOT)?.replaceFirstChar { it.titlecase(Locale.ROOT) })
     }
 }

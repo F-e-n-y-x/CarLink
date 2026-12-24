@@ -3,12 +3,13 @@
     <!-- ===== Update dialog (ui/update/UpdateDialog.kt) ===== -->
     <string name="carlink_update_available_title">Update available</string>
     <!-- The new version, e.g. "CarLink 1.1.0". -->
-    <string name="carlink_update_version">CarLink %1$s</string>
+    <string name="carlink_update_version" translatable="false">CarLink %1$s</string>
     <!-- The installed version, e.g. "You have 1.0.0". -->
     <string name="carlink_update_installed">You have %1$s</string>
     <string name="carlink_update_whats_new">What’s new</string>
     <string name="carlink_update_no_notes">No release notes for this version.</string>
     <string name="carlink_update_ignore">Ignore this version</string>
+    <!-- Button: ask again another time. -->
     <string name="carlink_update_later">Later</string>
     <string name="carlink_update_download">Download &amp; install</string>
 

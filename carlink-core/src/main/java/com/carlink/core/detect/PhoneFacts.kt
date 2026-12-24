@@ -9,7 +9,10 @@ import java.util.UUID
  * applies: the driver's choice for this phone, a session, Bluetooth services, USB, a name, and last
  * a setup-wide assumption. Stored by name, so the order can change without a migration.
  */
-enum class FactSource(val label: String) {
+enum class FactSource(
+    /** English, for the log only: Diagnostics has its own words for the driver. */
+    val label: String,
+) {
     /** Setup's "I use an iPhone / Android phone", applied to a phone that showed nothing yet: a default, not a choice for this phone. */
     ASSUMED("setup choice"),
     /** Read out of a device name ("Ayush's iPhone", "Ayush's S25 Ultra"): a guess. */
@@ -55,16 +58,6 @@ data class PhoneFacts(
 
     /** "iPhone 12 mini · iOS 26.5.2" or "SM-S938B", whatever is known; null when nothing is. */
     fun detail(): String? = listOfNotNull(modelLabel(), osVersion?.value).joinToString(" · ").ifEmpty { null }
-
-    /** One line per known field for Diagnostics: "Model: iPhone 12 mini (phone's own report)". */
-    fun lines(): List<String> = listOfNotNull(
-        kind?.let { "Type: ${if (it.value == PhoneKind.IPHONE) "iPhone" else "Android phone"} (${it.source.label})" },
-        session?.takeIf { kind?.source != FactSource.SESSION }?.let { "Has run: ${if (it == PhoneKind.IPHONE) "CarPlay" else "Android Auto"}" },
-        maker?.let { "Maker: ${it.value} (${it.source.label})" },
-        model?.let { m -> modelLabel()?.let { "Model: $it (${m.source.label})" } ?: "Model: ${m.value} (${m.source.label}, not in the table yet)" },
-        osVersion?.let { "System: ${it.value} (${it.source.label})" },
-        name?.let { "Name: ${it.value} (${it.source.label})" },
-    )
 
     fun encode(): String = listOf(kind?.let { Fact(it.value.name, it.source) }, maker, model, osVersion, name,
         session?.let { Fact(it.name, FactSource.SESSION) })

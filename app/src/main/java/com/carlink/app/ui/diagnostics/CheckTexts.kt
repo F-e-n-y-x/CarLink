@@ -1,6 +1,7 @@
 package com.carlink.app.ui.diagnostics
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.carlink.app.R
@@ -13,6 +14,7 @@ import com.carlink.app.diagnostics.DecoderInfo
 import com.carlink.app.ui.components.ltr
 import com.carlink.core.detect.StereoBluetooth
 import com.carlink.core.detect.StereoBluetoothSignal
+import com.carlink.core.settings.AppLanguage
 import com.shilapi.xcertplay.orchestration.MfiTarget
 
 /** What a check row says: title, supporting line, an optional note, and the Fix label. */
@@ -85,7 +87,7 @@ fun checkText(result: CheckResult): CheckText {
         CheckId.WIFI_DIRECT -> if (ok) CheckText(s(R.string.carlink_diag_p2p_ok))
             else if (result.skippedSince != null) CheckText(s(R.string.carlink_diag_p2p_skipped),
                 stringResource(R.string.carlink_diag_p2p_skipped_body,
-                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(result.skippedSince))))
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, AppLanguage.formatLocale(LocalContext.current)).format(java.util.Date(result.skippedSince))))
             else CheckText(s(R.string.carlink_diag_p2p_missing), s(R.string.carlink_diag_p2p_missing_body))
         CheckId.H264_DECODER -> if (ok) CheckText(s(R.string.carlink_diag_avc_ok), decoderDetail(result.decoder))
             else CheckText(s(R.string.carlink_diag_avc_missing), s(R.string.carlink_diag_avc_missing_body))

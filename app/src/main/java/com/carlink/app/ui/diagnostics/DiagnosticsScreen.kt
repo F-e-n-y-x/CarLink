@@ -806,13 +806,3 @@ private fun DiagnosticsPhonePreview() {
         DiagnosticsContent(DiagnosticsUi(LinkState.Idle, null, null, previewChecks, emptyList()), PreviewActions)
     }
 }
-
-/** This device, then every phone CarLink holds facts about ([com.carlink.core.detect.KnownPhones.allFacts]). */
-private fun detectedDevices(context: android.content.Context): List<DetectedDevice> {
-    val host = com.carlink.core.detect.HostFacts.read(context)
-    val phones = com.carlink.core.detect.KnownPhones(context).allFacts().map { (address, facts) ->
-        DetectedDevice(facts.name?.value ?: facts.modelLabel() ?: address, facts.lines() + "Id: " + address)
-    }
-    return listOf(DetectedDevice("This device: ${host.kind.name.lowercase().replace('_', ' ')} (${host.confidence.name.lowercase()} confidence)",
-        host.evidence)) + phones
-}

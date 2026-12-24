@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,11 +53,11 @@ import com.carlink.core.connection.PhoneHealth
 import com.carlink.core.connection.ProblemRecord
 import com.carlink.core.connection.ProgressStage
 import com.carlink.core.core.Engine
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.WirelessPath
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 /** At most this many phones are listed (most recently used first). */
 private const val MAX_PHONES = 4
@@ -228,15 +229,16 @@ internal fun problemName(record: ProblemRecord): String = stringResource(when (r
 /** "14:02" today, "Yesterday 09:15", else "12 Oct 14:02" (24-hour, as everywhere in the car). */
 @Composable
 private fun problemTime(at: Long, now: Long): String {
+    val locale = AppLanguage.formatLocale(LocalContext.current)
     val day = Calendar.getInstance().apply { timeInMillis = now }
     val then = Calendar.getInstance().apply { timeInMillis = at }
-    val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+    val clock = SimpleDateFormat("HH:mm", locale).format(Date(at))
     fun sameDay(a: Calendar, b: Calendar) = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
         a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
     if (sameDay(day, then)) return clock
     day.add(Calendar.DAY_OF_YEAR, -1)
     if (sameDay(day, then)) return stringResource(R.string.carlink_diag_time_yesterday, clock)
-    return SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(at))
+    return SimpleDateFormat("d MMM HH:mm", locale).format(Date(at))
 }
 
 /** Two phones' records for previews and the screenshot gallery. */
