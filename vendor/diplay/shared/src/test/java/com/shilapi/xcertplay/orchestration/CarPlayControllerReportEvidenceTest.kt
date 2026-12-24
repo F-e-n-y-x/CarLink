@@ -131,7 +131,7 @@ class CarPlayControllerReportEvidenceTest {
         assertFalse(com.shilapi.xcertplay.media.PhonePausedMusic.isPaused)
         assertEquals(listOf("Audio: phone playing (NowPlaying)", "Audio: phone paused (NowPlaying)", "Audio: phone playing (NowPlaying)",
             "Audio: phone stopped or seeking (NowPlaying)", "Audio: phone playing (NowPlaying)", "Audio: phone stopped or seeking (NowPlaying)"),
-            logs.filter { it.startsWith("Audio: phone ") })
+            logs.filter { it.startsWith("Audio: phone ") }.map { it.substringBefore(" positionMs=") })
         controller.close()
     }
 
