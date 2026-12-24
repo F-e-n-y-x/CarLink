@@ -1634,7 +1634,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         val prevUsableW = HeadUnitScreenConfig.getUsableWidth()
         val prevUsableH = HeadUnitScreenConfig.getUsableHeight()
 
-        if (HeadUnitScreenConfig.updateSurfaceDimensions(width, height)) {
+        if (HeadUnitScreenConfig.surfaceMeasured(width, height)) { // CarLink: also remembers it as the live surface (#174)
             AppLog.i("[UI_DEBUG_FIX] Surface mismatch! Expected: ${prevUsableW}x${prevUsableH}, Actual: ${width}x${height}")
 
             // Cache the real surface size for next session
@@ -1690,6 +1690,17 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             }
         }
         scheduleShapeCheck()
+    }
+
+    // CarLink (#174): a surface that grew after the session was announced for a smaller one; the phone gets the new margins.
+    override fun onSurfaceResized(width: Int, height: Int) {
+        if (!HeadUnitScreenConfig.surfaceResized(width, height)) return
+        rememberSurface(width, height)
+        val margins = listOf(HeadUnitScreenConfig.getLeftMargin(), HeadUnitScreenConfig.getTopMargin(),
+            HeadUnitScreenConfig.getRightMargin(), HeadUnitScreenConfig.getBottomMargin())
+        val running = commManager.connectionState.value is CommManager.ConnectionState.TransportStarted
+        AppLog.i("[UI_DEBUG_FIX] The surface grew to ${width}x$height; margins L/T/R/B=$margins, sent=$running")
+        if (running) commManager.sendUpdateUiConfigRequest(margins[0], margins[1], margins[2], margins[3])
     }
 
     private fun rememberSurface(width: Int, height: Int) {
@@ -2186,6 +2197,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             )
         }
         // Use the same screen conf for both views for negotiation
+        HeadUnitScreenConfig.surfaceGone() // CarLink: the new view has no surface yet (#174)
         HeadUnitScreenConfig.init(this, displayMetrics, settings)
 
         val view = projectionView as View

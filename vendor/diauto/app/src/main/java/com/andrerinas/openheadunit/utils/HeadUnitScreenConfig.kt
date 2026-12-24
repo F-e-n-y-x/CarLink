@@ -43,6 +43,9 @@ object HeadUnitScreenConfig {
     // was not sending (#61). Null between sessions, where the lock alone decides as it always did.
     @Volatile private var announced: SessionShapePolicy.Shape? = null
 
+    // CarLink (#174): the size of the surface this screen draws into now; null until its view has one.
+    private var liveSurface: SessionShapePolicy.Size? = null
+
     private lateinit var currentSettings: Settings // Store settings instance
 
     // System Insets (Bars/Cutouts)
@@ -154,8 +157,7 @@ object HeadUnitScreenConfig {
         currentSettings = settings
 
         // Determine if we are planning to hide the bars (Immersive)
-        val immersive = settings.fullscreenMode == Settings.FullscreenMode.IMMERSIVE || 
-                        settings.fullscreenMode == Settings.FullscreenMode.IMMERSIVE_WITH_NOTCH
+        val immersive = immersive(settings) // CarLink
 
         // THE ANCHOR: 
         // If we are immersive, our "World" is the physical screen. 
@@ -192,7 +194,10 @@ object HeadUnitScreenConfig {
             // before the fullscreen enforcer had run) must never shrink the immersive anchor
             // below the window we are actually drawing into - that reintroduces the stretch
             // and the touch offset. Self-heals a stale cache instead of requiring a wipe.
-            if (immersive && (realScreenWidthPx < defaultAnchorW || realScreenHeightPx < defaultAnchorH)) {
+            // CarLink: unless this screen's own surface has that size now (#174, a climate bar no app can cover).
+            if (immersive && (realScreenWidthPx < defaultAnchorW || realScreenHeightPx < defaultAnchorH) && isLiveSurface(cachedW, cachedH)) {
+                AppLog.i("[UI_DEBUG_FIX] HeadUnitScreenConfig: The surface really is ${cachedW}x${cachedH} in a ${defaultAnchorW}x${defaultAnchorH} window (a bar this app can't cover); using the surface.")
+            } else if (immersive && (realScreenWidthPx < defaultAnchorW || realScreenHeightPx < defaultAnchorH)) { // CarLink: else
                 AppLog.i("[UI_DEBUG_FIX] HeadUnitScreenConfig: Stale cached anchor ${realScreenWidthPx}x${realScreenHeightPx} < window ${defaultAnchorW}x${defaultAnchorH}; using the window.")
                 realScreenWidthPx = Math.max(realScreenWidthPx, defaultAnchorW)
                 realScreenHeightPx = Math.max(realScreenHeightPx, defaultAnchorH)
@@ -233,6 +238,7 @@ object HeadUnitScreenConfig {
         systemInsetBottom = 0
         isResolutionLocked = false
         announced = null
+        liveSurface = null // CarLink
     }
 
     @Synchronized
@@ -684,6 +690,57 @@ object HeadUnitScreenConfig {
 
         AppLog.i("[UI_DEBUG_FIX] Recalculated: usable=${screenWidthPx}x${screenHeightPx}, margins: w=${getWidthMargin()}, h=${getHeightMargin()}, per-side: L=${getLeftMargin()} T=${getTopMargin()} R=${getRightMargin()} B=${getBottomMargin()}")
         return true
+    }
+
+    /**
+     * CarLink (#174): [updateSurfaceDimensions] for the surface this screen draws into now, which is remembered
+     * as [liveSurface]. True when the margins changed.
+     */
+    @Synchronized
+    fun surfaceMeasured(surfaceW: Int, surfaceH: Int): Boolean =
+        surfaceResized(surfaceW, surfaceH) || updateSurfaceDimensions(surfaceW, surfaceH)
+
+    /**
+     * CarLink (#174): the live surface has another size. A full-screen window that was measured while something
+     * held it smaller and then grew (a bar that went away, a DiLink clamp) is followed; [updateSurfaceDimensions]
+     * ignores exactly that when the new size is also the picture's, and a TextureView reports a resize to nobody.
+     * A smaller surface changes nothing here, as before: it can be the keyboard or picture-in-picture.
+     */
+    @Synchronized
+    fun surfaceResized(surfaceW: Int, surfaceH: Int): Boolean {
+        if (surfaceW <= 0 || surfaceH <= 0) return false
+        val (w, h) = orientedAsSet(surfaceW, surfaceH)
+        // Insets beyond the manual ones are the keyboard here: the window did not get smaller.
+        liveSurface = if (!isInitialized) SessionShapePolicy.Size(w, h) else SessionShapePolicy.Size(
+            w + (systemInsetLeft + systemInsetRight - currentSettings.insetLeft - currentSettings.insetRight).coerceAtLeast(0),
+            h + (systemInsetTop + systemInsetBottom - currentSettings.insetTop - currentSettings.insetBottom).coerceAtLeast(0))
+        if (!isInitialized || turning() || !immersive(currentSettings)) return false
+        val grew = w >= screenWidthPx && h >= screenHeightPx &&
+            (w - screenWidthPx > SURFACE_MISMATCH_TOLERANCE || h - screenHeightPx > SURFACE_MISMATCH_TOLERANCE)
+        if (!grew || (w > h) != (screenWidthPx > screenHeightPx)) return false
+        return adoptWindow(w + systemInsetLeft + systemInsetRight, h + systemInsetTop + systemInsetBottom)
+    }
+
+    /** CarLink (#174): a new projection view is being built and has no surface yet. */
+    @Synchronized
+    fun surfaceGone() {
+        liveSurface = null
+    }
+
+    private fun immersive(settings: Settings): Boolean = // CarLink: named, was inline in init()
+        settings.fullscreenMode == Settings.FullscreenMode.IMMERSIVE ||
+            settings.fullscreenMode == Settings.FullscreenMode.IMMERSIVE_WITH_NOTCH
+
+    /**
+     * CarLink (#174): whether the remembered surface size is the one this screen has right now, so a window
+     * reported larger is a bar no app can cover, not a stale cache. Never where the host claims DiLink's hidden
+     * strip: there the container is forced back to the window's height and a clamped surface is passing.
+     */
+    private fun isLiveSurface(w: Int, h: Int): Boolean {
+        val live = liveSurface ?: return false
+        return !com.andrerinas.openheadunit.HostIntegration.claimHiddenBottomStrip &&
+            kotlin.math.abs(live.width - w) <= SURFACE_MISMATCH_TOLERANCE &&
+            kotlin.math.abs(live.height - h) <= SURFACE_MISMATCH_TOLERANCE
     }
 
     /**
