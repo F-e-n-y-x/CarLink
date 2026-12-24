@@ -937,6 +937,8 @@ class SessionManager(
         val current = (_state.value as? SessionState.Active)?.request
         if (current != null && !current.selfMode && current.engine == engine && current.transport == transport &&
             current.phoneAddress.equals(address, ignoreCase = true)) {
+            // Home says the phone isn't answering: the tap asks for a new try, as "Try again" does.
+            if (attempt?.phoneSilent == true) return retry()
             return note("$engine already running for this phone; not restarting")
         }
         start(SessionRequest(engine, transport, address, labelled(address, phoneName)))
@@ -1637,6 +1639,9 @@ class SessionManager(
         val inStage = now - a.stageSince
         if (!a.hinted && inStage >= hintAfter(a, deadline)) {
             a.hinted = true
+            // A phone that is clearly the other kind never answers: the fix now, not after two more rounds
+            // (tablet 2026-12-24 #s15: an iPhone set to Android Auto showed "Try again" for 30 s).
+            if (a.stage == ProgressStage.WAITING_FOR_PHONE && endedAsWrongType(a, FailureReason.PHONE_DID_NOT_ANSWER)) return
             hint(a, inStage)
         }
         unansweredTry()?.deadlineAt?.let { end ->

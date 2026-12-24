@@ -132,6 +132,8 @@
     <string name="carlink_home_error_is_iphone_body">Android Auto only works with an Android phone. Use CarPlay for this phone.</string>
     <!-- %1$s: CarPlay or Android Auto. -->
     <string name="carlink_home_use_engine">Use %1$s</string>
+    <!-- The driver picked a type the phone itself contradicts. %1$s = CarPlay or Android Auto -->
+    <string name="carlink_home_use_engine_anyway">Use %1$s anyway</string>
     <string name="carlink_home_wrong_type">Wrong phone type?</string>
     <!-- Screen reader label of a phone's type button in the Phones list. %1$s: the phone's name. -->
     <string name="carlink_home_change_type">Change phone type of %1$s</string>

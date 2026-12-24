@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- A phone set to the wrong type: CarLink says "This looks like an iPhone" (or an Android phone) as soon as you pick a type that doesn't fit, and after 10 seconds instead of 30 when it doesn't answer. The Phones list no longer says "Connected" while a phone is still connecting or not answering, and tapping a phone that isn't answering starts a new try.
 - CarLink can now be translated. It stays English until someone adds a language: docs/TRANSLATING.md explains how, one pull request per language (#196). Once there is one, Settings › General gets a Language choice (the same as the system, or one of the languages), which CarPlay's and Android Auto's own screens follow too.
 - New screen after a failed connection: one line says what happened, one short sentence what to do, the most likely fix is the blue button with Back next to it, and "Other things to try" lists the rest. Each failure now offers something else than trying the same thing again, the sentence says why the blue button may help, and the connection line stays in view on 7-inch stereos.
 - "Use Wi-Fi Direct once" replaces "Use Wi-Fi Direct" after a failure: it is for that attempt only and your connection type stays. Before, the button changed the setting without saying so. Once connected, Home says so and offers "Keep using it".

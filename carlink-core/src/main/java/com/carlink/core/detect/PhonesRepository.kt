@@ -28,6 +28,8 @@ data class PairedPhone(
     val connected: Boolean,
     /** "iPhone 12 mini · iOS 26.5.2", learned from a CarPlay session; null until one ran. */
     val detail: String? = null,
+    /** What the phone itself clearly shows it is ([KindEvidence.looksLike]), whatever type is set; null when unclear. */
+    val looksLike: PhoneKind? = null,
 )
 
 /** Whether CarLink can list phones at all. */
@@ -200,6 +202,7 @@ class PhonesRepository(
                     kind = decision.kind,
                     connected = address in connected,
                     detail = knownPhones.factsOf(address).detail(),
+                    looksLike = KindEvidence.looksLike(info.name, info.uuids),
                 )
             }
         val have = listed.map { it.address }.toSet()
