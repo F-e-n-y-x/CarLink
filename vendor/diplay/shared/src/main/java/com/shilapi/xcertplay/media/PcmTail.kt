@@ -52,6 +52,17 @@ internal class PcmTail(private val capacity: Int) {
         /** Any 16-bit sample louder than this is sound; a paused iPhone sends digital silence. */
         const val SILENT_PEAK = 8
 
+        /** How many bytes from [offset], whole frames and at most [limit], are digital silence. */
+        fun silentLead(data: ByteArray, offset: Int, length: Int, frameBytes: Int, limit: Int): Int {
+            val end = offset + minOf(length, limit) / frameBytes * frameBytes
+            var i = offset
+            while (i < end) {
+                if (peak(data, i, frameBytes) > SILENT_PEAK) break
+                i += frameBytes
+            }
+            return i - offset
+        }
+
         fun audible(data: ByteArray, offset: Int, length: Int): Boolean = peak(data, offset, length) > SILENT_PEAK
 
         /** The loudest 16-bit sample, as a magnitude. */

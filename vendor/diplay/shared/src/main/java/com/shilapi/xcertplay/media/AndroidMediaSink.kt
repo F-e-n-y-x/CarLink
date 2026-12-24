@@ -2002,6 +2002,9 @@ private class AudioRenderer(
     private var keptWaiting = false
     /** CarLink: #97 when this stream began to wait for the play report, for [MediaPacketLagGuard.allowanceNs]. */
     private var keptWaitStartNs = 0L
+    /** CarLink: #97 digital silence that may still be skipped at the start of what follows the kept music. */
+    private var leadSilenceLeftBytes = 0
+    private var leadSilenceSkippedBytes = 0L
     /** CarLink: #97 a new stream with kept music waits this long for the play report before it takes packets. */
     private var keptWaitUntilNs = 0L
     /** CarLink: #97 what came while the kept music waited and the iPhone was paused (log only, and the lost-report rule). */
@@ -2860,6 +2863,19 @@ private class AudioRenderer(
             holdWhileKeptWaits(data, offset, length)
             return
         }
+        // CarLink: #97 after a call the iPhone started the stream with silence: right after the kept music that
+        // was heard as a gap (#190, ADB tablet test). Only digital silence, at most LEAD_SILENCE_MAX_MS of it.
+        if (leadSilenceLeftBytes > 0) {
+            val skip = PcmTail.silentLead(data, offset, length, frameBytes, leadSilenceLeftBytes)
+            leadSilenceSkippedBytes += skip
+            leadSilenceLeftBytes -= skip
+            if (skip == length && leadSilenceLeftBytes > 0) return
+            leadSilenceLeftBytes = 0
+            if (leadSilenceSkippedBytes > 0) runCatching { report("Audio: silence after the kept music skipped " +
+                "audioType=${format.audioType} skippedMs=${leadSilenceSkippedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)}") }
+            if (skip == length) return
+            return writePcm(data, offset + skip, length - skip)
+        }
         // CarLink: #97 the music before the level and attenuation below: what a pause keeps is played through
         // here again, and gets them once (#190 review).
         val raw = if (writtenTail != null || dropsMusicOnPause()) rawCopy(data, offset, length) else null
@@ -3255,6 +3271,8 @@ private class AudioRenderer(
         // before the write, which blocks while the kept music does not fit the track.
         mediaLagGuard?.allowanceNs = durationNs(pcm.size) + queuedWhileWaitingNs()
         writePcm(pcm)
+        leadSilenceLeftBytes = (bytesPerSecond.toLong() * LEAD_SILENCE_MAX_MS / 1000).toInt() / frameBytes * frameBytes
+        leadSilenceSkippedBytes = 0L
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
             "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
             "silenceCutMs=${shortened.removedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
@@ -3630,6 +3648,8 @@ private class AudioRenderer(
          */
         const val KEPT_EXTRA_DELAY_SECONDS = 3
         const val FADE_OUT_MS = 10
+        /** CarLink: #97 the most digital silence skipped after kept music. */
+        const val LEAD_SILENCE_MAX_MS = 1_500
         const val AUDIO_INPUT_WAIT_NS = 100_000_000L
         const val AUDIO_POLL_MILLIS = 10L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L

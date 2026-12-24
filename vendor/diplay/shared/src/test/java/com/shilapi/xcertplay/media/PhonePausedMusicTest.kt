@@ -637,6 +637,27 @@ class PhonePausedMusicTest {
         }
     }
 
+    @Test fun digitalSilenceRightAfterTheKeptMusicIsSkipped() { // after a call (ADB tablet test)
+        val unheard = music(500)
+        val (renderer, track) = playedSome(unheard)
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            renderer.call("playKeptMusic")
+            FlushTrack.written.reset()
+            renderer.write(ByteArray(48_000 * 4 / 2)) // 0.5 s of digital silence
+            val quiet = ByteArray(48_000 * 4 / 10) { if (it % 2 == 0) 40 else 0 } // quiet music, not silence
+            renderer.write(quiet)
+            assertEquals("the silence skipped, the quiet music kept", quiet.size, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "Audio: silence after the kept music skipped audioType=media skippedMs=500" in it })
+            renderer.write(ByteArray(4_800))
+            assertEquals("only at the start", quiet.size + 4_800, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
     /** An LPCM RTP packet: 12 header bytes, then [payload] big-endian, as the iPhone sends it. */
     private fun rtp(sequence: Int, payload: ByteArray) = ByteArray(12 + payload.size).also {
         it[0] = 0x80.toByte(); it[1] = 96
