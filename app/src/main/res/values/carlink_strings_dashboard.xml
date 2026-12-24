@@ -10,7 +10,7 @@
     <string name="carlink_home_eyebrow_problem">Needs attention</string>
 
     <string name="carlink_home_permission_title">One quick permission</string>
-    <string name="carlink_home_permission_body">CarLink needs nearby devices, location and the microphone to find your phone and run CarPlay or Android Auto.</string>
+    <string name="carlink_home_permission_body">CarLink needs nearby devices and location to find your phone and run CarPlay or Android Auto.</string>
     <string name="carlink_home_permission_action">Allow</string>
 
     <string name="carlink_home_bt_off_title">Bluetooth is off</string>
@@ -145,6 +145,8 @@
     <string name="carlink_home_same_wifi_save">Save</string>
     <string name="carlink_home_same_wifi_enter">Add password</string>
     <string name="carlink_home_same_wifi_invalid">Wi-Fi passwords have 8 to 63 characters.</string>
+    <string name="carlink_home_same_wifi_open">Leave empty only if this Wi-Fi has no password.</string>
+    <string name="carlink_home_wifi_change_name">Change network name</string>
     <string name="carlink_home_connecting_android_wireless">Waiting for %1$s to start Android Auto. If nothing happens in a few seconds, turn the phone\u2019s Bluetooth off and on.</string>
     <string name="carlink_home_connecting_connect_bluetooth">Connect %1$s in Bluetooth. Android Auto starts by itself as soon as it\u2019s connected.</string>
     <string name="carlink_home_bluetooth_settings">Bluetooth settings</string>
@@ -167,7 +169,12 @@
     <string name="carlink_home_error_pairing_lost_phone">Your phone</string>
     <string name="carlink_home_open_bluetooth_settings">Open Bluetooth settings</string>
     <!-- A call while the stereo's own phone link or another app may hold the microphone (a toast over the projection). -->
-    <string name="carlink_notice_call_microphone">The stereo’s own phone link may take the microphone. Answer on the CarPlay or Android Auto screen, or disconnect the phone from the stereo’s phone settings.</string>
+    <string name="carlink_notice_call_microphone">Answer on this screen, not on the stereo’s own call screen.</string>
+    <!-- Home's notice box, until the driver closes it (ui/home/HomeMessages). -->
+    <string name="carlink_message_direct_video">Direct video output is now on. Change it in Settings › Display › Resolution, frame rate and video.</string>
+    <string name="carlink_message_bluetooth_again">Android Auto didn’t start. On the phone, turn Bluetooth off and on.</string>
+    <string name="carlink_message_hotspot_unreadable">CarLink can’t read this stereo’s hotspot. Enter its name and password in Settings › Connection.</string>
+    <string name="carlink_message_close">Close this message</string>
     <string name="carlink_home_error_wifi_off_title">Wi-Fi is off</string>
     <string name="carlink_home_error_wifi_off_body">The picture travels over Wi-Fi. Turn Wi-Fi on here; it doesn’t need to be connected to a network.</string>
     <string name="carlink_home_error_location_off_title">Location is off</string>
@@ -177,7 +184,7 @@
     <string name="carlink_home_error_camera_privacy_title">Camera access is off</string>
     <string name="carlink_home_error_camera_privacy_body">Android blocks this phone on USB while Camera access is off. Turn it on in Quick settings, then plug in again.</string>
     <string name="carlink_home_error_permissions_title">Permissions needed</string>
-    <string name="carlink_home_error_permissions_body">CarLink needs Nearby devices, Location and Microphone to connect your phone.</string>
+    <string name="carlink_home_error_permissions_body">CarLink needs Nearby devices and Location to connect your phone.</string>
     <string name="carlink_home_error_overlay_title">Allow CarLink to open over other apps</string>
     <string name="carlink_home_error_overlay_body">So CarPlay or Android Auto can appear as soon as your phone connects.</string>
     <!-- Home, after setup: the floating switcher is on but "Display over other apps" is not allowed (ui/home/OverlayAsk). -->
@@ -238,7 +245,7 @@
     <string name="carlink_home_direct_restarted_use_hotspot">Use car hotspot</string>
     <string name="carlink_home_direct_restarted_later">Not now</string>
     <string name="carlink_home_cable_title">Connect with a USB cable</string>
-    <string name="carlink_home_cable_body">1. Plug your phone into the stereo’s USB port with a cable that carries data (not a charge-only cable).\n2. iPhone: CarPlay starts by itself. Android phone: unlock it and allow Android Auto if it asks.\n\nWireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use.</string>
+    <string name="carlink_home_cable_body">1. Plug your phone into the stereo’s USB port with a cable that carries data (not a charge-only cable).\n2. iPhone: CarPlay starts by itself. Android phone: unlock it and allow Android Auto if it asks.\n3. If this screen asks which app to use, pick CarLink and tick “Always”, so it doesn’t ask again.\n\nWireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use.</string>
     <string name="carlink_home_cable_ok">Got it</string>
     <string name="carlink_home_error_usb_title">USB connection failed</string>
     <!-- Wired CarPlay that started and then lost the cable link: the port may be too weak for normal charging (#97). -->
@@ -251,9 +258,7 @@
     <string name="carlink_home_fix_use_direct">Use Wi-Fi Direct</string>
     <string name="carlink_home_fix_open_wifi">Open Wi-Fi</string>
     <string name="carlink_home_fix_open_hotspot">Open hotspot settings</string>
-    <string name="carlink_switch_title">Switch to %1$s?</string>
-    <string name="carlink_switch_body">%1$s will stop.</string>
-    <string name="carlink_switch_confirm">Switch</string>
+
     <string name="carlink_switch_keep">Not now</string>
     <string name="carlink_switch_how">%1$s · %2$s</string>
     <string name="carlink_switch_via_usb">Plugged in by USB</string>
@@ -314,6 +319,7 @@
     <string name="carlink_home_last_used">last used</string>
     <string name="carlink_home_add_phone_hint">Pair it in the phone’s Bluetooth</string>
     <string name="carlink_home_add_phone_module_hint">Pair it in the stereo’s own Bluetooth</string>
+    <!-- One switch, on Home and in Settings › Connection (carlink_settings_auto_bluetooth): the same words. -->
     <string name="carlink_home_auto_title">Connect automatically</string>
     <string name="carlink_home_auto_body">Known phones connect as they come near</string>
     <string name="carlink_home_line_cable">Cable</string>
@@ -323,9 +329,16 @@
     <string name="carlink_home_line_starting">Starting</string>
     <string name="carlink_home_line_hotspot_off">Hotspot off</string>
     <string name="carlink_home_line_wifi_off">Wi-Fi off</string>
-    <string name="carlink_home_line_password">Password needed</string>
+    <string name="carlink_home_line_password">Password?</string>
     <string name="carlink_home_line_location_off">Location off</string>
     <string name="carlink_home_line_not_joined">Not joined</string>
+    <string name="carlink_home_line_phone_hotspot">Own hotspot</string>
+    <!-- A failed attempt where the part itself is on (never a red "On"). Short: the line gives each about 14 letters. -->
+    <string name="carlink_home_line_no_link">No link</string>
+    <string name="carlink_home_line_phone_not_joined">Didn’t join</string>
+    <string name="carlink_home_line_no_start">Didn’t start</string>
+    <string name="carlink_home_line_unusable">Can’t be used</string>
+    <string name="carlink_home_line_blocked">Blocked</string>
     <string name="carlink_home_steps_title">Steps</string>
     <string name="carlink_home_steps_joining_wifi">Joining Wi-Fi</string>
     <string name="carlink_home_steps_usually">usually %1$s</string>

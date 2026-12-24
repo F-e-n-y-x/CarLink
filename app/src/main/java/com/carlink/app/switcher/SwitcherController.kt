@@ -44,6 +44,7 @@ import com.carlink.app.ui.switcher.switcherContent
 import com.carlink.app.ui.theme.CarLinkTheme
 import com.carlink.app.ui.theme.UiProfile
 import com.carlink.app.ui.theme.UiProfileDetector
+import com.carlink.app.ui.home.HomeMessages
 import com.carlink.core.connection.CarPlaySettingsPolicy
 import com.carlink.core.connection.Connection
 import com.carlink.core.connection.SessionRequest
@@ -485,6 +486,7 @@ object SwitcherController {
 
         override fun switchTo(phone: PairedPhone) {
             closePanel()
+            HomeMessages.onDriverRequest()
             Connection.get(app).connect(phone.address, phone.kind, phone.name)
         }
 
@@ -538,6 +540,7 @@ object SwitcherController {
         override fun reconnectForSize() {
             sizePending = false
             closePanel()
+            HomeMessages.onDriverRequest()
             Connection.get(app).retry()
         }
 
@@ -558,6 +561,7 @@ object SwitcherController {
 
         override fun retry() {
             closePanel()
+            HomeMessages.onDriverRequest()
             Connection.get(app).retry()
         }
 
@@ -629,6 +633,7 @@ object SwitcherController {
 
     private fun acceptSwitch() {
         main.removeCallbacks(autoDecline)
+        HomeMessages.onDriverRequest()
         Connection.get(app).acceptSwitch()
     }
 

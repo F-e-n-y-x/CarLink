@@ -100,6 +100,9 @@ import com.carlink.app.ui.flow.flowColors
 import com.carlink.app.ui.flow.flowFocus
 import com.carlink.app.ui.flow.flowSizes
 import com.carlink.app.ui.flow.flowText
+import com.carlink.app.ui.home.MissingWifiDialog
+import com.carlink.app.ui.home.needsWifiDetails
+import com.carlink.app.ui.home.passwordMayBeMissing
 import com.carlink.app.ui.home.NoticeLine
 import com.carlink.app.ui.home.FailureAction
 import com.carlink.app.ui.home.PhoneTypeDialog
@@ -352,6 +355,8 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             cable = false
         }
         override fun fix(problem: LinkProblem) = fixProblem(problem)
+        override fun saveWifi(hotspot: Boolean, ssid: String, password: String, replaces: String?) =
+            if (hotspot) vm.saveCarHotspot(ssid, password) else vm.saveSameWifi(ssid, password, replaces)
         override fun openOtherApp() {
             when (val fix = otherApps?.fix) {
                 // The stereo's zLink: its own pause, then the warning re-reads (Car Link or another app may remain).
@@ -372,6 +377,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     BackHandler { actions.back() }
 
     val device = DeviceType.valueOf(deviceType)
+    val network by vm.network.collectAsStateWithLifecycle()
     val ui = SetupUi(
         pairOnly = pairOnly,
         step = step,
@@ -398,6 +404,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         declined = declined.mapNotNull { n -> SetupItem.entries.firstOrNull { it.name == n } }.toSet(),
         noPhoneYet = noPhoneYet,
         otherAppPausesZLink = otherApps?.fix == com.carlink.app.diagnostics.CheckFix.PauseZLink,
+        network = network,
     )
 
     // The screens hand over by themselves: a phone found, the connection up, a phone dropped; and Allow done.
@@ -562,7 +569,7 @@ private fun ChapterBar(current: Chapter) {
                 }))
                 Spacer(Modifier.height(6.dp))
                 Text(stringResource(ch.label), style = flowText(flowSizes.label * 0.9f), maxLines = 1,
-                    color = if (ch == current) c.fg else if (ch.ordinal < current.ordinal) c.accText else c.faint)
+                    color = if (ch == current) c.fg else if (ch.ordinal < current.ordinal) c.accText else c.dim)
             }
         }
     }
@@ -750,7 +757,7 @@ private fun DeviceControls(ui: SetupUi, actions: SetupActions, first: Modifier) 
         if (ui.deviceType.hasBrand) GlassButton(stringResource(R.string.carlink_setup_brand_skip), actions::next)
     }
     Text(stringResource(if (ui.deviceType == DeviceType.TWO_WHEELER) R.string.carlink_setup_device_note_two_wheeler
-        else R.string.carlink_setup_device_note), style = flowText(flowSizes.label), color = c.faint)
+        else R.string.carlink_setup_device_note), style = flowText(flowSizes.label), color = c.dim)
 }
 
 /** The brand as plain name chips (never a logo); the chosen one, or BYD when detected, is lit. */
@@ -762,7 +769,7 @@ private fun BrandChips(ui: SetupUi, actions: SetupActions) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
         SetupFlow.brandsFor(ui.deviceType).forEach { brand ->
             val on = brand == current && (ui.carBrand != null || ui.detectedBrand != null)
-            Box(Modifier.heightIn(min = if (isCar) 56.dp else 40.dp).flowFocus(shape).clip(shape)
+            Box(Modifier.heightIn(min = CarLinkTokens.dimens.minTouch).flowFocus(shape).clip(shape)
                 .background(if (on) c.acc.copy(alpha = 0.22f) else Color.Transparent)
                 .border(1.dp, if (on) c.acc else c.line, shape)
                 .selectable(on, role = Role.RadioButton) { actions.setCarBrand(brand) }
@@ -830,7 +837,7 @@ private fun AllowControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
             actions::allowFind, first)
         GlassButton(stringResource(R.string.carlink_setup_cable_instead), { actions.useCable(true) })
     }
-    Text(stringResource(R.string.carlink_setup_allow_note), style = flowText(flowSizes.label), color = c.faint)
+    Text(stringResource(R.string.carlink_setup_allow_note), style = flowText(flowSizes.label), color = c.dim)
 }
 
 /** A list of permission rows, each with its purpose (or, once refused, the one-line reason) and its state. */
@@ -1004,6 +1011,10 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
     val wrongType = problem == LinkProblem.WRONG_PHONE_TYPE && FailureAction.USE_OTHER_TYPE in typeActions
     var chooseType by rememberSaveable { mutableStateOf(false) }
     if (chooseType && phone != null) PhoneTypeDialog(phone, onPick = { chooseType = false; actions.setKind(it) }, onDismiss = { chooseType = false })
+    var wifiPassword by rememberSaveable { mutableStateOf(false) }
+    val wifiDetails = needsWifiDetails(problem) || passwordMayBeMissing(problem, session?.path, ui.network?.passwordUnsure == true)
+    if (wifiPassword && wifiDetails) MissingWifiDialog(problem, ui.network,
+        onSave = { hotspot, ssid, password, replaces -> wifiPassword = false; actions.saveWifi(hotspot, ssid, password, replaces) }, onDismiss = { wifiPassword = false })
     fun missing(item: SetupItem) = ui.permissions.any { it.item == item && !it.granted } && item !in ui.declined
     val iphoneOnCable = ui.cable && (session?.engine == Engine.CARPLAY || ui.kind == PhoneKind.IPHONE)
     val vpnAsk = iphoneOnCable && missing(SetupItem.VPN)
@@ -1020,8 +1031,8 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
     if (vpnAsk) {
         AskCard(SetupItem.VPN, actions, first, onAllow = { actions.fix(LinkProblem.VPN_CONSENT) }, note = R.string.carlink_setup_vpn_note)
     } else {
-        // The wrong engine has no next steps to show; without them the fix fits on a short screen.
-        if (!wrongType) ConnectRows(ui, session)
+        // A known problem stops the steps: without them its fix fits on a short screen.
+        if (problem == null) ConnectRows(ui, session)
         session?.let { s -> noticeText(s)?.let { NoticeLine(it, noticeIcon(s)) } }
         if (overlayAsk) AskCard(SetupItem.OVERLAY, actions, Modifier)
     }
@@ -1031,6 +1042,9 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
             // Retrying cannot help on this stereo; the cable button below can.
             problem == LinkProblem.EXTERNAL_BLUETOOTH || problem == LinkProblem.EXTERNAL_MODULE -> Unit
             problem != null && fix != null && !vpnAsk -> IonButton(stringResource(fix.first), { actions.fix(problem) }, first, icon = fix.second)
+            // As on Home: trying again cannot help before the name and password are there.
+            wifiDetails ->
+                IonButton(stringResource(R.string.carlink_home_same_wifi_enter), { wifiPassword = true }, first, icon = R.drawable.carlink_ic_wifi)
             wrongType -> IonButton(useEngineLabel(other!!), { actions.setKind(other) }, first, icon = R.drawable.carlink_ic_smartphone)
             session?.stage == LinkStage.FAILED ->
                 IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, first, icon = R.drawable.carlink_ic_refresh)
@@ -1076,7 +1090,7 @@ private fun ConnectRows(ui: SetupUi, session: LinkState?) {
                         Modifier.size(CarLinkTokens.dimens.iconTertiary + 6.dp), tint = c.ok)
                     state[i] == 1 -> Text(stringResource(if (failed) R.string.carlink_home_eyebrow_problem else R.string.carlink_setup_row_now),
                         style = MaterialTheme.typography.labelLarge, color = if (failed) c.err else c.accText, maxLines = 1)
-                    else -> Text(stringResource(R.string.carlink_setup_row_next), style = MaterialTheme.typography.labelLarge, color = c.faint, maxLines = 1)
+                    else -> Text(stringResource(R.string.carlink_setup_row_next), style = MaterialTheme.typography.labelLarge, color = c.dim, maxLines = 1)
                 }
             }
         }
@@ -1098,7 +1112,7 @@ private fun AskCard(item: SetupItem, actions: SetupActions, first: Modifier, onA
             IonButton(stringResource(R.string.carlink_setup_allow), onAllow, first)
             GlassButton(stringResource(R.string.carlink_setup_not_now), { actions.decline(item) })
         }
-        if (note != null) Text(stringResource(note), style = flowText(flowSizes.label), color = c.faint)
+        if (note != null) Text(stringResource(note), style = flowText(flowSizes.label), color = c.dim)
     }
 }
 
@@ -1123,13 +1137,13 @@ private fun DoneControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
             FlowSegmented(listOf(InterfaceSize.SMALL, InterfaceSize.MEDIUM, InterfaceSize.LARGE, InterfaceSize.EXTRA_LARGE)
                 .map { it to interfaceSizeLabel(it) }, ui.interfaceSize, actions::setInterfaceSize, Modifier.widthIn(max = 640.dp))
             Spacer(Modifier.height(6.dp))
-            Text(stringResource(R.string.carlink_setup_size_body), style = flowText(flowSizes.label), color = c.faint)
+            Text(stringResource(R.string.carlink_setup_size_body), style = flowText(flowSizes.label), color = c.dim)
             // Always says which sizes the choice sets, so linking both is never invisible (#182 review).
             val only = ui.sizeEngineOnly
             Text(if (only != null) stringResource(R.string.carlink_setup_size_engine_only, engineName(only),
                     engineName(if (only == Engine.CARPLAY) Engine.ANDROID_AUTO else Engine.CARPLAY))
                 else stringResource(R.string.carlink_setup_size_both, engineName(Engine.CARPLAY), engineName(Engine.ANDROID_AUTO)),
-                style = flowText(flowSizes.label), color = c.faint)
+                style = flowText(flowSizes.label), color = c.dim)
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {

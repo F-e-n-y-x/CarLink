@@ -82,6 +82,9 @@ internal object AaProtocol {
     /** What the receiver did with a wireless start ([WirelessStartDecision] name in the detail). */
     const val KIND_START_DECISION = "CARLINK_START_DECISION"
 
+    /** Something the driver should read; the detail is the host's name for it ([com.carlink.core.connection.EngineHints]). */
+    const val KIND_HINT = "CARLINK_HINT"
+
     /** The stop finished: AapService is gone and the Wi-Fi Direct group was handled. */
     const val ACTION_STOPPED = "com.carlink.app.action.AA2_STOPPED"
     const val EXTRA_SERVICE_STOPPED = "service_stopped"

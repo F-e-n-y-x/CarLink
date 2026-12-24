@@ -41,6 +41,15 @@ class UpdatePolicyTest {
         assertFalse("a phone switch is asked", UpdatePolicy.sessionQuiet(SessionState.Idle, request))
     }
 
+    @Test fun theOfferWaitsForAFailureAndForOtherQuestions() {
+        val failed = SessionState.Failed(request, null, FailureReason.values().first(), null)
+        assertTrue(UpdatePolicy.offerNow(SessionState.Idle, null, otherQuestion = false, onHome = true))
+        assertFalse("Home shows what failed", UpdatePolicy.offerNow(failed, null, otherQuestion = false, onHome = true))
+        assertTrue("the driver checks on About", UpdatePolicy.offerNow(failed, null, otherQuestion = false, onHome = false))
+        assertFalse("which phone?", UpdatePolicy.offerNow(SessionState.Idle, null, otherQuestion = true, onHome = true))
+        assertFalse("a phone switch is asked", UpdatePolicy.offerNow(SessionState.Idle, request, otherQuestion = false, onHome = true))
+    }
+
     @Test fun offersNewerUnlessIgnored() {
         val release = release("v1.1.0")
         val current = AppVersion(1, 0, 0)

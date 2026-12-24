@@ -81,7 +81,9 @@ connected to a network.
 
 **"Add your Wi-Fi password".** Same Wi-Fi is chosen in Settings › Connection and CarLink does not
 have the network's name or password yet. Tap **Add password** and type it (or use Settings ›
-Connection); CarLink checks again as soon as it is saved.
+Connection); CarLink checks again as soon as it is saved. An open network needs no password: leave it
+empty. If the name shown is wrong, tap **Change network name**; the new name takes the old one's place.
+If the phone then can't join a network saved without a password, Home offers **Add password** again.
 
 **"This screen isn't on your Wi-Fi".** Same Wi-Fi is chosen, but this screen is on another network
 than the one saved in Settings › Connection, or on none. Tap **Open Wi-Fi** and join it, or **Use

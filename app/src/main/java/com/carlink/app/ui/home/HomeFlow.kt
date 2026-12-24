@@ -19,9 +19,16 @@ internal enum class NodeState { DONE, READY, ACTIVE, WAIT, FAIL }
 /** What a line stop says under its dot; [LineStop.path], [LineStop.engine] and [LineStop.step] fill the gaps. */
 internal enum class LineValue {
     ON, OFF, NO_PERMISSION, UNSUPPORTED, MODULE, CABLE, USE_CABLE,
-    PATH, USB_CABLE, WIFI_OFF, HOTSPOT_OFF, PASSWORD_NEEDED, LOCATION_OFF, NOT_JOINED,
+    PATH, USB_CABLE, WIFI_OFF, HOTSPOT_OFF, PASSWORD_NEEDED, LOCATION_OFF, NOT_JOINED, PHONE_HOTSPOT,
     PHONE, NO_PHONE, STEP, NO_ANSWER,
     ENGINE, STARTING, NOT_STARTED,
+    /** What an attempt broke on where the part's own setting is fine: the radio is on, the network chosen, and still no link. */
+    NO_LINK, PHONE_NOT_JOINED, NO_START,
+    /** Android's Bluetooth is on but does not work here; Android's privacy switches block the phone on USB. */
+    UNUSABLE, BLOCKED;
+
+    /** The dock shows each part's setting, so it repeats a broken value only when that setting is what is wrong. */
+    val aboutTheAttempt: Boolean get() = this == NO_LINK || this == PHONE_NOT_JOINED || this == NO_START
 }
 
 internal data class LineStop(
@@ -58,6 +65,15 @@ internal fun wifiMismatch(network: com.carlink.app.ui.NetworkPreview?): Pair<Str
     val joined = network?.joinedSsid?.trim()?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" } ?: return null
     val saved = network.savedSameWifi.trim().takeIf { it.isNotEmpty() } ?: return null
     return if (joined != saved) joined to saved else null
+}
+
+/** What another CarLink window (CarPlay's waiting view) asks Home to open, as the "page" extra. Harmless from anyone. */
+enum class HomeSheet(val page: String) {
+    PHONES("phones"), NETWORK("network"), BLUETOOTH("bluetooth");
+
+    companion object {
+        fun of(page: String?): HomeSheet? = entries.firstOrNull { it.page == page }
+    }
 }
 
 /** The line stop a failure breaks at. */
@@ -97,12 +113,16 @@ internal fun connectionLine(
     fun broken(node: LineNode, stop: LineStop) = if (failed == node) stop.copy(state = NodeState.FAIL) else stop
 
     val bt = broken(LineNode.BLUETOOTH, when {
-        usb -> LineStop(NodeState.DONE, LineValue.CABLE)
+        failed != null && (link.problem == LinkProblem.MIC_PRIVACY || link.problem == LinkProblem.CAMERA_PRIVACY) -> LineStop(NodeState.FAIL, LineValue.BLOCKED)
+        usb -> LineStop(NodeState.DONE, if (failed != null && link.problem == LinkProblem.USB) LineValue.NO_LINK else LineValue.CABLE)
         mode == HomeMode.CABLE_ONLY -> LineStop(NodeState.READY, LineValue.USE_CABLE)
         // Broken for a reason the radio's own state does not say: name the reason.
         failed == LineNode.BLUETOOTH && (link.problem == LinkProblem.EXTERNAL_BLUETOOTH || link.problem == LinkProblem.EXTERNAL_MODULE) ->
             LineStop(NodeState.FAIL, LineValue.MODULE)
         failed == LineNode.BLUETOOTH && link.problem == LinkProblem.PERMISSIONS -> LineStop(NodeState.FAIL, LineValue.NO_PERMISSION)
+        failed == LineNode.BLUETOOTH && link.problem == LinkProblem.BLUETOOTH_OFF -> LineStop(NodeState.FAIL, LineValue.OFF)
+        failed == LineNode.BLUETOOTH && (link.problem == LinkProblem.BLUETOOTH || link.problem == LinkProblem.USB) -> LineStop(NodeState.FAIL, LineValue.NO_LINK)
+        failed == LineNode.BLUETOOTH && link.problem == LinkProblem.BLUETOOTH_UNUSABLE -> LineStop(NodeState.FAIL, LineValue.UNUSABLE)
         viaModule -> LineStop(NodeState.DONE, LineValue.MODULE)
         bluetooth == BluetoothAvailability.READY -> LineStop(NodeState.DONE, LineValue.ON)
         bluetooth == BluetoothAvailability.OFF -> LineStop(NodeState.FAIL, LineValue.OFF)
@@ -119,6 +139,10 @@ internal fun connectionLine(
             LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING -> LineValue.PASSWORD_NEEDED
             LinkProblem.LOCATION_OFF -> LineValue.LOCATION_OFF
             LinkProblem.SAME_WIFI_NOT_JOINED -> LineValue.NOT_JOINED
+            LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> LineValue.PHONE_HOTSPOT
+            LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN -> LineValue.PHONE_NOT_JOINED
+            LinkProblem.CAR_WIFI_SETUP_FAILED -> LineValue.NO_START
+            LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> LineValue.NO_LINK
             else -> LineValue.PATH
         }, path = path)
         else -> LineStop(NodeState.DONE, LineValue.PATH, path = path)

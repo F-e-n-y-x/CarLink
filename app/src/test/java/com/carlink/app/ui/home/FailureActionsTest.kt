@@ -22,7 +22,9 @@ class FailureActionsTest {
         for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.WIFI_DIRECT, WirelessPath.SAME_WIFI))
             for (direct in listOf(true, false)) for (repair in listOf(true, false)) {
                 val actions = failureActions(problem, path, direct, repair)
-                assertEquals("$problem $path", 1, actions.count { it == FailureAction.RETRY })
+                // Missing CarPlay files: only a build with them helps, so no Try again that fails the same way.
+                val retries = if (problem == LinkProblem.CARPLAY_AUTH_MISSING) 0 else 1
+                assertEquals("$problem $path", retries, actions.count { it == FailureAction.RETRY })
                 assertEquals("$problem $path", 1, actions.count { it == FailureAction.DIAGNOSTICS })
             }
     }
@@ -94,6 +96,17 @@ class FailureActionsTest {
         // Where Wi-Fi Direct restarted the stereo, its one way back is offered as everywhere else.
         assertTrue(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, false, false,
             directBlocked = true))
+    }
+
+    /** A secured network saved without its password by mistake: Android 11 and older only show it by the phone not joining. */
+    @Test fun aPhoneThatDidNotJoinAWifiWithoutAPasswordAsksForIt() {
+        for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN)) {
+            assertEquals("$problem", listOf(FailureAction.ENTER_WIFI, FailureAction.RETRY, FailureAction.DISMISS),
+                splitFailureActions(failureActions(problem, WirelessPath.SAME_WIFI, true, false, passwordUnsure = true)).first)
+            assertFalse("$problem, another way", FailureAction.ENTER_WIFI in
+                failureActions(problem, WirelessPath.WIFI_DIRECT, true, false, passwordUnsure = true))
+        }
+        assertFalse(FailureAction.ENTER_WIFI in failureActions(LinkProblem.LINK_TOO_WEAK, WirelessPath.SAME_WIFI, true, false, passwordUnsure = true))
     }
 
     @Test fun theFixLeads() {

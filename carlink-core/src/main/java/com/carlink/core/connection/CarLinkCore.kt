@@ -51,6 +51,9 @@ interface CarLinkHost {
      * Once per call, from a background thread.
      */
     fun onCallMicrophoneConflict(context: Context) {}
+
+    /** Android Auto's engine has something to say ([EngineHints.send], with the host's own [hint] name). Main process and thread. */
+    fun onEngineHint(context: Context, hint: String) {}
 }
 
 /**

@@ -148,7 +148,7 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
                         Column(Modifier.heightIn(min = columnHeight).padding(start = ring), verticalArrangement = Arrangement.SpaceBetween) {
                             Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = s.gap), top = s.gap * 1.8f)
                             Column {
-                                Notice(mode, ui)
+                                Notice(mode, ui, actions)
                                 FlowLine(line, ui, Modifier.padding(bottom = s.gap))
                             }
                         }
@@ -157,9 +157,14 @@ internal fun FlowHome(ui: HomeUi, actions: HomeActions, local: HomeLocal) {
                     Panel(mode, ui, actions, local, Modifier.width(panelWidth).fillMaxHeight().padding(vertical = s.gap), scroll = true)
                 }
             } else {
+                // A phone on its side: the hero gives up air, so the line stays above the dock.
+                val short = !car && maxHeight < 300.dp
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = s.margin / 2)) {
-                    Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = s.gap * 2), top = s.gap)
-                    Notice(mode, ui)
+                    Hero(mode, ui, actions, local, primary, Modifier.padding(bottom = if (short) s.gap * 0.7f else s.gap * 2),
+                        top = if (short) s.gap * 0.3f else s.gap, tight = short,
+                        // In a split screen the full-size title pushed the buttons below the fold.
+                        titleScale = if (car && narrowLine) 0.72f else 1f)
+                    Notice(mode, ui, actions)
                     // Too narrow for four stops side by side (split screen, phone portrait): one stop per row.
                     if (narrowLine) FlowLineRows(line, ui, Modifier.padding(bottom = s.gap))
                     else FlowLine(line, ui, Modifier.padding(bottom = s.gap))
@@ -218,7 +223,7 @@ private class HeroAction(val text: String, val onClick: () -> Unit)
 
 @Composable
 private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLocal, primary: FocusRequester, modifier: Modifier,
-                 top: Dp) {
+                 top: Dp, titleScale: Float = 1f, tight: Boolean = false) {
     val c = flowColors
     val s = flowSizes
     val link = ui.home.link
@@ -240,14 +245,14 @@ private fun Hero(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeLo
             }
         }
         Spacer(Modifier.height(18.dp * (s.title.value / 60f)))
-        Text(title, style = flowTitle(if (title.length > 26) s.title * 0.8f else s.title).copy(lineBreak = LineBreak.Heading),
+        Text(title, style = flowTitle(s.title * (titleScale * if (title.length > 26) 0.8f else 1f)).copy(lineBreak = LineBreak.Heading),
             color = c.fg, modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite })
         Spacer(Modifier.height(s.gap * 0.8f))
         // Long troubleshooting sentences step down to the smallest size, so the line stays in view.
         Text(body, Modifier.widthIn(max = s.panelWidth * 1.45f),
             style = flowText(if (long) s.label else s.body, line = 1.45f).copy(lineBreak = LineBreak.Paragraph),
             color = c.dim)
-        Spacer(Modifier.height(if (long) s.gap * 1.2f else s.gap * 2))
+        Spacer(Modifier.height(if (tight) s.gap else if (long) s.gap * 1.2f else s.gap * 2))
         val (first, second, outline, third) = heroActions(mode, ui, actions, local)
         FlowRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(s.gap),
             verticalArrangement = Arrangement.spacedBy(s.gap)) {
@@ -331,7 +336,7 @@ internal fun failureActionsFor(ui: HomeUi): List<FailureAction> =
     failureActions(ui.home.link.problem, ui.home.link.path ?: ui.network?.path, wifiDirectHere(),
         failedPhone(ui) != null && offersRepair(ui.home.link), otherWifiKnown = wifiMismatch(ui.network) != null,
         directBlocked = wifiDirectCrashesStereo(), likelyKind = ui.home.link.likelyKind, bluetoothFailures = ui.home.link.bluetoothFailures,
-        overModule = ui.failedOverModule)
+        overModule = ui.failedOverModule, passwordUnsure = ui.network?.passwordUnsure == true)
 
 /** What a failure action says and does. */
 @Composable
@@ -390,29 +395,41 @@ private fun failureIcon(action: FailureAction, problem: LinkProblem?): Int = whe
 
 // --- Notice and line -------------------------------------------------------------------------
 
-/** One notice at a time, above the line: why the attempt waits and what CarLink does about it. */
+/**
+ * One notice at a time, above the line: why the attempt waits and what CarLink does about it, else
+ * the message waiting to be read ([HomeUi.message]), with its close button.
+ */
 @Composable
-private fun Notice(mode: HomeMode, ui: HomeUi) {
+private fun Notice(mode: HomeMode, ui: HomeUi, actions: HomeActions) {
     val text = if (mode == HomeMode.CONNECTING && ui.home.link.notice?.kind != LinkNoticeKind.USB_DROPPING) noticeText(ui.home.link) else null
-    if (text == null) return
     val s = flowSizes
-    NoticeBox(text, noticeIcon(ui.home.link), Modifier.padding(bottom = s.gap).widthIn(max = s.panelWidth * 1.64f))
+    val modifier = Modifier.padding(bottom = s.gap).widthIn(max = s.panelWidth * 1.64f)
+    if (text != null) return NoticeBox(text, noticeIcon(ui.home.link), modifier)
+    // A failure has its own thing to say; the message waits.
+    val message = ui.message?.takeIf { mode != HomeMode.FAILED } ?: return
+    NoticeBox(stringResource(message.text), R.drawable.carlink_ic_info, modifier, onClose = actions::closeMessage)
 }
 
 /** The notice's box: its glyph and sentence on the raised grey (also in the floating switcher). */
 @Composable
-internal fun NoticeBox(text: String, @DrawableRes icon: Int, modifier: Modifier = Modifier) {
+internal fun NoticeBox(text: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
     val c = flowColors
     val s = flowSizes
     Row(
         modifier.background(c.hi, RoundedCornerShape(s.radius))
-            .padding(horizontal = s.gap * 1.3f, vertical = s.gap * 0.9f)
+            .padding(start = s.gap * 1.3f, end = if (onClose == null) s.gap * 1.3f else 0.dp, top = if (onClose == null) s.gap * 0.9f else 0.dp,
+                bottom = if (onClose == null) s.gap * 0.9f else 0.dp)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), null, Modifier.size(s.icon * 0.93f), tint = c.accText)
         Spacer(Modifier.width(16.dp))
-        Text(text, style = flowText(s.label, line = 1.35f), color = c.fg)
+        Text(text, style = flowText(s.label, line = 1.35f), color = c.fg, modifier = if (onClose == null) Modifier
+            else Modifier.weight(1f).padding(vertical = s.gap * 0.6f))
+        if (onClose != null) Box(Modifier.size(CarLinkTokens.dimens.minTouch).flowFocus(RoundedCornerShape(s.radius))
+            .clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.carlink_ic_close), stringResource(R.string.carlink_message_close), Modifier.size(s.icon), tint = c.fg)
+        }
     }
 }
 
@@ -457,7 +474,7 @@ private fun FlowLine(line: ConnectionLine, ui: HomeUi, modifier: Modifier = Modi
                 LineDot(stop.state)
                 Spacer(Modifier.height(12.dp * (s.dot / 16.dp)))
                 Text(values[i], style = flowText(s.value), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = when (stop.state) { NodeState.WAIT -> c.faint; NodeState.FAIL -> c.err; else -> c.fg },
+                    color = when (stop.state) { NodeState.WAIT -> c.dim; NodeState.FAIL -> c.err; else -> c.fg },
                     modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
@@ -498,7 +515,7 @@ private fun FlowLineRows(line: ConnectionLine, ui: HomeUi, modifier: Modifier = 
                 Spacer(Modifier.width(s.gap))
                 Text(lineValueText(stop, ui), style = flowText(s.value), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-                    color = when (stop.state) { NodeState.WAIT -> c.faint; NodeState.FAIL -> c.err; else -> c.fg })
+                    color = when (stop.state) { NodeState.WAIT -> c.dim; NodeState.FAIL -> c.err; else -> c.fg })
             }
         }
     }
@@ -506,7 +523,7 @@ private fun FlowLineRows(line: ConnectionLine, ui: HomeUi, modifier: Modifier = 
 
 @Composable
 private fun lineLabels(line: ConnectionLine) = listOf(
-    stringResource(if (line.bluetooth.value == LineValue.CABLE || line.bluetooth.value == LineValue.USE_CABLE) R.string.carlink_home_line_cable
+    stringResource(if (line.network.value == LineValue.USB_CABLE) R.string.carlink_home_line_cable
         else R.string.carlink_home_chip_bluetooth),
     stringResource(R.string.carlink_home_chip_network), stringResource(R.string.carlink_home_chip_phone),
     stringResource(R.string.carlink_home_step_picture))
@@ -549,6 +566,7 @@ private fun lineValueText(stop: LineStop, ui: HomeUi): String {
         LineValue.PASSWORD_NEEDED -> stringResource(R.string.carlink_home_line_password)
         LineValue.LOCATION_OFF -> stringResource(R.string.carlink_home_line_location_off)
         LineValue.NOT_JOINED -> stringResource(R.string.carlink_home_line_not_joined)
+        LineValue.PHONE_HOTSPOT -> stringResource(R.string.carlink_home_line_phone_hotspot)
         LineValue.PHONE -> phoneName?.let(::isolate) ?: stringResource(R.string.carlink_home_chip_phone)
         LineValue.NO_PHONE -> stringResource(R.string.carlink_home_no_phones)
         LineValue.STEP -> stepNames()[stop.step - 1]
@@ -556,6 +574,11 @@ private fun lineValueText(stop: LineStop, ui: HomeUi): String {
         LineValue.ENGINE -> stop.engine?.let { engineName(it) } ?: ""
         LineValue.STARTING -> stringResource(R.string.carlink_home_line_starting)
         LineValue.NOT_STARTED -> stringResource(R.string.carlink_home_line_not_started)
+        LineValue.NO_LINK -> stringResource(R.string.carlink_home_line_no_link)
+        LineValue.PHONE_NOT_JOINED -> stringResource(R.string.carlink_home_line_phone_not_joined)
+        LineValue.NO_START -> stringResource(R.string.carlink_home_line_no_start)
+        LineValue.UNUSABLE -> stringResource(R.string.carlink_home_line_unusable)
+        LineValue.BLOCKED -> stringResource(R.string.carlink_home_line_blocked)
     }
 }
 
@@ -582,7 +605,7 @@ private fun Panel(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeL
             .focusGroup().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(start = s.gap * 1.2f, end = s.gap * 1.2f, top = s.gap * 1.3f, bottom = s.gap),
     ) {
-        if (ui.finishCount > 0 && mode != HomeMode.PERMISSION) {
+        if (ui.finishCount > 0 && OverlayAsk.showsIn(mode)) {
             PanelRow(R.drawable.carlink_ic_check_circle, stringResource(R.string.carlink_setup_finish_card, ui.finishCount),
                 stringResource(R.string.carlink_setup_finish_card_detail), { actions.navigate(Route.SETUP_FINISH) }, first = true)
             Spacer(Modifier.height(flowSizes.gap))
@@ -742,7 +765,7 @@ internal fun StepRows(link: LinkState, notAnswering: Boolean) {
             val color = when {
                 active && notAnswering -> c.warn
                 active -> c.accText
-                row.state == NodeState.WAIT -> c.faint
+                row.state == NodeState.WAIT -> c.dim
                 else -> c.fg
             }
             Row(Modifier.fillMaxWidth().heightIn(min = s.stepRow), verticalAlignment = Alignment.CenterVertically) {
@@ -891,8 +914,8 @@ private fun Dock(mode: HomeMode, ui: HomeUi, line: ConnectionLine, actions: Home
     val c = flowColors
     val s = flowSizes
     val items = statusItems(mode, ui, StatusTaps(actions::chooseBluetooth, local.network, actions::openPhones))
-    val networkFailed = line.network.state == NodeState.FAIL
-    val bluetoothFailed = line.bluetooth.state == NodeState.FAIL && line.bluetooth.value != LineValue.CABLE
+    val networkFailed = line.network.state == NodeState.FAIL && !line.network.value.aboutTheAttempt
+    val bluetoothFailed = line.bluetooth.state == NodeState.FAIL && line.network.value != LineValue.USB_CABLE && !line.bluetooth.value.aboutTheAttempt
     val cells = listOf(
         DockCell(items[0].icon, items[0].label, if (bluetoothFailed) lineValueText(line.bluetooth, ui) else items[0].value, bluetoothFailed,
             actions::chooseBluetooth),

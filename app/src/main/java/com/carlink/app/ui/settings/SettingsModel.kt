@@ -20,6 +20,7 @@ import com.carlink.core.settings.Control
 import com.carlink.core.settings.DayNight
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.Picture
+import com.carlink.core.settings.SettingText
 import com.carlink.core.settings.SettingsCategory
 import com.carlink.core.settings.Tier
 import com.carlink.core.settings.UnifiedSettings
@@ -49,6 +50,8 @@ data class SettingsUi(
     val advancedValues: Map<String, String>?,
     /** Android lets CarLink draw over other apps (the floating switcher needs it). */
     val overlayAllowed: Boolean = true,
+    /** Android lets CarLink change system settings ("Switch the car hotspot on" needs it). */
+    val systemSettingsAllowed: Boolean = true,
     /** Settings › Car › Car brand: the driver's choice, and what this screen looks like. */
     /** The driver's car brand; null until they choose. */
     val carBrand: CarBrand? = null,
@@ -205,10 +208,14 @@ internal fun engineRows(category: SettingsCategory, tier: Tier): List<Pair<Engin
         .let { groups -> Engine.entries.mapNotNull { engine -> groups[engine]?.let { engine to it } } }
 
 /** The label of an Advanced row's current value, or null when it is not known yet. */
-internal fun advancedValueLabel(setting: AdvancedSetting, value: String?): String? {
+internal fun advancedValueLabel(setting: AdvancedSetting, value: String?): SettingText? {
     val control = setting.control as? Control.Choice ?: return null
-    return value?.let { v -> control.labelOf(v) ?: v }
+    return value?.let { v -> control.labelOf(v) ?: SettingText(v) }
 }
+
+@Composable
+internal fun settingText(text: SettingText): String =
+    text.plain ?: text.arg?.let { stringResource(text.res, it) } ?: stringResource(text.res)
 
 /** An Advanced choice's options, plus its current value when that is a valid one off the list (a Custom width). */
 internal fun advancedOptions(control: Control.Choice, current: String?): List<com.carlink.core.settings.SettingOption> {
@@ -288,6 +295,30 @@ internal fun audioDelayLabelRes(delay: AudioDelay): Int = when (delay) {
 
 @Composable
 internal fun audioDelayLabel(delay: AudioDelay): String = stringResource(audioDelayLabelRes(delay))
+
+/** What the chosen delay means, under the row (as [dayNightDetailRes] and [layoutDetailRes]). */
+@StringRes
+internal fun audioDelayDetailRes(delay: AudioDelay): Int = when (delay) {
+    AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low_detail
+    AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal_detail
+    AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high_detail
+    AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_very_high_detail
+}
+
+@StringRes
+internal fun dayNightDetailRes(mode: DayNight): Int = when (mode) {
+    DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto_detail
+    DayNight.DAY -> R.string.carlink_settings_daynight_day_detail
+    DayNight.NIGHT -> R.string.carlink_settings_daynight_night_detail
+    DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule_detail
+}
+
+@StringRes
+internal fun layoutDetailRes(mode: UiProfileMode): Int = when (mode) {
+    UiProfileMode.AUTO -> R.string.carlink_settings_layout_auto_detail
+    UiProfileMode.CAR -> R.string.carlink_settings_layout_car_detail
+    UiProfileMode.HANDHELD -> R.string.carlink_settings_layout_handheld_detail
+}
 
 @StringRes
 internal fun dayNightLabelRes(mode: DayNight): Int = when (mode) {

@@ -7,6 +7,8 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.andrerinas.openheadunit.aap.AapProjectionActivity
+import com.carlink.app.ui.home.HomeMessage
+import com.carlink.app.ui.home.HomeMessages
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkState
@@ -108,6 +110,8 @@ data class NetworkPreview(
     /** The saved Same Wi-Fi and car hotspot names ("" when none): Home's password prompt shows them. */
     val savedSameWifi: String = "",
     val savedHotspot: String = "",
+    /** Same Wi-Fi is saved without a password and Android does not confirm that it is open. */
+    val passwordUnsure: Boolean = false,
     /** The driver's choice; [path] is what it resolves to right now. */
     val method: ConnectionMethod = ConnectionMethod.AUTOMATIC,
 )
@@ -156,10 +160,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     /** A second USB phone waiting for the driver's "Switch to …?" answer. */
     val pendingSwitch = session.pendingSwitch
-    fun acceptSwitch() = session.acceptSwitch()
+    fun acceptSwitch() { HomeMessages.onDriverRequest(); session.acceptSwitch() }
     /** Home asks which phone connects when an iPhone and an Android phone both could (PhoneChoice). */
     val pendingChoice = session.pendingChoice
-    fun choosePhone(phone: com.carlink.core.connection.PhoneOption) = session.choosePhone(phone)
+    fun choosePhone(phone: com.carlink.core.connection.PhoneOption) { HomeMessages.onDriverRequest(); session.choosePhone(phone) }
     fun dismissChoice() = session.dismissChoice()
     fun declineSwitch() = session.declineSwitch()
 
@@ -279,6 +283,16 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun deviceType(): String? = uiPreferences.deviceType
     fun setDeviceType(type: String) { uiPreferences.deviceType = type }
 
+    private val _directRestarted = MutableStateFlow(com.carlink.core.connection.WifiDirectCrashGuard.noticePending(app))
+    /** Home's "Wi-Fi Direct restarted this stereo" question is open (WifiDirectCrashGuard). */
+    val directRestarted: StateFlow<Boolean> = _directRestarted.asStateFlow()
+
+    /** The driver answered it; it does not come back until the next restart under Wi-Fi Direct. */
+    fun dismissDirectRestarted() {
+        _directRestarted.value = false
+        com.carlink.core.connection.WifiDirectCrashGuard.dismissNotice(app)
+    }
+
     private val _finishCount = MutableStateFlow(0)
     /** How many skipped or refused items Home's "Finish setup" card counts; 0 hides the card. */
     val finishCount: StateFlow<Int> = _finishCount.asStateFlow()
@@ -379,6 +393,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch {
             session.state.collect { state ->
+                HomeMessages.onSession(state)
                 state.engine?.let { lastSessions[it] = com.carlink.app.diagnostics.LastSession(state, System.currentTimeMillis()) }
                 if (state is SessionState.Active && state.phase == SessionState.Phase.Connected) rememberPhone(state.request)
             }
@@ -397,7 +412,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
                         if (state.stage == LinkStage.IDLE) _attemptStartedAt.value = null
                     }
                 }
-                if (state.stage == LinkStage.CONNECTED) _attemptStartedAt.value = null
+                if (state.stage == LinkStage.CONNECTED) { _attemptStartedAt.value = null; HomeMessages.onConnected() }
             }
         }
     }
@@ -413,6 +428,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun connect(phone: PairedPhone) {
         _connection.value = _connection.value.copy(autoConnectPaused = false)
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
+        HomeMessages.onDriverRequest()
         session.connect(phone.address, phone.kind, phone.name, Transport.WIRELESS)
     }
 
@@ -425,6 +441,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** Wired start for a phone that is already plugged in but was not started automatically. */
     fun connectUsb(kind: PhoneKind) {
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
+        HomeMessages.onDriverRequest()
         session.connect(null, kind, null, Transport.USB)
     }
 
@@ -433,6 +450,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         val current = session.state.value
         if (current is SessionState.Blocked || current is SessionState.Failed) {
             _attemptStartedAt.value = SystemClock.elapsedRealtime()
+            HomeMessages.onDriverRequest()
             return session.retry()
         }
         val state = link.value
@@ -459,6 +477,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** CarPlay sound but no picture (iOS 27, DiPlay #249): Direct video output on, then a fresh start. */
     fun turnOnDirectVideo() {
         AirPlayPersistence.saveDirectVideoOutput(app, true)
+        HomeMessages.post(HomeMessage.DIRECT_VIDEO_ON)
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
         session.retry()
     }
@@ -468,6 +487,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      * driver leaves that Settings visit: Back from it returns to the projection.
      */
     val settingsFromCar = MutableStateFlow(false)
+
+    /** The Home sheet CarPlay's waiting view asked for (HomeActivity sets it, Home opens it once). */
+    val homeSheet = MutableStateFlow<com.carlink.app.ui.home.HomeSheet?>(null)
 
     /** The screen in front (CarLinkApp writes it): an update offer waits off Setup, Settings and Diagnostics. */
     val route = MutableStateFlow(Route.HOME)
@@ -507,19 +529,27 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         } else settings
         val path = WirelessPolicy.candidates(WirelessPolicy.Inputs(engine, effective, wifi,
             headUnit = com.carlink.app.ui.theme.UiProfileDetector.looksLikeCarDisplay(app))).first()
+        val saved = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid)
         _network.value = NetworkPreview(
             path = path,
             ssid = if (path == WirelessPath.SAME_WIFI) wifi.joinedSsid else null,
             joinedSsid = wifi.joinedSsid,
-            savedSameWifi = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid).ssid,
+            savedSameWifi = saved.ssid,
+            passwordUnsure = saved.ssid.isNotEmpty() && saved.password.isEmpty() && wifi.joinedOpen != true,
             savedHotspot = effective.carHotspot.ssid,
             method = settings.connectionMethod,
         )
     }
 
-    /** Saves a Same Wi-Fi network next to the others (a network of the same name is replaced); wireless CarPlay and Android Auto use the one the car has joined. */
-    fun saveSameWifi(ssid: String, password: String) =
-        updateSettings { com.carlink.core.settings.SameWifiNetworks.add(it, com.carlink.core.settings.WifiDetails(ssid, password)) }
+    /**
+     * Saves a Same Wi-Fi network next to the others (a network of the same name, or [replaces] when the driver
+     * corrected its name, is replaced); wireless CarPlay and Android Auto use the one the car has joined.
+     */
+    fun saveSameWifi(ssid: String, password: String, replaces: String? = null) {
+        updateSettings { com.carlink.core.settings.SameWifiNetworks.replace(it, replaces, com.carlink.core.settings.WifiDetails(ssid, password)) }
+        // A blocked start has checked again by itself; one that failed for want of the password connects again too.
+        if (session.state.value is SessionState.Failed) retry()
+    }
 
     private var carHotspotImported = false
 
@@ -691,7 +721,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** Setup's own iPhone/Android choice for a phone that shows no evidence: a guess, not the driver's word on this phone. */
     fun assumePhoneKind(phone: PairedPhone, kind: PhoneKind) = phonesRepository.assumeKind(phone.address, kind)
     /** Connects a phone not known yet through the stereo's module (no address: the module finds it). */
-    fun connectNew(kind: PhoneKind) = session.connect(null, kind, null)
+    fun connectNew(kind: PhoneKind) { HomeMessages.onDriverRequest(); session.connect(null, kind, null) }
 
     /** Forgets [phone] and unpairs it; where Android refuses the unpair, its Bluetooth settings open. */
     fun forgetPhone(phone: PairedPhone) {
@@ -898,6 +928,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun startSelf() {
         _connection.value = _connection.value.copy(autoConnectPaused = false)
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
+        HomeMessages.onDriverRequest()
         session.startSelf()
     }
 

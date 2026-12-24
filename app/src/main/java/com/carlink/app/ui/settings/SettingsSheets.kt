@@ -109,8 +109,8 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
     SheetKey.advanced(key)?.let { setting ->
         val control = setting.control as? Control.Choice ?: return
         val current = ui.advancedValues?.get(setting.id)
-        ChoiceSheet(setting.title, setting.description, setting.applies == Applies.NEXT_CONNECTION,
-            advancedOptions(control, current).map { Preset(it.value, it.label) }, current,
+        ChoiceSheet(stringResource(setting.title), stringResource(setting.description), setting.applies == Applies.NEXT_CONNECTION,
+            advancedOptions(control, current).map { Preset(it.value, settingText(it.label)) }, current,
             onSelect = { actions.setAdvanced(setting, it); onDismiss() }, onDismiss = onDismiss)
         return
     }
@@ -353,7 +353,7 @@ internal fun SheetTitle(title: String, body: String?, nextConnection: Boolean) {
     com.carlink.app.ui.premium.SheetHeader(title, body)
     if (nextConnection) {
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.carlink_settings_applies_next), style = flowText(flowSizes.label), color = flowColors.faint)
+        Text(stringResource(R.string.carlink_settings_applies_next), style = flowText(flowSizes.label), color = flowColors.dim)
     }
     Spacer(Modifier.height(CarLinkTokens.dimens.gutter * 1.25f))
 }
@@ -510,9 +510,9 @@ private fun SameWifiSheet(u: com.carlink.core.settings.UnifiedSettings, joined: 
     val initial = saved.firstOrNull { it.ssid == old } ?: WifiDetails(ssid = if (old.isEmpty()) joined.orEmpty() else old)
     WifiSheet(title, body, initial, suggestion = joined, onSave = { w ->
         actions.update { s ->
-            // Forget (empty details) only removes; a rename removes the old name; the same name replaces in place.
-            val base = if (old.isNotEmpty() && w.ssid != old) com.carlink.core.settings.SameWifiNetworks.remove(s, old) else s
-            com.carlink.core.settings.SameWifiNetworks.add(base, w)
+            // Forget saves empty details.
+            if (w.ssid.isEmpty()) com.carlink.core.settings.SameWifiNetworks.remove(s, old)
+            else com.carlink.core.settings.SameWifiNetworks.replace(s, old, w)
         }
         editing = null
     }, onDismiss = { editing = null }, savedPassword = actions::readSavedWifiPassword)
@@ -571,8 +571,8 @@ private fun WifiSheet(title: String, body: String, initial: WifiDetails, suggest
             password = true, reveal = reveal, onReveal = { reveal = !reveal })
         Spacer(Modifier.height(CarLinkTokens.dimens.gutter * 1.5f))
         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-            IonButton(stringResource(R.string.carlink_settings_wifi_save), { if (details.isValid()) onSave(details) },
-                Modifier.alpha(if (details.isValid()) 1f else 0.4f), icon = R.drawable.carlink_ic_check)
+            IonButton(stringResource(R.string.carlink_settings_wifi_save), { onSave(details) }, icon = R.drawable.carlink_ic_check,
+                enabled = details.isValid())
             if (initial.ssid.isNotEmpty()) {
                 GlassButton(stringResource(R.string.carlink_settings_wifi_forget), { onSave(WifiDetails()) }, icon = R.drawable.carlink_ic_delete)
             }

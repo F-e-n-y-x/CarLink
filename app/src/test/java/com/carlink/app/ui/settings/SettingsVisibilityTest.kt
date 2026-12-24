@@ -48,6 +48,18 @@ class SettingsVisibilityTest {
     }
 
     @Test
+    fun aSettingThatChangesAnotherSaysSoUntilThatIsCustom() {
+        val fps = AdvancedSettings.all.first { it.id == "cp_fps" }
+        val dpi = AdvancedSettings.all.first { it.id == "aa_dpi" }
+        val focus = AdvancedSettings.all.first { it.id == "cp_focus" }
+        val u = com.carlink.core.settings.UnifiedSettings()
+        assertEquals(com.carlink.app.R.string.carlink_settings_overrides_picture, overrideNote(fps, u))
+        assertEquals(com.carlink.app.R.string.carlink_settings_overrides_size, overrideNote(dpi, u))
+        assertEquals(null, overrideNote(focus, u))
+        assertEquals(null, overrideNote(fps, u.copy(picture = com.carlink.core.settings.Picture.CUSTOM)))
+    }
+
+    @Test
     fun noAdvancedScreenShowsMoreThanEighteenRows() {
         SettingsCategory.entries.forEach { category ->
             advancedEngines(category, lab = true).forEach { engine ->

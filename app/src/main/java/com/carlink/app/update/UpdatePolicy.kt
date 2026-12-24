@@ -34,6 +34,14 @@ object UpdatePolicy {
     fun sessionQuiet(state: SessionState, pendingSwitch: SessionRequest?): Boolean =
         pendingSwitch == null && (state is SessionState.Idle || state is SessionState.Failed)
 
+    /**
+     * May the offer open by itself now? Only when nothing else asks something: no session or phone
+     * switch, no failure on Home ([onHome]; the driver is busy with that), and no other question
+     * ([otherQuestion]: which phone, or "Wi-Fi Direct restarted this stereo").
+     */
+    fun offerNow(state: SessionState, pendingSwitch: SessionRequest?, otherQuestion: Boolean, onHome: Boolean): Boolean =
+        sessionQuiet(state, pendingSwitch) && !otherQuestion && !(onHome && state is SessionState.Failed)
+
     /** Offer [release]: newer than [current], and not the version the driver ignored (unless they asked). */
     fun shouldOffer(release: ReleaseInfo, current: AppVersion, ignoredTag: String?, manual: Boolean): Boolean =
         release.version > current && (manual || !release.tag.equals(ignoredTag, ignoreCase = true))

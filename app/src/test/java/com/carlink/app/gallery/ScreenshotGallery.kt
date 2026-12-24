@@ -66,7 +66,7 @@ private val lowEndEntries = setOf("home/ready-no-phone", "home/ready-phone", "ho
     "home/connecting-notice-wifi", "setup/hello", "setup/device-car", "setup/allow", "setup/pair-iphone", "setup/connect-iphone", "setup/done",
     "setup/pair-cable",
     // A stereo whose Bluetooth is an external module (the user's FYT unit is a 1280×720 cheap head unit).
-    "home/ready-overlay-ask", "home/failed-external-bluetooth", "home/cable-only-iphone", "diagnostics/stereo-bluetooth-external", "setup/pair-external-bluetooth",
+    "home/ready-overlay-ask", "home/ready-message", "setup/connect-failed-wifi-password", "home/failed-external-bluetooth", "home/cable-only-iphone", "diagnostics/stereo-bluetooth-external", "setup/pair-external-bluetooth",
     // Report on GitHub from the stereo itself (Diagnostics, Home's failure state).
     "diagnostics/idle", "diagnostics/report-confirm", "diagnostics/report-qr", "home/failed-engine", "home/failed-iphone-not-joined",
     "home/failed-wrong-type", "home/failed-bluetooth-repeated", "home/failed-bluetooth-likely-android", "home/connecting-type-corrected",

@@ -75,6 +75,28 @@ class AndroidAutoAdapterTest {
         idle()
     }
 
+    /** A hint sent in ":aa" reaches the app's host, session or not, and is no event of the session. */
+    @Test fun anEngineHintReachesTheHost() {
+        val hints = mutableListOf<String>()
+        val installed = CarLinkCore::class.java.getDeclaredField("installed").apply { isAccessible = true }
+        val before = installed.get(CarLinkCore)
+        installed.set(CarLinkCore, CarLinkConfig("Test", object : CarLinkHost {
+            override fun openHome(context: android.content.Context, reason: CarLinkHost.OpenReason, address: String?,
+                                  kind: com.carlink.core.core.PhoneKind?, name: String?) = Unit
+            override fun onEngineHint(context: android.content.Context, hint: String) { hints += hint }
+        }))
+        try {
+            started()
+            events.clear()
+            EngineHints.send(app, "HOTSPOT_UNREADABLE")
+            idle()
+            assertEquals(listOf("HOTSPOT_UNREADABLE"), hints)
+            assertEquals(emptyList<AdapterEvent>(), events)
+        } finally {
+            installed.set(CarLinkCore, before)
+        }
+    }
+
     @Test fun startSendsTheWirelessCommandWithPhoneAndProfile() {
         val a = started(VehicleProfile.BYD_DILINK)
         val start = commands.single()

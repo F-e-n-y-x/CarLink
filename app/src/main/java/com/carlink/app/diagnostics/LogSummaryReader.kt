@@ -163,11 +163,11 @@ internal object LogSummaryReader {
             // Unless the Essential is Custom, CarLink writes these itself: they are not the driver's.
             if (setting.overrides == Overrides.PICTURE && u.picture != Picture.CUSTOM) continue
             if (setting.overrides == Overrides.INTERFACE_SIZE && u.sizeOf(setting.engine) != InterfaceSize.CUSTOM) continue
-            val name = "${if (setting.engine == Engine.CARPLAY) "CarPlay" else "Android Auto"} ${setting.title}"
+            val name = "${if (setting.engine == Engine.CARPLAY) "CarPlay" else "Android Auto"} ${context.getString(setting.title)}"
             val value = runCatching {
                 when (val control = setting.control) {
                     is Control.Toggle -> on(control.read(access))
-                    is Control.Choice -> control.read(access).let { control.labelOf(it) ?: it }
+                    is Control.Choice -> control.read(access).let { control.labelOf(it)?.of(context) ?: it }
                 }
             }.getOrDefault("unknown")
             // CarLink switches this one on once, before the first CarPlay session (CarPlaySettingsPolicy.apply):

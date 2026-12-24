@@ -100,9 +100,10 @@ object DevicePreflight {
      * secured one), or this device is not on the saved network. With Wi-Fi or Location off, or
      * Location not allowed, Android hides the joined network's name; that problem is named on its
      * own, so nothing is added for the name then (it read as "add your password" before).
+     * Android 11 and older never say whether the joined network is open: the driver's own "no password" counts then.
      */
     private fun sameWifi(saved: WifiDetails, wifi: WifiEnvironment, facts: Facts): Problem? = when {
-        !saved.isValid() || (saved.password.isEmpty() && wifi.joinedOpen != true) -> Problem.SAME_WIFI_DETAILS
+        !saved.isValid() || (saved.password.isEmpty() && !(wifi.joinedOpen ?: (saved.security == WifiDetails.OPEN))) -> Problem.SAME_WIFI_DETAILS
         !facts.wifiOn || !facts.locationOn || facts.missingPermissions.isNotEmpty() -> null
         // Exact: both engines hand the saved name to the phone (saving aligns it, WifiDetails.matchedTo).
         wifi.joinedSsid != saved.ssid -> Problem.SAME_WIFI_NOT_JOINED

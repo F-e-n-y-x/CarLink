@@ -133,8 +133,10 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
 
     // Re-read on every resume: the driver grants "Display over other apps" in Android's settings.
     var overlayAllowed by remember { mutableStateOf(true) }
+    var systemSettingsAllowed by remember { mutableStateOf(true) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         overlayAllowed = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(context)
+        systemSettingsAllowed = android.provider.Settings.System.canWrite(context)
         onPauseOrDispose { }
     }
 
@@ -234,6 +236,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         versionName = AppInfo.versionName,
         advancedValues = engineValues.value,
         overlayAllowed = overlayAllowed,
+        systemSettingsAllowed = systemSettingsAllowed,
         carBrand = vehicle.brand,
         detectedBrand = vehicle.detected,
         // The module's own markers: the rows stay offered where a phone bonded to Android made the

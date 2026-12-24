@@ -39,7 +39,6 @@ import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.GlassCard
 import com.carlink.app.ui.premium.GlassSheet
 import com.carlink.app.ui.premium.IconTile
-import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.premium.SheetHeader
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.UiProfile
@@ -48,16 +47,15 @@ import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.detect.PhonesRepository
 
-/** Paired phones: tap to connect (or switch, with a confirmation while another phone projects). */
+/** Paired phones: tap to connect. While another phone projects, [onSwitch] asks first, on Home once this sheet is closed. */
 @Composable
-internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit) {
+internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onSwitch: (PairedPhone) -> Unit = {}, onDismiss: () -> Unit) {
     val dimens = CarLinkTokens.dimens
     val colors = CarLinkTokens.colors
     val scheme = MaterialTheme.colorScheme
     val car = CarLinkTokens.profile == UiProfile.CAR
     var askKind by remember { mutableStateOf<PairedPhone?>(null) }
     var changeKind by remember { mutableStateOf<PairedPhone?>(null) }
-    var confirmSwitch by remember { mutableStateOf<PairedPhone?>(null) }
     var confirmForget by remember { mutableStateOf<PairedPhone?>(null) }
     var showModulePairing by remember { mutableStateOf(false) }
     val live = ui.home.link.stage == LinkStage.CONNECTED
@@ -65,7 +63,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
     fun choose(phone: PairedPhone) {
         when {
             phone.kind == PhoneKind.UNKNOWN -> askKind = phone
-            live && !PhonesRepository.isSessionPhone(phone, ui.home.link) -> confirmSwitch = phone
+            live && !PhonesRepository.isSessionPhone(phone, ui.home.link) -> { onSwitch(phone); onDismiss() }
             live -> { actions.returnToProjection(); onDismiss() }
             else -> { actions.connect(phone); onDismiss() }
         }
@@ -202,20 +200,5 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit
     // Only the type: the running session stays, and the next connection uses it.
     changeKind?.let { phone ->
         PhoneTypeDialog(phone, onPick = { actions.setPhoneKind(phone, it); changeKind = null }, onDismiss = { changeKind = null })
-    }
-
-    confirmSwitch?.let { phone ->
-        AlertDialog(
-            onDismissRequest = { confirmSwitch = null },
-            title = { Text(stringResource(R.string.carlink_home_switch_title, isolate(phone.name))) },
-            text = { Text(stringResource(R.string.carlink_home_switch_body, ui.home.link.engine?.let { engineName(it) } ?: "")) },
-            confirmButton = {
-                IonButton(stringResource(R.string.carlink_home_switch_action), {
-                    confirmSwitch = null; actions.switchTo(phone); onDismiss()
-                })
-            },
-            dismissButton = { GlassButton(stringResource(R.string.carlink_home_cancel), { confirmSwitch = null }) },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
     }
 }
