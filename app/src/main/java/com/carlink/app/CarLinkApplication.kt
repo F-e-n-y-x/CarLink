@@ -56,7 +56,8 @@ class CarLinkApplication : App() {
      * sessions, and the screens the engines open on their own (notification taps, boot launches,
      * Wi-Fi Direct returns, the projection's home button). Engine toasts are logged and dropped:
      * CarLink's Home shows the connection status itself. A toast the engine forces past its own
-     * "toasts off" setting (a dead end with no other explanation) still shows.
+     * "toasts off" setting (a dead end with no other explanation) goes to Home's notice box in
+     * CarLink's words (EngineToastFilter.message), or still shows where CarLink has none.
      */
     private fun brandEngines() {
         val name = getString(R.string.app_name)
@@ -66,8 +67,10 @@ class CarLinkApplication : App() {
         HostIntegration.mediaSessionTag = "CarLink Android Auto"
         HostIntegration.toastHandler = { context, text, forced ->
             val hint = text.toString() == context.getString(com.andrerinas.openheadunit.R.string.wifi_disconnect_toast)
-            val shown = EngineToastFilter.shows(forced, hint)
-            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced ${if (shown) "shown" else "dropped"}: $text")
+            val message = if (forced) EngineToastFilter.message(text.toString(), context::getString) else null
+            val shown = message == null && EngineToastFilter.shows(forced, hint)
+            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced ${if (message != null) "to Home" else if (shown) "shown" else "dropped"}: $text")
+            message?.let { com.carlink.core.connection.EngineHints.send(context, it.name) }
             !shown
         }
         com.carlink.app.ui.HomeRequests.wireDiPlay()

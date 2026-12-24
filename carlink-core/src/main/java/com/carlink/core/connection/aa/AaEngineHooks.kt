@@ -196,6 +196,7 @@ object AaEngineHooks {
             .putExtra(AaProtocol.EXTRA_CONNECTION, name)
             .putExtra(AaProtocol.EXTRA_MESSAGE, message)
             .putExtra(AaProtocol.EXTRA_FIRST_FRAME, firstFrame)
+            .putExtra(AaProtocol.EXTRA_PID, android.os.Process.myPid())
             .putExtra(AaProtocol.EXTRA_SERVICE_RUNNING, DiAutoEngineAccess(context).isServiceRunning()))
     }
 }

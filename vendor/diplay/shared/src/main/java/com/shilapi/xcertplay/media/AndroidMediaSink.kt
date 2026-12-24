@@ -1082,6 +1082,12 @@ private class VideoDecoder(
     private var submittedFrameLogged = false
     private var duplicateConfigLogged = false
     private var failureReports = 0
+    // CarLink: #175. The main screen's hardware/software choice, which the mirrors and the cluster follow once hardware has failed.
+    private val mainPicture = streamType == MAIN_SCREEN_TYPE && statsLabel == null
+    private val avcFallback = AvcDecoderFallback.mainScreen
+    private var openAvcIsSoftware: Boolean? = null // of the open decoder; null: none open, or not H.264
+    private var openHasOptionalTuning = false // the attempt that opened it: the recovery above drops these one by one
+    private var openFailure = AvcDecoderFallback.OpenFailure.OTHER
     private val referenceChain = VideoReferenceChain()
     private val backlogRecovery = VideoBacklogRecovery()
     private var lastKeyFrameRequestNs = 0L
@@ -1249,6 +1255,19 @@ private class VideoDecoder(
         if (configuredRate > 0 && !renderedFrameLogged && error is MediaCodec.CodecException) {
             dropOperatingRate("codec failed before its first frame")
         }
+        // CarLink: #175
+        if (mainPicture && running && !renderedFrameLogged && error is IllegalStateException) openAvcIsSoftware?.let { software ->
+            val died = AvcDecoderFallback.serviceDied((error as? MediaCodec.CodecException)?.errorCode)
+            when {
+                // Upstream drops the MediaTek modes above, and the rate only after a CodecException.
+                openHasOptionalTuning && !software ->
+                    if (configuredRate > 0 && operatingRate > 0) dropOperatingRate("decoder failed before its first frame")
+                softwareDecoderName(MediaFormat.MIMETYPE_VIDEO_AVC) == null ->
+                    report("hardware H.264 decoder failed without a picture serviceDied=$died; this device has no software decoder")
+                avcFallback.failedBeforeFirstFrame(software, died) ->
+                    report("hardware H.264 decoder failed without a picture serviceDied=$died; using the software decoder")
+            }
+        }
         releaseDecoder()
         queue.discardCurrentChain()
         referenceChain.reset()
@@ -1334,18 +1353,25 @@ private class VideoDecoder(
             ?: if (atOnce && !lowLatencyDecoderRefused) findLowLatencyDecoder(mime) else null
         val requestedMtkMode = if (mtkDecoderTuningEnabled &&
             MtkDecoderTuning.legacyAcodecDecoderName(mime) != null) maximumMtkMode else MtkDecoderMode.NONE
-        var configured: ConfiguredVideoDecoder? = null
-        var used: DecoderAttempt? = null
         val softwareDecoder = softwareDecoderName(mime)
-        for (attempt in softwareFirstForGreenDecoder(mime, softwareDecoder, videoDecoderAttempts( // CarLink: #26
+        // CarLink: #175, upstream's loop over the attempts, or the software decoder alone after a fallback.
+        val attempts = softwareFirstForGreenDecoder(mime, softwareDecoder, videoDecoderAttempts( // CarLink: #26
             requestedRate,
             softwareDecoder,
             requestedLowLatency,
             requestedMtkMode,
-        ))) {
-            configured = tryConfigure(mime, csd, surface, attempt, atOnce)
-            if (configured != null) { used = attempt; break }
-        }
+        ))
+        val avc = codec == VideoCodec.H264
+        val open = avcFallback.open(
+            attempts, softwareDecoder.takeIf { avc }, HostVideo.softwareAvc && mainPicture, counts = mainPicture,
+            tryOpen = { tryConfigure(mime, csd, surface, it, atOnce) },
+            lastFailure = { openFailure },
+            running = { running },
+        )
+        val configured: ConfiguredVideoDecoder? = open?.decoder
+        val used = open?.attempt
+        openAvcIsSoftware = configured?.codecName?.takeIf { avc }
+            ?.let { it == softwareDecoder || AvcDecoderFallback.isSoftware(it) }
         if (configured == null) {
             queue.discardCurrentChain()
             report("decoder configuration failed mime=$mime size=${width}x$height")
@@ -1365,6 +1391,7 @@ private class VideoDecoder(
         configuredMtkMode = configured?.mtkMode ?: MtkDecoderMode.NONE
         configuredMtkCodec2LowLatency = configured != null && requestedMtkCodec2 != null &&
             configured.codecName.equals(requestedMtkCodec2, ignoreCase = true)
+        openHasOptionalTuning = configuredRate > 0 || configuredMtkMode != MtkDecoderMode.NONE || configuredMtkCodec2LowLatency // CarLink: #175
         if (configured != null && MtkDecoderTuning.supportsLegacyAcodecKeys(configured.codecName) &&
             configuredMtkMode.ordinal < requestedMtkMode.ordinal) {
             report("MTK decoder tuning fell back at configure from=${requestedMtkMode.diagnosticName} " +
@@ -1479,6 +1506,7 @@ private class VideoDecoder(
         } catch (error: Exception) {
             val phaseMs = (System.nanoTime() - phaseStartNs) / 1_000_000
             val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000
+            openFailure = AvcDecoderFallback.openFailure(created = phase != "create", surfaceValid = surface.isValid) // CarLink: #175
             runCatching { candidate?.release() }.onFailure {
                 Log.w(TAG, "video decoder candidate release failed name=$codecName", it)
             }
@@ -1772,6 +1800,7 @@ private class VideoDecoder(
                 }
                 if (shown && !renderedFrameLogged) {
                     renderedFrameLogged = true
+                    if (mainPicture) openAvcIsSoftware?.let(avcFallback::firstFrame) // CarLink: #175
                     report("first frame rendered")
                     Log.i(TAG, "video decoder rendered first frame bytes=${info.size}")
                 }
@@ -1823,6 +1852,7 @@ private class VideoDecoder(
             // The output thread returns from dequeueOutputBuffer within its timeout and then sees no codec.
             awaitNotDequeuing(codec)
         }
+        openAvcIsSoftware = null // CarLink: #175
         configuredRate = 0
         configuredMtkMode = MtkDecoderMode.NONE
         configuredMtkCodec2LowLatency = false

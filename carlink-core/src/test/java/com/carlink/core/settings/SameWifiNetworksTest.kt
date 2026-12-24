@@ -69,6 +69,26 @@ class SameWifiNetworksTest {
         assertEquals(listOf(Problem.SAME_WIFI_NOT_JOINED), check(two, "Office"))
     }
 
+    @Test fun aCorrectedNameTakesTheOldEntrysPlace() {
+        val typo = SameWifiNetworks.add(SameWifiNetworks.add(UnifiedSettings(), WifiDetails("Hme", "")), fiveG)
+        val fixed = SameWifiNetworks.replace(typo, "Hme", home)
+        assertEquals(listOf("Home", "5G"), SameWifiNetworks.all(fixed).map { it.ssid })
+        assertEquals("homepassword", fixed.homeWifi.password)
+        // Corrected to a network that is saved already: one entry, with the new password.
+        val merged = SameWifiNetworks.replace(two, "Home", WifiDetails("5g", "newpassword"))
+        assertEquals(listOf("newpassword"), SameWifiNetworks.all(merged).map { it.password })
+        // Nothing to correct: a plain add, and the others stay.
+        assertEquals(listOf("Home", "5G", "Office"), SameWifiNetworks.all(
+            SameWifiNetworks.replace(two, "Unsaved", WifiDetails("Office", "officepassword"))).map { it.ssid })
+        assertEquals(listOf("Home", "5G"), SameWifiNetworks.all(SameWifiNetworks.replace(two, "Home", home)).map { it.ssid })
+    }
+
+    @Test fun aNetworkSavedWithoutAPasswordStaysOpenAfterALoad() {
+        val store = UnifiedSettingsStore(app)
+        store.save(SameWifiNetworks.add(UnifiedSettings(), WifiDetails("Cafe", "")))
+        assertEquals(WifiDetails.OPEN, store.load().homeWifi.security)
+    }
+
     @Test fun removingANetworkKeepsTheOthersAndTheRemovedOneIsBlockedAgain() {
         val no5g = SameWifiNetworks.remove(two, "5g")
         assertEquals(listOf("Home"), SameWifiNetworks.all(no5g).map { it.ssid })

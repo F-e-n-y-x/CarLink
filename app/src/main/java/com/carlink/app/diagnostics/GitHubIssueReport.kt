@@ -2,6 +2,7 @@ package com.carlink.app.diagnostics
 
 import com.carlink.core.connection.DeviceSignals
 import com.carlink.core.connection.FailureReason
+import com.carlink.core.connection.TryRecord
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkProblem
 import com.carlink.core.core.Transport
@@ -196,7 +197,9 @@ object GitHubIssueReport {
     fun sentRecently(key: String, sentKey: String?, sentAtMillis: Long, nowMillis: Long): Boolean =
         key == sentKey && nowMillis - sentAtMillis in 0 until RESEND_WINDOW_MILLIS
 
-    fun build(facts: Facts): Report {
+    fun build(all: Facts): Report {
+        // The try records repeat the session's own lines; in a report every character counts.
+        val facts = all.copy(log = all.log.filterNot { it.source == LogSource.CARLINK && TryRecord.parse(it.text.removePrefix("CarLink: ")) != null })
         val title = title(facts)
         val head = linkedMapOf("title" to title, "version" to version(facts), "screen" to screen(facts.device))
         phone(facts.session)?.let { head["phone"] = it }
@@ -437,10 +440,12 @@ object GitHubIssueReport {
     fun timeline(log: List<LogLine>, engine: Engine): String? {
         val start = lastStart(log, engine) ?: return null
         val tag = Regex("#s${sessionNumber(start) ?: return null}\\b")
-        val end = log.filter { it.source == LogSource.CARLINK && it.timeMillis > start.timeMillis && START.containsMatchIn(it.text) }
+        // An earlier process's lines can carry later dates (the clock went back): they stand after the start in this newest-first list.
+        val since = log.subList(0, log.indexOf(start) + 1)
+        val end = since.filter { it.source == LogSource.CARLINK && it.timeMillis > start.timeMillis && START.containsMatchIn(it.text) }
             .minOfOrNull { it.timeMillis } ?: Long.MAX_VALUE
         val engineSource = if (engine == Engine.CARPLAY) LogSource.CARPLAY else LogSource.ANDROID_AUTO
-        val steps = log.asReversed().filter { it.timeMillis >= start.timeMillis && it.timeMillis < end }.mapNotNull { line ->
+        val steps = since.asReversed().filter { it.timeMillis >= start.timeMillis && it.timeMillis < end }.mapNotNull { line ->
             val name = when {
                 line.source == LogSource.CARLINK && tag.containsMatchIn(line.text) ->
                     line.text.removePrefix("CarLink: ").replace(tag, "").trim().let { if (it.length > 48) it.take(47) + "…" else it }

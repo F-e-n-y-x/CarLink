@@ -20,6 +20,7 @@ import com.carlink.core.settings.Control
 import com.carlink.core.settings.DayNight
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.Picture
+import com.carlink.core.settings.SettingText
 import com.carlink.core.settings.SettingsCategory
 import com.carlink.core.settings.Tier
 import com.carlink.core.settings.UnifiedSettings
@@ -39,6 +40,8 @@ data class SettingsUi(
     val display: DisplayPrefs,
     /** The car's current Wi-Fi when readable: offered as a one-tap fill for "Same Wi-Fi". */
     val joinedWifi: String?,
+    /** Connection types that need a Wi-Fi password CarLink does not have yet: choosing one asks for it. */
+    val missingWifi: Set<com.carlink.core.settings.ConnectionMethod> = emptySet(),
     /** BYD head units also show directions on the HUD and instrument cluster. */
     val isByd: Boolean,
     val versionName: String,
@@ -49,6 +52,8 @@ data class SettingsUi(
     val advancedValues: Map<String, String>?,
     /** Android lets CarLink draw over other apps (the floating switcher needs it). */
     val overlayAllowed: Boolean = true,
+    /** Android lets CarLink change system settings ("Switch the car hotspot on" needs it). */
+    val systemSettingsAllowed: Boolean = true,
     /** Settings › Car › Car brand: the driver's choice, and what this screen looks like. */
     /** The driver's car brand; null until they choose. */
     val carBrand: CarBrand? = null,
@@ -209,10 +214,14 @@ internal fun engineRows(category: SettingsCategory, tier: Tier): List<Pair<Engin
         .let { groups -> Engine.entries.mapNotNull { engine -> groups[engine]?.let { engine to it } } }
 
 /** The label of an Advanced row's current value, or null when it is not known yet. */
-internal fun advancedValueLabel(setting: AdvancedSetting, value: String?): String? {
+internal fun advancedValueLabel(setting: AdvancedSetting, value: String?): SettingText? {
     val control = setting.control as? Control.Choice ?: return null
-    return value?.let { v -> control.labelOf(v) ?: v }
+    return value?.let { v -> control.labelOf(v) ?: SettingText(v) }
 }
+
+@Composable
+internal fun settingText(text: SettingText): String =
+    text.plain ?: text.arg?.let { stringResource(text.res, it) } ?: stringResource(text.res)
 
 /** An Advanced choice's options, plus its current value when that is a valid one off the list (a Custom width). */
 internal fun advancedOptions(control: Control.Choice, current: String?): List<com.carlink.core.settings.SettingOption> {
@@ -225,16 +234,17 @@ internal fun advancedOptions(control: Control.Choice, current: String?): List<co
 
 // ---- Labels -------------------------------------------------------------------------------
 
+@StringRes
+internal fun connectionMethodLabelRes(method: ConnectionMethod): Int = when (method) {
+    ConnectionMethod.AUTOMATIC -> R.string.carlink_settings_method_auto
+    ConnectionMethod.SAME_WIFI -> R.string.carlink_settings_method_same_wifi
+    ConnectionMethod.CAR_HOTSPOT -> R.string.carlink_settings_method_hotspot
+    ConnectionMethod.WIFI_DIRECT -> R.string.carlink_settings_method_direct
+    ConnectionMethod.HEADUNIT_SERVER -> R.string.carlink_settings_method_server
+}
+
 @Composable
-internal fun connectionMethodLabel(method: ConnectionMethod): String = stringResource(
-    when (method) {
-        ConnectionMethod.AUTOMATIC -> R.string.carlink_settings_method_auto
-        ConnectionMethod.SAME_WIFI -> R.string.carlink_settings_method_same_wifi
-        ConnectionMethod.CAR_HOTSPOT -> R.string.carlink_settings_method_hotspot
-        ConnectionMethod.WIFI_DIRECT -> R.string.carlink_settings_method_direct
-        ConnectionMethod.HEADUNIT_SERVER -> R.string.carlink_settings_method_server
-    },
-)
+internal fun connectionMethodLabel(method: ConnectionMethod): String = stringResource(connectionMethodLabelRes(method))
 
 @Composable
 internal fun vehicleLabel(profile: VehicleProfile): String = stringResource(
@@ -257,65 +267,95 @@ internal fun carBrandLabel(brand: CarBrand?): String = when (brand) {
 internal fun detectedCarLabel(detected: CarBrand?): String =
     stringResource(R.string.carlink_settings_car_detected, vehicleLabel(detected?.profile ?: VehicleProfile.GENERIC))
 
-@Composable
-internal fun pictureLabel(picture: Picture): String = stringResource(
-    when (picture) {
-        Picture.AUTOMATIC -> R.string.carlink_settings_picture_auto
-        Picture.BEST -> R.string.carlink_settings_picture_best
-        Picture.BALANCED -> R.string.carlink_settings_picture_balanced
-        Picture.LIGHT -> R.string.carlink_settings_picture_light
-        Picture.CUSTOM -> R.string.carlink_settings_custom
-    },
-)
+@StringRes
+internal fun pictureLabelRes(picture: Picture): Int = when (picture) {
+    Picture.AUTOMATIC -> R.string.carlink_settings_picture_auto
+    Picture.BEST -> R.string.carlink_settings_picture_best
+    Picture.BALANCED -> R.string.carlink_settings_picture_balanced
+    Picture.LIGHT -> R.string.carlink_settings_picture_light
+    Picture.CUSTOM -> R.string.carlink_settings_custom
+}
 
 @Composable
-internal fun interfaceSizeLabel(size: InterfaceSize): String = stringResource(
-    when (size) {
-        InterfaceSize.SMALL -> R.string.carlink_settings_size_small
-        InterfaceSize.MEDIUM -> R.string.carlink_settings_size_medium
-        InterfaceSize.LARGE -> R.string.carlink_settings_size_large
-        InterfaceSize.EXTRA_LARGE -> R.string.carlink_settings_size_extra_large
-        InterfaceSize.CUSTOM -> R.string.carlink_settings_custom
-    },
-)
+internal fun pictureLabel(picture: Picture): String = stringResource(pictureLabelRes(picture))
+
+@StringRes
+internal fun interfaceSizeLabelRes(size: InterfaceSize): Int = when (size) {
+    InterfaceSize.SMALL -> R.string.carlink_settings_size_small
+    InterfaceSize.MEDIUM -> R.string.carlink_settings_size_medium
+    InterfaceSize.LARGE -> R.string.carlink_settings_size_large
+    InterfaceSize.EXTRA_LARGE -> R.string.carlink_settings_size_extra_large
+    InterfaceSize.CUSTOM -> R.string.carlink_settings_custom
+}
 
 @Composable
-internal fun audioDelayLabel(delay: AudioDelay): String = stringResource(
-    when (delay) {
-        AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low
-        AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal
-        AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high
-        AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_very_high
-    },
-)
+internal fun interfaceSizeLabel(size: InterfaceSize): String = stringResource(interfaceSizeLabelRes(size))
+
+@StringRes
+internal fun audioDelayLabelRes(delay: AudioDelay): Int = when (delay) {
+    AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low
+    AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal
+    AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high
+    AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_very_high
+}
 
 @Composable
-internal fun dayNightLabel(mode: DayNight): String = stringResource(
-    when (mode) {
-        DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto
-        DayNight.DAY -> R.string.carlink_settings_daynight_day
-        DayNight.NIGHT -> R.string.carlink_settings_daynight_night
-        DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule
-    },
-)
+internal fun audioDelayLabel(delay: AudioDelay): String = stringResource(audioDelayLabelRes(delay))
+
+/** What the chosen delay means, under the row (as [dayNightDetailRes] and [layoutDetailRes]). */
+@StringRes
+internal fun audioDelayDetailRes(delay: AudioDelay): Int = when (delay) {
+    AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low_detail
+    AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal_detail
+    AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high_detail
+    AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_very_high_detail
+}
+
+@StringRes
+internal fun dayNightDetailRes(mode: DayNight): Int = when (mode) {
+    DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto_detail
+    DayNight.DAY -> R.string.carlink_settings_daynight_day_detail
+    DayNight.NIGHT -> R.string.carlink_settings_daynight_night_detail
+    DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule_detail
+}
+
+@StringRes
+internal fun layoutDetailRes(mode: UiProfileMode): Int = when (mode) {
+    UiProfileMode.AUTO -> R.string.carlink_settings_layout_auto_detail
+    UiProfileMode.CAR -> R.string.carlink_settings_layout_car_detail
+    UiProfileMode.HANDHELD -> R.string.carlink_settings_layout_handheld_detail
+}
+
+@StringRes
+internal fun dayNightLabelRes(mode: DayNight): Int = when (mode) {
+    DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto
+    DayNight.DAY -> R.string.carlink_settings_daynight_day
+    DayNight.NIGHT -> R.string.carlink_settings_daynight_night
+    DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule
+}
 
 @Composable
-internal fun themeLabel(mode: ThemeMode): String = stringResource(
-    when (mode) {
-        ThemeMode.FOLLOW_SYSTEM -> R.string.carlink_settings_appearance_follow
-        ThemeMode.DARK -> R.string.carlink_settings_appearance_dark
-        ThemeMode.LIGHT -> R.string.carlink_settings_appearance_light
-    },
-)
+internal fun dayNightLabel(mode: DayNight): String = stringResource(dayNightLabelRes(mode))
+
+@StringRes
+internal fun themeLabelRes(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.FOLLOW_SYSTEM -> R.string.carlink_settings_appearance_follow
+    ThemeMode.DARK -> R.string.carlink_settings_appearance_dark
+    ThemeMode.LIGHT -> R.string.carlink_settings_appearance_light
+}
 
 @Composable
-internal fun renderingLabel(mode: com.carlink.app.ui.theme.RenderingMode): String = stringResource(
-    when (mode) {
-        com.carlink.app.ui.theme.RenderingMode.AUTO -> R.string.carlink_settings_rendering_auto
-        com.carlink.app.ui.theme.RenderingMode.FULL -> R.string.carlink_settings_rendering_full
-        com.carlink.app.ui.theme.RenderingMode.LITE -> R.string.carlink_settings_rendering_lite
-    },
-)
+internal fun themeLabel(mode: ThemeMode): String = stringResource(themeLabelRes(mode))
+
+@StringRes
+internal fun renderingLabelRes(mode: com.carlink.app.ui.theme.RenderingMode): Int = when (mode) {
+    com.carlink.app.ui.theme.RenderingMode.AUTO -> R.string.carlink_settings_rendering_auto
+    com.carlink.app.ui.theme.RenderingMode.FULL -> R.string.carlink_settings_rendering_full
+    com.carlink.app.ui.theme.RenderingMode.LITE -> R.string.carlink_settings_rendering_lite
+}
+
+@Composable
+internal fun renderingLabel(mode: com.carlink.app.ui.theme.RenderingMode): String = stringResource(renderingLabelRes(mode))
 
 /** The row's value: the choice, and for Automatic what it picked on this device. */
 @Composable
@@ -325,29 +365,31 @@ internal fun renderingValue(display: com.carlink.app.ui.DisplayPrefs): String =
             if (display.autoLite) R.string.carlink_settings_rendering_lite else R.string.carlink_settings_rendering_full))
     } else renderingLabel(display.renderingMode)
 
+@StringRes
+internal fun layoutLabelRes(mode: UiProfileMode): Int = when (mode) {
+    UiProfileMode.AUTO -> R.string.carlink_settings_layout_auto
+    UiProfileMode.CAR -> R.string.carlink_settings_layout_car
+    UiProfileMode.HANDHELD -> R.string.carlink_settings_layout_handheld
+}
+
 @Composable
-internal fun layoutLabel(mode: UiProfileMode): String = stringResource(
-    when (mode) {
-        UiProfileMode.AUTO -> R.string.carlink_settings_layout_auto
-        UiProfileMode.CAR -> R.string.carlink_settings_layout_car
-        UiProfileMode.HANDHELD -> R.string.carlink_settings_layout_handheld
-    },
-)
+internal fun layoutLabel(mode: UiProfileMode): String = stringResource(layoutLabelRes(mode))
 
 /** CarLink's own interface scales (UiPreferences.INTERFACE_SCALES) and their names. */
 internal val carLinkScales = listOf(0.9f, 1f, 1.15f, 1.3f)
 
 internal fun nearestScale(scale: Float): Float = carLinkScales.minBy { abs(it - scale) }
 
+@StringRes
+internal fun carLinkScaleLabelRes(scale: Float): Int = when (carLinkScales.indexOf(nearestScale(scale))) {
+    0 -> R.string.carlink_settings_size_small
+    2 -> R.string.carlink_settings_size_large
+    3 -> R.string.carlink_settings_size_extra_large
+    else -> R.string.carlink_settings_size_default
+}
+
 @Composable
-internal fun carLinkScaleLabel(scale: Float): String = stringResource(
-    when (carLinkScales.indexOf(nearestScale(scale))) {
-        0 -> R.string.carlink_settings_size_small
-        2 -> R.string.carlink_settings_size_large
-        3 -> R.string.carlink_settings_size_extra_large
-        else -> R.string.carlink_settings_size_default
-    },
-)
+internal fun carLinkScaleLabel(scale: Float): String = stringResource(carLinkScaleLabelRes(scale))
 
 internal fun percentText(scale: Float): String = "${Math.round(scale * 100)}%"
 
@@ -356,3 +398,13 @@ internal fun clockText(minute: Int): String {
     val m = ((minute % (24 * 60)) + 24 * 60) % (24 * 60)
     return String.format(Locale.ROOT, "%02d:%02d", m / 60, m % 60)
 }
+
+@StringRes
+internal fun chargingPlugsLabelRes(plugs: com.carlink.core.ev.EvPlugs): Int = when (plugs) {
+    com.carlink.core.ev.EvPlugs.CCS2_TYPE2 -> R.string.carlink_settings_plugs_ccs2
+    com.carlink.core.ev.EvPlugs.GB_T -> R.string.carlink_settings_plugs_gbt
+    com.carlink.core.ev.EvPlugs.CCS1_J1772 -> R.string.carlink_settings_plugs_ccs1
+}
+
+@Composable
+internal fun chargingPlugsLabel(plugs: com.carlink.core.ev.EvPlugs): String = stringResource(chargingPlugsLabelRes(plugs))

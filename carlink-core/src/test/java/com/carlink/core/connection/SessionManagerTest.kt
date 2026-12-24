@@ -5,11 +5,15 @@ import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.os.Looper
 import com.carlink.core.core.Engine
+import com.carlink.core.core.LinkNoticeKind
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkProblem
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
+import com.carlink.core.detect.KindEvidence
 import com.carlink.core.settings.WirelessPath
+import com.shilapi.xcertplay.CarPlayHostIntegration.HostState
+import com.shilapi.xcertplay.orchestration.CarPlayStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -96,7 +100,7 @@ class SessionManagerTest {
         /** Blocks wireless for both engines; [blockedFor] decides per engine when set. */
         var wirelessUnavailable = false
         var blockedFor: ((Engine) -> Boolean)? = null
-        override fun wirelessUnavailable(engine: Engine) = blockedFor?.invoke(engine) ?: wirelessUnavailable
+        override fun wirelessUnavailable(engine: Engine, phoneAddress: String?) = blockedFor?.invoke(engine) ?: wirelessUnavailable
         var stereoChanged: (() -> Unit)? = null
         override fun recheckStereo(engine: Engine, changed: () -> Unit) { stereoChanged = changed }
         /** The network watch while one is registered; [networkWatches] counts registrations. */
@@ -115,12 +119,25 @@ class SessionManagerTest {
         override fun wirelessPaths(request: SessionRequest) = paths
         var noPictures = 0
         override fun carPlayPictureNeverCame() { noPictures++ }
-        override fun rememberWorkingPath(engine: Engine, phoneAddress: String, path: WirelessPath) { remembered += phoneAddress to path }
+        override fun rememberWorkingPath(engine: Engine, phoneAddress: String, path: WirelessPath, once: Boolean) {
+            if (once) rememberedOnce += phoneAddress to path else remembered += phoneAddress to path
+        }
         override fun rememberPhone(phoneAddress: String, kind: PhoneKind?, name: String?) { rememberedKinds += phoneAddress to kind }
         var connected: List<PhoneOption> = emptyList()
         var moduleWait: Long? = null
         var modulePhone: Pair<String, String?>? = null
         override fun modulePhone(engine: Engine) = modulePhone
+        /** The sessions that connected over Bluetooth. */
+        val reached = mutableListOf<Pair<Engine, String?>>()
+        override fun onReachedOverBluetooth(engine: Engine, phoneAddress: String?) { reached += engine to phoneAddress }
+        var ownHotspot: String? = null
+        override fun possibleOwnHotspot(request: SessionRequest) = ownHotspot
+        var moduleWorthTrying = false
+        var tryingModule = false
+        var moduleTries = 0
+        override fun tryOtherBluetooth(engine: Engine, phoneAddress: String?) =
+            if (moduleWorthTrying) BluetoothRoute.MODULE.also { moduleTries++; tryingModule = true } else null
+        override fun endBluetoothTry() { tryingModule = false }
         var serials: (Intent?) -> String? = { null }
         override fun usbSerial(attach: Intent?) = serials(attach)
         override fun modulePhoneWaitMillis(request: SessionRequest) = moduleWait
@@ -134,6 +151,13 @@ class SessionManagerTest {
         val audio = mutableListOf<String>()
         override fun onRecoveryPause(engine: Engine) { audio += "pause"; engaged += null }
         override fun returnHome() { log += "home" }
+        var wrong: (Engine) -> KindEvidence.WrongType? = { null }
+        override fun wrongType(phoneAddress: String, engine: Engine) = wrong(engine)
+        var servicesRead: (() -> Unit)? = null
+        var linkedNow = false
+        override fun linked(phoneAddress: String) = linkedNow
+        var readsServices = true
+        override fun refreshServices(phoneAddress: String, done: () -> Unit): Boolean { servicesRead = done; return readsServices }
         var screenIsOn = true
         override fun screenOn() = screenIsOn
         override fun log(message: String) { notes += message }
@@ -160,15 +184,109 @@ class SessionManagerTest {
     private var profiles = ConnectionProfiles()
 
     private var perfDecisions = 0
+    private var applyFails: Exception? = null
+    private var applyFailures = Int.MAX_VALUE
     private fun manager() = SessionManager(
         mapOf(Engine.CARPLAY to carPlay, Engine.ANDROID_AUTO to androidAuto), env,
-        applySettings = { applied += it }, worker = { it.run() }, profiles = profiles,
-        startPerfSession = { perfDecisions++ },
+        applySettings = { applied += it; applyFails?.let { e -> if (applyFailures-- > 0) throw e } }, worker = { it.run() }, profiles = profiles,
+        startPerfSession = { perfDecisions++ }, elapsed = { android.os.SystemClock.uptimeMillis() + sleptMillis },
     )
+
+    private val rememberedOnce = mutableListOf<Pair<String, WirelessPath>>()
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
     private fun advance(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
     private val starts get() = log.filter { "start" in it }
+
+    // --- The try records for the shared log's summary ------------------------------------------
+
+    private val tries get() = notes.mapNotNull(TryRecord::parse)
+    /** Deep sleep so far: real time passes, the uptime clock stands still. */
+    private var sleptMillis = 0L
+
+    @Test fun aRecordCountsTheTimeTheStereoSlept() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        advance(2_000)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        advance(60_000); sleptMillis += 3_600_000
+        m.disconnect(); idle()
+        assertEquals(3_662_000, tries.single().millis)
+        assertEquals(2_000L, tries.single().pictureMillis)
+    }
+
+    @Test fun theTimeToThePictureStartsWhenTheScreenCanOpen() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.HostDeferred(true)); idle()
+        advance(40_000)
+        carPlay.emit(AdapterEvent.HostDeferred(false)); idle()
+        advance(5_000)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        advance(10_000)
+        m.disconnect(); idle()
+        assertEquals(5_000L, tries.single().pictureMillis)
+        assertEquals(15_000, tries.single().millis)
+    }
+
+    @Test fun aNetworkNameInAFailureReachesNoLine() {
+        paths = listOf(WirelessPath.CAR_HOTSPOT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.WIFI_SETUP_FAILED, "Could not establish MANUAL hotspot: Manual hotspot SSID does not match " +
+            "the active local AP configuration: 'A rather long made-up network name'")); idle()
+        assertTrue(notes.none { "made-up" in it || "rather" in it })
+        assertEquals("Could not establish MANUAL hotspot: Manual hotspot SSID does not match the active local AP configuration: '[name]'", tries.single().detail)
+    }
+
+    @Test fun everyFinishedTryLeavesOneRecordWithItsFurthestStep() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Progress(2, 4, ProgressStage.JOINING_WIFI)); idle()
+        advance(3_000)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no TCP")); idle() // the next path starts
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "no answer")); idle()
+        assertEquals(listOf(TryResult.RETRIED, TryResult.FAILED), tries.map { it.result })
+        val (first, second) = tries
+        assertEquals("WIFI_DIRECT", first.where)
+        assertEquals(ProgressStage.JOINING_WIFI, first.stage)
+        assertEquals(3_000, first.millis)
+        assertEquals(null, first.pictureMillis)
+        assertEquals(FailureReason.PHONE_NEVER_REACHED_CAR to "no TCP", first.reason to first.detail)
+        assertEquals("CAR_HOTSPOT", second.where)
+        assertEquals(ProgressStage.WAITING_FOR_PHONE, second.stage)
+    }
+
+    @Test fun aRecordSaysWhoEndedAWorkingSession() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        fun session(end: () -> Unit) {
+            m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+            advance(2_000)
+            carPlay.emit(AdapterEvent.Connected); idle()
+            advance(60_000)
+            end(); idle()
+        }
+        session { m.disconnect() }
+        session { carPlay.emit(AdapterEvent.Ended(byUser = false)) }
+        session { carPlay.emit(AdapterEvent.Ended(byUser = true)) }
+        session { m.connect("CC:DD", PhoneKind.ANDROID, "Pixel") }
+        assertEquals(listOf(TryResult.DRIVER, TryResult.PHONE_LEFT, TryResult.DRIVER, TryResult.STOPPED), tries.map { it.result })
+        assertTrue(tries.all { it.pictureMillis == 2_000L && it.millis == 62_000L })
+        // Tagged with its own session, not with the one that replaced it.
+        assertTrue(notes.last { it.startsWith("try ") }.endsWith("#s4"))
+    }
+
+    @Test fun anUnpluggedPhoneIsRecordedAsUnplugged() {
+        val m = manager()
+        projectingWiredIphone(m)
+        usbPresent = false; m.onUsbDetached()
+        advance(SessionManager.USB_GONE_CONNECTED_GRACE_MILLIS)
+        assertEquals(TryResult.UNPLUGGED, tries.single().result)
+        assertEquals("USB", tries.single().where)
+    }
 
     // --- Basic flow ---------------------------------------------------------------------------
 
@@ -241,6 +359,109 @@ class SessionManagerTest {
         m.disconnect(); idle()
         m.connect(null, PhoneKind.ANDROID, null); idle()
         assertEquals(null, (m.state.value as SessionState.Active).request.phoneName)
+    }
+
+    @Test fun androidAutosProcessDyingAfterAPictureReconnectsWithoutATap() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals("the dead process's Wi-Fi Direct group is not reused", "ANDROID_AUTO stop", log.last())
+        advance(10_000)
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun androidAutosProcessDyingBeforeAnyPictureIsAFailure() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun theEnginesOwnRefusalAfterAPictureStillStops() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE, "wireless is paused by the engine's boot-loop guard")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun anEngineThatDoesNotTakeItsSettingsIsAFailureWithAReason() {
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        val failed = m.state.value as? SessionState.Failed
+        assertEquals("${m.state.value}", FailureReason.ENGINE_STOPPED, failed?.reason)
+        assertEquals("Android Auto did not take its settings", failed?.detail)
+        assertTrue("not started with the last session's settings", starts.isEmpty())
+        assertEquals("asked once more by itself", 2, applied.size)
+        assertEquals(1, tries.size)
+        applyFails = null
+        m.retry(); idle()
+        assertEquals("Try again works", 1, starts.size)
+    }
+
+    /** After boot a slow stereo can need longer than the deadline to start ":aa": that start connects late, as it always did. */
+    @Test fun anEngineThatIsSlowOnceStillStartsWithoutATap() {
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        applyFailures = 1
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals(1, starts.size)
+        assertEquals(2, applied.size)
+    }
+
+    /** Each crash after a stable minute gives the ordinary budget back; the crashes of one request have their own end. */
+    @Test fun anEngineThatKeepsDyingAfterAStablePictureIsGivenUp() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        fun crashAfterAMinute() {
+            androidAuto.emit(AdapterEvent.Connected); idle()
+            advance(61_000)
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        }
+        repeat(6) { n ->
+            crashAfterAMinute()
+            assertTrue("crash ${n + 1}: ${m.state.value}", m.state.value is SessionState.Active)
+            advance(10_000)
+            assertEquals(n + 2, starts.size)
+        }
+        crashAfterAMinute()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("its Bluetooth coming back does not start the loop again", 7, starts.size)
+        m.retry(); idle()
+        crashAfterAMinute()
+        assertTrue("Try again counts from the start", m.state.value is SessionState.Active)
+    }
+
+    @Test fun anEngineThatDoesNotTakeItsSettingsWhileDrivingIsTriedAgain() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        advance(10_000)
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals(1, starts.size)
+        applyFails = null
+        advance(10_000)
+        assertEquals(2, starts.size)
+    }
+
+    /** Anything else that goes wrong before the engine's settings are written never stopped a start, and still does not. */
+    @Test fun anotherErrorWhileApplyingSettingsStillStarts() {
+        applyFails = IllegalStateException("could not read the decoders")
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(1, starts.size)
     }
 
     @Test fun wirelessRecoveryRetriesFourTimesThenOffersTryAgain() {
@@ -1260,6 +1481,92 @@ class SessionManagerTest {
         }
     }
 
+    @Test fun aFailedJoinOnSameWifiNamesTheNetworkThatMayBeThePhonesOwn() {
+        env.ownHotspot = "Weekend"
+        fun fail(path: WirelessPath, reason: FailureReason): SessionState.Failed {
+            paths = listOf(path)
+            val m = manager()
+            m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+            androidAuto.emit(AdapterEvent.Failed(reason, null)); idle()
+            return m.state.value as SessionState.Failed
+        }
+        val refused = fail(WirelessPath.SAME_WIFI, FailureReason.PHONE_REFUSED_WIFI)
+        assertEquals("Weekend", refused.ownHotspot)
+        assertEquals("Weekend", refused.toLinkState().ownHotspot)
+        assertEquals("Weekend", fail(WirelessPath.SAME_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR).ownHotspot)
+        assertEquals("not about the Wi-Fi", null, fail(WirelessPath.SAME_WIFI, FailureReason.PHONE_DID_NOT_ANSWER).ownHotspot)
+        assertEquals("not this network", null, fail(WirelessPath.WIFI_DIRECT, FailureReason.PHONE_REFUSED_WIFI).ownHotspot)
+        assertEquals("uses the phone's hotspot on purpose", null,
+            fail(WirelessPath.HEADUNIT_SERVER, FailureReason.PHONE_NEVER_REACHED_CAR).ownHotspot)
+    }
+
+    // --- The module, tried once when this screen's Bluetooth stays unanswered (#183) ---
+
+    @Test fun anUnansweredStartTriesTheModuleOnceInTheSameRequest() {
+        env.moduleWorthTrying = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        assertTrue("the driver sees it retry, not fail", (m.state.value as SessionState.Active).phase is SessionState.Phase.Retrying)
+        assertTrue(env.tryingModule)
+        assertEquals(2, starts.size)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, (m.state.value as SessionState.Failed).reason)
+        assertEquals("one switch, then it stops", 2, starts.size)
+        assertEquals(1, env.moduleTries)
+        assertFalse("the next start begins on this screen's Bluetooth again", env.tryingModule)
+    }
+
+    @Test fun aModuleTryThatConnectsGoesOnAsUsual() {
+        env.moduleWorthTrying = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "refused")); idle()
+        carPlay.emit(AdapterEvent.Progress(3, 4, ProgressStage.JOINING_WIFI)); idle()
+        assertTrue("sending the Wi-Fi details proves nothing yet", env.reached.isEmpty())
+        carPlay.emit(AdapterEvent.Connected); idle()
+        assertEquals(SessionState.Phase.Connected, (m.state.value as SessionState.Active).phase)
+        assertEquals(listOf<Pair<Engine, String?>>(Engine.CARPLAY to "AA:BB"), env.reached)
+    }
+
+    @Test fun aModuleThatCannotBeReachedShowsWhatFailedFirst() {
+        env.moduleWorthTrying = true
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.EXTERNAL_MODULE, "no daemon")); idle()
+        assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, (m.state.value as SessionState.Failed).reason)
+    }
+
+    @Test fun aPhoneThatAnsweredOrAnotherFailureNeverSwitchesTheBluetooth() {
+        env.moduleWorthTrying = true
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Progress(2, 4, ProgressStage.HANDSHAKE)); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, "dropped")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "password")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        paths = listOf(WirelessPath.HEADUNIT_SERVER)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, "silent")); idle()
+        assertTrue(m.state.value is SessionState.Failed)
+        assertEquals(0, env.moduleTries)
+    }
+
+    @Test fun onlySessionsThatUseBluetoothSayWhichBluetoothWorks() {
+        paths = listOf(WirelessPath.HEADUNIT_SERVER)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        m.stop(); idle()
+        m.onUsbPhone(PhoneKind.ANDROID, "Pixel", null); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        assertTrue(env.reached.isEmpty())
+    }
+
     @Test fun anUnreachableModuleFailsOnceAndPointsToTheCable() {
         env.blockedFor = { DeviceEnvironment.wirelessBlocked(com.carlink.core.detect.StereoBluetooth.EXTERNAL_UNKNOWN, moduleOn = true, it) }
         val m = manager()
@@ -1642,6 +1949,59 @@ class SessionManagerTest {
         val failed = m.state.value as SessionState.Failed
         assertEquals(FailureReason.USB, failed.reason)
         assertTrue(failed.detail!!.startsWith("unplug the phone and plug it in again"))
+    }
+
+    // --- A wired start that is lost once (#97) ---------------------------------------------------
+
+    private val carPlayHooks = FakeCarPlayHooks()
+    private fun wiredManager(): SessionManager {
+        WiredDrops.clear()
+        usbPresent = true
+        return SessionManager(mapOf(Engine.CARPLAY to CarPlayAdapter(carPlayHooks), Engine.ANDROID_AUTO to androidAuto), env,
+            applySettings = { applied += it }, worker = { it.run() }, profiles = profiles)
+            .also { it.onUsbPhone(PhoneKind.IPHONE, "iPhone", Intent()); idle() }
+    }
+    /** Waits for the failure; the playbook starts the step over once on the way, and [comeUp] is how far it gets then. */
+    private fun untilFailed(m: SessionManager, comeUp: () -> Unit): SessionState.Failed {
+        comeUp()
+        repeat(30) {
+            if (m.state.value is SessionState.Failed) return@repeat
+            advance(5_000)
+            if (carPlayHooks.pendingStops.isNotEmpty() && m.state.value is SessionState.Active) {
+                carPlayHooks.finishTeardown(); idle()
+                comeUp()
+            }
+        }
+        return m.state.value as SessionState.Failed
+    }
+    private fun handshake() { carPlayHooks.status(CarPlayStatus.SelectingConfiguration); idle() }
+    private fun startSession() { carPlayHooks.status(CarPlayStatus.RunningControl); carPlayHooks.wiredStart!!(); idle() }
+
+    /** The reporter's log: CarPlay asked to start, 8 s without a session, DiPlay's USB reset, back at once, no handshake. */
+    @Test fun aWiredStartLostOnceThenStuckInTheHandshakePointsAtTheDrop() {
+        val m = wiredManager()
+        startSession()
+        advance(8_000)
+        carPlayHooks.host(HostState.Retrying(1, null, 2_000L,
+            CarPlayStatus.Failed("The iPhone did not start CarPlay over USB; its USB was reset"), "r")); idle()
+        advance(250)
+        carPlayHooks.status(CarPlayStatus.DiscoveringIphone); idle()
+        val failed = untilFailed(m, ::handshake)
+        assertEquals(FailureReason.USB, failed.reason)
+        assertEquals(ProgressStage.HANDSHAKE, failed.stage)
+        assertTrue(failed.toLinkState().wiredDrops)
+
+        carPlayHooks.finishTeardown(); idle()
+        m.retry(); idle()
+        assertFalse("the next try lost nothing: its prompt may be waiting", untilFailed(m, ::handshake).toLinkState().wiredDrops)
+        WiredDrops.clear()
+    }
+
+    @Test fun aWiredStartWithoutAPictureIsNotADrop() {
+        val failed = untilFailed(wiredManager(), ::startSession)
+        assertEquals(FailureReason.USB, failed.reason)
+        assertEquals(ProgressStage.STARTING_PROJECTION, failed.stage)
+        assertFalse(failed.toLinkState().wiredDrops)
     }
 
     @Test fun aSilentWirelessPhoneIsWokenTwiceThenReportedWithAReason() {
@@ -2271,5 +2631,450 @@ class SessionManagerTest {
         carPlay.completeStop(); idle()
         assertEquals(2, starts.size)
         assertTrue(carPlay.plan?.usbAttach === back)
+    }
+
+    // --- The wrong kind of phone (2026-12-23: a Galaxy stored as an iPhone) -----------------------
+
+    private fun android(strong: Boolean = true, explicit: Boolean = false): (Engine) -> KindEvidence.WrongType? =
+        { if (it == Engine.CARPLAY) KindEvidence.WrongType(PhoneKind.ANDROID, strong, explicit, "services show Android Auto") else null }
+
+    private fun failCarPlay(m: SessionManager, reason: FailureReason = FailureReason.BLUETOOTH): SessionState {
+        m.connect("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        carPlay.emit(AdapterEvent.Failed(reason, "RFCOMM failed")); idle()
+        return m.state.value
+    }
+
+    @Test fun aGuessedTypeIsCorrectedAtTheFirstMissAndTheRightEngineStarts() {
+        env.wrong = android()
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.BLUETOOTH)); idle()
+        assertEquals(listOf("CARPLAY start WIRELESS WIFI_DIRECT", "ANDROID_AUTO start WIRELESS WIFI_DIRECT"), starts)
+        val link = m.state.value.toLinkState()
+        assertEquals(Engine.ANDROID_AUTO, link.engine)
+        assertEquals("AA:BB", link.phoneAddress)
+        assertEquals(LinkNoticeKind.TYPE_CORRECTED, link.notice?.kind)
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        assertEquals("AA:BB" to PhoneKind.ANDROID, rememberedKinds.last())
+        assertEquals(null, m.state.value.toLinkState().notice)
+    }
+
+    @Test fun itSwitchesOnlyOnce() {
+        env.wrong = { KindEvidence.WrongType(if (it == Engine.CARPLAY) PhoneKind.ANDROID else PhoneKind.IPHONE, true, false, "x") }
+        val m = manager()
+        failCarPlay(m)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER, null)); idle()
+        assertEquals(2, starts.size)
+        assertEquals(LinkProblem.WRONG_PHONE_TYPE, m.state.value.toLinkState().problem)
+    }
+
+    @Test fun againstTheDriversChoiceTheFixIsOfferedAtOnceAndNothingLoops() {
+        env.wrong = android(explicit = true)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.BLUETOOTH)); idle()
+        val link = m.state.value.toLinkState()
+        assertEquals(LinkProblem.WRONG_PHONE_TYPE, link.problem)
+        assertEquals(PhoneKind.ANDROID, link.likelyKind)
+        assertFalse(carPlay.session)
+        m.onBluetoothPhone("aa:bb", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("its Bluetooth coming back does not start CarPlay again", 1, starts.size)
+        m.onBluetoothPhone("aa:bb", PhoneKind.ANDROID, "S25"); idle()
+        assertEquals("with the type changed it connects", 2, starts.size)
+    }
+
+    @Test fun weakEvidenceKeepsTheFailureAndNamesTheLikelyKind() {
+        env.wrong = android(strong = false)
+        val m = manager()
+        val link = failCarPlay(m).toLinkState()
+        assertEquals(LinkProblem.BLUETOOTH, link.problem)
+        assertEquals(PhoneKind.ANDROID, link.likelyKind)
+        assertEquals(1, link.bluetoothFailures)
+    }
+
+    @Test fun servicesReadAfterTheFailureDecideAgain() {
+        val m = manager()
+        failCarPlay(m)
+        env.wrong = android(explicit = true)
+        env.servicesRead!!(); idle()
+        assertEquals(LinkProblem.WRONG_PHONE_TYPE, m.state.value.toLinkState().problem)
+        env.wrong = { null }
+        failCarPlay(m)
+        env.wrong = android()
+        env.servicesRead!!(); idle()
+        assertEquals(Engine.ANDROID_AUTO, m.state.value.engine)
+        // A late answer for a failure no longer on screen changes nothing.
+        m.disconnect(); idle()
+        env.servicesRead!!(); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun otherFailuresAndPhonesThatConnectedAreNotQuestioned() {
+        env.wrong = android()
+        val m = manager()
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        assertEquals(LinkProblem.PHONE_NEVER_REACHED_CAR, failCarPlay(m, FailureReason.PHONE_NEVER_REACHED_CAR).toLinkState().problem)
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        carPlay.emit(AdapterEvent.Retrying(1, FailureReason.BLUETOOTH)); idle()
+        assertEquals(Engine.CARPLAY, m.state.value.engine)
+        assertTrue(m.state.value.isActive)
+    }
+
+    @Test fun missesInARowAreCountedPerPhoneUntilItConnects() {
+        val m = manager()
+        assertEquals(1, failCarPlay(m).toLinkState().bluetoothFailures)
+        assertEquals(2, failCarPlay(m, FailureReason.PHONE_DID_NOT_ANSWER).toLinkState().bluetoothFailures)
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        m.disconnect(); idle()
+        assertEquals(1, failCarPlay(m).toLinkState().bluetoothFailures)
+    }
+
+    /** Reading its services brings the phone's Bluetooth link up, which must not start the failed session again and again (#20). */
+    @Test fun readingThePhonesServicesAfterAFailureDoesNotStartItAgain() {
+        val m = manager()
+        failCarPlay(m)
+        assertTrue(env.servicesRead != null)
+        m.onBluetoothPhone("aa:bb", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("the link our own query brought up", 1, starts.size)
+        env.servicesRead!!(); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("the answer's own event", 1, starts.size)
+        assertTrue(m.state.value is SessionState.Failed)
+        advance(SessionManager.SERVICES_GRACE_MILLIS)
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("later the phone itself came back", 2, starts.size)
+    }
+
+    @Test fun backDuringTheServiceReadStaysBack() {
+        val m = manager()
+        failCarPlay(m)
+        m.dismissFailure(); idle()
+        for (kind in listOf(PhoneKind.IPHONE, PhoneKind.ANDROID)) m.onBluetoothPhone("AA:BB", kind, "S25")
+        env.wrong = android()
+        env.servicesRead!!(); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "S25"); idle()
+        assertEquals(1, starts.size)
+        assertEquals(SessionState.Idle, m.state.value)
+    }
+
+    @Test fun theServiceReadHoldsBackOnlyThatPhoneAndNeverTheDriver() {
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("CC:DD", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("another phone reached the car", 2, starts.size)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, null)); idle()
+        failCarPlay(m)
+        val before = starts.size
+        m.retry(); idle()
+        assertEquals("Try again", before + 1, starts.size)
+        // A query that never ends stops counting after its longest time.
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+        m.dismissFailure(); idle()
+        advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(before + 2, starts.size)
+    }
+
+    /** A phone whose type is proven is not asked, so its coming back is always the phone itself. */
+    @Test fun withoutAServiceReadAReturningPhoneStartsAtOnce() {
+        env.readsServices = false
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(2, starts.size)
+    }
+
+    /** Its Bluetooth was off; the driver turns it on while its services are being read, and Android reports the link only once. */
+    @Test fun aPhoneThatCameBackDuringTheServiceReadStartsOnceWhenTheReadEnds() {
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("aa:bb", PhoneKind.IPHONE, "S25"); idle()
+        env.linkedNow = true
+        env.servicesRead!!(); idle()
+        assertEquals("not before the read has ended", 1, starts.size)
+        advance(SessionManager.SERVICES_GRACE_MILLIS)
+        assertEquals(2, starts.size)
+        // The link may just as well be the query's own: a phone that fails again gets no further start by itself.
+        repeat(3) {
+            carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+            m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+            env.servicesRead!!(); idle()
+            advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+            assertEquals("round $it", 2 + it, starts.size)
+            m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle() // a new link after the read: the phone itself
+            assertEquals("round $it", 3 + it, starts.size)
+        }
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+        val before = starts.size
+        m.retry(); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.BLUETOOTH, null)); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+        assertEquals("the driver's own try allows one again, also when no answer came", before + 2, starts.size)
+    }
+
+    @Test fun aLinkDuringTheServiceReadStartsNothingWhenItIsGoneOrTheDriverLeft() {
+        fun afterRead(m: SessionManager, during: () -> Unit): Int {
+            failCarPlay(m)
+            val before = starts.size
+            m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+            env.linkedNow = true
+            during(); idle()
+            env.servicesRead!!(); idle()
+            advance(SessionManager.SERVICES_WAIT_MILLIS + SessionManager.SERVICES_GRACE_MILLIS)
+            return starts.size - before
+        }
+        val m = manager()
+        assertEquals("link gone", 0, afterRead(m) { env.linkedNow = false })
+        assertEquals("Back", 0, afterRead(m) { m.dismissFailure() })
+        assertEquals("paused", 0, afterRead(m) { env.autoConnectPaused = true })
+        assertEquals("the driver decides", 0, afterRead(m) { env.wrong = android(explicit = true) })
+        env.wrong = { null }
+        assertEquals("nothing in the way", 1, afterRead(m) {})
+    }
+
+    /** uptimeMillis stands still while the stereo sleeps: the next drive's first link would still have been ignored. */
+    @Test fun theServiceReadIsOverAfterTheStereoSlept() {
+        val m = manager()
+        failCarPlay(m)
+        m.dismissFailure(); idle()
+        org.robolectric.shadows.ShadowSystemClock.simulateDeepSleep(Duration.ofHours(8))
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun anotherPhonesStartDoesNotEndTheServiceRead() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("CC:DD", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(2, starts.size)
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, null)); idle()
+        m.dismissFailure(); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals("still the query's own link", 2, starts.size)
+    }
+
+    @Test fun aLinkHeldBackWhileAnotherPhoneConnectsIsOfferedAfterwards() {
+        val m = manager()
+        failCarPlay(m)
+        m.onBluetoothPhone("CC:DD", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        m.onBluetoothPhone("AA:BB", PhoneKind.IPHONE, "S25"); idle()
+        assertEquals(null, m.pendingSwitch.value)
+        env.linkedNow = true
+        env.servicesRead!!(); idle()
+        advance(SessionManager.SERVICES_GRACE_MILLIS)
+        assertEquals("AA:BB", m.pendingSwitch.value?.phoneAddress)
+        assertEquals("never taken over", 2, starts.size)
+    }
+
+    @Test fun aForgottenPhoneStartsWithoutItsMisses() {
+        val m = manager()
+        failCarPlay(m)
+        assertEquals(2, failCarPlay(m).toLinkState().bluetoothFailures)
+        m.forgetPhone("aa:bb")
+        assertEquals(1, failCarPlay(m).toLinkState().bluetoothFailures)
+    }
+
+    // --- Wi-Fi Direct for one attempt ----------------------------------------------------------
+
+    /** Same Wi-Fi is the driver's choice, it failed, and they tapped "Use Wi-Fi Direct once". */
+    private fun directOnce(): SessionManager {
+        paths = listOf(WirelessPath.SAME_WIFI)
+        problems = { _, _ -> if (wifiOn) emptyList() else listOf(Problem.WIFI_OFF) }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no TCP")); idle()
+        m.connectDirectOnce(); idle()
+        return m
+    }
+    private val lastPath get() = applied.last().path
+
+    @Test fun wifiDirectOnceIsForThatAttemptAndSaysSo() {
+        val m = directOnce()
+        assertEquals(WirelessPath.WIFI_DIRECT, lastPath)
+        assertTrue(m.state.value.toLinkState().directOnce)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        assertTrue(m.state.value.toLinkState().directOnce)
+        m.disconnect(); idle()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals("the next connection takes the driver's own choice", WirelessPath.SAME_WIFI, lastPath)
+        assertFalse(m.state.value.toLinkState().directOnce)
+    }
+
+    @Test fun carLinksOwnRetriesKeepWifiDirectOnce() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Stalled(FailureReason.PHONE_NEVER_REACHED_CAR, "stuck")); idle()
+        assertEquals(WirelessPath.WIFI_DIRECT, lastPath)
+        carPlay.emit(AdapterEvent.Connected); idle()
+        val before = applied.size
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "dropped")); idle()
+        advance(11_000)
+        assertEquals(before + 1, applied.size)
+        assertEquals("the recovery while driving", WirelessPath.WIFI_DIRECT, lastPath)
+        wifiOn = false; m.onWifiOff(); idle(); advance(5_000)
+        wifiOn = true; m.onWifiOn(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals("Wi-Fi was off for a moment", WirelessPath.WIFI_DIRECT, lastPath)
+        assertEquals(before + 2, applied.size)
+    }
+
+    @Test fun aStartWaitingForAFixKeepsWifiDirectOnce() {
+        wifiOn = false
+        paths = listOf(WirelessPath.SAME_WIFI)
+        problems = { _, path -> if (path == WirelessPath.SAME_WIFI) listOf(Problem.SAME_WIFI_DETAILS) else if (wifiOn) emptyList() else listOf(Problem.WIFI_OFF) }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        m.connectDirectOnce(); idle()
+        assertEquals(listOf(Problem.WIFI_OFF), (m.state.value as SessionState.Blocked).problems)
+        wifiOn = true
+        m.retry(); idle()
+        assertEquals(WirelessPath.WIFI_DIRECT, lastPath)
+    }
+
+    /** Stereos that switch Wi-Fi off with the ignition hold the session and start it again the next morning (#167). */
+    @Test fun wifiDirectOnceDoesNotReachTheNextDrive() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        wifiOn = false; m.onWifiOff(); idle()
+        advance(SessionManager.SAME_DRIVE_MILLIS + 1_000)
+        wifiOn = true; m.onWifiOn(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(WirelessPath.SAME_WIFI, lastPath)
+        assertFalse(m.state.value.toLinkState().directOnce)
+    }
+
+    @Test fun wifiDirectOnceEndsWhenTheStereoSlept() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, "dropped")); idle()
+        sleptMillis += 8 * 3_600_000L // the recovery's 10 s stand still in deep sleep
+        advance(11_000)
+        assertEquals(WirelessPath.SAME_WIFI, lastPath)
+        val failed = directOnce()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "no")); idle()
+        sleptMillis += 8 * 3_600_000L
+        failed.connectDirectOnce(); idle()
+        assertEquals("\"Try Wi-Fi Direct again\" on yesterday's failure is a new choice", WirelessPath.WIFI_DIRECT, lastPath)
+    }
+
+    @Test fun yesterdaysFailureTriedAgainWithoutThatButtonTakesTheDriversChoice() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "no")); idle()
+        sleptMillis += 8 * 3_600_000L
+        m.retry(); idle()
+        assertEquals(WirelessPath.SAME_WIFI, lastPath)
+    }
+
+    /** Some stereos switch the Wi-Fi client off while their own hotspot runs: that time is before the driver's choice. */
+    @Test fun wifiDirectOnceCountsTheTimeWithoutWifiFromTheTap() {
+        paths = listOf(WirelessPath.CAR_HOTSPOT)
+        problems = { _, path -> if (path == WirelessPath.WIFI_DIRECT && !wifiOn) listOf(Problem.WIFI_OFF) else emptyList() }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no TCP")); idle()
+        wifiOn = false; m.onWifiOff(); idle()
+        advance(SessionManager.SAME_DRIVE_MILLIS + 1_000)
+        m.connectDirectOnce(); idle()
+        assertEquals(listOf(Problem.WIFI_OFF), (m.state.value as SessionState.Blocked).problems)
+        advance(5_000)
+        wifiOn = true; m.onWifiOn(); advance(SessionManager.NETWORK_SETTLE_MILLIS); idle()
+        assertEquals(WirelessPath.WIFI_DIRECT, lastPath)
+        assertTrue(m.state.value.toLinkState().directOnce)
+    }
+
+    @Test fun aFailureNamesEveryPathThatWasTried() {
+        paths = listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no")); idle()
+        assertEquals(WirelessPath.CAR_HOTSPOT, lastPath)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no")); idle()
+        assertEquals(paths, m.state.value.toLinkState().tried)
+    }
+
+    @Test fun aBlockedSecondPathNamesTheOneTriedBeforeIt() {
+        paths = listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)
+        problems = { _, path -> if (path == WirelessPath.CAR_HOTSPOT) listOf(Problem.CAR_HOTSPOT_DETAILS) else emptyList() }
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(WirelessPath.WIFI_DIRECT, lastPath)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Blocked)
+        assertEquals(listOf(WirelessPath.WIFI_DIRECT), m.state.value.toLinkState().tried)
+    }
+
+    @Test fun newWifiDetailsDoNotStartAFailedCableConnectionAgain() {
+        val m = manager()
+        m.connect(null, PhoneKind.IPHONE, null, Transport.USB); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.USB, "gone")); idle()
+        val before = applied.size
+        m.onWifiDetailsSaved(); idle()
+        assertEquals(before, applied.size)
+        assertTrue(m.state.value is SessionState.Failed)
+    }
+
+    @Test fun newWifiDetailsStartAFailedWirelessConnectionAgainTheUsualWay() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "no")); idle()
+        m.onWifiDetailsSaved(); idle()
+        assertEquals(WirelessPath.SAME_WIFI, lastPath)
+        assertFalse(m.state.value.toLinkState().directOnce)
+    }
+
+    @Test fun afterWifiDirectOnceFailedTheDriverChoosesAgain() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "no")); idle()
+        assertTrue("the failure says which attempt it was", m.state.value.toLinkState().directOnce)
+        m.retry(); idle()
+        assertEquals("Try Wi-Fi Direct again", WirelessPath.WIFI_DIRECT, lastPath)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "no")); idle()
+        m.retryUsualWay(); idle()
+        assertEquals("Go back to Same Wi-Fi", WirelessPath.SAME_WIFI, lastPath)
+    }
+
+    @Test fun aPhoneThatComesBackByItselfTakesTheDriversChoice() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_REFUSED_WIFI, "no")); idle()
+        m.onBluetoothPhone("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(WirelessPath.SAME_WIFI, lastPath)
+    }
+
+    @Test fun aNewConnectionTypeEndsWifiDirectOnce() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        wifiOn = false; m.onWifiOff(); idle()
+        paths = listOf(WirelessPath.CAR_HOTSPOT)
+        wifiOn = true; m.onSettingsChanged(connectionType = true); idle()
+        assertEquals(WirelessPath.CAR_HOTSPOT, lastPath)
+    }
+
+    @Test fun wifiDirectOnceIsNotRememberedAsTheWayThatWorks() {
+        val m = directOnce()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        assertEquals(emptyList<Pair<String, WirelessPath>>(), remembered)
+        assertEquals("its pairing and Wi-Fi Direct itself are still proven", listOf("CC:DD" to WirelessPath.WIFI_DIRECT), rememberedOnce)
+        // Two good tries would otherwise put Wi-Fi Direct first for Automatic.
+        repeat(3) {
+            m.disconnect(); idle()
+            m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+            carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no")); idle()
+            m.connectDirectOnce(); idle()
+            carPlay.emit(AdapterEvent.Connected); idle()
+        }
+        val automatic = listOf(WirelessPath.CAR_HOTSPOT, WirelessPath.WIFI_DIRECT)
+        assertEquals(automatic, profiles.rankPaths(SessionRequest(Engine.CARPLAY, Transport.WIRELESS, "CC:DD", "iPhone"), automatic))
+    }
+
+    @Test fun wifiDirectOnceNeedsAFailedWirelessStart() {
+        val m = manager()
+        m.connectDirectOnce(); idle()
+        assertEquals(SessionState.Idle, m.state.value)
+        m.connect(null, PhoneKind.IPHONE, null, Transport.USB); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.USB, "gone")); idle()
+        val before = applied.size
+        m.connectDirectOnce(); idle()
+        assertEquals("a cable has no Wi-Fi Direct", before, applied.size)
     }
 }

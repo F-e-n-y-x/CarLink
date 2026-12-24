@@ -81,7 +81,12 @@ object DevicePreflight {
             // Android hides SSIDs/BSSIDs and P2P details with the Location switch off (DA§10.8).
             if (!facts.locationOn && !wired) add(Problem.LOCATION_OFF)
             when (path) {
-                WirelessPath.SAME_WIFI -> if (!wired) sameWifi(com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid), wifi, facts)?.let(::add)
+                WirelessPath.SAME_WIFI -> if (!wired) {
+                    val problem = sameWifi(com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid), wifi, facts)
+                    if (problem != null) add(problem)
+                    // Only when it is certain: in doubt the start goes ahead, and a failure names it (possibleOwnHotspot).
+                    else if (PhoneHotspot.sign(request.engine, request.phoneName, wifi) == PhoneHotspot.Sign.CERTAIN) add(Problem.SAME_WIFI_PHONE_HOTSPOT)
+                }
                 WirelessPath.CAR_HOTSPOT -> when {
                     wifi.carHotspotOn == false -> add(Problem.CAR_HOTSPOT_OFF)
                     !WirelessPolicy.hotspotUsable(settings, wifi) -> add(Problem.CAR_HOTSPOT_DETAILS)
@@ -95,9 +100,10 @@ object DevicePreflight {
      * secured one), or this device is not on the saved network. With Wi-Fi or Location off, or
      * Location not allowed, Android hides the joined network's name; that problem is named on its
      * own, so nothing is added for the name then (it read as "add your password" before).
+     * Android 11 and older never say whether the joined network is open: the driver's own "no password" counts then.
      */
     private fun sameWifi(saved: WifiDetails, wifi: WifiEnvironment, facts: Facts): Problem? = when {
-        !saved.isValid() || (saved.password.isEmpty() && wifi.joinedOpen != true) -> Problem.SAME_WIFI_DETAILS
+        !saved.isValid() || (saved.password.isEmpty() && !(wifi.joinedOpen ?: (saved.security == WifiDetails.OPEN))) -> Problem.SAME_WIFI_DETAILS
         !facts.wifiOn || !facts.locationOn || facts.missingPermissions.isNotEmpty() -> null
         // Exact: both engines hand the saved name to the phone (saving aligns it, WifiDetails.matchedTo).
         wifi.joinedSsid != saved.ssid -> Problem.SAME_WIFI_NOT_JOINED
@@ -123,6 +129,12 @@ object DevicePreflight {
             canDrawOverlays = Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(app),
             pairingLost = phoneAddress != null && com.carlink.core.detect.PairingLoss.has(app, phoneAddress),
         )
+    }
+
+    /** Whether [phoneAddress] is paired with this screen's own Bluetooth; null when that cannot be read, as with Bluetooth off. */
+    fun pairedHere(context: Context, phoneAddress: String): Boolean? {
+        if (context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != true) return null
+        return facts(context, phoneAddress).phoneBonded
     }
 
     /**

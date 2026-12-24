@@ -46,6 +46,7 @@ internal fun noticeText(link: LinkState): String? {
         else R.string.carlink_notice_phone_other)
     return when (notice.kind) {
         LinkNoticeKind.NOT_ANSWERING -> stringResource(R.string.carlink_notice_not_answering, phone)
+        LinkNoticeKind.USB_DROPPING -> stringResource(R.string.carlink_notice_usb_dropping)
         LinkNoticeKind.SLOW -> when {
             link.step <= 1 -> stringResource(R.string.carlink_notice_slow_reaching, phone)
             link.step == 2 -> stringResource(R.string.carlink_notice_slow_handshake, phone)
@@ -74,6 +75,8 @@ internal fun noticeText(link: LinkState): String? {
         }
         LinkNoticeKind.NO_PICTURE -> stringResource(R.string.carlink_notice_no_picture)
         LinkNoticeKind.TURNING_ON_HOTSPOT -> stringResource(R.string.carlink_notice_turning_on_hotspot)
+        LinkNoticeKind.TYPE_CORRECTED -> stringResource(if (link.engine == Engine.CARPLAY) R.string.carlink_notice_type_iphone
+            else R.string.carlink_notice_type_android)
     }
 }
 
@@ -81,6 +84,7 @@ internal fun noticeText(link: LinkState): String? {
 @DrawableRes
 internal fun noticeIcon(link: LinkState): Int {
     val notice = link.notice ?: return R.drawable.carlink_ic_schedule
+    if (notice.kind == LinkNoticeKind.USB_DROPPING) return R.drawable.carlink_ic_usb
     return when (notice.recovery) {
         LinkRecovery.TRY_WIFI_DIRECT -> R.drawable.carlink_ic_p2p
         LinkRecovery.TRY_CAR_HOTSPOT -> R.drawable.carlink_ic_wifi_tethering
@@ -90,6 +94,7 @@ internal fun noticeIcon(link: LinkState): Int {
         LinkRecovery.WAKE_PHONE -> R.drawable.carlink_ic_bluetooth_searching
         LinkRecovery.RETRY, LinkRecovery.TRY_OTHER_PATH -> R.drawable.carlink_ic_refresh
         null -> if (notice.kind == LinkNoticeKind.TURNING_ON_HOTSPOT) R.drawable.carlink_ic_wifi_tethering
+            else if (notice.kind == LinkNoticeKind.TYPE_CORRECTED) R.drawable.carlink_ic_smartphone
             else if (notice.kind == LinkNoticeKind.NO_PICTURE) R.drawable.carlink_ic_display_settings
             else if (notice.kind == LinkNoticeKind.RETRYING) R.drawable.carlink_ic_refresh else R.drawable.carlink_ic_schedule
     }

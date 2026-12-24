@@ -26,6 +26,8 @@ data class CarPlayFailure(
     val wifiResetRequired: Boolean = false,
     /** The last stage DiPlay reported before the failure. */
     val stage: String? = null,
+    /** DiPlay's named cause, when it gave one (WifiDirectSupport learns from it). */
+    val knownCause: ConnectionFailureCause? = null,
 )
 
 /**
@@ -108,8 +110,6 @@ object CarPlayEventMapping {
     private val HARD_SAME_WIFI = listOf(
         "Multiple Wi-Fi networks are active", "Configured Wi-Fi does not match", "Connected Wi-Fi is open",
         "Connected Wi-Fi is secured", "requires an open or WPA2",
-        // #11: no Wi-Fi Direct on this screen; no retry can change it, another path can.
-        WifiDirectSupport.UNSUPPORTED_TEXT,
     )
 
     /**
@@ -131,7 +131,7 @@ object CarPlayEventMapping {
         }
         val message = failure.message
         fun result(reason: FailureReason, hard: Boolean) = CarPlayFailure(
-            reason, hard, message, failure.startupFailure, failure.wifiResetRequired, stageName,
+            reason, hard, message, failure.startupFailure, failure.wifiResetRequired, stageName, failure.knownCause,
         )
         // A stale P2P group: DiPlay shows "Reset CarPlay Wi-Fi" and does not retry (§2.3).
         if (failure.wifiResetRequired) return result(FailureReason.WIFI_SETUP_FAILED, hard = true)

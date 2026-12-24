@@ -138,7 +138,9 @@ object SettingsBackup {
             .put("format", FORMAT).put("version", VERSION).put("fields", FIELDS).put("created", nowMillis).put("passwords", withPasswords)
             .put("settings", settings)
             .apply { carBrand?.let { put("carBrand", it.name) } }
-            .put("advanced", JSONObject(advanced.orEmpty().filterKeys { id -> AdvancedSettings.all.any { it.id == id } }))
+            .put("advanced", JSONObject(advanced.orEmpty().filterKeys { id -> AdvancedSettings.all.any { it.id == id } }
+                // What CarLink switched on by itself belongs to this stereo, not to the driver's choices.
+                .filterValues { it != Control.Toggle.AUTOMATIC }))
             .toString(2)
     }
 

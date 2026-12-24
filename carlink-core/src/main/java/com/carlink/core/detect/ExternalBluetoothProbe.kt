@@ -189,8 +189,13 @@ object ExternalBluetoothProbe {
     private val ZLINK_NODES = setOf("/dev/rf_serial", "/dev/zj_bt_serial")
     val PROPERTIES = listOf(FYT_TYPE_PROPERTY, ZLINK_TYPE_PROPERTY, ZJ_TYPE_PROPERTY)
 
-    /** Apps named outright: FYT's stock projection app (BLINK must disable it), ZLink's and Car Link 2.0 (#109). */
-    val KNOWN_PACKAGES = listOf("com.syu.carlink", "com.zjinnova.zlink", "com.heytap.opluscarlink")
+    /**
+     * Apps named outright: FYT's stock projection app (BLINK must disable it), ZLink's, Car Link 2.0 (#109), and the
+     * Android Auto and CarPlay apps of AC8227L (Jancar) firmware. The Android Auto one starts at boot and listens on
+     * the Bluetooth service CarLink needs, as read from the firmware (github.com/ndoo/navifly-od9); not tried with a phone.
+     */
+    val KNOWN_PACKAGES = listOf("com.syu.carlink", "com.zjinnova.zlink", "com.heytap.opluscarlink",
+        "com.google.android.projection.sink", "com.autochips.carplayapp")
 
     /** Package-name fragments of vendor projection and module apps (ZLink/zjinnova, FYT, others). */
     val PACKAGE_PATTERNS = listOf(
@@ -379,6 +384,9 @@ object ExternalBluetoothProbe {
      */
     fun live(context: Context): StereoBluetoothReport =
         quick(context).copy(packages = namedApps(context.applicationContext))
+
+    /** Test hook: a finished probe with this result. */
+    internal fun use(report: StereoBluetoothReport) = synchronized(this) { cached = report }
 
     /** Test hook: forget the cached report. */
     internal fun reset() = synchronized(this) { cached = null; task = null; firstAt = 0L; lastAt = 0L }

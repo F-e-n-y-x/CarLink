@@ -100,7 +100,9 @@ internal object BydHudBridge {
         if (frame.messageId == BydHudRouteState.ROUTE_GUIDANCE_UPDATE ||
             frame.messageId == BydHudRouteState.ROUTE_GUIDANCE_MANEUVER_UPDATE
         ) {
-            Log.d(TAG, "route frame=0x${frame.messageId.toString(16)} change=$change guidance=${route.current()}")
+            // CarLink: not the road's name, it says where the car is.
+            val now = route.current()
+            Log.d(TAG, "route frame=0x${frame.messageId.toString(16)} change=$change distance=${now?.distanceMeters} maneuver=${now?.maneuver} hasRoad=${!now?.road.isNullOrEmpty()}")
         }
         when (change) {
             BydHudRouteChange.GUIDANCE -> sendCurrentLocked()

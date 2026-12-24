@@ -197,8 +197,7 @@ object Connection {
         // Every phone CarLink knows, with whether its Bluetooth is connected now (PhoneChoice). On an
         // ordinary stereo a phone no longer paired with Android cannot start: it failed "not paired"
         // on every Home (issue #18), so only paired phones are candidates there.
-        val viaModule = DeviceEnvironment.moduleCarriesBluetooth(app)
-        val options = known.all().filterKeys { viaModule || it in bonded }.map { (address, kind) ->
+        val options = known.all().filter { (address, kind) -> DeviceEnvironment.mayStartFromHome(app, address, kind, paired = address in bonded) }.map { (address, kind) ->
             PhoneOption(address, known.label(address, bonded[address]) ?: known.nameOf(address), kind,
                 present = address in bonded && BluetoothWarmup.linked(app, address))
         }
@@ -273,7 +272,7 @@ object Connection {
         } catch (e: Exception) {
             // The engine keeps whatever the last successful write gave it, which may be another arm.
             com.carlink.core.diagnostics.EventLog.add(Perf.TAG,
-                "exp settings write failed (${e.javaClass.simpleName}); :aa runs with the previous experiment set")
+                "exp settings write failed (${e.javaClass.simpleName}); the engine keeps the previous experiment set")
             throw e
         } finally {
             com.carlink.core.diagnostics.EventLog.add("CarLink",
@@ -306,9 +305,7 @@ object Connection {
             Engine.CARPLAY -> {
                 // CarLink: wireless CarPlay's iAP2 link through the stereo's module (opt-in).
                 val route = com.shilapi.xcertplay.transport.ModuleIap2Route
-                val kind = DeviceEnvironment.moduleCarPlayKind(DeviceEnvironment.effectiveStereo(app),
-                    com.carlink.core.settings.CarLinkPreferences(app).wirelessOnExternalBluetooth)
-                    .takeIf { plan.transport == com.carlink.core.core.Transport.WIRELESS }
+                val kind = DeviceEnvironment.carPlayRoute(app, plan)
                 route.enabled = kind != null
                 kind?.let { route.kind = it }
                 // FYT's own Car Link app reads the same port; two readers split the iPhone's bytes.
@@ -328,8 +325,7 @@ object Connection {
                     } else null))
             }
             Engine.ANDROID_AUTO -> {
-                val moduleRoute = DeviceEnvironment.moduleRoute(DeviceEnvironment.effectiveStereo(app),
-                    com.carlink.core.settings.CarLinkPreferences(app).wirelessOnExternalBluetooth)
+                val moduleRoute = DeviceEnvironment.androidAutoRoute(app, plan)
                 if (moduleRoute != null && plan.transport == com.carlink.core.core.Transport.WIRELESS) {
                     com.carlink.core.diagnostics.EventLog.add("CarLink", "Android Auto Bluetooth through the stereo's module: $moduleRoute (experimental)")
                 }

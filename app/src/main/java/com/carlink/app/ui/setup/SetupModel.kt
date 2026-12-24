@@ -13,6 +13,7 @@ import com.carlink.core.connection.CarPlayPreflight
 import com.carlink.core.connection.DevicePreflight
 import com.carlink.core.connection.PairingSession
 import com.carlink.core.core.LinkState
+import com.carlink.core.core.LinkStage
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
 import com.carlink.core.detect.Confidence
@@ -89,8 +90,31 @@ object SetupFlow {
      * does not count. Null when nothing is known or they disagree.
      */
     fun phoneKindFrom(known: Collection<PhoneFacts>): PhoneKind? =
-        known.mapNotNull { f -> f.kind?.takeIf { it.source.ordinal >= FactSource.USB.ordinal && it.value != PhoneKind.UNKNOWN }?.value }
+        known.mapNotNull { f -> f.kind?.takeIf { it.source in PROVEN && it.value != PhoneKind.UNKNOWN }?.value }
             .distinct().singleOrNull()
+
+    private val PROVEN = setOf(FactSource.USB, FactSource.BLUETOOTH_UUID, FactSource.SESSION)
+
+    /**
+     * The type a just-paired phone gets: what it shows itself ([evidence]), else what it already had
+     * ([current]), else setup's own choice ([chosen]), which is only assumed (second value true): it is
+     * about the setup, not about this phone, and any later evidence replaces it.
+     */
+    fun pairedKind(evidence: PhoneKind, current: PhoneKind?, chosen: PhoneKind?): Pair<PhoneKind, Boolean> {
+        fun known(kind: PhoneKind?) = kind?.takeIf { it != PhoneKind.UNKNOWN }
+        (known(evidence) ?: known(current))?.let { return it to false }
+        return known(chosen)?.let { it to true } ?: (PhoneKind.UNKNOWN to false)
+    }
+
+    /**
+     * Whether setup starts the paired phone's connection: once per phone ([alreadyStarted]), and again
+     * when its type turned out different ([kindChanged]) unless the right engine runs already.
+     */
+    fun startsConnection(kind: PhoneKind, alreadyStarted: Boolean, kindChanged: Boolean, link: LinkState): Boolean = when {
+        kind.engine == null -> false
+        !alreadyStarted -> true
+        else -> kindChanged && link.stage != LinkStage.CONNECTED && !(link.isActive && link.engine == kind.engine)
+    }
 
     /**
      * Whether "Find your phone" asks for Local network: Android 17 only (the list is built from the
@@ -258,6 +282,8 @@ data class SetupUi(
     val noPhoneYet: Boolean = false,
     /** One of [otherApps] is the stereo's zLink: Turn off pauses it with its own command instead of opening app info. */
     val otherAppPausesZLink: Boolean = false,
+    /** The Wi-Fi the first connection would use, for the "Add password" fix. */
+    val network: com.carlink.app.ui.NetworkPreview? = null,
 ) {
     /** The kind the pairing and connecting words use: what the phone is, else what the driver chose. */
     val kind: PhoneKind get() = phone?.kind?.takeIf { it != PhoneKind.UNKNOWN } ?: phoneKind ?: PhoneKind.UNKNOWN
@@ -297,6 +323,8 @@ interface SetupActions {
     fun otherPhone() {}
     /** The one-tap fix for the first connection's problem, as Home offers it (home/rememberProblemFix). */
     fun fix(problem: com.carlink.core.core.LinkProblem) {}
+    /** Saves the missing Wi-Fi or car [hotspot] name and password; the blocked connection then goes on by itself. */
+    fun saveWifi(hotspot: Boolean, ssid: String, password: String, replaces: String?) {}
     /** Pauses the stereo's zLink ([SetupUi.otherAppPausesZLink]), else Android's app info of the first of [SetupUi.otherApps]. */
     fun openOtherApp() {}
     /** "Continue anyway" on the vendor-app warning. */

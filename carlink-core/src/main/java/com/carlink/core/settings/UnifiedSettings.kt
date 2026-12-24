@@ -103,8 +103,10 @@ data class UnifiedSettings(
 /** Setup's size step: decided for [decidedFor] (null: no phone yet), it sets [engineOnly]'s size, or both when null. */
 data class SetupSizeScope(val decidedFor: Engine?, val engineOnly: Engine?)
 
-/** [security] is "OPEN" or "" (unknown); [lastUsed] is when a saved Same Wi-Fi network was last saved. */
-data class WifiDetails(val ssid: String = "", val password: String = "", val security: String = "", val lastUsed: Long = 0)
+/** [security] is [OPEN] (the driver saved it without a password) or "" (unknown); [lastUsed] is when a saved Same Wi-Fi network was last saved. */
+data class WifiDetails(val ssid: String = "", val password: String = "", val security: String = "", val lastUsed: Long = 0) {
+    companion object { const val OPEN = "OPEN" }
+}
 
 /** [HEADUNIT_SERVER] is Android Auto only; CarPlay treats it as [AUTOMATIC]. */
 enum class ConnectionMethod { AUTOMATIC, SAME_WIFI, CAR_HOTSPOT, WIFI_DIRECT, HEADUNIT_SERVER }
@@ -126,6 +128,10 @@ class UnifiedSettingsStore(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     // The single entry older versions kept loads as the first saved network (migration).
+    /** False: [UnifiedSettings.rightHandDrive] is what the stereo reported, or the default. */
+    val driveSideChosen: Boolean get() =
+        prefs.getBoolean(KEY_DRIVE_SIDE_CHOSEN, false) || prefs.getBoolean("right_hand_drive", false) // as in driveSide()
+
     fun load(): UnifiedSettings {
         val savedWifis = SameWifiNetworks.merge(SameWifiNetworks.decode(prefs.getString("home_wifis", null)),
             WifiDetails(prefs.getString("home_wifi_ssid", "")!!, prefs.getString("home_wifi_password", "")!!))

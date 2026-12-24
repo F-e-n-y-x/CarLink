@@ -42,8 +42,8 @@ The first time CarLink opens, **Set up CarLink** walks through five steps (about
 5. **Done.** Next time the phone connects by itself when it is near the screen, or when you plug
    it in.
 
-Later, **Pair a phone** on Home opens the display's Bluetooth settings so it is visible, and
-**Connect** on Home (or plugging in) starts a session.
+Later, **Pair a phone** on Home or in **Settings › Connection** opens the same step-by-step pairing,
+and **Connect** on Home (or plugging in) starts a session.
 
 ## How connections work
 
@@ -63,7 +63,7 @@ over Bluetooth SDP first; nothing starts until CarLink is sure.
   details are known, wireless CarPlay tries that hotspot first. The path that worked last time
   for a phone is tried first next time; only a network-related failure moves on to the next path.
 - **Same Wi-Fi is opt-in.** Settings › Connection can use the Wi-Fi
-  network the display is already on. It needs that network's password once. It is never chosen
+  network the display is already on. It needs that network's password once (none for an open network). It is never chosen
   automatically (see [Known limits](#known-limits)).
 - **Plugging in starts at once.** A cable is a deliberate act, so a USB phone starts its engine
   straight away when nothing else runs.
@@ -103,7 +103,7 @@ public API (with CarLink's version in the user agent).
 
 - **One Home screen.** One status and one action: a permission or Bluetooth fix when one is
   needed, "Connect &lt;phone&gt;?", a step-by-step Connecting view, the running session with its timer,
-  or a plain-language problem with its one-tap fix. A Phones sheet lists paired phones.
+  or a plain-language problem with its one-tap fix. A Phones sheet lists paired phones; the pencil next to Delete changes a phone's type (iPhone or Android phone) when CarLink has it wrong.
 - **Native settings.** Every screen is CarLink's own, never an engine's settings app. Settings
   shared by both engines (picture, day/night, driving side, sound routing,
   location, connection method) are one setting written into each engine before each session; CarPlay and Android Auto each
@@ -208,11 +208,15 @@ log, so any device can be measured; see [BUILDING.md › Testing on a device](BU
 - **During wireless Android Auto the phone uses mobile data.** The phone joins the display's
   Wi-Fi link, which has no internet, so its apps go over mobile data. Allow Android Auto to use
   mobile data on the phone. No app on the display can change this.
-- **Same Wi-Fi CarPlay needs a router that passes mDNS (Bonjour).** Many home and mobile routers
-  block it between clients; then the iPhone authenticates over Bluetooth but never reaches the
-  display, and Home suggests Wi-Fi Direct. It did not work on the test router. Same Wi-Fi
-  Android Auto needs the network's password and the router's exact address (BSSID), so both
-  stay opt-in.
+- **Same Wi-Fi CarPlay does not work on every network.** The iPhone can authenticate over
+  Bluetooth, get the Wi-Fi details and still never open CarPlay; Home then suggests Wi-Fi Direct.
+  This happens on the test network while its router is in WPA2+WPA3 mixed mode, whichever security
+  CarLink announces. The devices do reach each other there and mDNS (Bonjour) passes, so the router
+  is not blocking them; the cause is not known. One capture from 1 December shows it connecting,
+  probably with the router on WPA2 only (not confirmed). If it fails for you, try setting the
+  router to WPA2 only, or use Wi-Fi Direct. A router that keeps its clients apart (guest network,
+  client isolation) or blocks mDNS also stops it. Same Wi-Fi Android Auto needs the network's
+  password and the router's exact address (BSSID), so both stay opt-in.
 - **A tablet is not a Bluetooth car kit.** It has no hands-free or car-audio role, so the phone
   never connects to it by itself when you get in. CarLink starts the connection instead (Home
   shown, Connect, plug-in). A car head unit with those roles is reconnected by the phone itself.

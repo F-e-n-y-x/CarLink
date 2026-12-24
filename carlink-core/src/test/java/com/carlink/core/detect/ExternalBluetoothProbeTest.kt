@@ -253,6 +253,13 @@ class ExternalBluetoothProbeTest {
         assertFalse(phone in block)
     }
 
+    @Test fun theAppsBuiltIntoAc8227lStereosAreNamedAndChangeNothingElse() {
+        val apps = listOf("com.google.android.projection.sink", "com.autochips.carplayapp", "com.google.android.projection.gearhead")
+            .map { InstalledApp(it, "1.0", 1) }
+        assertEquals(apps.take(2).map { it.packageName }.toSet(), ExternalBluetoothProbe.relevantPackages(apps, emptySet()).map { it.packageName }.toSet())
+        assertEquals(Stereo().probe().classification, Stereo(apps = apps).probe().classification)
+    }
+
     @Test fun appsSayWhetherTheyAreEnabledAndTheLiveLineCarriesTheCheapFacts() {
         val report = Stereo(nodes = setOf("/dev/rf_serial"), props = mapOf("sys.fyt.bluetooth_type" to "1"),
             apps = listOf(InstalledApp("com.syu.carlink", "2.1", 21, enabled = false), InstalledApp("com.heytap.opluscarlink", "2.0", 20, enabled = true),

@@ -16,9 +16,20 @@ class PathMemory(context: Context) {
         prefs.edit().putString(key(engine, phoneAddress), path.name).apply()
     }
 
-    fun forget(phoneAddress: String) {
-        prefs.edit().apply { Engine.entries.forEach { remove(key(it, phoneAddress)) } }.apply()
+    /** It connected on a path the driver took for one attempt: proof of a wireless phone, not the path to try first. */
+    fun rememberOnce(engine: Engine, phoneAddress: String) {
+        prefs.edit().putBoolean(onceKey(engine, phoneAddress), true).apply()
     }
+
+    /** This phone has connected wirelessly here, on whatever path. */
+    fun wasWireless(engine: Engine, phoneAddress: String): Boolean =
+        lastWorking(engine, phoneAddress) != null || prefs.contains(onceKey(engine, phoneAddress))
+
+    fun forget(phoneAddress: String) {
+        prefs.edit().apply { Engine.entries.forEach { remove(key(it, phoneAddress)); remove(onceKey(it, phoneAddress)) } }.apply()
+    }
+
+    private fun onceKey(engine: Engine, address: String) = "once:" + key(engine, address)
 
     private fun key(engine: Engine, address: String) = "${engine.name}:${KnownPhones.normalize(address)}"
 }

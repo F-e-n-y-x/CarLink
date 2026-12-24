@@ -7,7 +7,6 @@
     <string name="carlink_setup_back">Back</string>
     <string name="carlink_setup_continue">Continue</string>
     <string name="carlink_setup_step_of">Step %1$d of %2$d</string>
-    <string name="carlink_setup_step_done">Done</string>
     <string name="carlink_setup_chapter_device">Your device</string>
     <string name="carlink_setup_chapter_phone">Your phone</string>
     <string name="carlink_setup_chapter_connect">Connect</string>
@@ -131,7 +130,7 @@
     <!-- ZLink (a vendor projection app is on) -->
     <string name="carlink_setup_other_eyebrow">BEFORE WE PAIR</string>
     <string name="carlink_setup_other_app_title">Turn off %1$s first</string>
-    <string name="carlink_setup_other_app_body">%1$s is on and takes the phone before CarLink can. Turn it off in its app info, then come back.</string>
+    <string name="carlink_setup_other_app_body">%1$s is on and takes the phone before CarLink can. Tap Disable in its app info. If Disable is grey, tap Force stop, then come back and continue.</string>
     <string name="carlink_setup_other_app_card">%1$s is enabled</string>
     <string name="carlink_setup_other_app_card_detail">Two projection apps on one phone block each other.</string>
     <string name="carlink_setup_other_app_action">Open %1$s settings</string>

@@ -146,7 +146,7 @@ Setup takes about two minutes, and **Skip to Home** works on every step.
 3. **Connect.** One **Allow** for what CarLink needs to find your phone (Bluetooth, nearby Wi-Fi
    devices, location). Then pair from the phone: open its Bluetooth settings and tap the name shown
    on screen. A tablet cannot start the car-kit side of pairing itself, so pairing is always
-   started on the phone. A cable works without pairing.
+   started on the phone. A USB cable needs no pairing.
 4. **Done.** CarLink connects. On the phone, accept "Use CarPlay" or Android Auto's prompt the first
    time, and keep it unlocked during the first connection.
 
@@ -189,8 +189,9 @@ Samsung Galaxy S25 Ultra, 2026-10-09:
 - CarPlay over USB (about 3.4 s from plug-in to picture), Android Auto over USB (about 3.8 s),
   Android Auto over Wi-Fi Direct (about 5 s) and CarPlay over Wi-Fi Direct (about 16-20 s,
   mostly paging the iPhone over Bluetooth), and Android Auto over the same Wi-Fi network;
-- CarPlay over the same Wi-Fi network failed on that router (it does not pass mDNS between
-  clients; see [known limits](docs/USER_GUIDE.md#known-limits)).
+- CarPlay over the same Wi-Fi network does not work reliably there: with the router in WPA2+WPA3
+  mixed mode the iPhone gets the Wi-Fi details but never opens CarPlay (see
+  [known limits](docs/USER_GUIDE.md#known-limits)).
 
 **Not tested yet:** the car-hotspot path (the tablet has no car to join), other head units and
 tablets, and Android 7.1-9.
@@ -212,7 +213,7 @@ the phone never connects to it on its own; CarLink starts the last phone when it
 the front. A car head unit with hands-free roles is reconnected by the phone itself.
 
 **Home says "Your iPhone couldn't reach this screen".** Your Wi-Fi router blocks the link CarPlay
-needs. Tap **Use Wi-Fi Direct**, or use a cable.
+needs. Tap **Use Wi-Fi Direct once**, or use a cable.
 
 **My stereo says "Wireless isn't available on this stereo yet".** Its Bluetooth is a separate
 module apps can't use (common on FYT and ZLink-type stereos). Use a USB cable; see
@@ -237,8 +238,8 @@ car turns on**. Some stereos also need CarLink allowed in their own auto-start l
 it is in English only for now.
 
 **Something doesn't work.** See [troubleshooting](docs/TROUBLESHOOTING.md) for every message
-Home shows. To report a bug from the stereo itself, tap **Report on GitHub** (on Home when it
-couldn't connect, or at the top of **Diagnostics**, at the foot of the Settings rail): the stereo's browser opens a new
+Home shows. To report a bug from the stereo itself, tap **Report on GitHub** (at the top
+of **Diagnostics**, at the foot of the Settings rail; after a failed connection Home's **Report this problem** shows a code to scan with your phone instead): the stereo's browser opens a new
 issue with the version, the screen, the error and a log excerpt filled in, and you tap Submit
 (the browser must be signed in to GitHub). Or use **Share log** and
 [open an issue](https://github.com/F-e-n-y-x/CarLink/issues/new/choose) yourself.

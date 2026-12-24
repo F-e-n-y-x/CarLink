@@ -43,11 +43,13 @@ enum class BluetoothAvailability { READY, OFF, NO_PERMISSION, UNSUPPORTED }
  */
 class PhonesRepository(
     context: Context,
-    private val viaModule: () -> Boolean = { com.carlink.core.connection.DeviceEnvironment.moduleCarriesBluetooth(context) },
+    private val viaModule: (com.carlink.core.core.Engine, String?) -> Boolean =
+        { engine, phone -> com.carlink.core.connection.DeviceEnvironment.moduleCarriesBluetooth(context, engine, phone) },
 ) {
     private val app = context.applicationContext
     private val knownPhones = KnownPhones(app)
     private val paths = com.carlink.core.connection.PathMemory(app)
+    private val bluetoothRoutes = com.carlink.core.connection.BluetoothRouteMemory(app)
     private val adapter: BluetoothAdapter? = app.getSystemService(BluetoothManager::class.java)?.adapter
 
     private val _phones = MutableStateFlow<List<PairedPhone>>(emptyList())
@@ -91,6 +93,8 @@ class PhonesRepository(
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
             addAction(BluetoothDevice.ACTION_NAME_CHANGED)
+            // Fresh service records (an SDP answer): the types are decided again with them.
+            addAction(BluetoothDevice.ACTION_UUID)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
@@ -123,6 +127,7 @@ class PhonesRepository(
     fun forget(address: String): Boolean {
         knownPhones.forget(address)
         paths.forget(address)
+        bluetoothRoutes.forget(address)
         val device = runCatching { adapter?.getRemoteDevice(address) }.getOrNull()
         val bonded = hasPermission() && device != null &&
             runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
@@ -133,10 +138,28 @@ class PhonesRepository(
         return unpaired
     }
 
-    /** The driver corrected the detected type (Phone detail). */
+    /** The driver chose this phone's type (the phones list, a failure's fix, Setup's question): it stays until they change it. */
     fun setKind(address: String, kind: PhoneKind) {
         knownPhones.remember(address, kind, FactSource.DRIVER)
         refresh()
+    }
+
+    /**
+     * Setup's "I use an iPhone / Android phone", for a paired phone that shows no evidence yet. Only an
+     * assumption: its services, its name or a session replace it (a Galaxy paired in an iPhone setup
+     * stayed an iPhone for good, 2026-12-23).
+     */
+    fun assumeKind(address: String, kind: PhoneKind) {
+        knownPhones.remember(address, kind, FactSource.ASSUMED)
+        refresh()
+    }
+
+    /** The last decision logged per phone, so a refresh logs only what changed. */
+    private val logged = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun logDecision(address: String, decision: KindEvidence.Decision) {
+        val line = decision.describe()
+        if (logged.put(address, line) != line) com.carlink.core.diagnostics.EventLog.add("CarLink", "paired phone type: $line")
     }
 
     @SuppressLint("MissingPermission") // hasPermission() checked first.
@@ -147,7 +170,7 @@ class PhonesRepository(
             !adapter.isEnabled -> BluetoothAvailability.OFF
             else -> BluetoothAvailability.READY
         }
-        val module = runCatching(viaModule).getOrDefault(false)
+        val module = runCatching { com.carlink.core.core.Engine.entries.any { viaModule(it, null) } }.getOrDefault(false)
         val androidReady = _availability.value == BluetoothAvailability.READY
         if (module) _availability.value = BluetoothAvailability.READY
         if (!androidReady && !module) {
@@ -165,13 +188,16 @@ class PhonesRepository(
                     uuids = runCatching { device.uuids?.map { it.uuid }?.toSet() }.getOrNull().orEmpty(),
                     majorClass = runCatching { device.bluetoothClass?.majorDeviceClass }.getOrNull(),
                 )
+                // Before learning from it, so the log shows what the new evidence met.
+                val decision = PhoneClassifier.decideBluetooth(info, knownPhones.kindFactOf(address))
+                logDecision(address, decision)
                 knownPhones.rememberName(address, info.name)
                 knownPhones.learn(address, PhoneFacts.fromBluetooth(info.name, info.uuids))
                 val btName = knownPhones.label(address, info.name?.takeIf { it.isNotBlank() }) ?: knownPhones.nameOf(address)
                 PairedPhone(
                     address = address,
                     name = btName ?: address,
-                    kind = PhoneClassifier.classifyBluetooth(info, knownPhones.kindOf(address)),
+                    kind = decision.kind,
                     connected = address in connected,
                     detail = knownPhones.factsOf(address).detail(),
                 )
@@ -189,10 +215,11 @@ class PhonesRepository(
      */
     private fun modulePhones(listed: Set<String>): List<PairedPhone> = knownPhones.all()
         .filterKeys { it !in listed }
-        .filterValues { it != PhoneKind.UNKNOWN }
+        // The other engine may be on Android's Bluetooth, which only reaches paired phones (#18).
+        .filter { (address, kind) -> kind.engine?.let { viaModule(it, address) } == true }
         .filter { (address, kind) ->
             address.equals(com.carlink.core.connection.DeviceEnvironment.lastPhoneAddress(app), ignoreCase = true) ||
-                kind.engine?.let { paths.lastWorking(it, address) } != null
+                kind.engine?.let { paths.wasWireless(it, address) } == true
         }
         .map { (address, kind) ->
             PairedPhone(address, knownPhones.nameOf(address) ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
@@ -200,16 +227,16 @@ class PhonesRepository(
         }
 
     /**
-     * Phones that ran a session here (the phone's own report is a fact) but are not in Android's paired
+     * Phones that ran a session here (whoever chose their type since) but are not in Android's paired
      * list: a wired iPhone with Bluetooth off or unbonded. Same address as a bonded phone = that entry, no duplicate.
      */
     private fun sessionPhones(listed: Set<String>): List<PairedPhone> {
         val last = com.carlink.core.connection.DeviceEnvironment.lastPhoneAddress(app)
         return knownPhones.allFacts()
-            .filter { (address, f) -> address !in listed && !address.startsWith("USB:") && f.kind?.source == FactSource.SESSION }
+            .filter { (address, f) -> address !in listed && !address.startsWith("USB:") && f.session != null }
             .map { (address, f) ->
-                val kind = f.kind!!.value
-                val wireless = kind.engine?.let { paths.lastWorking(it, address) } != null
+                val kind = f.kind?.value ?: f.session!!
+                val wireless = setOf(kind, f.session!!).any { k -> k.engine?.let { paths.wasWireless(it, address) } == true }
                 val detail = listOfNotNull(f.detail(), if (!wireless) "USB" else null,
                     if (address.equals(last, ignoreCase = true)) "last used" else null).joinToString(" · ").ifEmpty { null }
                 PairedPhone(address, knownPhones.nameOf(address) ?: f.name?.value ?: f.modelLabel() ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",

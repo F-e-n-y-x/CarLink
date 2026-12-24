@@ -91,6 +91,11 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT, ssid = null))
             .copy(overlayAsk = true), actions)
     },
+    // Something CarLink changed on the driver's tap, until it is closed (ui/home/HomeMessages).
+    home("ready-message") {
+        HomeContent(ui(phones = listOf(iphone, pixel), network = NetworkPreview(com.carlink.core.settings.WirelessPath.WIFI_DIRECT, ssid = null))
+            .copy(message = com.carlink.app.ui.home.HomeMessage.DIRECT_VIDEO_ON), actions)
+    },
     // Live steps with core's timings, on step 3 (joining Wi-Fi).
     home("connecting-steps") {
         HomeContent(ui(link = connecting(3), phones = listOf(iphoneConnected, pixel),
@@ -129,6 +134,14 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.ANDROID_AUTO, Transport.WIRELESS, pixel.name, 2, 4,
             notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.RETRYING,
                 reason = LinkProblem.BLUETOOTH)), phones = listOf(pixel.copy(connected = true))), actions)
+    },
+    // #97: wired CarPlay lost its USB link twice in ten minutes; charging more slowly may help.
+    home("connecting-notice-usb-dropping") {
+        HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.USB, iphone.name, 2, 4,
+            notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.USB_DROPPING)), phones = listOf(iphoneConnected)), actions)
+    },
+    home("failed-usb-dropped") {
+        HomeContent(ui(link = failed(LinkProblem.USB, transport = Transport.USB).copy(step = 2, stepCount = 4, wiredDrops = true)), actions)
     },
     // iOS 27: the iPhone plays sound but sends no picture; one tap turns on Direct video output and reconnects.
     home("connecting-notice-no-picture") {
@@ -173,8 +186,45 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
         HomeContent(ui(link = failed(LinkProblem.SAME_WIFI_NOT_JOINED),
             network = NetworkPreview(com.carlink.core.settings.WirelessPath.SAME_WIFI, "WPA2-Net", "WPA2-Net", "Home")), actions)
     },
+    // This screen is on the iPhone's own hotspot, which that iPhone cannot join: Wi-Fi Direct in one tap.
+    home("failed-own-hotspot") {
+        HomeContent(ui(link = failed(LinkProblem.SAME_WIFI_PHONE_HOTSPOT).copy(path = com.carlink.core.settings.WirelessPath.SAME_WIFI), network = sameWifi), actions)
+    },
+    // The phone never joined, and the network may be its own hotspot: said in doubt, with the same way out.
+    home("failed-maybe-own-hotspot") {
+        HomeContent(ui(link = failed(LinkProblem.PHONE_REFUSED_WIFI, engine = Engine.ANDROID_AUTO).copy(
+            path = com.carlink.core.settings.WirelessPath.SAME_WIFI, ownHotspot = "Weekend Trip 5G"), phones = listOf(pixel), network = sameWifi), actions)
+    },
     // The iPhone never answered over Bluetooth: the timeline stops at Bluetooth, and Forget and re-pair is offered.
     home("failed-no-answer") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions) },
+    // The same over the stereo's module: this screen's own Bluetooth is one tap away.
+    home("failed-no-answer-module") {
+        HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER), stereo = com.carlink.core.detect.StereoBluetooth.ZLINK_DAEMON)
+            .let { it.copy(connection = it.connection.copy(wirelessOnExternalBluetooth = true)) }, actions)
+    },
+    // A Galaxy the driver marked as an iPhone: CarPlay stops at once and the right engine is one tap away.
+    home("failed-wrong-type") {
+        HomeContent(ui(link = failed(LinkProblem.WRONG_PHONE_TYPE).copy(phoneName = "Galaxy S25", phoneAddress = iphone.address,
+            likelyKind = com.carlink.core.core.PhoneKind.ANDROID), phones = listOf(iphone.copy(name = "Galaxy S25"), pixel)), actions)
+    },
+    // Only a hint that it is the other kind: Try again leads, Use Android Auto is next to it.
+    home("failed-bluetooth-likely-android") {
+        HomeContent(ui(link = failed(LinkProblem.BLUETOOTH).copy(phoneName = "Galaxy S25", phoneAddress = iphone.address,
+            likelyKind = com.carlink.core.core.PhoneKind.ANDROID, bluetoothFailures = 1), phones = listOf(iphone.copy(name = "Galaxy S25"), pixel)), actions)
+    },
+    // The second miss in a row: the panel asks "Wrong phone type?".
+    home("failed-bluetooth-repeated") {
+        HomeContent(ui(link = failed(LinkProblem.BLUETOOTH).copy(phoneAddress = iphone.address, bluetoothFailures = 2)), actions)
+    },
+    home("connecting-type-corrected") {
+        HomeContent(ui(link = LinkState(LinkStage.CONNECTING, Engine.ANDROID_AUTO, Transport.WIRELESS, "Galaxy S25", 2, 4,
+            notice = com.carlink.core.core.LinkNotice(com.carlink.core.core.LinkNoticeKind.TYPE_CORRECTED)),
+            phones = listOf(pixel.copy(name = "Galaxy S25", connected = true))), actions)
+    },
+    home("dialog-phone-type", opensWindow = true) {
+        HomeContent(ui(), actions)
+        com.carlink.app.ui.home.PhoneTypeDialog(iphone, onPick = {}, onDismiss = {})
+    },
     // Forget and re-pair asks first and says what goes.
     home("dialog-forget-repair", opensWindow = true) {
         HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_ANSWER)), actions)
@@ -343,6 +393,13 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
         SettingsContent(settingsPreviewUi().copy(rootAvailable = true), SettingsPreviewActions, onBack = {},
             startCategory = SettingsCategory.CONNECTION, initialAdvanced = Engine.CARPLAY)
     },
+    // "Switch the car hotspot on" is on, but Android's permission for it was never given.
+    GalleryEntry("settings", "connection-hotspot-not-allowed") {
+        val ui = settingsPreviewUi()
+        SettingsContent(ui.copy(systemSettingsAllowed = false, connection = ui.connection.copy(autoCarHotspot = true),
+            unified = ui.unified.copy(connectionMethod = com.carlink.core.settings.ConnectionMethod.CAR_HOTSPOT)), SettingsPreviewActions, onBack = {},
+            startCategory = SettingsCategory.CONNECTION, initialAdvanced = Engine.CARPLAY)
+    },
     GalleryEntry("settings", "connection-external-module") {
         SettingsContent(settingsPreviewUi().copy(stereoBluetoothExternal = true, stereoBluetoothFyt = true,
             connection = settingsPreviewUi().connection.copy(wirelessOnExternalBluetooth = true)), SettingsPreviewActions, onBack = {},
@@ -360,6 +417,10 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
     GalleryEntry("settings", "display-schedule") {
         SettingsContent(settingsPreviewUi(schedule = true), SettingsPreviewActions, onBack = {},
             startCategory = SettingsCategory.DISPLAY)
+    },
+    // A phone is connected: the rows read at the start of a session say so.
+    GalleryEntry("settings", "display-live") {
+        SettingsContent(settingsPreviewUi().copy(liveEngine = "CarPlay"), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.DISPLAY)
     },
     // Display › Resolution, frame rate and video: the picture settings power users change.
     GalleryEntry("settings", "display-advanced") {

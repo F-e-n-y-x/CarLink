@@ -2,6 +2,7 @@ package com.carlink.app.diagnostics
 
 import android.app.ActivityManager
 import android.content.Context
+import com.carlink.core.diagnostics.LogMasking
 import com.carlink.core.diagnostics.LogcatRedaction
 import com.carlink.core.perf.LogcatNoise
 
@@ -23,7 +24,7 @@ object OwnLogcat {
     const val MAX_LINES = 8_000
 
     /**
-     * The block's size. Copy full log keeps the shared file's last ~296,000 characters, and this
+     * The block's size. Copy full log keeps the shared file's last ~288,000 characters, and this
      * block is its end: at half of that, the journals' newest lines still fit in the clip.
      */
     const val MAX_CHARS = 150_000
@@ -36,15 +37,15 @@ object OwnLogcat {
     /** What a logcat run gave: [lines] null means it could not be read ([error] says why); [partial] means it was cut off. */
     internal class Dump(val lines: List<String>?, val error: String? = null, val partial: Boolean = false)
 
-    /** The titled block for the shared log. */
-    fun block(context: Context): String {
-        val dump = runCatching { dump() }.getOrElse { Dump(null, "${it.javaClass.simpleName}: ${it.message}") }
-        return format(processes(context), dump.lines, dump.error, dump.partial, phoneNames(context))
+    /** The titled block for the shared log, without what [hide] knows. */
+    internal fun block(context: Context, hide: PrivateNames, read: () -> Dump = ::dump): String {
+        val dump = runCatching(read).getOrElse { Dump(null, "${it.javaClass.simpleName}: ${it.message}") }
+        return format(processes(context), dump.lines, dump.error, dump.partial, hide.mask)
     }
 
     /**
      * Pure formatting, for tests: [lines] null means logcat could not be read ([error] says why).
-     * Each line goes through [LogcatRedaction] ([names] are the phone names to hide); the newest
+     * Each line goes through [LogcatRedaction] ([hide] holds the names and passwords to hide); the newest
      * lines are kept, up to [MAX_LINES] and [MAX_CHARS].
      */
     internal fun format(
@@ -52,7 +53,7 @@ object OwnLogcat {
         lines: List<String>?,
         error: String? = null,
         partial: Boolean = false,
-        names: Collection<String> = emptyList(),
+        hide: LogMasking.Names = LogMasking.Names(emptyList()),
     ): String = buildString {
         appendLine("System log (logcat): CarLink's own lines only, both processes. Android does not let an app")
         appendLine("read the system's lines (freeze reports, the low-memory killer), so those are not here.")
@@ -61,8 +62,8 @@ object OwnLogcat {
         if (partial) appendLine("logcat did not finish in time: the lines below are what it gave until then.")
         appendLine()
         when {
-            lines == null -> appendLine("(could not read logcat${error?.let { ": ${LogcatRedaction.redact(it) ?: "error left out"}" } ?: ""})")
-            else -> when (val kept = newest(lines.filter { it.isNotBlank() && !noise(it) }.mapNotNull { LogcatRedaction.redact(it, names) })) {
+            lines == null -> appendLine("(could not read logcat${error?.let { ": ${LogcatRedaction.redact(it, hide) ?: "error left out"}" } ?: ""})")
+            else -> when (val kept = newest(lines.filter { it.isNotBlank() && !noise(it) }.mapNotNull { LogcatRedaction.redact(it, hide) })) {
                 emptyList<String>() -> appendLine("(empty)")
                 else -> kept.forEach { appendLine(it) }
             }
@@ -87,12 +88,6 @@ object OwnLogcat {
     private fun processes(context: Context): List<String> = runCatching {
         val am = context.getSystemService(ActivityManager::class.java)
         am.runningAppProcesses.orEmpty().filter { it.uid == android.os.Process.myUid() }.map { "${it.processName} pid=${it.pid}" }
-    }.getOrDefault(emptyList())
-
-    /** The names of the phones paired with this stereo, to hide in the lines (none without the Bluetooth permission). */
-    @android.annotation.SuppressLint("MissingPermission") // a SecurityException gives no names
-    private fun phoneNames(context: Context): List<String> = runCatching {
-        context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.bondedDevices.orEmpty().mapNotNull { it.name }
     }.getOrDefault(emptyList())
 
     private fun dump(): Dump {

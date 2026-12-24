@@ -7,6 +7,7 @@ import com.carlink.core.core.LinkProblem
 import com.carlink.core.core.LinkRecovery
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkState
+import com.carlink.core.core.Transport
 import com.carlink.core.settings.WirelessPath
 
 /**
@@ -18,21 +19,26 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
     is SessionState.Blocked -> if (turningOnHotspot) LinkState(LinkStage.WAITING, request.engine, request.shownTransport,
         request.phoneName, 1, STEPS, notice = LinkNotice(LinkNoticeKind.TURNING_ON_HOTSPOT))
     else LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
-        problem = problems.first().toLinkProblem())
+        problem = problems.first().toLinkProblem(), tried = tried)
     // The step it failed on, so Home can name it (0 = unknown).
     is SessionState.Failed -> LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
-        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path)
+        stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path,
+        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures, ownHotspot = ownHotspot, tried = tried,
+        wiredDrops = request.engine == Engine.CARPLAY && request.transport == Transport.USB && WiredDrops.suspected())
     is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
         stepMillis = stageMillis.mapKeys { stepOf(it.key) },
         connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
-}.copy(phoneAddress = requestedAddress)
+}.copy(phoneAddress = requestedAddress, directOnce = request?.directOnce == true)
 
-private val SessionState.requestedAddress: String?
+private val SessionState.requestedAddress: String? get() = request?.phoneAddress
+
+/** The request behind any state but Idle. */
+val SessionState.request: SessionRequest?
     get() = when (this) {
         SessionState.Idle -> null
-        is SessionState.Blocked -> request.phoneAddress
-        is SessionState.Failed -> request.phoneAddress
-        is SessionState.Active -> request.phoneAddress
+        is SessionState.Blocked -> request
+        is SessionState.Failed -> request
+        is SessionState.Active -> request
     }
 
 private fun SessionState.Active.activeLinkState(): LinkState = when (val p = phase) {
@@ -75,15 +81,21 @@ private fun SessionState.Active.linkNotice(directVideoOutput: Boolean): LinkNoti
         }
         return when (n.kind) {
             Notice.Kind.PHONE_NOT_ANSWERING -> LinkNotice(LinkNoticeKind.NOT_ANSWERING)
-            Notice.Kind.SLOW -> LinkNotice(LinkNoticeKind.SLOW)
+            Notice.Kind.SLOW -> LinkNotice(if (usbKeepsDropping) LinkNoticeKind.USB_DROPPING else LinkNoticeKind.SLOW)
             Notice.Kind.RECOVERING -> LinkNotice(LinkNoticeKind.RECOVERING, n.action?.let { recoveryOf(it, path) })
         }
     }
-    val p = phase as? SessionState.Phase.Retrying ?: return null
+    if (usbKeepsDropping) return LinkNotice(LinkNoticeKind.USB_DROPPING)
+    val p = phase as? SessionState.Phase.Retrying
+        ?: return if (request.correctedFrom != null) LinkNotice(LinkNoticeKind.TYPE_CORRECTED) else null
     val movedPath = p.reason.pathRelated && attempt > 1 && p.attempt == attempt && path != null
     return if (movedPath) LinkNotice(LinkNoticeKind.RECOVERING, tryPath(path))
     else LinkNotice(LinkNoticeKind.RETRYING, reason = p.reason.toLinkProblem())
 }
+
+/** #97: the charging current is a wired CarPlay setting. */
+private val SessionState.Active.usbKeepsDropping: Boolean
+    get() = request.engine == Engine.CARPLAY && request.transport == Transport.USB && WiredDrops.repeated()
 
 private fun recoveryOf(action: RecoveryAction, path: WirelessPath?): LinkRecovery? = when (action) {
     RecoveryAction.NUDGE -> LinkRecovery.WAKE_PHONE
@@ -132,6 +144,7 @@ fun Problem.toLinkProblem(): LinkProblem = when (this) {
     Problem.NO_IPHONE_SELECTED -> LinkProblem.NO_IPHONE_SELECTED
     Problem.SAME_WIFI_DETAILS -> LinkProblem.SAME_WIFI_DETAILS_MISSING
     Problem.SAME_WIFI_NOT_JOINED -> LinkProblem.SAME_WIFI_NOT_JOINED
+    Problem.SAME_WIFI_PHONE_HOTSPOT -> LinkProblem.SAME_WIFI_PHONE_HOTSPOT
     Problem.CAR_HOTSPOT_DETAILS -> LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
     Problem.CAR_HOTSPOT_OFF -> LinkProblem.CAR_HOTSPOT_OFF
     Problem.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH
@@ -147,6 +160,7 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.PICTURE_DECODER -> LinkProblem.PICTURE_DECODER
     FailureReason.WIFI_SETUP_FAILED -> LinkProblem.CAR_WIFI_SETUP_FAILED
     FailureReason.BLUETOOTH -> LinkProblem.BLUETOOTH
+    FailureReason.WRONG_PHONE_TYPE -> LinkProblem.WRONG_PHONE_TYPE
     FailureReason.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH
     FailureReason.EXTERNAL_MODULE -> LinkProblem.EXTERNAL_MODULE
     FailureReason.PHONE_DID_NOT_ANSWER -> LinkProblem.PHONE_DID_NOT_ANSWER
@@ -163,5 +177,5 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.BLUETOOTH_UNUSABLE -> LinkProblem.BLUETOOTH_UNUSABLE
     FailureReason.HEAD_UNIT_SERVER_OFF -> LinkProblem.HEAD_UNIT_SERVER_OFF
     FailureReason.HEAD_UNIT_SERVER_STUCK -> LinkProblem.HEAD_UNIT_SERVER_STUCK
-    FailureReason.ENGINE -> LinkProblem.ENGINE
+    FailureReason.ENGINE_STOPPED, FailureReason.ENGINE -> LinkProblem.ENGINE
 }

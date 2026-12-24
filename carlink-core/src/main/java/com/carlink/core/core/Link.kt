@@ -59,6 +59,8 @@ enum class LinkProblem {
     SAME_WIFI_DETAILS_MISSING,
     /** Same Wi-Fi is chosen, but this device is not on the saved network. */
     SAME_WIFI_NOT_JOINED,
+    /** Same Wi-Fi is chosen, but this device is on the phone's own hotspot, which the phone cannot join. */
+    SAME_WIFI_PHONE_HOTSPOT,
     // Pre-flight (connection v2): each has a one-tap fix.
     BLUETOOTH_OFF,
     PHONE_NOT_PAIRED,
@@ -86,6 +88,8 @@ enum class LinkProblem {
     PICTURE_DECODER,
     PHONE_DID_NOT_ANSWER,
     BLUETOOTH,
+    /** The phone is the other kind than the engine started for it ([LinkState.likelyKind]); the driver chose its type. */
+    WRONG_PHONE_TYPE,
     /** This unit's own Bluetooth cannot reach phones, and no external module was detected; a cable works. */
     BLUETOOTH_UNUSABLE,
     USB,
@@ -136,6 +140,18 @@ data class LinkState(
      * address ending to phones that share a name.
      */
     val phoneAddress: String? = null,
+    /** After a Bluetooth failure: the kind the phone's own signals point to, when not the engine's. */
+    val likelyKind: PhoneKind? = null,
+    /** Wireless attempts in a row this phone did not answer, this failure included. */
+    val bluetoothFailures: Int = 0,
+    /** After a Wi-Fi failure on Same Wi-Fi: the network's name when it may be the phone's own hotspot. */
+    val ownHotspot: String? = null,
+    /** A failed wired CarPlay session that had started CarPlay and then lost it, once or more (connection/WiredDrops). */
+    val wiredDrops: Boolean = false,
+    /** The driver took Wi-Fi Direct for this attempt only; the saved connection type is another one. */
+    val directOnce: Boolean = false,
+    /** The wireless paths this request tried before it failed or was blocked. */
+    val tried: List<com.carlink.core.settings.WirelessPath> = emptyList(),
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 
@@ -159,6 +175,8 @@ data class LinkNotice(
 enum class LinkNoticeKind {
     /** The phone has been silent for a while (wireless or USB). */
     NOT_ANSWERING,
+    /** Wired CarPlay started and was lost again and again (connection/WiredDrops): charging the iPhone more slowly may help. */
+    USB_DROPPING,
     /** A later step is slower than this phone usually is. */
     SLOW,
     /** A step passed its deadline and a recovery ([LinkNotice.recovery]) runs. */
@@ -172,6 +190,8 @@ enum class LinkNoticeKind {
     NO_PICTURE,
     /** The car hotspot was off and CarLink is switching it on before it starts. */
     TURNING_ON_HOTSPOT,
+    /** The phone turned out to be the other kind, so CarLink switched engines by itself. */
+    TYPE_CORRECTED,
 }
 
 /** What CarLink does about a slow step, as the driver is told it. */

@@ -177,6 +177,8 @@ enum class FailureReason(val pathRelated: Boolean) {
     WIFI_SETUP_FAILED(true),
     /** Bluetooth: phone not reachable / not paired / RFCOMM failed. */
     BLUETOOTH(false),
+    /** The phone's own signals say it is the other kind (detect/KindEvidence.wrongType): this engine can never reach it. */
+    WRONG_PHONE_TYPE(false),
     /**
      * This head unit's Bluetooth is an external module the app cannot reach
      * (detect/ExternalBluetoothProbe); no wireless path can work until a module route is ported.
@@ -225,6 +227,8 @@ enum class FailureReason(val pathRelated: Boolean) {
     HEAD_UNIT_SERVER_OFF(false),
     /** Android Auto's head unit server runs but is stuck on an earlier connection; it needs a restart. */
     HEAD_UNIT_SERVER_STUCK(false),
+    /** The engine's own process died (a crash, or Android took its memory) or no longer answers. A new start gets a new process. */
+    ENGINE_STOPPED(false),
     /** Anything else the engine reported. */
     ENGINE(false),
 }

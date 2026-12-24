@@ -135,6 +135,8 @@ The hooks CarLink sets (where):
 | DiPlay `WirelessStartupTimeline` | `milestoneListener` (wireless milestones as progress) | `CarPlayAdapter` |
 | DiPlay `CarPlayHostIntegration` | `sessionPicture` (Custom's per-session cut to what the decoder reports; the saved values stay the driver's, #126) | `CarPlaySettingsPolicy.apply` |
 | DiPlay `HostVideo` | `mainDecoderFailed` (decoder failures before the first frame → `FailureReason.PICTURE_DECODER`, #126) | `CarPlayAdapter` |
+| | `softwareAvc` (Advanced "Software video decoder"; the engine also changes to software by itself when hardware fails without a picture), `AvcMemory` with `setAvcMemoryListener`/`beginAvc`/`retryHardwareAvc` (what it learned, kept per firmware and app install, #175) | `CarPlaySoftwareVideo.prepare`, from `CarPlaySettingsPolicy.apply` |
+| DiPlay `CarPlayVpnService` | `rootReplyRoute` (Android 7.1: the wired tunnel's `local_network` route over `su`, only with Root mode on, #175) | `CarPlayAdapter.install` |
 | DiPlay `CarPlayController` | `openCarScreen` (the iPhone's car tile → Settings) | `CarLinkApplication.brandEngines` |
 | | `usbAttachAgeMillis` (default-grant wait counted from the attach, `detect/UsbAttachTimes`) | `CarPlayAdapter.install` |
 | | `resetWiredUsb` (one USB reset of a wired start stuck 8 s after the data paths, `connection/UsbReset`) | `CarPlayAdapter.install` |
@@ -234,7 +236,13 @@ Timing lines (always on, INFO, also in logcat):
   ms`, `<ENGINE> stopped in <ms> ms`, `<ENGINE> retrying at <STAGE> (attempt n, REASON: detail)`,
   `the phone has not answered for N s`, `stall: <ENGINE> <phase> on <PATH> has taken <ms> ms
   (deadline …, usual …); <ACTION>`, `wireless paths [...] re-ordered by this phone's record`,
-  `Bluetooth warm-up finished in <ms> ms`.
+  `Bluetooth warm-up finished in <ms> ms`, and one `try <ENGINE> <TRANSPORT> <PATH> stage=… ms=…
+  picture=<ms>|none result=… [reason=… detail=…]` per finished engine attempt (`TryRecord`).
+- The shared log starts with a plain-English summary (`app/.../diagnostics/LogSummary`: Android
+  version and API level, last tries, changed settings, Wi-Fi, other CarPlay apps, why CarLink's
+  processes ended, what the log covers). Read it before asking a reporter for ADB output.
+- A log or failure text that can hold a network, phone or serial name must be masked by `LogMasking`
+  (`carlink-core/.../diagnostics/EventLog.kt`): add its real format to `LogMaskingNamesTest`.
 
 Measured on the tablet (2026-10-09, plug-in/Connect to picture): USB CarPlay ≈ 3.4 s, USB Android
 Auto ≈ 3.8 s, wireless Android Auto ≈ 5 s, wireless CarPlay ≈ 16-20 s (mostly paging the iPhone
@@ -245,7 +253,7 @@ Several agents may run at once (the user's go-ahead, 2026-11-18), each in its ow
 (`isolation: "worktree"`), each owning separate files or topics. This PC has 32 GB and 12 cores,
 so builds take turns:
 - `dev.sh` runs Gradle under `flock /tmp/carlink-gradle.lock` (skipped when a parent already holds
-  it). Wrap any direct `./gradlew` the same way and end it with `./gradlew --stop`; prefer one test
+  it). Wrap any direct `./gradlew` the same way with `--no-daemon`. Never run `./gradlew --stop`: it aborts every other build on this PC. Prefer one test
   class (`--tests`) and run the full `$S test` once at the end. Six parallel builds once filled
   RAM and 38 GB of swap (load 120+); `~/.gradle/gradle.properties` caps heaps at 2 GB.
 - Merge agent branches into `main` one by one and test after merging. `CHANGELOG.md` uses

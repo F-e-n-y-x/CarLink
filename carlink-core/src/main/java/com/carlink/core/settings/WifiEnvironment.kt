@@ -42,6 +42,10 @@ data class WifiEnvironment(
     val carPlayRefusedJoined: Boolean = false,
     /** The car's own hotspot name and password, read from the system where the firmware allows it. */
     val systemHotspot: WifiDetails? = null,
+    /** This screen's IPv4 address on [joinedSsid]; an iPhone's hotspot has a range of its own (PhoneHotspot). */
+    val joinedAddress: java.net.InetAddress? = null,
+    /** Android treats [joinedSsid] as metered, as phones' hotspots ask it to; null when unknown. */
+    val joinedMetered: Boolean? = null,
 )
 
 /** SSID ≤32 UTF-8 bytes, password empty (open network) or 8–63 characters: what both engines accept. */
@@ -84,6 +88,12 @@ object WifiEnvironmentReader {
             } == true
         }
         val iface = wifiNetwork?.let { runCatching { connectivity!!.getLinkProperties(it)?.interfaceName }.getOrNull() }
+        val address = wifiNetwork?.let { network ->
+            runCatching { connectivity!!.getLinkProperties(network)?.linkAddresses?.map { it.address }?.firstOrNull { it is java.net.Inet4Address } }.getOrNull()
+        }
+        val metered = wifiNetwork?.let { runCatching {
+            connectivity!!.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)?.not()
+        }.getOrNull() }
         val open = if (Build.VERSION.SDK_INT >= 31 && info != null) {
             when (info.currentSecurityType) {
                 WifiInfo.SECURITY_TYPE_OPEN, WifiInfo.SECURITY_TYPE_OWE -> true
@@ -105,6 +115,8 @@ object WifiEnvironmentReader {
             carPlayRefusedJoined = joined != null && settings != null &&
                 WirelessRefusals(context).isRefused(Engine.CARPLAY, joined, SameWifiNetworks.pick(settings, joined).password),
             systemHotspot = if (hotspotOn == true) systemHotspot(context) else null,
+            joinedAddress = if (wifiNetworks == 1) address else null,
+            joinedMetered = if (wifiNetworks == 1) metered else null,
         )
     }
 

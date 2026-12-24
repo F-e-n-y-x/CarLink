@@ -139,8 +139,10 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
 
     // Re-read on every resume: the driver grants "Display over other apps" in Android's settings.
     var overlayAllowed by remember { mutableStateOf(true) }
+    var systemSettingsAllowed by remember { mutableStateOf(true) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         overlayAllowed = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(context)
+        systemSettingsAllowed = android.provider.Settings.System.canWrite(context)
         onPauseOrDispose { }
     }
 
@@ -235,11 +237,13 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val ui = SettingsUi(
         unified = unified, connection = connection, display = display,
         joinedWifi = network?.joinedSsid,
+        missingWifi = com.carlink.core.settings.ConnectionMethod.entries.filter { network?.missesWifi(it) == true }.toSet(),
         // The BYD-only rows follow the car brand the driver chose (or the detected one).
         isByd = vehicle.profile == com.carlink.core.settings.VehicleProfile.BYD_DILINK,
         versionName = AppInfo.versionName,
         advancedValues = engineValues.value,
         overlayAllowed = overlayAllowed,
+        systemSettingsAllowed = systemSettingsAllowed,
         carBrand = vehicle.brand,
         detectedBrand = vehicle.detected,
         // The module's own markers: the rows stay offered where a phone bonded to Android made the
@@ -268,7 +272,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             // refresh, so a blocked start retried by the restore sees them; the toast comes once all is written.
             vm.restoreSettings(backup, writeAdvanced = {
                 backup.advanced.forEach { (id, value) ->
-                    AdvancedSettings.all.firstOrNull { it.id == id }?.let { runCatching { writeEngineValue(access, it, value) } }
+                    AdvancedSettings.all.firstOrNull { it.id == id }?.let { runCatching { restoreEngineValue(access, it, value) } }
                 }
                 engineValues.value = readEngineValues(access)
             }, done = { toast(R.string.carlink_restore_done) })
@@ -301,11 +305,18 @@ internal fun readEngineValues(access: EngineAccess): Map<String, String> {
     return AdvancedSettings.all.mapNotNull { setting ->
         runCatching {
             setting.id to when (val control = setting.control) {
-                is Control.Toggle -> control.read(access).toString()
+                is Control.Toggle -> control.encoded(access)
                 is Control.Choice -> control.read(access)
             }
         }.getOrNull()
     }.toMap()
+}
+
+/** [writeEngineValue] from a backup: its "off" is no wish to end what CarLink switched on by itself on this stereo. */
+internal fun restoreEngineValue(access: EngineAccess, setting: AdvancedSetting, value: String) {
+    val control = setting.control
+    if (value == "false" && control is Control.Toggle && control.encoded(access) == Control.Toggle.AUTOMATIC) return
+    writeEngineValue(access, setting, value)
 }
 
 /** Blocking (IPC to ":aa" for Android Auto settings). */

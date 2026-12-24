@@ -8,6 +8,7 @@ import com.carlink.core.core.Transport
 import com.carlink.core.detect.BluetoothAvailability
 import com.carlink.core.settings.WirelessPath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,8 +61,22 @@ class HomeFlowTest {
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.PHONE_DID_NOT_ANSWER)).phone.state)
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.LINK_TOO_WEAK)).picture.state)
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH)).bluetooth.state)
+        assertEquals(LineValue.PHONE_HOTSPOT, line(HomeMode.FAILED, failed(LinkProblem.SAME_WIFI_PHONE_HOTSPOT)).network.value)
         assertEquals(LineValue.WIFI_OFF, line(HomeMode.FAILED, failed(LinkProblem.WIFI_OFF)).network.value)
         assertEquals(LineStop(NodeState.FAIL, LineValue.MODULE), line(HomeMode.FAILED, failed(LinkProblem.EXTERNAL_BLUETOOTH)).bluetooth)
+        // Never a red "On", "Same Wi-Fi" or "Plugged in": what failed has its own words.
+        assertEquals(LineValue.NO_LINK, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH)).bluetooth.value)
+        assertEquals(LineValue.NO_LINK, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH), module = true).bluetooth.value)
+        assertEquals(LineValue.UNUSABLE, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH_UNUSABLE)).bluetooth.value)
+        assertEquals(LineValue.NO_LINK, line(HomeMode.FAILED, failed(LinkProblem.USB).copy(transport = Transport.USB)).bluetooth.value)
+        LinkProblem.entries.forEach { problem ->
+            val l = line(HomeMode.FAILED, failed(problem))
+            assertFalse(problem.name, l.bluetooth == LineStop(NodeState.FAIL, LineValue.ON))
+            assertFalse(problem.name, l.network.state == NodeState.FAIL && l.network.value == LineValue.PATH)
+        }
+        // The dock repeats a setting's own fault, not the attempt's.
+        assertTrue(LineValue.NO_LINK.aboutTheAttempt && LineValue.PHONE_NOT_JOINED.aboutTheAttempt)
+        assertFalse(LineValue.OFF.aboutTheAttempt || LineValue.PASSWORD_NEEDED.aboutTheAttempt)
         // No step of its own: the step the attempt was on.
         assertEquals(LineNode.PHONE, failedNode(failed(LinkProblem.ENGINE, step = 2)))
         assertEquals("the iPhone is fine", null, failedNode(failed(LinkProblem.MFI_CHIP_SILENT, step = 1)))
@@ -83,7 +98,7 @@ class HomeFlowTest {
     @Test fun everyModeHasAPanel() {
         assertEquals(PanelKind.PHONES, panelFor(HomeMode.READY_PHONE))
         assertEquals(PanelKind.STEPS, panelFor(HomeMode.NOT_ANSWERING))
-        assertEquals(PanelKind.REPORT, panelFor(HomeMode.FAILED))
+        assertEquals(PanelKind.FAILURE, panelFor(HomeMode.FAILED))
         assertEquals(PanelKind.SESSION, panelFor(HomeMode.CONNECTED))
         HomeMode.entries.forEach { panelFor(it) }
     }
@@ -105,20 +120,5 @@ class HomeFlowTest {
         assertEquals("nothing saved", null, wifiMismatch(net("WPA2-Net", "")))
         assertEquals("same network", null, wifiMismatch(net("Home", "Home")))
         assertEquals(null, wifiMismatch(null))
-    }
-
-    @Test fun theHeroGetsTheFixAndTryAgainThePanelTheRest() {
-        val (hero, panel) = splitFailureActions(failureActions(LinkProblem.CAR_HOTSPOT_OFF, WirelessPath.CAR_HOTSPOT,
-            wifiDirectHere = true, canRepair = false))
-        assertEquals(listOf(FailureAction.ONE_TAP_FIX, FailureAction.RETRY, FailureAction.DISMISS), hero)
-        assertEquals(listOf(FailureAction.USE_DIRECT, FailureAction.DIAGNOSTICS), panel)
-        // Nothing is lost between the two, and Diagnostics is always in the panel.
-        LinkProblem.entries.forEach { problem ->
-            listOf(true, false).forEach { repair ->
-                val all = failureActions(problem, WirelessPath.WIFI_DIRECT, true, repair)
-                val (h, p) = splitFailureActions(all)
-                assertTrue(problem.name, h.size in 2..3 && h.last() == FailureAction.DISMISS && FailureAction.DISMISS !in p && (h + p).toSet() == all.toSet() && FailureAction.DIAGNOSTICS in p)
-            }
-        }
     }
 }

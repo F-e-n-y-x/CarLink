@@ -4,20 +4,24 @@ import com.carlink.core.core.PhoneKind
 import java.util.UUID
 
 /**
- * Where a fact about a phone came from, weakest first. A stronger source replaces a weaker one,
- * never the other way round ([PhoneFacts.merge]).
+ * Where a fact came from, weakest first. A stronger source replaces a weaker one, never the other
+ * way round ([PhoneFacts.merge]). For the phone's type the order is the precedence KindEvidence
+ * applies: the driver's choice for this phone, a session, Bluetooth services, USB, a name, and last
+ * a setup-wide assumption. Stored by name, so the order can change without a migration.
  */
 enum class FactSource(val label: String) {
-    /** Read out of a device name ("Ayush's iPhone"): a guess, kept only until a fact arrives. */
+    /** Setup's "I use an iPhone / Android phone", applied to a phone that showed nothing yet: a default, not a choice for this phone. */
+    ASSUMED("setup choice"),
+    /** Read out of a device name ("Ayush's iPhone", "Ayush's S25 Ultra"): a guess. */
     NAME("name guess"),
-    /** The driver picked it; can be wrong, so any proof replaces it. */
-    DRIVER("you chose"),
     /** USB vendor ID, interfaces and strings of the plugged phone. */
     USB("USB"),
-    /** Bluetooth service UUIDs the phone published (iAP2 for Apple, Android Auto's wireless service). */
+    /** Bluetooth service UUIDs the phone published (Android Auto's wireless service; iAP2 for Apple). */
     BLUETOOTH_UUID("Bluetooth services"),
     /** What the phone itself said in a CarPlay or Android Auto session (or that the session ran at all). */
     SESSION("phone's own report"),
+    /** The driver picked the type for this phone (phones list, a failure's fix, Setup's question about it): it stays until they change it. */
+    DRIVER("you chose"),
 }
 
 data class Fact<T>(val value: T, val source: FactSource)
@@ -33,6 +37,8 @@ data class PhoneFacts(
     val model: Fact<String>? = null,
     val osVersion: Fact<String>? = null,
     val name: Fact<String>? = null,
+    /** The kind the phone last ran a session as. Kept beside [kind]: the driver's choice replaces that one, not the fact that it worked here. */
+    val session: PhoneKind? = kind?.takeIf { it.source == FactSource.SESSION }?.value,
 ) {
     /** [later] on top of this: each field takes the later value only when it is usable and not from a weaker source. */
     fun merge(later: PhoneFacts) = PhoneFacts(
@@ -41,6 +47,7 @@ data class PhoneFacts(
         model = pick(model, later.model) { it.isNotBlank() && !isGenericModel(it) },
         osVersion = pick(osVersion, later.osVersion) { it.isNotBlank() },
         name = pick(name, later.name) { !PhoneIdentity.isGeneric(it) },
+        session = later.session ?: session,
     )
 
     /** The model as shown: "iPhone 12 mini" for Apple's code, the phone's own text otherwise. */
@@ -52,13 +59,15 @@ data class PhoneFacts(
     /** One line per known field for Diagnostics: "Model: iPhone 12 mini (phone's own report)". */
     fun lines(): List<String> = listOfNotNull(
         kind?.let { "Type: ${if (it.value == PhoneKind.IPHONE) "iPhone" else "Android phone"} (${it.source.label})" },
+        session?.takeIf { kind?.source != FactSource.SESSION }?.let { "Has run: ${if (it == PhoneKind.IPHONE) "CarPlay" else "Android Auto"}" },
         maker?.let { "Maker: ${it.value} (${it.source.label})" },
         model?.let { m -> modelLabel()?.let { "Model: $it (${m.source.label})" } ?: "Model: ${m.value} (${m.source.label}, not in the table yet)" },
         osVersion?.let { "System: ${it.value} (${it.source.label})" },
         name?.let { "Name: ${it.value} (${it.source.label})" },
     )
 
-    fun encode(): String = listOf(kind?.let { Fact(it.value.name, it.source) }, maker, model, osVersion, name)
+    fun encode(): String = listOf(kind?.let { Fact(it.value.name, it.source) }, maker, model, osVersion, name,
+        session?.let { Fact(it.name, FactSource.SESSION) })
         .joinToString("\t") { f -> f?.let { "${it.source.name}:${it.value.replace('\t', ' ').trim()}" } ?: "" }
 
     companion object {
@@ -73,27 +82,36 @@ data class PhoneFacts(
         // "iPhone" or "Android" alone says nothing the type does not.
         private fun isGenericModel(model: String) = model.trim().lowercase() in setOf("iphone", "android", "android phone", "not_reported")
 
-        fun decode(line: String): PhoneFacts {
+        /** [ranWirelessly]: a wireless session of that kind is on record for this phone (KnownPhones), for entries saved before [session]. */
+        fun decode(line: String, ranWirelessly: (PhoneKind) -> Boolean = { false }): PhoneFacts {
             val parts = line.split('\t')
             fun fact(i: Int): Fact<String>? = parts.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { p ->
                 val source = p.substringBefore(':').let { s -> FactSource.values().firstOrNull { it.name == s } } ?: return null
                 Fact(p.substringAfter(':'), source)
             }
-            return PhoneFacts(
-                kind = fact(0)?.let { f -> runCatching { PhoneKind.valueOf(f.value) }.getOrNull()?.let { Fact(it, f.source) } },
-                maker = fact(1), model = fact(2), osVersion = fact(3), name = fact(4),
-            )
+            fun kind(i: Int) = fact(i)?.let { f -> runCatching { PhoneKind.valueOf(f.value) }.getOrNull()?.let { Fact(it, f.source) } }
+            val facts = PhoneFacts(kind = kind(0), maker = fact(1), model = fact(2), osVersion = fact(3), name = fact(4))
+            if (parts.size > SESSION_FIELD) return facts.copy(session = kind(SESSION_FIELD)?.value)
+            // Saved by a test build before [session] (stable releases up to 1.0.18 stored no facts at all). Those
+            // also saved what a phone showed while pairing as a session's word, so a session has to show
+            // otherwise: only one reports a maker (CarPlay), a model or a name with that source.
+            val kind = facts.kind
+            val ran = when (FactSource.SESSION) {
+                facts.maker?.source -> PhoneKind.IPHONE
+                facts.model?.source, facts.name?.source -> PhoneKind.ANDROID
+                else -> kind?.value?.takeIf { kind.source == FactSource.SESSION && ranWirelessly(it) }
+            }
+            return facts.copy(session = ran,
+                kind = if (ran == null && kind?.source == FactSource.SESSION) kind.copy(source = FactSource.BLUETOOTH_UUID) else kind)
         }
 
-        /** Bluetooth service UUIDs and the device name (a name is the phone's own text; as a type it is only a guess). */
+        private const val SESSION_FIELD = 5
+
+        /** Bluetooth service UUIDs and the device name (a name is the phone's own text; as a type it is only a guess, KindEvidence). */
         fun fromBluetooth(name: String?, uuids: Set<UUID>): PhoneFacts {
-            val kind = when {
-                PhoneClassifier.IAP2_BLUETOOTH_UUID in uuids -> Fact(PhoneKind.IPHONE, FactSource.BLUETOOTH_UUID)
-                PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID in uuids -> Fact(PhoneKind.ANDROID, FactSource.BLUETOOTH_UUID)
-                name.orEmpty().contains("iphone", ignoreCase = true) -> Fact(PhoneKind.IPHONE, FactSource.NAME)
-                else -> null
-            }
-            // iAP2 is published by Apple devices only, so the maker follows the UUID.
+            val kind = KindEvidence.fromServices(uuids)?.let { Fact(it, FactSource.BLUETOOTH_UUID) }
+                ?: KindEvidence.fromClearName(name)?.let { Fact(it, FactSource.NAME) }
+            // iAP2 without Android Auto's service: an Apple device, so the maker follows the UUID.
             val maker = if (kind?.value == PhoneKind.IPHONE && kind.source == FactSource.BLUETOOTH_UUID) Fact("Apple", FactSource.BLUETOOTH_UUID) else null
             return PhoneFacts(kind = kind, maker = maker, name = name?.trim()?.takeIf { it.isNotEmpty() }?.let { Fact(it, FactSource.NAME) })
         }

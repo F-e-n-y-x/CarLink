@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -49,12 +49,12 @@ internal fun failedStep(link: LinkState): Int? {
     val byProblem = when (link.problem) {
         LinkProblem.BLUETOOTH_OFF, LinkProblem.PHONE_NOT_PAIRED, LinkProblem.PAIRING_LOST, LinkProblem.NO_IPHONE_SELECTED,
         LinkProblem.BLUETOOTH, LinkProblem.BLUETOOTH_UNUSABLE, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE,
-        LinkProblem.USB -> 0
+        LinkProblem.WRONG_PHONE_TYPE, LinkProblem.USB -> 0
         LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN,
         LinkProblem.CAR_WIFI_SETUP_FAILED -> 2
         LinkProblem.LINK_TOO_WEAK, LinkProblem.PICTURE_DECODER -> 3
         LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.CARPLAY_AUTH_FAILED, LinkProblem.MFI_CHIP_SILENT, LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.SAME_WIFI_DETAILS_MISSING,
-        LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.CAR_HOTSPOT_OFF,
+        LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.SAME_WIFI_PHONE_HOTSPOT, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.CAR_HOTSPOT_OFF,
         LinkProblem.PERMISSIONS, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT, LinkProblem.HEAD_UNIT_SERVER_OFF,
         LinkProblem.HEAD_UNIT_SERVER_STUCK, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> return null
         LinkProblem.ENGINE, null -> null
@@ -66,7 +66,8 @@ internal fun failedStep(link: LinkState): Int? {
 internal fun offersRepair(link: LinkState): Boolean =
     link.transport == Transport.WIRELESS && (failedStep(link) ?: -1) in 0..1 &&
         link.problem != LinkProblem.BLUETOOTH_OFF && link.problem != LinkProblem.EXTERNAL_BLUETOOTH && link.problem != LinkProblem.BLUETOOTH_UNUSABLE &&
-        link.problem != LinkProblem.EXTERNAL_MODULE
+        // The pairing is fine; the engine is the wrong one.
+        link.problem != LinkProblem.EXTERNAL_MODULE && link.problem != LinkProblem.WRONG_PHONE_TYPE
 
 /**
  * "Forget and re-pair": asks first, names what goes, and lets the driver pick the phone when
@@ -91,7 +92,7 @@ internal fun ForgetRepairDialog(phones: List<PairedPhone>, initial: PairedPhone?
                         phones.forEach { p ->
                             val selected = p.address == chosen
                             Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { chosen = p.address }
-                                .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                .heightIn(min = dimens.minTouch), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(if (selected) R.drawable.carlink_ic_radio_button_checked
                                     else R.drawable.carlink_ic_radio_button_unchecked), null, Modifier.size(dimens.iconSecondary),
                                     tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
