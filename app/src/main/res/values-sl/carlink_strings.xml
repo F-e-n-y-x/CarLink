@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="notification_channel_launch">Odpri CarLink</string>
+    <!-- %1$s = the phone's name -->
+    <string name="notification_phone_ready">%1$s je v bližini. Tapnite za povezavo.</string>
+    <string name="notification_open">Tapnite, da odprete CarLink.</string>
+    <!-- Android Auto engine's persistent notification channel, shown in system notification settings. -->
+    <string name="carlink_notification_channel_android_auto">Povezava Android Auto</string>
+
+    <!-- Shared vocabulary -->
+    <string name="carlink_back">Nazaj</string>
+    <string name="carlink_transport_wireless">Brezžično</string>
+    <!-- How a phone reaches the screen: by cable (USB) or wirelessly (Bluetooth + Wi-Fi). -->
+    <string name="carlink_transport_cable">Kabel</string>
+    <string name="carlink_transport_usb_cable">Kabel USB</string>
+    <string name="carlink_transport_plugged_in">Priključeno (USB)</string>
+    <string name="carlink_state_on">Vklopljeno</string>
+    <string name="carlink_state_off">Izklopljeno</string>
+    <string name="carlink_state_selected">Izbrano</string>
+</resources>

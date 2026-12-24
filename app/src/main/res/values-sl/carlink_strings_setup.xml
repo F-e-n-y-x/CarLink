@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First-time setup (ui/setup): Hello, device, phone, find your phone, pair, connect, done. Copy from design setup-3d/ux-story/flow.md. -->
+<resources>
+    <string name="carlink_setup_title">Nastavitev</string>
+    <string name="carlink_setup_skip_home">Preskoči na Domov</string>
+    <string name="carlink_setup_close">Preskoči na Domov</string>
+    <string name="carlink_setup_back">Nazaj</string>
+    <string name="carlink_setup_continue">Naprej</string>
+    <string name="carlink_setup_step_of">Korak %1$d od %2$d</string>
+    <string name="carlink_setup_chapter_device">Vaša naprava</string>
+    <string name="carlink_setup_chapter_phone">Vaš telefon</string>
+    <!-- Name of a setup step. -->
+    <string name="carlink_setup_chapter_connect">Povezava</string>
+    <string name="carlink_setup_chapter_done">Končano</string>
+
+    <string name="carlink_setup_welcome_title">Vaš telefon na tem zaslonu.</string>
+    <string name="carlink_setup_welcome_body">CarLink za iPhone prikaže CarPlay, za telefon Android pa Android Auto. Nastavitev traja približno dve minuti. Ustavite jo lahko kadar koli.</string>
+    <string name="carlink_setup_welcome_start">Začni</string>
+    <string name="carlink_setup_welcome_time">Približno 2 minuti</string>
+
+    <!-- 2 Device. An eyebrow is the small line above a title: written in capitals, with the number of the step. -->
+    <string name="carlink_setup_device_eyebrow">1 · VAŠA NAPRAVA</string>
+    <string name="carlink_setup_device_title">V čem je ta zaslon?</string>
+    <string name="carlink_setup_device_body">Izberite eno. Znamka ni obvezna in služi le za oznako zaslona.</string>
+    <string name="carlink_setup_device_car">Avto</string>
+    <string name="carlink_setup_device_two_wheeler">Dvokolesnik</string>
+    <string name="carlink_setup_device_tablet">Tablica</string>
+    <string name="carlink_setup_device_mobile">Telefon</string>
+    <!-- Heading, in capitals. -->
+    <string name="carlink_setup_brand_label">ZNAMKA (NI OBVEZNO)</string>
+    <string name="carlink_setup_brand_detected">Zaznano: %1$s</string>
+    <string name="carlink_setup_brand_skip">Preskoči znamko</string>
+    <string name="carlink_setup_device_note">To lahko pozneje spremenite v Nastavitve &gt; Avto.</string>
+    <string name="carlink_setup_device_note_two_wheeler">Nastavite, ko ste parkirani. Telefon lahko ostane v žepu.</string>
+
+    <!-- 3 Phone -->
+    <string name="carlink_setup_phone_eyebrow">2 · VAŠ TELEFON</string>
+    <string name="carlink_setup_phone_title">Kateri telefon boste povezali?</string>
+    <string name="carlink_setup_phone_title_mobile">Kateri telefon boste povezali s tem?</string>
+    <string name="carlink_setup_phone_body">Prikazali bomo prave korake. Niste prepričani? Priključite ga in bomo ugotovili.</string>
+    <string name="carlink_setup_phone_iphone_detail">Odpre Apple CarPlay</string>
+    <string name="carlink_setup_phone_android">Telefon Android</string>
+    <string name="carlink_setup_phone_android_detail">Odpre Android Auto</string>
+    <string name="carlink_setup_phone_not_sure">Ne vem</string>
+
+    <!-- 4 Find your phone -->
+    <string name="carlink_setup_connect_eyebrow">3 · POVEZAVA</string>
+    <string name="carlink_setup_allow_title">Dovolite CarLinku, da najde vaš telefon</string>
+    <string name="carlink_setup_allow_body">Android bo nekajkrat vprašal. Vse to je za iskanje in povezovanje telefona.</string>
+    <string name="carlink_setup_allow_note">Mikrofon in obvestila pridejo na vrsto po prvi povezavi.</string>
+    <string name="carlink_setup_allow">Dovoli</string>
+    <string name="carlink_setup_allow_again">Znova dovoli</string>
+    <string name="carlink_setup_cable_instead">Raje uporabi kabel</string>
+    <string name="carlink_setup_permission_allowed">Dovoljeno</string>
+    <string name="carlink_setup_permission_allow">Dovoli</string>
+    <string name="carlink_setup_perm_bluetooth_detail">Najde vaš iPhone in ga prebudi za brezžično povezavo</string>
+    <string name="carlink_setup_perm_bluetooth_detail_phone">Najde vaš telefon in ga prebudi za brezžično povezavo</string>
+    <string name="carlink_setup_perm_wifi">Naprave Wi-Fi v bližini</string>
+    <string name="carlink_setup_perm_wifi_detail">Vzpostavi zasebno povezavo Wi-Fi</string>
+    <string name="carlink_setup_perm_location">Lokacija</string>
+    <string name="carlink_setup_perm_location_detail">Android jo zahteva za Wi-Fi Direct</string>
+    <string name="carlink_setup_perm_local_network">Lokalno omrežje</string>
+    <string name="carlink_setup_perm_local_network_detail">Brezžičnemu CarPlayu omogoči dostop do iPhona</string>
+    <string name="carlink_setup_perm_local_network_detail_phone">Brezžičnemu Android Auto omogoči dostop do telefona</string>
+    <string name="carlink_setup_denied_bluetooth">Brez Bluetootha CarLink ne vidi vašega telefona.</string>
+    <string name="carlink_setup_denied_wifi">Brez dovoljenja Naprave Wi-Fi v bližini CarLink ne more vzpostaviti povezave Wi-Fi.</string>
+    <string name="carlink_setup_denied_location">Brez lokacije Android ne dovoli Wi-Fi Direct.</string>
+    <string name="carlink_setup_denied_local_network">Brez dovoljenja Lokalno omrežje CarLink ne doseže vašega telefona.</string>
+    <!-- %1$s = a permission: Bluetooth, Location… -->
+    <string name="carlink_setup_blocked_title">CarLink še ne more uporabljati: %1$s</string>
+    <string name="carlink_setup_blocked_body">Android ne bo več vprašal. Odprite nastavitve in to dovolite ali pa telefon priključite s kablom.</string>
+    <!-- %1$s = the permissions that are off, separated by commas: "Bluetooth" or "Bluetooth, Location". The quantity is how many. -->
+    <plurals name="carlink_setup_blocked_card">
+        <item quantity="one">Za CarLink je izklopljeno: %1$s</item>
+        <item quantity="two">Za CarLink je izklopljeno: %1$s</item>
+        <item quantity="few">Za CarLink je izklopljeno: %1$s</item>
+        <item quantity="other">Za CarLink je izklopljeno: %1$s</item>
+    </plurals>
+    <string name="carlink_setup_blocked_open">Odpri nastavitve Androida</string>
+
+    <!-- Later: finish up -->
+    <string name="carlink_setup_perm_microphone">Mikrofon</string>
+    <string name="carlink_setup_perm_microphone_detail">Siri, Pomočnik in klici</string>
+    <string name="carlink_setup_perm_notifications">Obvestila</string>
+    <string name="carlink_setup_perm_notifications_detail">Pokaže, da je CarLink povezan</string>
+    <string name="carlink_setup_perm_battery">Delovanje v ozadju</string>
+    <string name="carlink_setup_perm_battery_detail">Ohranja povezavo, ko zaslon zaspi</string>
+    <string name="carlink_setup_perm_overlay">Prikaz čez druge aplikacije</string>
+    <string name="carlink_setup_perm_overlay_detail">Prikaže plavajoči gumb čez CarPlay in Android Auto ter CarLinku omogoči, da se sam odpre, ko se telefon poveže</string>
+    <string name="carlink_setup_perm_vpn">Dovolite povezavo CarPlay prek kabla</string>
+    <string name="carlink_setup_perm_vpn_detail">CarPlay deluje prek kabla USB po lokalni povezavi na tem zaslonu. Nič ne gre na internet. Android vpraša enkrat.</string>
+    <string name="carlink_setup_not_now">Ne zdaj</string>
+    <string name="carlink_setup_vpn_note">Vprašano zdaj, ker ste priključili iPhone, ne prej.</string>
+
+    <!-- 5 Pair -->
+    <string name="carlink_setup_pair_eyebrow">3 · POVEZAVA</string>
+    <!-- %1$s = this screen's Bluetooth name; it must be in the text -->
+    <string name="carlink_setup_pair_waiting_title_iphone">Na iPhonu odprite Bluetooth in tapnite %1$s</string>
+    <string name="carlink_setup_pair_waiting_title">Na telefonu odprite Bluetooth in tapnite %1$s</string>
+    <string name="carlink_setup_pair_waiting_title_unnamed">Na telefonu odprite Bluetooth in tapnite ime tega zaslona</string>
+    <string name="carlink_setup_pair_waiting_title_mobile">Na telefonu odprite Bluetooth in tapnite ime tega telefona</string>
+    <string name="carlink_setup_pair_waiting_body">Ta zaslon naj ostane odprt. Če se prikaže koda, preverite, ali se ujema, in tapnite Seznani.</string>
+    <string name="carlink_setup_pair_waiting_status_iphone">Čakanje na vaš iPhone</string>
+    <string name="carlink_setup_pair_waiting_status">Čakanje na vaš telefon</string>
+    <string name="carlink_setup_pair_none_status">Še ni najdenega telefona</string>
+    <string name="carlink_setup_pair_none_body">Ta zaslon naj ostane odprt. Preverite, ali je Bluetooth vklopljen in telefon odklenjen.</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_pair_pairing_title">Seznanjanje z napravo %1$s …</string>
+    <string name="carlink_setup_pair_pairing_title_unnamed">Seznanjanje s telefonom …</string>
+    <string name="carlink_setup_pair_pairing_body">Potrdite kodo na telefonu in na tem zaslonu.</string>
+    <string name="carlink_setup_pair_bt_off_title">Vklopite Bluetooth</string>
+    <string name="carlink_setup_pair_bt_off_body">Telefoni ta zaslon najdejo prek Bluetootha.</string>
+    <string name="carlink_setup_pair_bt_on">Vklopi Bluetooth</string>
+    <string name="carlink_setup_pair_cable">Raje priključi kabel</string>
+    <string name="carlink_setup_pair_skip">Zaenkrat preskoči</string>
+    <string name="carlink_setup_pair_other">Uporabi drug telefon</string>
+    <string name="carlink_setup_pair_external_bt">Brezžična povezava na tem avtoradiu še ni na voljo. Telefon priključite s kablom USB.</string>
+    <string name="carlink_setup_pair_wireless">Raje seznani prek Bluetootha</string>
+    <string name="carlink_setup_pair_cable_title">Telefon priključite v ta zaslon</string>
+    <string name="carlink_setup_pair_cable_body">Polnilni kabel telefona priključite v vrata USB tega zaslona. Odklenite telefon; CarLink se zažene sam.</string>
+    <string name="carlink_setup_pair_cable_prompts">Ob priključitvi Android enkrat vpraša za dovoljenje za CarLink. Označite „Vedno odpri CarLink“. iPhone vas vpraša, ali zaupate temu zaslonu.</string>
+    <string name="carlink_setup_pair_cable_waiting">Čakanje na telefon na kablu …</string>
+    <string name="carlink_setup_pair_name_label">Ime Bluetooth tega zaslona</string>
+    <string name="carlink_setup_pair_name_unknown">Vklopite Bluetooth, da ga vidite</string>
+    <string name="carlink_setup_pair_visible">Viden telefonom</string>
+    <string name="carlink_setup_pair_not_visible">Novim telefonom še ni viden</string>
+    <string name="carlink_setup_pair_make_visible">Naredi vidnega</string>
+    <string name="carlink_setup_pair_known">Že seznanjen</string>
+    <string name="carlink_setup_pair_connect_known">Poveži %1$s</string>
+    <string name="carlink_setup_pair_found_iphone">Najden iPhone → CarPlay</string>
+    <string name="carlink_setup_pair_found_android">Najden telefon Android → Android Auto</string>
+    <string name="carlink_setup_pair_found">Telefon najden</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_pair_kind_title">%1$s je seznanjen</string>
+    <string name="carlink_setup_pair_kind_body">Je to iPhone ali telefon Android?</string>
+
+    <!-- ZLink (a vendor projection app is on) -->
+    <string name="carlink_setup_other_eyebrow">PRED SEZNANJANJEM</string>
+    <!-- %1$s = an app's name -->
+    <string name="carlink_setup_other_app_title">Najprej izklopite %1$s</string>
+    <string name="carlink_setup_other_app_body">%1$s je vklopljen in prevzame telefon, preden ga lahko CarLink. V podatkih o aplikaciji tapnite Onemogoči. Če je Onemogoči sivo, tapnite Prisilna ustavitev, nato se vrnite in nadaljujte.</string>
+    <string name="carlink_setup_other_app_card">%1$s je omogočen. Dve aplikaciji za projekcijo na enem telefonu se medsebojno blokirata.</string>
+    <string name="carlink_setup_other_app_action">Odpri nastavitve za %1$s</string>
+    <string name="carlink_setup_other_app_anyway">Vseeno nadaljuj</string>
+    <!-- The vendor app is the stereo's zLink: its own pause command (connection/ZLinkPause) instead of its app info. -->
+    <string name="carlink_setup_other_app_zlink_body">%1$s prevzame vrata USB, ko je priključen telefon. Tukaj ga začasno ustavite; znova ga lahko vklopite v Nastavitve › Povezava.</string>
+    <string name="carlink_setup_other_app_pause">Začasno ustavi %1$s</string>
+
+    <!-- 6 Connecting -->
+    <string name="carlink_setup_pair_accept_iphone">Na iPhonu sprejmite „Uporabi CarPlay“</string>
+    <string name="carlink_setup_pair_accept_iphone_body">Naj bo %1$s odklenjen. Prva povezava lahko traja do 30 sekund.</string>
+    <string name="carlink_setup_pair_accept_android">Na telefonu sprejmite Android Auto</string>
+    <string name="carlink_setup_pair_accept_android_body">Naj bo %1$s odklenjen. Prva povezava lahko traja do 30 sekund.</string>
+    <string name="carlink_setup_row_paired">Seznanjeno</string>
+    <string name="carlink_setup_row_link">Povezava</string>
+    <string name="carlink_setup_row_link_wireless">Brezžično</string>
+    <string name="carlink_setup_row_link_cable">Kabel USB</string>
+    <!-- State of a step: it is running now. -->
+    <string name="carlink_setup_row_now">Zdaj</string>
+    <!-- State of a step: it comes after this one. -->
+    <string name="carlink_setup_row_next">Naslednje</string>
+    <string name="carlink_setup_row_picture">Prva slika</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_row_picture_detail">%1$s se zažene sam</string>
+    <string name="carlink_setup_pair_failed_title">Povezava ni uspela</string>
+    <string name="carlink_setup_pair_failed_body">Telefon se ni odzval. Odklenite ga in poskusite znova.</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_pair_connected_title">%1$s je povezan</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_pair_connected_body">%1$s deluje. Naslednjič se zažene sam.</string>
+
+    <!-- 7 Done -->
+    <string name="carlink_setup_done_eyebrow">4 · KONČANO</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_done_title">%1$s je povezan</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_done_body">%1$s je na tem zaslonu. Naslednjič samo sedite v avto in poveže se sam.</string>
+    <string name="carlink_setup_done_label">DOKONČAJTE, KO VAM USTREZA</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_done_open">Odpri %1$s</string>
+    <string name="carlink_setup_done_action">Pojdi na Domov</string>
+    <string name="carlink_setup_size_title">Velikost</string>
+    <string name="carlink_setup_size_body">Če je slika videti premajhna ali prevelika, jo spremenite tukaj.</string>
+    <!-- %1$s and %2$s = CarPlay and Android Auto -->
+    <string name="carlink_setup_size_both">To nastavi velikost za %1$s in %2$s.</string>
+    <string name="carlink_setup_size_engine_only">To nastavi velikost za %1$s. %2$s ima svojo, v Nastavitvah.</string>
+
+    <!-- Finish setup (opened from Home's card) -->
+    <string name="carlink_setup_finish_eyebrow">DOKONČAJ NASTAVITEV</string>
+    <string name="carlink_setup_finish_title">Dokončaj nastavitev</string>
+    <string name="carlink_setup_finish_body">To lahko počaka, a vsaka stvar naredi CarLink bolj gladek. Za vsako en dotik.</string>
+    <string name="carlink_setup_finish_card">Dokončaj nastavitev (%1$d)</string>
+    <string name="carlink_setup_finish_card_detail">Dovolite, kar ste preskočili</string>
+</resources>

@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CarLink Settings (design/RESEARCH_PREMIUM_UX.md §8). -->
+<resources>
+    <!-- Screen -->
+    <string name="carlink_settings_title">Nastavitve</string>
+    <string name="carlink_settings_about">O aplikaciji</string>
+
+    <!-- Categories -->
+    <string name="carlink_settings_cat_connection">Povezava</string>
+    <string name="carlink_settings_cat_display">Zaslon</string>
+    <string name="carlink_settings_cat_sound">Zvok in glas</string>
+    <string name="carlink_settings_cat_navigation">Navigacija</string>
+    <string name="carlink_settings_cat_car">Avto</string>
+    <string name="carlink_settings_cat_general">Splošno</string>
+    <string name="carlink_settings_cat_connection_summary">Samodejni zagon, Wi-Fi in dostopna točka</string>
+    <string name="carlink_settings_cat_display_summary">Slika, velikost, dan in noč</string>
+    <string name="carlink_settings_cat_sound_summary">Kje se predvajata glasba in klici</string>
+    <string name="carlink_settings_cat_navigation_summary">Lokacija avtomobila in navodila za pot</string>
+    <string name="carlink_settings_cat_car_summary">Stran vožnje in upravljanje</string>
+    <string name="carlink_settings_cat_general_summary">Videz CarLinka, pomoč in različica</string>
+
+    <!-- Shared -->
+    <string name="carlink_settings_custom">Po meri (nastavljeno v Napredno)</string>
+    <string name="carlink_settings_custom_detail">Točne vrednosti nastavite v Zaslon › Ločljivost, hitrost sličic in video.</string>
+    <string name="carlink_settings_applies_next">Velja ob naslednji povezavi</string>
+    <string name="carlink_settings_loading">Nalaganje …</string>
+    <string name="carlink_settings_not_set">Ni nastavljeno</string>
+    <string name="carlink_settings_done">Končano</string>
+
+    <!-- Connection -->
+    <string name="carlink_settings_group_start">Zagon</string>
+    <string name="carlink_settings_auto_bluetooth">Samodejno poveži</string>
+    <string name="carlink_settings_auto_bluetooth_detail">Znani telefoni se povežejo prek Bluetootha, ko pridejo blizu</string>
+    <string name="carlink_settings_auto_usb">Samodejno poveži prek USB</string>
+    <string name="carlink_settings_auto_usb_detail">Zaženi takoj, ko je telefon priključen s kablom USB</string>
+    <string name="carlink_settings_start_boot">Zaženi ob vklopu avtomobila</string>
+    <string name="carlink_settings_start_boot_detail">Odpre CarLink, ko se avtoradio vklopi. Nekateri avtoradii potrebujejo CarLink dovoljen tudi na svojem seznamu samodejnega zagona.</string>
+    <string name="carlink_settings_paused_title">Samodejno povezovanje je začasno ustavljeno</string>
+    <string name="carlink_settings_paused_body">Prekinili ste povezavo, zato se CarLink ne bo sam znova povezal, dokler se ne povežete znova.</string>
+    <string name="carlink_settings_resume">Nadaljuj</string>
+
+    <string name="carlink_settings_group_wireless">Brezžično</string>
+    <string name="carlink_settings_root">Način root</string>
+    <string name="carlink_settings_root_detail">Za avtoradie z dostopom root. Brez pojavnih oken dovoli vse, kar zahteva nastavitev, in ohranja Wi-Fi v načinu z nizko zakasnitvijo, dokler je telefon povezan. Na avtoradiih z Androidom 7 doda tudi omrežno pot, ki jo nekateri potrebujejo za CarPlay prek USB. Upravitelj root vpraša enkrat.</string>
+    <string name="carlink_settings_root_unavailable">Root ni na voljo ali je bil zavrnjen, zato način root ostane izklopljen.</string>
+    <string name="carlink_settings_auto_hotspot">Vklopi dostopno točko avtomobila</string>
+    <string name="carlink_settings_auto_hotspot_detail">Ko brezžična povezava potrebuje dostopno točko avtoradia in je ta izklopljena, jo CarLink poskusi vklopiti. CarLink potrebuje dovoljenje „Spreminjanje sistemskih nastavitev“; nekateri avtoradii to dovolijo samo z odobrenim odpravljanjem napak.</string>
+    <string name="carlink_settings_auto_hotspot_permission">Dovoli „Spreminjanje sistemskih nastavitev“</string>
+    <string name="carlink_settings_auto_hotspot_permission_detail">Še ni dovoljeno, zato CarLink ne more vklopiti dostopne točke</string>
+    <!-- On an engine setting whose edit also leaves the chosen preset (core settings Overrides). -->
+    <string name="carlink_settings_overrides_picture">Sprememba nastavi Sliko na Po meri.</string>
+    <string name="carlink_settings_overrides_size">Sprememba nastavi velikost v Zaslonu na Po meri.</string>
+    <string name="carlink_settings_external_bt">Brezžično prek modula Bluetooth avtoradia (preizkusno)</string>
+    <string name="carlink_settings_external_bt_detail">Bluetooth tega avtoradia je ločen modul. Brezžični Android Auto in CarPlay prek njega dosežeta vaš telefon; privzeto vklopljeno. Izklopite, če se brezžična povezava na tem avtoradiu ne obnaša pravilno; USB še vedno deluje. Velja od naslednje povezave.</string>
+    <string name="carlink_settings_use_stereo_bt">Vedno uporabi Bluetooth avtoradia</string>
+    <string name="carlink_settings_use_stereo_bt_detail">Brezžični CarPlay in Android Auto vedno dosežeta telefon prek modula Bluetooth avtoradia, tudi ko je telefon seznanjen tudi s tem zaslonom. Izklopljeno: odloči CarLink. Velja od naslednje povezave.</string>
+    <string name="carlink_settings_external_bt_overridden">Domov je nastavljen na Bluetooth tega zaslona, zato to nima učinka. Spremenite v Domov › Bluetooth.</string>
+    <string name="carlink_settings_external_bt_fyt_note">Najprej v Nastavitve Androida › Aplikacije onemogočite aplikacijo avtoradia „Car Link“ (com.syu.carlink).</string>
+    <!-- How the phone and this screen reach each other. -->
+    <string name="carlink_settings_method">Način povezave</string>
+    <string name="carlink_settings_method_auto">Samodejno</string>
+    <string name="carlink_settings_method_same_wifi">Isti Wi-Fi</string>
+    <string name="carlink_settings_method_hotspot">Dostopna točka avtomobila</string>
+    <string name="carlink_settings_method_auto_detail">Wi-Fi Direct ali dostopna točka avtomobila, ko so njeni podatki shranjeni. Nikoli Isti Wi-Fi.</string>
+    <string name="carlink_settings_method_same_wifi_detail">Telefon in avto na istem usmerjevalniku, najhitrejša pot. Geslo za Wi-Fi je potrebno enkrat.</string>
+    <string name="carlink_settings_method_hotspot_detail">Telefon se pridruži dostopni točki Wi-Fi, ki jo ustvari avto. Deluje z vsemi telefoni.</string>
+    <string name="carlink_settings_method_direct_detail">Neposredna povezava med telefonom in avtom. Omrežje ni potrebno.</string>
+    <string name="carlink_settings_method_server">Strežnik za avtoradio</string>
+    <string name="carlink_settings_method_server_detail">Rezerva za Android Auto: ta zaslon se pridruži dostopni točki telefona. Na telefonu vklopite Zaženi strežnik za avtoradio.</string>
+    <string name="carlink_settings_method_sheet_body">Povezavo začne Bluetooth (ne pri strežniku za avtoradio); slika in zvok nato potujeta prek omrežja Wi-Fi.</string>
+
+    <string name="carlink_settings_hotspot">Dostopna točka avtomobila</string>
+    <string name="carlink_settings_hotspot_detail">Ime in geslo dostopne točke avtomobila</string>
+    <string name="carlink_settings_hotspot_sheet_body">CarLink ju prebere iz avtomobila, kjer lahko, in ju posreduje telefonu. Če ju spremenite tukaj, CarLink spremeni tudi dostopno točko avtomobila, kjer Android to dovoli.</string>
+    <string name="carlink_settings_hotspot_read">Preberi iz avtomobila</string>
+    <string name="carlink_settings_hotspot_reading">Branje dostopne točke avtomobila …</string>
+    <string name="carlink_settings_hotspot_unreadable">Ta avtoradio CarLinku ne dovoli brati njegove dostopne točke. Ime in geslo vnesite točno tako, kot ju prikazujejo nastavitve dostopne točke avtomobila.</string>
+    <string name="carlink_settings_hotspot_applied">Dostopna točka avtomobila zdaj uporablja to ime in geslo</string>
+    <string name="carlink_settings_hotspot_not_applied">Shranjeno v CarLinku. Ta avtoradio CarLinku ne dovoli spreminjati dostopne točke: enako ime in geslo nastavite v nastavitvah dostopne točke avtomobila.</string>
+    <string name="carlink_settings_same_wifi">Isto omrežje Wi-Fi</string>
+    <string name="carlink_settings_same_wifi_detail">Usmerjevalnik, s katerim se povežeta avto in telefon</string>
+    <string name="carlink_settings_same_wifi_wired">Prek žičnega omrežja (Ethernet)</string>
+    <string name="carlink_settings_same_wifi_wired_detail">Samo CarPlay. Ta zaslon je z usmerjevalnikom povezan s kablom (prek adapterja USB Ethernet); iPhone se še vedno pridruži zgornjemu omrežju Wi-Fi.</string>
+    <string name="carlink_settings_same_wifi_sheet_body">Avto mora že biti v tem omrežju Wi-Fi. CarLink prek Bluetootha telefonu sporoči, naj se mu pridruži.</string>
+    <string name="carlink_settings_wifi_connected_now">Zdaj povezano</string>
+    <string name="carlink_settings_wifi_saved">Shranjeno</string>
+    <string name="carlink_settings_wifi_add">Dodaj omrežje</string>
+    <string name="carlink_settings_wifi_name">Ime omrežja</string>
+    <string name="carlink_settings_wifi_password">Geslo</string>
+    <string name="carlink_settings_wifi_name_error">Vnesite ime z največ 32 znaki</string>
+    <string name="carlink_settings_wifi_password_error">Uporabite od 8 do 63 znakov ali pustite prazno za odprto omrežje</string>
+    <string name="carlink_settings_wifi_show">Pokaži</string>
+    <string name="carlink_settings_wifi_hide">Skrij</string>
+    <string name="carlink_settings_wifi_save">Shrani</string>
+    <!-- Button: remove the saved network. -->
+    <string name="carlink_settings_wifi_forget">Pozabi</string>
+    <!-- %1$s = the Wi-Fi network's name -->
+    <string name="carlink_settings_wifi_use_current">Uporabi „%1$s“</string>
+
+    <string name="carlink_settings_group_phones">Telefoni in dovoljenja</string>
+    <string name="carlink_settings_bluetooth">Seznani telefon</string>
+    <string name="carlink_settings_pair_detail">Korak za korakom, s telefonom v roki</string>
+    <string name="carlink_settings_bluetooth_screen">Nastavitve Bluetootha</string>
+    <string name="carlink_settings_bluetooth_detail">Odpre Androidove nastavitve Bluetootha</string>
+    <string name="carlink_settings_permissions">Dovoljenja aplikacije</string>
+    <string name="carlink_settings_permissions_detail">Preglejte, kaj sme CarLink uporabljati</string>
+
+    <!-- Display -->
+    <string name="carlink_settings_group_projection">CarPlay in Android Auto</string>
+    <!-- The quality of the picture CarPlay and Android Auto show. -->
+    <string name="carlink_settings_picture">Slika</string>
+    <string name="carlink_settings_picture_detail">Ostrina in tekočnost slike</string>
+    <string name="carlink_settings_picture_auto">Samodejno</string>
+    <string name="carlink_settings_picture_best">Najboljša</string>
+    <string name="carlink_settings_picture_balanced">Uravnotež.</string>
+    <!-- Light work for a slow head unit (not a colour). -->
+    <string name="carlink_settings_picture_light">Lahka</string>
+    <string name="carlink_settings_picture_auto_detail">Priporočeno za ta avtoradio</string>
+    <string name="carlink_settings_picture_best_detail">Najostrejša, pri 60 sličicah na sekundo. Potrebuje hiter avtoradio.</string>
+    <string name="carlink_settings_picture_balanced_detail">Ostra pri 30 sličicah na sekundo. Prizanesljiva do starejših avtoradiev.</string>
+    <string name="carlink_settings_picture_light_detail">Nižja ločljivost, za počasen Wi-Fi ali starejšo strojno opremo.</string>
+    <string name="carlink_settings_carplay_size">Velikost CarPlay</string>
+    <string name="carlink_settings_carplay_size_detail">Velikost ikon in besedila v CarPlayu</string>
+    <string name="carlink_settings_android_auto_size">Velikost Android Auto</string>
+    <string name="carlink_settings_android_auto_size_detail">Velikost ikon in besedila v Android Auto</string>
+    <string name="carlink_settings_size_small">Majhna</string>
+    <string name="carlink_settings_size_medium">Srednja</string>
+    <string name="carlink_settings_size_large">Velika</string>
+    <string name="carlink_settings_size_default">Privzeta</string>
+    <string name="carlink_settings_size_extra_large">Zelo velika</string>
+    <string name="carlink_settings_size_small_detail">Na zaslon gre več</string>
+    <string name="carlink_settings_size_medium_detail">Priporočeno</string>
+    <string name="carlink_settings_size_large_detail">Lažje branje in tapanje</string>
+    <string name="carlink_settings_size_extra_large_detail">Za zaslon daleč od voznika</string>
+    <string name="carlink_settings_daynight">Dan in noč</string>
+    <string name="carlink_settings_daynight_auto">Samodejno</string>
+    <!-- Short for Automatic: one of four choices side by side, about 10 letters. -->
+    <string name="carlink_settings_daynight_auto_short">Samod.</string>
+    <string name="carlink_settings_daynight_day">Dan</string>
+    <string name="carlink_settings_daynight_night">Noč</string>
+    <string name="carlink_settings_daynight_schedule">Urnik</string>
+    <string name="carlink_settings_daynight_auto_detail">Sledi avtomobilu in sončnemu zahodu</string>
+    <string name="carlink_settings_daynight_day_detail">Vedno svetlo</string>
+    <string name="carlink_settings_daynight_night_detail">Vedno temno</string>
+    <string name="carlink_settings_daynight_schedule_detail">Temno med dvema izbranima časoma</string>
+    <string name="carlink_settings_night_start">Noč se začne</string>
+    <string name="carlink_settings_night_end">Noč se konča</string>
+    <string name="carlink_settings_time_earlier">15 min prej</string>
+    <string name="carlink_settings_time_later">15 min pozneje</string>
+
+    <!-- Sound -->
+    <string name="carlink_settings_group_sound">Zvok</string>
+    <string name="carlink_settings_sound">Zvok se predvaja</string>
+    <string name="carlink_settings_sound_carlink">Prek CarLinka</string>
+    <string name="carlink_settings_sound_bluetooth">Prek Bluetootha avtomobila</string>
+    <string name="carlink_settings_sound_carlink_detail">Ves zvok predvaja avtoradio. Priporočeno.</string>
+    <string name="carlink_settings_sound_bluetooth_detail">Glasba gre namesto tega prek zvoka Bluetooth avtomobila.</string>
+    <string name="carlink_settings_audio_delay">Zakasnitev zvoka CarPlay</string>
+    <!-- A short delay. -->
+    <string name="carlink_settings_audio_delay_low">Nizka</string>
+    <string name="carlink_settings_audio_delay_normal">Običajna</string>
+    <string name="carlink_settings_audio_delay_high">Visoka</string>
+    <string name="carlink_settings_audio_delay_very_high">Zelo visoka</string>
+    <string name="carlink_settings_audio_delay_low_detail">Zvok najbližje sliki: približno 0,1\u00A0s prek USB. Brezžično ostane 0,3\u00A0s. Poskusite Običajna, če se glasba zatika.</string>
+    <string name="carlink_settings_audio_delay_normal_detail">Približno 0,3\u00A0s prek USB in brezžično. Priporočeno.</string>
+    <string name="carlink_settings_audio_delay_high_detail">Najbolj enakomerna glasba ob šibki povezavi: približno 0,5\u00A0s prek USB, 1\u00A0s brezžično.</string>
+    <string name="carlink_settings_audio_delay_very_high_detail">Za Wi-Fi, ki se ustavi za več kot sekundo: približno 3\u00A0s brezžično, 0,5\u00A0s prek USB. Zvok lahko zaostaja za sliko.</string>
+    <string name="carlink_settings_group_levels">Ravni</string>
+    <string name="carlink_settings_level_media">Predstavnost</string>
+    <string name="carlink_settings_level_media_detail">Glasba, podkasti in druga predstavnost</string>
+    <string name="carlink_settings_level_navigation">Navigacija</string>
+    <string name="carlink_settings_level_navigation_detail">Govorjena navodila za pot in glasovni pomočnik</string>
+    <string name="carlink_settings_level_calls">Klici</string>
+    <string name="carlink_settings_level_calls_detail">Klici CarPlay. Klici Android Auto gredo prek prostoročnega Bluetootha avtomobila.</string>
+    <string name="carlink_settings_level_sheet_body">Glasneje ali tiše, kot pošilja telefon, za CarPlay in Android Auto. Nad Običajno se najglasnejši vrhovi omehčajo, da ne prasketajo.</string>
+    <!-- The volume as the phone sends it. -->
+    <string name="carlink_settings_level_normal">Običajno</string>
+    <string name="carlink_settings_call_stream">Zvok klicev se predvaja kot</string>
+    <string name="carlink_settings_call_stream_detail">Kako avtoradio predvaja klice CarPlay</string>
+    <string name="carlink_settings_call_stream_phone">Telefonski klic</string>
+    <string name="carlink_settings_call_stream_media">Predstavnost</string>
+    <string name="carlink_settings_call_stream_media_detail">Za avtoradie, ki klice predvajajo pretiho ali sploh ne. Sogovornik lahko sliši odmev: v tem primeru vklopite Odpravljanje odmeva pri klicih v Zvok › Napredno ali se vrnite na Telefonski klic.</string>
+    <string name="carlink_settings_resume_music">Nadaljuj glasbo po ponovni povezavi</string>
+    <string name="carlink_settings_resume_music_detail">Če je glasba igrala, ko se je telefon odklopil, pritisne predvajaj, ko je spet povezan</string>
+    <string name="carlink_settings_aa_back">Gumb Nazaj gre nazaj v Android Auto</string>
+    <string name="carlink_settings_aa_back_detail">Izklopljeno: Nazaj odpre meni za izhod iz Android Auto. V obeh primerih ta meni odprete tako, da z dvema prstoma povlečete z levega roba.</string>
+    <string name="carlink_settings_duck_directions">Utišaj glasbo CarPlay med navodili</string>
+    <string name="carlink_settings_duck_directions_detail">Glasba se utiša, medtem ko govori navigacija</string>
+    <string name="carlink_settings_mic_gain">Raven mikrofona</string>
+    <string name="carlink_settings_mic_gain_detail">Kako glasno vaš glas doseže klice in glasovnega pomočnika</string>
+    <string name="carlink_settings_mic_gain_sheet_body">Zvišajte, če pravijo, da se slišite oddaljeno; znižajte, če zvenite popačeno. Preizkusite s Preizkusom zvoka klica v Diagnostiki.</string>
+
+    <!-- Navigation -->
+    <string name="carlink_settings_group_location">Lokacija</string>
+    <string name="carlink_settings_location">Pošiljaj lokacijo avtomobila</string>
+    <string name="carlink_settings_location_detail">GPS avtomobila deli s telefonom za stabilnejša navodila za pot</string>
+    <string name="carlink_settings_byd">Navodila na HUD in armaturni plošči</string>
+    <string name="carlink_settings_byd_detail">Naslednji zavoj pokaže na instrumentni plošči BYD in na projekcijskem zaslonu</string>
+    <!-- Share battery (issue #115) -->
+    <string name="carlink_settings_group_battery">Baterija</string>
+    <string name="carlink_settings_share_battery">Deli stanje baterije s telefonom</string>
+    <string name="carlink_settings_share_battery_detail">Apple Zemljevidi v CarPlayu opozorijo, ko je baterija skoraj prazna, in predlagajo polnilnice. Google Zemljevidi v Android Auto načrtujejo postanke za polnjenje. Google Zemljevidi prejmejo raven baterije, velikost baterije in zunanjo temperaturo</string>
+    <string name="carlink_settings_battery_check">Odčitek baterije</string>
+    <string name="carlink_settings_battery_check_detail">Tapnite za preverjanje. Avto lahko vpraša za dovoljenje za CarLink: na zaslonu avtomobila izberite Dovoli</string>
+    <!-- Button: read the car's battery now. -->
+    <string name="carlink_settings_battery_check_tap">Preveri</string>
+    <string name="carlink_settings_battery_checking">Preverjanje …</string>
+    <string name="carlink_settings_battery_ready">Pripravljeno: %1$d %%</string>
+    <string name="carlink_settings_battery_no_reading">Povezano, še ni odčitka</string>
+    <string name="carlink_settings_battery_approve">Na zaslonu avtomobila dovolite CarLink</string>
+    <string name="carlink_settings_battery_adb_off">Vklopite ADB prek omrežja</string>
+    <string name="carlink_settings_battery_pairing">Ta avto potrebuje seznanjanje ADB</string>
+    <string name="carlink_settings_battery_failed">Preverjanje ni uspelo</string>
+    <string name="carlink_settings_ev_model">Model avtomobila</string>
+    <string name="carlink_settings_ev_model_detail">Nastavi velikost baterije in porabo energije avtomobila za postanke za polnjenje v Google Zemljevidih</string>
+    <string name="carlink_settings_ev_model_unknown_detail">Izberite svoj avto ali pa ga Android Auto prikaže kot električnega, ko CarLink prebere napolnjenost 50 % ali več</string>
+    <string name="carlink_settings_ev_model_sheet_body">Google Zemljevidi z velikostjo baterije ter težo in obliko avtomobila napovejo napolnjenost ob prihodu. Izberite baterijo, ki jo ima vaš avto.</string>
+    <string name="carlink_settings_ev_model_automatic">Samodejno</string>
+    <string name="carlink_settings_ev_model_automatic_detail">Velikost baterije prebere iz avtomobila</string>
+    <!-- %1$s = the battery size in kWh -->
+    <string name="carlink_settings_ev_model_learned">Samodejno (%1$s kWh)</string>
+    <string name="carlink_settings_charging_plugs">Polnilni priključki</string>
+    <string name="carlink_settings_charging_plugs_detail">Polnilnice, ki jih predlaga telefon</string>
+    <string name="carlink_settings_plugs_ccs2">CCS2 in Type&#160;2</string>
+    <string name="carlink_settings_plugs_ccs1">CCS1 in J1772</string>
+
+    <!-- Car -->
+    <string name="carlink_settings_group_car">Vaš avto</string>
+    <string name="carlink_settings_driving_side">Stran vožnje</string>
+    <string name="carlink_settings_driving_side_detail">Kontrolnike CarPlay in Android Auto ohrani ob vozniku</string>
+    <string name="carlink_settings_drive_left">Volan na levi</string>
+    <string name="carlink_settings_drive_right">Volan na desni</string>
+
+    <string name="carlink_settings_appearance">Videz</string>
+    <string name="carlink_settings_appearance_detail">Barve zaslonov CarLinka</string>
+    <string name="carlink_settings_appearance_follow">Po avtomobilu</string>
+    <string name="carlink_settings_appearance_dark">Temno</string>
+    <!-- Light colours. -->
+    <string name="carlink_settings_appearance_light">Svetlo</string>
+    <string name="carlink_settings_layout">Vrsta zaslona</string>
+    <string name="carlink_settings_layout_auto">Samodejno</string>
+    <string name="carlink_settings_layout_car">Avtoradio</string>
+    <string name="carlink_settings_layout_handheld">Telefon ali tablica</string>
+    <string name="carlink_settings_layout_auto_detail">Zazna to napravo. Izberite ročno, če CarPlay prikazuje črne robove ali se slika obrača, ko se ne bi smela</string>
+    <string name="carlink_settings_layout_car_detail">Fiksen zaslon v avtu: veliki kontrolniki, slika se nikoli ne obrača</string>
+    <string name="carlink_settings_layout_handheld_detail">Telefon ali tablica kot zaslon: običajne velikosti, slika se obrača z zaslonom</string>
+    <string name="carlink_settings_rendering">Vizualni učinki</string>
+    <string name="carlink_settings_rendering_detail">Svetloba, sij in animacije na zaslonih CarLinka</string>
+    <string name="carlink_settings_rendering_auto">Samodejno</string>
+    <!-- All visual effects. -->
+    <string name="carlink_settings_rendering_full">Polno</string>
+    <!-- Fewer visual effects, for a slow head unit. -->
+    <string name="carlink_settings_rendering_lite">Lahko</string>
+    <!-- %1$s = Full or Lite -->
+    <string name="carlink_settings_rendering_auto_value">Samodejno · %1$s</string>
+    <string name="carlink_settings_rendering_auto_detail_lite">Lahko na tej napravi, ki ima malo pomnilnika ali procesorske moči</string>
+    <string name="carlink_settings_rendering_auto_detail_full">Polno na tej napravi</string>
+    <string name="carlink_settings_carlink_size">Velikost besedila CarLink</string>
+    <string name="carlink_settings_carlink_size_detail">Velikost zaslonov CarLinka</string>
+    <string name="carlink_settings_group_help">Pomoč</string>
+    <string name="carlink_settings_diagnostics">Diagnostika</string>
+    <plurals name="carlink_settings_lab_taps">
+        <item quantity="one">Tapnite še %1$d-krat, da se prikaže Lab</item>
+        <item quantity="two">Tapnite še %1$d-krat, da se prikaže Lab</item>
+        <item quantity="few">Tapnite še %1$d-krat, da se prikaže Lab</item>
+        <item quantity="other">Tapnite še %1$d-krat, da se prikaže Lab</item>
+    </plurals>
+    <string name="carlink_settings_lab_toggle">Pokaži nastavitve Lab</string>
+    <string name="carlink_settings_lab_toggle_detail">Preizkusne možnosti in možnosti za odpravljanje napak, na koncu vsakega pogleda Napredno</string>
+
+    <!-- Advanced and Lab -->
+    <string name="carlink_settings_advanced">Napredno</string>
+    <string name="carlink_settings_lab_detail">Preizkusne možnosti in možnosti za odpravljanje napak. Če povezava preneha delovati, jih najprej izklopite.</string>
+    <string name="carlink_settings_floating_switcher">Plavajoči preklopnik</string>
+    <string name="carlink_settings_floating_switcher_detail">Majhen gumb čez CarPlay in Android Auto za menjavo telefona, odpiranje CarLinka ali prekinitev povezave</string>
+    <string name="carlink_settings_floating_switcher_permission">Dovoli prikaz čez druge aplikacije</string>
+    <string name="carlink_settings_floating_switcher_permission_detail">Android to potrebuje, preden lahko CarLink prikaže gumb</string>
+    <!-- Settings › Car › Car brand (core settings/CarBrand), also the setup's car step. Brand names come from CarBrand.displayName. -->
+    <string name="carlink_settings_car_brand">Znamka avtomobila</string>
+    <string name="carlink_settings_car_brand_detail">BYD doda dodatke DiLink; druge znamke služijo le kot oznaka avtomobila</string>
+    <string name="carlink_settings_car_brand_sheet_body">Izberite znamko tega avtomobila. CarPlay in Android Auto delujeta enako v vsakem avtu.</string>
+    <!-- What the detection found: a generic screen, or a BYD DiLink unit. -->
+    <string name="carlink_settings_car_generic">Splošno</string>
+    <string name="carlink_settings_car_byd">BYD (DiLink)</string>
+    <!-- %1$s = a car brand, or Generic -->
+    <string name="carlink_settings_car_detected">Zaznano: %1$s</string>
+    <!-- The car brand when the driver never chose one and the screen is not a BYD. -->
+    <string name="carlink_settings_car_not_chosen">Drugo / splošno</string>
+    <string name="carlink_settings_car_other">Drugo / ni na seznamu</string>
+    <string name="carlink_settings_car_popular">Priljubljene v Indiji</string>
+    <string name="carlink_settings_car_luxury">Luksuzne</string>
+    <string name="carlink_settings_car_motorcycles">Motorna kolesa</string>
+    <string name="carlink_settings_car_byd_extras">Dodatki DiLink</string>
+    <string name="carlink_settings_car_byd_not_dilink">Ta zaslon ni enota BYD DiLink, zato dodatki BYD tukaj ne morejo delovati. Izberite znamko svojega avtomobila ali Drugo.</string>
+    <string name="carlink_settings_car_explain_byd">BYD doda dodatke DiLink: navodila za pot na HUD in instrumentni plošči ter tipke na volanu BYD.</string>
+    <string name="carlink_settings_car_explain_other">CarPlay in Android Auto delujeta enako kot v vsakem avtu. Znamka v CarLinku služi le kot oznaka avtomobila.</string>
+    <!-- Settings › Car › Steering-wheel buttons (core settings/WheelKeys). -->
+    <string name="carlink_wheel_keys">Tipke na volanu</string>
+    <string name="carlink_wheel_keys_detail">Naučite CarLink tipk na volanu za glas, klice in glasbo v CarPlayu in Android Auto</string>
+    <!-- How many buttons are set. -->
+    <plurals name="carlink_wheel_keys_value">
+        <item quantity="one">%1$d nastavljena</item>
+        <item quantity="two">%1$d nastavljeni</item>
+        <item quantity="few">%1$d nastavljene</item>
+        <item quantity="other">%1$d nastavljenih</item>
+    </plurals>
+    <string name="carlink_wheel_keys_sheet_body">Tapnite Nauči, nato pritisnite tipko na volanu. Tipke, ki jih avtoradio zadrži zase, nikoli ne pridejo do CarLinka in se jih ni mogoče naučiti.</string>
+    <string name="carlink_wheel_action_voice">Glasovni pomočnik</string>
+    <string name="carlink_wheel_action_voice_detail">Siri ali Google Pomočnik</string>
+    <string name="carlink_wheel_action_answer">Sprejmi klic</string>
+    <string name="carlink_wheel_action_hang_up">Končaj klic</string>
+    <string name="carlink_wheel_action_play_pause">Predvajaj / premor</string>
+    <!-- Next track. -->
+    <string name="carlink_wheel_action_next">Naslednje</string>
+    <!-- Previous track. -->
+    <string name="carlink_wheel_action_previous">Prejšnje</string>
+    <string name="carlink_wheel_action_left">Levo (gumb se zavrti levo)</string>
+    <string name="carlink_wheel_action_left_detail">Premakne izbiro na zaslonu CarPlay ali Android Auto</string>
+    <string name="carlink_wheel_action_right">Desno (gumb se zavrti desno)</string>
+    <string name="carlink_wheel_action_right_detail">Premakne izbiro na zaslonu CarPlay ali Android Auto</string>
+    <string name="carlink_wheel_action_up">Gor</string>
+    <string name="carlink_wheel_action_down">Dol</string>
+    <string name="carlink_wheel_action_select">Izberi / V redu</string>
+    <string name="carlink_wheel_action_back">Nazaj</string>
+    <string name="carlink_wheel_action_back_detail">Za učenje pritisnite tipko Nazaj v avtu; nato gre na telefon, ne v CarLink</string>
+    <!-- The Home screen of CarPlay or Android Auto. -->
+    <string name="carlink_wheel_action_home">Domov</string>
+    <string name="carlink_wheel_action_carlink">Upravljanje CarLinka</string>
+    <string name="carlink_wheel_action_carlink_detail">Odpre in zapre ploščo CarLinka čez CarPlay ali Android Auto; ne doseže telefona</string>
+    <string name="carlink_wheel_action_home_detail">Gumb Domov v CarPlayu; začetni zaslon v Android Auto</string>
+    <!-- %1$d = the button's number in Android -->
+    <string name="carlink_wheel_key_unnamed">Tipka %1$d</string>
+    <!-- Button: CarLink waits for a press on the steering wheel and remembers it. -->
+    <string name="carlink_wheel_key_learn">Nauči</string>
+    <string name="carlink_wheel_key_reset">Ponastavi vse</string>
+    <string name="carlink_wheel_key_waiting">Pritisnite tipko na volanu …</string>
+    <!-- %1$s = what the button will do ("Next") -->
+    <string name="carlink_wheel_key_waiting_for">Za: %1$s</string>
+    <plurals name="carlink_wheel_key_seconds">
+        <item quantity="one">Čakanje %1$d sekundo</item>
+        <item quantity="two">Čakanje %1$d sekundi</item>
+        <item quantity="few">Čakanje %1$d sekunde</item>
+        <item quantity="other">Čakanje %1$d sekund</item>
+    </plurals>
+    <string name="carlink_wheel_key_waiting_note">Tipk za glasnost in Domov ni mogoče uporabiti. Nazaj prekliče, razen ko se učite Nazaj.</string>
+    <string name="carlink_wheel_key_timed_out">Nobena tipka ni prišla. Avtoradio jo morda zadrži zase.</string>
+    <string name="carlink_wheel_key_cancel">Prekliči</string>
+    <string name="carlink_settings_setup_again">Ponovna nastavitev</string>
+    <string name="carlink_settings_setup_again_detail">Dovoljenja, znamka avtomobila in seznanjanje telefona, korak za korakom</string>
+    <string name="carlink_settings_aa_on_screen">Android Auto na tem zaslonu (preizkusno)</string>
+    <string name="carlink_settings_aa_on_screen_detail">Doda gumb na Domov, ki zažene Android Auto na tej napravi sami, brez telefona. Potrebuje Android Auto 17.4 ali novejši z zagnanim strežnikom za avtoradio v nastavitvah za razvijalce Android Auto; Domov pokaže, kako.</string>
+    <!-- Settings › General › Back up and Restore (ui/settings/SettingsBackup.kt). -->
+    <string name="carlink_backup_action">Varnostno kopiraj nastavitve</string>
+    <string name="carlink_backup_detail">Nastavitve CarLinka shrani v datoteko, da jih pozneje obnovite ali prenesete na drug zaslon</string>
+    <string name="carlink_restore_action">Obnovi nastavitve</string>
+    <string name="carlink_restore_detail">Naloži nastavitve iz varnostne kopije</string>
+    <string name="carlink_backup_passwords_title">Vključim gesla za Wi-Fi?</string>
+    <string name="carlink_backup_passwords_body">Kdor ima datoteko, jih lahko prebere. Gesla dostopne točke avtomobila in Istega Wi-Fi so izpuščena, razen če jih vključite.</string>
+    <string name="carlink_backup_without_passwords">Brez gesel</string>
+    <string name="carlink_backup_with_passwords">Vključi gesla</string>
+    <string name="carlink_backup_done">Nastavitve so varnostno kopirane</string>
+    <string name="carlink_backup_failed">Varnostne kopije ni bilo mogoče shraniti</string>
+    <string name="carlink_restore_title">Obnovim nastavitve?</string>
+    <plurals name="carlink_restore_body">
+        <item quantity="one">Nastavitve CarLinka se zamenjajo z %1$d nastavitvijo iz te varnostne kopije. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+        <item quantity="two">Nastavitve CarLinka se zamenjajo z %1$d nastavitvama iz te varnostne kopije. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+        <item quantity="few">Nastavitve CarLinka se zamenjajo s %1$d nastavitvami iz te varnostne kopije. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+        <item quantity="other">Nastavitve CarLinka se zamenjajo s %1$d nastavitvami iz te varnostne kopije. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+    </plurals>
+    <!-- %2$s = the backup's date and time -->
+    <plurals name="carlink_restore_body_dated">
+        <item quantity="one">Nastavitve CarLinka se zamenjajo z %1$d nastavitvijo iz varnostne kopije z dne %2$s. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+        <item quantity="two">Nastavitve CarLinka se zamenjajo z %1$d nastavitvama iz varnostne kopije z dne %2$s. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+        <item quantity="few">Nastavitve CarLinka se zamenjajo s %1$d nastavitvami iz varnostne kopije z dne %2$s. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+        <item quantity="other">Nastavitve CarLinka se zamenjajo s %1$d nastavitvami iz varnostne kopije z dne %2$s. Vaši telefoni in njihova seznanitev ostanejo nespremenjeni.</item>
+    </plurals>
+    <string name="carlink_restore_passwords_kept">Varnostna kopija nima gesel za Wi-Fi: omrežje, shranjeno tukaj, obdrži svoje geslo; novo omrežje ga bo zahtevalo.</string>
+    <string name="carlink_restore_confirm">Obnovi</string>
+    <string name="carlink_restore_done">Nastavitve so obnovljene</string>
+    <string name="carlink_restore_error_title">Te datoteke ni mogoče obnoviti</string>
+    <string name="carlink_restore_error_body">To ni varnostna kopija nastavitev CarLinka ali pa je bila spremenjena (%1$s). Nič ni bilo spremenjeno.</string>
+    <!-- The reason, inserted in brackets in carlink_restore_error_body. -->
+    <string name="carlink_restore_problem_not_json">ni JSON</string>
+    <string name="carlink_restore_problem_not_carlink">ni varnostna kopija nastavitev CarLinka</string>
+    <!-- %1$s = the backup's version number -->
+    <string name="carlink_restore_problem_newer">različica varnostne kopije %1$s je novejša od tega CarLinka</string>
+    <!-- %1$s = a technical name in the file -->
+    <string name="carlink_restore_problem_section">napačen razdelek %1$s</string>
+    <string name="carlink_restore_problem_large">datoteka je prevelika</string>
+    <string name="carlink_restore_error_ok">V redu</string>
+    <!-- Concept E Settings (ui/settings/SettingsPages.kt). -->
+    <string name="carlink_settings_applies_now">Velja takoj</string>
+    <string name="carlink_settings_advanced_intro">Za izkušene voznike. Spremembe veljajo ob naslednji povezavi, razen če so označene z Velja takoj. Vrednost slike ali velikosti, nastavljena tukaj, nastavi Sliko, Velikost CarPlay ali Velikost Android Auto na Po meri.</string>
+    <string name="carlink_settings_advanced_connection">Kanal Wi-Fi Direct, polnjenje iPhona, dostopna točka avtomobila, način root</string>
+    <string name="carlink_settings_advanced_sound">Zakasnitev zvoka, zvok klicev, zvočni tokovi, medpomnilnik, mikrofon</string>
+    <string name="carlink_settings_advanced_car">Kretnja za meni seje, vrtljivi upravljalnik, predstavnostne tipke, gumb Nazaj</string>
+    <string name="carlink_settings_advanced_general">Dnevniki za odpravljanje napak in števec sličic</string>
+    <string name="carlink_settings_experimental">Preizkusno</string>
+    <string name="carlink_settings_group_this_stereo">Ta avtoradio</string>
+    <string name="carlink_settings_picture_more">Ločljivost, hitrost sličic in video</string>
+    <string name="carlink_settings_picture_more_detail">Ostrina, 60 sličic/s, HEVC in širina vmesnika za CarPlay in Android Auto</string>
+    <string name="carlink_settings_group_other_apps">Druge aplikacije za projekcijo</string>
+    <!-- %1$s = one or more app names -->
+    <string name="carlink_settings_other_apps_title">Izklopite %1$s</string>
+    <string name="carlink_settings_pause_zlink">Začasno ustavi zLink avtoradia</string>
+    <string name="carlink_settings_pause_zlink_detail">zLink prevzame vrata USB, ko je priključen telefon, zato se CarPlay prek kabla prekine. To zLinku pošlje njegov lastni ukaz za premor, ki ga ohrani tudi po ponovnem zagonu. Če želite zLink nazaj, to izklopite pred odstranitvijo CarLinka. Velja takoj.</string>
+    <string name="carlink_settings_act_as_zlink">Deluj kot zLink za avtoradio</string>
+    <string name="carlink_settings_act_as_zlink_detail">Med delovanjem CarPlaya CarLink prekine povezavo Bluetooth avtoradia s telefonom, da zaslon za klice avtoradia ne prekriva CarPlaya, in jo znova vzpostavi, ko se CarPlay konča. Kjer ima avtoradio nameščen zLink, avtoradiu tudi sporoči, da CarPlay deluje kot zLink, kar lahko pošlje tipke za glas in klice na volanu v CarPlay. Velja takoj.</string>
+    <string name="carlink_settings_other_apps_detail">Prevzame telefon, preden ga lahko CarLink. V podatkih o aplikaciji izberite Onemogoči ali Prisilna ustavitev.</string>
+    <string name="carlink_settings_daynight_projection">CarPlay in Android Auto</string>
+    <string name="carlink_settings_appearance_carlink">Zasloni CarLinka</string>
+    <string name="carlink_settings_group_size">Velikost</string>
+    <string name="carlink_settings_sound_bluetooth_short">Bluetooth avtomobila</string>
+    <string name="carlink_settings_levels">Ravni glasnosti</string>
+    <string name="carlink_settings_levels_detail">Predstavnost, navodila za pot in klici, glasneje ali tiše</string>
+    <!-- How many levels are not Normal. -->
+    <plurals name="carlink_settings_levels_changed">
+        <item quantity="one">%1$d spremenjena</item>
+        <item quantity="two">%1$d spremenjeni</item>
+        <item quantity="few">%1$d spremenjene</item>
+        <item quantity="other">%1$d spremenjenih</item>
+    </plurals>
+    <string name="carlink_settings_level_quieter">Tiše</string>
+    <string name="carlink_settings_level_louder">Glasneje</string>
+    <string name="carlink_settings_backup_restore">Varnostno kopiranje in obnovitev</string>
+    <string name="carlink_settings_backup_restore_detail">Te nastavitve shranite v datoteko ali jih naložite iz nje</string>
+    <!-- General › Language: shown only when CarLink has more than one language. -->
+    <string name="carlink_settings_language">Jezik</string>
+    <string name="carlink_settings_language_detail">Za zaslone CarLinka. CarPlay in Android Auto ohranita jezik vašega telefona.</string>
+    <!-- The first choice: CarLink follows the language of this screen's Android. -->
+    <string name="carlink_settings_language_system">Enako kot sistem</string>
+</resources>
