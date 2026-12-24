@@ -1641,7 +1641,8 @@ class SessionManager(
             a.hinted = true
             // A phone that is clearly the other kind never answers: the fix now, not after two more rounds
             // (tablet 2026-12-24 #s15: an iPhone set to Android Auto showed "Try again" for 30 s).
-            if (a.stage == ProgressStage.WAITING_FOR_PHONE && endedAsWrongType(a, FailureReason.PHONE_DID_NOT_ANSWER)) return
+            // One that answered before gets the usual rounds: it does speak this engine's language.
+            if (a.stage == ProgressStage.WAITING_FOR_PHONE && !phoneAnswered && endedAsWrongType(a, FailureReason.PHONE_DID_NOT_ANSWER)) return
             hint(a, inStage)
         }
         unansweredTry()?.deadlineAt?.let { end ->

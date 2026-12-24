@@ -2698,6 +2698,20 @@ class SessionManagerTest {
         assertEquals(1, starts.size)
     }
 
+    @Test fun aPhoneThatAnsweredBeforeKeepsItsRoundsWhateverItLooksLike() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        env.wrong = { KindEvidence.WrongType(PhoneKind.IPHONE, strong = true, explicit = true, "services show iAP2") }
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Sara"); idle()
+        androidAuto.emit(AdapterEvent.Progress(2, 4, ProgressStage.HANDSHAKE)); idle()
+        val before = starts.size
+        repeat(60) { if (starts.size == before) advance(1_000) }
+        assertEquals("the handshake stall retries the step", before + 1, starts.size)
+        androidAuto.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        advance(10_001)
+        assertTrue("still trying", m.state.value is SessionState.Active)
+    }
+
     @Test fun tappingAPhoneThatIsNotAnsweringStartsANewTry() {
         val m = manager()
         m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
