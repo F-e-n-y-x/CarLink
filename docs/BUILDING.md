@@ -82,6 +82,10 @@ The screenshot gallery renders every screen state without any device or emulator
 See [screenshots/README.md](screenshots/README.md) for the configurations, the index and how to
 add a state.
 
+The README's first picture and download button are made from one of these screenshots. After
+recording them again, run `docs/assets/readme/build.sh` (Chrome or Chromium, and ImageMagick); the
+source is `docs/assets/readme/hero.html`.
+
 ## Testing on a device
 
 Connections (USB, Bluetooth, Wi-Fi Direct, CarPlay and Android Auto) cannot be tested on the

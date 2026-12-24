@@ -47,7 +47,7 @@ of module it is. Details: [design/EXTERNAL_BLUETOOTH.md](../design/EXTERNAL_BLUE
 **Trying wireless Android Auto through the stereo's module (experimental).** Settings ›
 Connection › **Advanced** › **Wireless through the stereo's Bluetooth module (experimental)**
 (shown only on such stereos) lets Android Auto talk to the phone through the stereo's own module
-instead. It is off by default. It works on some stereos (see
+instead. It is on by default. It works on some stereos (see
 [stereos confirmed on a module route](../design/EXTERNAL_BLUETOOTH.md#stereos-confirmed-on-a-module-route));
 others are still untested. On an FYT stereo, first disable
 the stereo's own **Car Link** app (`com.syu.carlink`) in Android Settings › Apps; CarLink does not

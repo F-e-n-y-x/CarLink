@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- Source of the README's hero pictures and download button. build.sh renders it.
+     ?layout=wide|phone|button  &theme=light|dark (the GitHub page behind it; the app's screen stays dark) -->
+<meta charset="utf-8">
+<title>CarLink README hero</title>
+<style>
+  @font-face { font-family: Geist; font-weight: 300; src: url(../../../app/src/main/res/font/carlink_geist_light.ttf); }
+  @font-face { font-family: Geist; font-weight: 400; src: url(../../../app/src/main/res/font/carlink_geist_regular.ttf); }
+  @font-face { font-family: Geist; font-weight: 500; src: url(../../../app/src/main/res/font/carlink_geist_medium.ttf); }
+  /* The app's own colours: FlowTheme.kt */
+  :root { --ink: #121213; --dim: #5E5E5A; --acc: #2F5BD3; --glass: #08080A; --rim: #2A2A2D; --key: #9C9C97; }
+  :root.dark { --ink: #F2F2F0; --dim: #A6A6A1; --acc: #7C9BFF; --rim: #4A4A4F; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Geist; color: var(--ink); background: transparent; position: relative; overflow: hidden; }
+  .phone { position: absolute; }
+  .phone b { display: block; font-weight: 300; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
+  .phone span { display: block; color: var(--dim); white-space: nowrap; }
+  svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 4; }
+  svg.lines circle { fill: var(--ink); stroke: none; }
+  svg.lines .acc { stroke: var(--acc); }
+  svg.lines circle.acc { fill: var(--acc); }
+  .stereo { position: absolute; background: var(--glass); border: 3px solid var(--rim); display: flex; }
+  .stereo img { display: block; border-radius: 6px; }
+  .keys { display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+  .keys svg { width: 30px; height: 30px; fill: none; stroke: var(--key); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .wide { width: 1660px; height: 720px; }
+  .wide .stereo { left: 478px; top: 22px; width: 1182px; height: 676px; border-radius: 34px; padding: 32px 32px 0 0; }
+  .wide .keys { width: 64px; height: 606px; padding: 24px 0; }
+  .wide .stereo img { width: 1080px; height: 607px; }
+  .wide .phone b { font-size: 54px; }
+  .wide .phone span { font-size: 32px; margin-top: 8px; }
+  .wide .p1 { left: 0; top: 190px; }
+  .wide .p2 { left: 0; top: 418px; }
+
+  .narrow { width: 1080px; height: 886px; }
+  .narrow .stereo { left: 0; top: 262px; width: 1080px; height: 622px; border-radius: 34px; padding: 22px 21px; }
+  .narrow .stereo img { width: 1032px; height: 572px; object-fit: contain; }
+  .narrow .keys { display: none; }
+  .narrow .phone b { font-size: 62px; }
+  .narrow .phone span { font-size: 42px; margin-top: 4px; }
+  .narrow .phone { text-align: center; width: 520px; top: 0; }
+  .narrow .p1 { left: 10px; }
+  .narrow .p2 { right: 10px; }
+
+  .button { width: 900px; height: 160px; background: #3E6AE1; color: #fff; border-radius: 28px; font-weight: 500; font-size: 60px;
+    display: flex; align-items: center; justify-content: center; gap: 28px; }
+  .button svg { width: 56px; height: 56px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<body>
+<script>
+  const q = new URLSearchParams(location.search);
+  const layout = q.get('layout') || 'wide';
+  if (q.get('theme') === 'dark') document.documentElement.classList.add('dark');
+  const screen = '../../screenshots/home/home_ready-phone_car-landscape_dark.webp';
+  const stereo = `
+    <div class="stereo">
+      <div class="keys">
+        <svg viewBox="0 0 24 24"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+      </div>
+      <img src="${screen}">
+    </div>`;
+  const phones = `
+    <div class="phone p1"><b>iPhone</b><span>gets CarPlay</span></div>
+    <div class="phone p2"><b>Android phone</b><span>gets Android Auto</span></div>`;
+  const wide = `<svg class="lines" viewBox="0 0 1660 720">
+      <path d="M190 224H374Q418 224 418 268V408Q418 452 374 452H366"/>
+      <path class="acc" d="M418 360H478"/>
+      <circle cx="190" cy="224" r="10"/><circle cx="366" cy="452" r="10"/><circle class="acc" cx="418" cy="360" r="13"/></svg>`;
+  const narrow = `<svg class="lines" viewBox="0 0 1080 886" style="stroke-width:5">
+      <path d="M270 142V164Q270 200 306 200H774Q810 200 810 164V142"/>
+      <path class="acc" d="M540 200V262"/>
+      <circle cx="270" cy="142" r="11"/><circle cx="810" cy="142" r="11"/><circle class="acc" cx="540" cy="200" r="15"/></svg>`;
+  const b = document.body;
+  if (layout === 'button') {
+    b.innerHTML = '<div class="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download for your stereo</div>';
+  } else {
+    b.className = layout === 'phone' ? 'narrow' : 'wide';
+    b.innerHTML = (layout === 'phone' ? narrow : wide) + phones + stereo;
+  }
+</script>
