@@ -964,6 +964,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         videoDecoder.onFirstFrameListener = {
             runOnUiThread {
                 hideLoadingOverlay(loadingOverlay)
+                PICTURE_REPORT_DELAYS_MS.forEach { watchdogHandler.postDelayed(pictureReport, it) } // CarLink: #174
 
                 // The wizard changed the renderer: the picture is up, so ask the user to confirm it
                 // (issue #767). If they don't, the auto-offer above still catches a broken renderer.
@@ -1017,6 +1018,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         watchdogHandler.removeCallbacks(reconnectingWatchdog)
         watchdogHandler.removeCallbacks(exitRunnable)
         watchdogHandler.removeCallbacks(orientationSettledCheck) // CarLink
+        watchdogHandler.removeCallbacks(pictureReport) // CarLink
         if (isOrientationReceiverRegistered) {
             unregisterReceiver(orientationReceiver)
             isOrientationReceiverRegistered = false
@@ -1692,6 +1694,14 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         scheduleShapeCheck()
     }
 
+    // CarLink (#174): twice per picture, what the phone really sent and where it is shown.
+    private val pictureReport = Runnable {
+        (projectionView as? View)?.let {
+            com.andrerinas.openheadunit.utils.PictureReport.logWindow(this, it)
+            com.andrerinas.openheadunit.utils.PictureReport.logPicture(it)
+        }
+    }
+
     // CarLink (#174): a surface that grew after the session was announced for a smaller one; the phone gets the new margins.
     override fun onSurfaceResized(width: Int, height: Int) {
         if (!HeadUnitScreenConfig.surfaceResized(width, height)) return
@@ -2113,6 +2123,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
     companion object {
         const val EXTRA_FOCUS = "focus"
+        private val PICTURE_REPORT_DELAYS_MS = longArrayOf(6_000, 20_000) // CarLink: past Android Auto's start screen (#174)
         @Volatile var isForeground = false
         /** CarLink: the last picture/screen mismatch reported, kept across a rebuilt activity (CarLink #31). */
         private var lastOrientationReport: String? = null
