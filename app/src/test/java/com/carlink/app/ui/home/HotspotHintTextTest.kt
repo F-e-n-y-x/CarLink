@@ -15,7 +15,6 @@ class HotspotHintTextTest {
     /** Any metered router can look like an Android hotspot, so the doubtful text keeps the ordinary advice. */
     @Test fun theDoubtfulHotspotTextAlsoSaysToCheckThePassword() {
         val context = RuntimeEnvironment.getApplication()
-        for (body in listOf(R.string.carlink_home_error_maybe_own_hotspot_body, R.string.carlink_home_error_maybe_own_hotspot_body_no_direct))
-            assertTrue("password" in context.getString(body, "Net"))
+        assertTrue("password" in context.getString(R.string.carlink_home_error_maybe_own_hotspot_body, "Net"))
     }
 }

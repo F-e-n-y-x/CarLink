@@ -105,6 +105,7 @@ import com.carlink.app.ui.home.needsWifiDetails
 import com.carlink.app.ui.home.passwordMayBeMissing
 import com.carlink.app.ui.home.NoticeLine
 import com.carlink.app.ui.home.FailureAction
+import com.carlink.app.ui.home.FailureFacts
 import com.carlink.app.ui.home.PhoneTypeDialog
 import com.carlink.app.ui.home.failureActions
 import com.carlink.app.ui.home.failureCopy
@@ -1006,14 +1007,14 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
     // The same choice as Home's failure offers for a phone that may be the other kind.
     val other = session?.let(::otherKind)
     val typeActions = if (phone == null || session == null || other == null || problem == null) emptyList()
-        else failureActions(problem, session.path, wifiDirectHere = false, canRepair = false, likelyKind = session.likelyKind,
-            bluetoothFailures = session.bluetoothFailures)
+        else failureActions(FailureFacts(problem, session.path, session.transport, wifiDirectHere = false, likelyKind = session.likelyKind,
+            bluetoothFailures = session.bluetoothFailures))
     val wrongType = problem == LinkProblem.WRONG_PHONE_TYPE && FailureAction.USE_OTHER_TYPE in typeActions
     var chooseType by rememberSaveable { mutableStateOf(false) }
     if (chooseType && phone != null) PhoneTypeDialog(phone, onPick = { chooseType = false; actions.setKind(it) }, onDismiss = { chooseType = false })
     var wifiPassword by rememberSaveable { mutableStateOf(false) }
     val wifiDetails = needsWifiDetails(problem) || passwordMayBeMissing(problem, session?.path, ui.network?.passwordUnsure == true)
-    if (wifiPassword && wifiDetails) MissingWifiDialog(problem, ui.network,
+    if (wifiPassword && wifiDetails) MissingWifiDialog(problem, session?.path, ui.network,
         onSave = { hotspot, ssid, password, replaces -> wifiPassword = false; actions.saveWifi(hotspot, ssid, password, replaces) }, onDismiss = { wifiPassword = false })
     fun missing(item: SetupItem) = ui.permissions.any { it.item == item && !it.granted } && item !in ui.declined
     val iphoneOnCable = ui.cable && (session?.engine == Engine.CARPLAY || ui.kind == PhoneKind.IPHONE)

@@ -47,7 +47,7 @@ internal fun PhoneTypeDialog(phone: PairedPhone, onPick: (PhoneKind) -> Unit, on
 }
 
 @Composable
-private fun kindName(kind: PhoneKind): String =
+internal fun kindName(kind: PhoneKind): String =
     stringResource(if (kind == PhoneKind.IPHONE) R.string.carlink_home_kind_iphone else R.string.carlink_home_kind_android)
 
 /** The phone an attempt was for, by its address; never another one ([failedPhone] may guess the usual phone). */

@@ -12,10 +12,11 @@ import com.carlink.core.settings.WirelessPath
 
 /**
  * Opened from Home's Network status: the same connection types as Settings › Connection, so the
- * driver can switch without leaving Home. The choice applies from the next connection.
+ * driver can switch without leaving Home. The choice applies from the next connection. A type whose
+ * Wi-Fi password CarLink does not have goes to [onAskWifi] instead, and is saved together with it.
  */
 @Composable
-internal fun NetworkSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Unit) {
+internal fun NetworkSheet(ui: HomeUi, actions: HomeActions, onAskWifi: (ConnectionMethod) -> Unit = {}, onDismiss: () -> Unit) {
     val now = when (ui.network?.path) {
         WirelessPath.SAME_WIFI -> stringResource(R.string.carlink_home_net_same_wifi)
         WirelessPath.CAR_HOTSPOT -> stringResource(R.string.carlink_home_net_hotspot)
@@ -36,7 +37,8 @@ internal fun NetworkSheet(ui: HomeUi, actions: HomeActions, onDismiss: () -> Uni
             }), methodIcon(m))
         },
         selected = ui.network?.method ?: ConnectionMethod.AUTOMATIC,
-        onSelect = { m -> actions.setConnectionMethod(m); onDismiss() },
+        // A type that cannot work yet asks for what it needs now, not after a failed start.
+        onSelect = { m -> if (ui.network?.missesWifi(m) == true) onAskWifi(m) else { actions.setConnectionMethod(m); onDismiss() } },
         onDismiss = onDismiss,
     )
 }

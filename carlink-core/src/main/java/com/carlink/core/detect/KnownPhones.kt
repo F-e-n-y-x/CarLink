@@ -49,7 +49,7 @@ class KnownPhones(context: Context) {
         facts.getString(normalize(address), null)?.let { decode(normalize(address), it) } ?: PhoneFacts()
 
     private fun decode(address: String, line: String) = PhoneFacts.decode(line) { kind ->
-        kind.engine?.let { com.carlink.core.connection.PathMemory(app).lastWorking(it, address) } != null
+        kind.engine?.let { com.carlink.core.connection.PathMemory(app).wasWireless(it, address) } == true
     }
 
     fun allFacts(): Map<String, PhoneFacts> = facts.all.mapNotNull { (k, v) -> (v as? String)?.let { k to decode(k, it) } }.toMap()

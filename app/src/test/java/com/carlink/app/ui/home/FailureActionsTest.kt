@@ -16,130 +16,98 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Every failure offers its fix (if any), Try again and Diagnostics. */
+/** Every failure leads with its most likely fix and offers something else than a repeat. */
 class FailureActionsTest {
-    @Test fun everyFailureOffersTryAgainAndDiagnosticsOnce() {
-        for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.WIFI_DIRECT, WirelessPath.SAME_WIFI))
-            for (direct in listOf(true, false)) for (repair in listOf(true, false)) {
-                val actions = failureActions(problem, path, direct, repair)
-                // Missing CarPlay files: only a build with them helps, so no Try again that fails the same way.
-                val retries = if (problem == LinkProblem.CARPLAY_AUTH_MISSING) 0 else 1
-                assertEquals("$problem $path", retries, actions.count { it == FailureAction.RETRY })
-                assertEquals("$problem $path", 1, actions.count { it == FailureAction.DIAGNOSTICS })
-            }
+    private val repeats = setOf(FailureAction.RETRY, FailureAction.USUAL_WAY)
+    private val problems = LinkProblem.entries + listOf(null)
+    private fun facts(problem: LinkProblem?): List<FailureFacts> = buildList {
+        for (path in WirelessPath.entries + listOf(null)) for (transport in Transport.entries + listOf(null)) for (bits in 0 until 128) {
+            fun bit(i: Int) = bits and (1 shl i) != 0
+            add(FailureFacts(problem, path, transport, wifiDirectHere = bit(0), directBlocked = !bit(0) && bit(1), directOnce = bit(2) && transport == Transport.WIRELESS,
+                canRepair = bit(3), otherWifiKnown = bit(4), passwordUnsure = bit(4), likelyKind = PhoneKind.ANDROID.takeIf { bit(5) }, bluetoothFailures = if (bit(3)) 2 else 0,
+                overModule = bit(6), lessCharging = bit(5), lightPicture = bit(6), carLinkApp = bit(4), canGoWireless = bit(6)))
+        }
     }
 
-    @Test fun useWifiDirectIsNeverOfferedWhereItIsMissingOrRestartsTheStereo() {
-        for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.CAR_HOTSPOT, WirelessPath.SAME_WIFI))
-            for (repair in listOf(true, false)) for (other in listOf(true, false)) for (blocked in listOf(true, false)) {
-                val actions = failureActions(problem, path, false, repair, other, directBlocked = blocked)
-                assertFalse("$problem $path", FailureAction.USE_DIRECT in actions)
-                assertEquals("$problem $path", FailureAction.DISMISS, actions.last())
-                if (!blocked) assertFalse("$problem $path", FailureAction.TRY_DIRECT_AGAIN in actions)
-            }
+    @Test fun noFailureIsADeadEndOrOnlyARepeat() {
+        for (problem in problems) for (f in facts(problem)) {
+            val actions = failureActions(f)
+            assertTrue("$f offers another way: $actions", actions.any { it !in repeats })
+            assertEquals("$f", actions.distinct(), actions)
+            assertTrue("$f fits: $actions", actions.size in 2..5)
+        }
     }
 
-    @Test fun whereTheStereoRestartedUnderWifiDirectThePanelOffersToTryItAgain() {
-        // No hotspot details on Automatic: without it, Diagnostics would be the only way back to Wi-Fi Direct.
-        val (hero, panel) = splitFailureActions(failureActions(LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, WirelessPath.CAR_HOTSPOT, false, false,
-            directBlocked = true))
-        assertEquals(listOf(FailureAction.ENTER_WIFI, FailureAction.RETRY, FailureAction.DISMISS), hero)
-        assertEquals(listOf(FailureAction.DIAGNOSTICS, FailureAction.TRY_DIRECT_AGAIN), panel)
-        assertTrue(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.CAR_HOTSPOT, false, false,
-            directBlocked = true))
-        assertFalse("never the lead", failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.CAR_HOTSPOT, false, false,
-            directBlocked = true).first() == FailureAction.TRY_DIRECT_AGAIN)
-        // Only where Use Wi-Fi Direct would be offered: not on Wi-Fi Direct itself, not for an unrelated failure.
-        assertFalse(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.WIFI_DIRECT, false, false,
-            directBlocked = true))
-        assertFalse(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PAIRING_LOST, null, false, true, directBlocked = true))
-        // Where Wi-Fi Direct is offered anyway, Use Wi-Fi Direct stays and nothing is added.
-        assertFalse(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.CAR_HOTSPOT, true, false,
-            directBlocked = true))
+    @Test fun wifiDirectIsNeverOfferedWhereItJustFailedOrRestartsTheStereo() {
+        for (problem in problems) for (f in facts(problem)) {
+            val actions = failureActions(f)
+            if (!f.wifiDirectHere || f.path == WirelessPath.WIFI_DIRECT || f.directOnce || f.transport != Transport.WIRELESS)
+                assertFalse("$f", FailureAction.DIRECT_ONCE in actions)
+            if (!f.directBlocked) assertFalse("$f", FailureAction.TRY_DIRECT_AGAIN in actions)
+            assertFalse("$f never leads", actions.first() == FailureAction.TRY_DIRECT_AGAIN)
+        }
     }
 
-    @Test fun everyFailureEndsWithBackSoNoneIsADeadEnd() {
-        for (problem in LinkProblem.entries + listOf(null)) for (path in listOf(null, WirelessPath.WIFI_DIRECT))
-            for (repair in listOf(true, false)) {
-                val all = failureActions(problem, path, true, repair)
-                assertEquals("$problem", FailureAction.DISMISS, all.last())
-                val (hero, panel) = splitFailureActions(all)
-                assertEquals("$problem hero", FailureAction.DISMISS, hero.last())
-                assertTrue("$problem hero has a way forward too", hero.size >= 2)
-                assertFalse("$problem", FailureAction.DISMISS in panel)
-            }
+    private fun actions(problem: LinkProblem?, path: WirelessPath? = WirelessPath.SAME_WIFI, change: FailureFacts.() -> FailureFacts = { this }) =
+        failureActions(FailureFacts(problem, path).change())
+
+    @Test fun tryAgainIsMissingWhereItCannotHelp() {
+        for (problem in listOf(LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING,
+            LinkProblem.SAME_WIFI_PHONE_HOTSPOT, LinkProblem.EXTERNAL_BLUETOOTH)) assertFalse("$problem", FailureAction.RETRY in actions(problem))
+        assertFalse(FailureAction.RETRY in actions(LinkProblem.SAME_WIFI_NOT_JOINED) { copy(otherWifiKnown = true) })
     }
 
-    @Test fun aPhoneThatDidNotJoinOffersWifiDirectOnlyOffTheDirectPath() {
-        assertEquals(FailureAction.RETRY, failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.WIFI_DIRECT, true, false).first())
-        assertEquals(FailureAction.USE_DIRECT, failureActions(LinkProblem.PHONE_DID_NOT_JOIN, WirelessPath.CAR_HOTSPOT, true, false).first())
-    }
-
-    @Test fun onAnotherKnownNetworkTheHeroOffersItDirectAndBack() {
-        val all = failureActions(LinkProblem.SAME_WIFI_NOT_JOINED, null, true, false, otherWifiKnown = true)
-        assertEquals(listOf(FailureAction.USE_CURRENT_WIFI, FailureAction.USE_DIRECT, FailureAction.DISMISS), splitFailureActions(all).first)
-        assertFalse("trying again cannot help before a setting changes", FailureAction.RETRY in all)
-        // Without a readable name the old generic actions apply.
-        assertTrue(FailureAction.RETRY in failureActions(LinkProblem.SAME_WIFI_NOT_JOINED, null, true, false))
-        // No Wi-Fi Direct here: the network, Android's Wi-Fi list, then Back.
-        assertEquals(listOf(FailureAction.USE_CURRENT_WIFI, FailureAction.ONE_TAP_FIX, FailureAction.DISMISS),
-            splitFailureActions(failureActions(LinkProblem.SAME_WIFI_NOT_JOINED, null, false, false, otherWifiKnown = true)).first)
-    }
-
-    /** #183: on the phone's own hotspot only another connection type or network helps. */
-    @Test fun onThePhonesOwnHotspotWifiDirectLeads() {
-        val all = failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, true, false)
-        assertEquals(listOf(FailureAction.USE_DIRECT, FailureAction.RETRY, FailureAction.DISMISS), splitFailureActions(all).first)
-        assertTrue("this screen's Wi-Fi list", FailureAction.ONE_TAP_FIX in splitFailureActions(all).second)
-        assertEquals(listOf(FailureAction.ONE_TAP_FIX, FailureAction.RETRY, FailureAction.DISMISS),
-            splitFailureActions(failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, false, false)).first)
-        // Where Wi-Fi Direct restarted the stereo, its one way back is offered as everywhere else.
-        assertTrue(FailureAction.TRY_DIRECT_AGAIN in failureActions(LinkProblem.SAME_WIFI_PHONE_HOTSPOT, WirelessPath.SAME_WIFI, false, false,
-            directBlocked = true))
+    @Test fun theFixLeads() {
+        fun first(problem: LinkProblem?, path: WirelessPath? = WirelessPath.SAME_WIFI, change: FailureFacts.() -> FailureFacts = { this }) = actions(problem, path, change).first()
+        assertEquals(FailureAction.ONE_TAP_FIX, first(LinkProblem.BLUETOOTH_OFF))
+        assertEquals(FailureAction.DIRECT_ONCE, first(LinkProblem.PHONE_REFUSED_WIFI))
+        assertEquals("on Wi-Fi Direct already", FailureAction.RETRY, first(LinkProblem.PHONE_REFUSED_WIFI, WirelessPath.WIFI_DIRECT))
+        assertEquals(FailureAction.DIRECT_ONCE, first(LinkProblem.SAME_WIFI_PHONE_HOTSPOT))
+        assertEquals("no Wi-Fi Direct: another network", FailureAction.ONE_TAP_FIX, first(LinkProblem.SAME_WIFI_PHONE_HOTSPOT) { copy(wifiDirectHere = false) })
+        assertEquals(FailureAction.USE_CURRENT_WIFI, first(LinkProblem.SAME_WIFI_NOT_JOINED) { copy(otherWifiKnown = true) })
+        assertEquals(FailureAction.CAR_LINK_APP, first(LinkProblem.EXTERNAL_MODULE) { copy(carLinkApp = true) })
+        assertEquals(FailureAction.CABLE_HELP, first(LinkProblem.EXTERNAL_MODULE))
+        assertEquals(FailureAction.LIGHT_PICTURE, first(LinkProblem.PICTURE_DECODER))
+        assertEquals(FailureAction.PICTURE_SETTINGS, first(LinkProblem.PICTURE_DECODER) { copy(lightPicture = true) })
+        assertEquals(FailureAction.LESS_CHARGING, first(LinkProblem.USB, null) { copy(transport = Transport.USB, lessCharging = true) })
+        assertEquals(FailureAction.USE_OTHER_TYPE, first(LinkProblem.WRONG_PHONE_TYPE))
     }
 
     /** A secured network saved without its password by mistake: Android 11 and older only show it by the phone not joining. */
     @Test fun aPhoneThatDidNotJoinAWifiWithoutAPasswordAsksForIt() {
         for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN)) {
-            assertEquals("$problem", listOf(FailureAction.ENTER_WIFI, FailureAction.RETRY, FailureAction.DISMISS),
-                splitFailureActions(failureActions(problem, WirelessPath.SAME_WIFI, true, false, passwordUnsure = true)).first)
-            assertFalse("$problem, another way", FailureAction.ENTER_WIFI in
-                failureActions(problem, WirelessPath.WIFI_DIRECT, true, false, passwordUnsure = true))
+            assertEquals("$problem", FailureAction.ENTER_WIFI, actions(problem) { copy(passwordUnsure = true) }.first())
+            assertTrue("$problem, a saved password may be wrong", FailureAction.ENTER_WIFI in actions(problem, WirelessPath.CAR_HOTSPOT))
+            assertFalse("$problem, Wi-Fi Direct has none", FailureAction.ENTER_WIFI in actions(problem, WirelessPath.WIFI_DIRECT) { copy(passwordUnsure = true) })
         }
-        assertFalse(FailureAction.ENTER_WIFI in failureActions(LinkProblem.LINK_TOO_WEAK, WirelessPath.SAME_WIFI, true, false, passwordUnsure = true))
     }
 
-    @Test fun theFixLeads() {
-        assertEquals(FailureAction.ONE_TAP_FIX, failureActions(LinkProblem.BLUETOOTH_OFF, null, true, false).first())
-        assertEquals(FailureAction.CABLE_HELP, failureActions(LinkProblem.EXTERNAL_MODULE, null, true, false).first())
-        assertEquals(FailureAction.DIAGNOSTICS, failureActions(LinkProblem.CARPLAY_AUTH_MISSING, null, true, false).first())
-        assertEquals(FailureAction.USE_DIRECT, failureActions(LinkProblem.PHONE_REFUSED_WIFI, WirelessPath.SAME_WIFI, true, false).first())
-        assertEquals("on Wi-Fi Direct already", FailureAction.RETRY,
-            failureActions(LinkProblem.PHONE_REFUSED_WIFI, WirelessPath.WIFI_DIRECT, true, false).first())
-        assertEquals(listOf(FailureAction.RETRY, FailureAction.REPAIR, FailureAction.DIAGNOSTICS),
-            failureActions(LinkProblem.ENGINE, null, true, true).minus(FailureAction.DISMISS))
+    /** Automatic tried Wi-Fi Direct first and the car hotspot after it: Wi-Fi Direct is not a new way then. */
+    @Test fun wifiDirectThatWasTriedBeforeTheLastPathIsNotOffered() {
+        val tried = listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)
+        for (problem in problems) assertFalse("$problem", FailureAction.DIRECT_ONCE in actions(problem, WirelessPath.CAR_HOTSPOT) { copy(tried = tried) })
+        for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN))
+            assertEquals("$problem", FailureAction.RETRY, actions(problem, WirelessPath.CAR_HOTSPOT) { copy(tried = tried) }.first())
+    }
+
+    @Test fun afterWifiDirectOnceTheUsualWayIsOffered() {
+        for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.WIFI_OFF, null))
+            assertTrue("$problem", FailureAction.USUAL_WAY in actions(problem, WirelessPath.WIFI_DIRECT) { copy(directOnce = true) })
     }
 
     @Test fun repairOnlyWhereNoOtherFixCovers() {
-        assertTrue(FailureAction.REPAIR in failureActions(LinkProblem.PAIRING_LOST, null, true, true))
-        assertFalse(FailureAction.REPAIR in failureActions(LinkProblem.PHONE_NOT_PAIRED, null, true, true))
-        assertFalse(FailureAction.REPAIR in failureActions(LinkProblem.ENGINE, null, true, false))
+        assertTrue(FailureAction.REPAIR in actions(LinkProblem.PAIRING_LOST) { copy(canRepair = true) })
+        assertFalse(FailureAction.REPAIR in actions(LinkProblem.PHONE_NOT_PAIRED) { copy(canRepair = true) })
+        assertFalse(FailureAction.REPAIR in actions(LinkProblem.ENGINE))
     }
 
-    @Test fun theStereoBlockedCardOffersThisScreensBluetoothOnlyThere() {
-        val (hero, panel) = splitFailureActions(failureActions(LinkProblem.EXTERNAL_BLUETOOTH, null, true, false))
-        assertEquals(listOf(FailureAction.CABLE_HELP, FailureAction.RETRY, FailureAction.DISMISS), hero)
-        assertEquals(listOf(FailureAction.SCREEN_BLUETOOTH, FailureAction.DIAGNOSTICS), panel)
-        for (problem in LinkProblem.entries - LinkProblem.EXTERNAL_BLUETOOTH)
-            assertFalse("$problem", FailureAction.SCREEN_BLUETOOTH in failureActions(problem, null, true, true))
+    @Test fun thisScreensBluetoothIsOfferedOnlyWhereTheModuleWasUsed() {
+        for (problem in listOf(LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE)) assertTrue("$problem", FailureAction.SCREEN_BLUETOOTH in actions(problem))
+        assertTrue(FailureAction.SCREEN_BLUETOOTH in actions(LinkProblem.PHONE_DID_NOT_ANSWER) { copy(overModule = true) })
+        for (problem in problems - setOf(LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE)) assertFalse("$problem", FailureAction.SCREEN_BLUETOOTH in actions(problem))
     }
 
-    @Test fun aPhoneSilentOnTheModuleCanUseThisScreensBluetooth() {
-        fun actions(over: Boolean, problem: LinkProblem = LinkProblem.PHONE_DID_NOT_ANSWER) =
-            failureActions(problem, WirelessPath.WIFI_DIRECT, true, true, overModule = over)
-        assertEquals(listOf(FailureAction.RETRY, FailureAction.REPAIR, FailureAction.SCREEN_BLUETOOTH, FailureAction.DIAGNOSTICS, FailureAction.DISMISS), actions(true))
-        assertFalse(FailureAction.SCREEN_BLUETOOTH in actions(false))
-        assertFalse(FailureAction.SCREEN_BLUETOOTH in actions(true, LinkProblem.PHONE_REFUSED_WIFI))
+    @Test fun whichFailuresWentOverTheModule() {
         fun ui(engine: Engine, transport: Transport = Transport.WIRELESS, moduleOn: Boolean = true) = com.carlink.app.gallery.HomeFakes.ui(
             link = com.carlink.core.core.LinkState(com.carlink.core.core.LinkStage.FAILED, engine, transport, problem = LinkProblem.PHONE_DID_NOT_ANSWER),
             stereo = StereoBluetooth.ZLINK_DAEMON).let { it.copy(connection = it.connection.copy(wirelessOnExternalBluetooth = moduleOn)) }
@@ -185,27 +153,15 @@ class FailureActionsTest {
         assertEquals(R.string.carlink_home_cable_only_body, cableOnlyBodyRes(socketDenied = false))
     }
 
-    @Test fun aWrongPhoneTypeLeadsWithTheOtherEngine() {
-        val (hero, panel) = splitFailureActions(failureActions(LinkProblem.WRONG_PHONE_TYPE, null, true, true, likelyKind = PhoneKind.ANDROID,
-            bluetoothFailures = 3))
-        assertEquals(listOf(FailureAction.USE_OTHER_TYPE, FailureAction.RETRY, FailureAction.DISMISS), hero)
-        assertEquals(listOf(FailureAction.DIAGNOSTICS), panel)
-    }
-
     @Test fun aPhoneThatNeverAnsweredOffersItsLikelyTypeOrAsks() {
         for (problem in listOf(LinkProblem.BLUETOOTH, LinkProblem.PHONE_DID_NOT_ANSWER)) {
-            fun split(likely: PhoneKind?, failures: Int) =
-                splitFailureActions(failureActions(problem, null, true, true, likelyKind = likely, bluetoothFailures = failures))
-            assertEquals("its signals name the other type", listOf(FailureAction.RETRY, FailureAction.USE_OTHER_TYPE, FailureAction.DISMISS),
-                split(PhoneKind.ANDROID, 1).first)
-            assertFalse("once is no pattern", FailureAction.CHOOSE_TYPE in split(null, 1).second)
-            val (hero, panel) = split(null, 2)
-            assertEquals(listOf(FailureAction.RETRY, FailureAction.REPAIR, FailureAction.DISMISS), hero)
-            assertEquals(listOf(FailureAction.CHOOSE_TYPE, FailureAction.DIAGNOSTICS), panel)
+            assertEquals("its signals name the other type", FailureAction.USE_OTHER_TYPE, actions(problem) { copy(likelyKind = PhoneKind.ANDROID) }[1])
+            assertFalse("once is no pattern", FailureAction.CHOOSE_TYPE in actions(problem) { copy(bluetoothFailures = 1) })
+            assertTrue(FailureAction.CHOOSE_TYPE in actions(problem) { copy(bluetoothFailures = 2, canRepair = true, overModule = true) })
         }
-        for (problem in LinkProblem.entries - setOf(LinkProblem.BLUETOOTH, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.WRONG_PHONE_TYPE)) {
-            val actions = failureActions(problem, null, true, true, likelyKind = PhoneKind.ANDROID, bluetoothFailures = 5)
-            assertFalse("$problem", FailureAction.USE_OTHER_TYPE in actions || FailureAction.CHOOSE_TYPE in actions)
+        for (problem in problems - setOf(LinkProblem.BLUETOOTH, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.WRONG_PHONE_TYPE)) {
+            val all = actions(problem) { copy(likelyKind = PhoneKind.ANDROID, bluetoothFailures = 5) }
+            assertFalse("$problem", FailureAction.USE_OTHER_TYPE in all || FailureAction.CHOOSE_TYPE in all)
         }
     }
 
