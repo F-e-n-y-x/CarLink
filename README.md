@@ -19,10 +19,8 @@ Needs Android 7.1 or newer on the stereo.<br>
 [CarPlay notice](#carplay-notice)
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-phone-dark.webp">
-  <source media="(max-width: 600px)" srcset="docs/assets/readme/hero-phone-light.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.webp">
-  <img src="docs/assets/readme/hero-light.webp" width="830" alt="A car stereo showing CarLink's Home screen: Connect Sara's iPhone? with a Connect button and a list of phones. An iPhone gets CarPlay, an Android phone gets Android Auto.">
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/hero-phone.webp">
+  <img src="docs/assets/readme/hero.webp" width="838" alt="A car's dashboard at dusk. The stereo shows CarLink: Connect Sara's iPhone? with a Connect button, and a list with an iPhone and an Android phone.">
 </picture>
 
 [![Latest release](https://img.shields.io/github/v/release/F-e-n-y-x/CarLink?label=release)](https://github.com/F-e-n-y-x/CarLink/releases/latest)
@@ -44,11 +42,11 @@ Needs Android 7.1 or newer on the stereo.<br>
 - **Runs on cheap stereos.** Weak hardware gets a lighter look, from 1024×600 screens to very wide ones.
 
 <p align="center">
+  <a href="docs/screenshots/home/home_connected-carplay_car-landscape_dark.webp"><img src="docs/screenshots/home/home_connected-carplay_car-landscape_dark.webp" width="410" alt="CarPlay is running with Sara's iPhone over Wi-Fi Direct. The Android phone is one tap away: Switch"></a>
   <a href="docs/screenshots/switcher/switcher_panel_car-landscape_dark.webp"><img src="docs/screenshots/switcher/switcher_panel_car-landscape_dark.webp" width="410" alt="The small CarLink button over a map, with its panel open: switch phone, dimmer, picture size, stereo apps, disconnect"></a>
-  <a href="docs/screenshots/home/home_failed-iphone-unreached_car-landscape_dark.webp"><img src="docs/screenshots/home/home_failed-iphone-unreached_car-landscape_dark.webp" width="410" alt="A connection problem: Couldn't connect over Wi-Fi, with a blue button that uses Wi-Fi Direct instead"></a>
 </p>
 
-The pictures are rendered from the app's own screens with sample data, not photographed in a car.
+The screens are the app's own, rendered with sample data. The car around the first one is drawn.
 Version 1.0.18 and older look different. [See every screen](docs/screenshots/README.md).
 
 ## <a name="requirements"></a><a name="what-works-and-whats-tested"></a>Does it fit your stereo?
