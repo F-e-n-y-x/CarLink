@@ -29,6 +29,8 @@ class HardCodedTextTest {
         "detect/PhoneFacts.kt" to setOf("setup choice", "name guess", "Bluetooth services", "phone's own report", "you chose", "android phone", "iOS \$it"),
         // Goes to the session log.
         "ui/HomeActivity.kt" to setOf("new intent"),
+        // Notice.detail, for the log; Home words the notice itself (Notices.kt).
+        "connection/SessionManager.kt" to setOf("The phone has not answered for \${waited / 1000} s"),
     )
 
     /** Files of names, measured values and commands: nothing in them is a sentence for the driver. */
@@ -43,9 +45,10 @@ class HardCodedTextTest {
         "settings/CarPlaySoftwareVideo.kt", "detect/ExternalBluetoothProbe.kt", "detect/KindEvidence.kt")
 
     @Test fun noVisibleTextIsWrittenInKotlin() {
+        val composables = sources().flatMap { KotlinTexts.composables(it.readText()) }.toSet()
         val found = sources().flatMap { file ->
             val path = file.path.substringAfter("com/carlink/").substringAfter('/')
-            KotlinTexts.visible(file.readText(), screens = (file.path.contains("/app/src/main/") || Regex("/core/(detect|settings|ev)/").containsMatchIn(file.path)) && (english + names).none(path::startsWith))
+            KotlinTexts.visible(file.readText(), screens = (file.path.contains("/app/src/main/") || Regex("/core/(detect|settings|ev)/").containsMatchIn(file.path)) && (english + names).none(path::startsWith), composables)
                 .filter { it !in allowed[path].orEmpty() }.map { "$path: \"$it\"" }
         }
         assertEquals("Move these texts to res/values/carlink_*.xml, or allow them here with a reason:\n" + found.joinToString("\n") + "\n",
@@ -64,6 +67,19 @@ class HardCodedTextTest {
             |/* "Try again" */ val key = "auto_connect"; val shape = "d MMM HH:mm" """.trimMargin()))
         assertEquals(emptyList<String>(), scan("""@Preview
             |@Composable private fun CardPreview() { Text("Sara's iPhone") }""".trimMargin()))
+    }
+
+    /** CarLink's own buttons and rows, raw strings, and sentences with a slash. */
+    @Test fun theScanFindsLessObviousOnes() {
+        fun scan(code: String) = KotlinTexts.visible(code, screens = true, KotlinTexts.composables("""
+            @Composable fun IonButton(text: String) {}
+            @Composable
+            internal fun Row2(icon: Int, text: String) {}"""))
+        assertEquals(listOf("Connect"), scan("""IonButton("Connect", onClick)"""))
+        assertEquals(listOf("Off"), scan("""Row2(icon, if (on) null else "Off")"""))
+        assertEquals(listOf("Wi-Fi / hotspot name"), scan("""val hint = "Wi-Fi / hotspot name" """))
+        assertEquals(listOf("Try it again"), scan("val hint = \"\"\"Try it again\"\"\""))
+        assertEquals(emptyList<String>(), scan("""Intent("Connect"); IonButton(stringResource(R.string.a), key = "row-1"); val u = "https://a.b/c d" """))
     }
 
     private fun sources(): List<File> = listOf("app/src/main/java", "carlink-core/src/main/java")
@@ -86,7 +102,30 @@ internal object KotlinTexts {
     private val hasWord = Regex("""\p{L}{2,}""")
     private val template = Regex("""\$\{[^}]*}|\$\w+""")
 
-    fun visible(code: String, screens: Boolean): List<String> {
+    /** The names of the composables [code] declares; a text given to one is on screen. */
+    fun composables(code: String): List<String> =
+        Regex("""@Composable\b[^\n]*?(?:\n\s*@[^\n]*)*?\s+(?:(?:internal|private|public|inline)\s+)*fun (?:<[^>]*> )?(?:\w+\.)?([A-Z]\w*)\(""").findAll(code).map { it.groupValues[1] }.toList()
+
+    /** The call [at] is an argument of, or null. */
+    private fun callAround(code: String, at: Int): String? {
+        var depth = 0
+        var i = at - 1
+        while (i >= 0 && at - i < 1200) {
+            when (code[i]) {
+                ')', ']', '}' -> depth++
+                '[', '{' -> if (depth-- == 0) return null
+                '(' -> if (depth-- == 0) {
+                    val name = Regex("""\w+$""").find(code.substring((i - 60).coerceAtLeast(0), i).trimEnd())?.value
+                    if (name != "if" && name != null) return name
+                    depth = 0
+                }
+            }
+            i--
+        }
+        return null
+    }
+
+    fun visible(code: String, screens: Boolean, composables: Collection<String> = emptySet()): List<String> {
         val found = mutableListOf<String>()
         val skipped = previewRanges(code)
         for (literal in literals(code)) {
@@ -97,10 +136,11 @@ internal object KotlinTexts {
             if (Regex("""^\w+:\$.*""").matches(literal.text)) continue // "package:…", a URI
             // "setup-step": a test tag or an animation's name.
             if (Regex("""^[a-z]+(-[a-z]+)*$""").matches(literal.text) && !Regex("""(Text\(|text = )$""").containsMatchIn(before)) continue
-            val isSink = sink.containsMatchIn(before)
+            val isSink = sink.containsMatchIn(before) ||
+                literal.text.firstOrNull()?.isUpperCase() == true && callAround(code, literal.start) in composables
             val words = literal.text.replace(template, " \\\$ ")
             if (isSink && hasWord.containsMatchIn(literal.text.replace(template, ""))) found += literal.text
-            else if (screens && sentence.containsMatchIn(words) && '/' !in words && "MMM" !in words) found += literal.text
+            else if (screens && sentence.containsMatchIn(words) && "://" !in words && "MMM" !in words) found += literal.text
         }
         return found
     }
@@ -138,7 +178,11 @@ internal object KotlinTexts {
                 code.startsWith("//", i) -> i = code.indexOf('\n', i).let { if (it < 0) code.length else it }
                 code.startsWith("/*", i) -> i = code.indexOf("*/", i + 2).let { if (it < 0) code.length else it + 2 }
                 code.startsWith("'\"'", i) || code.startsWith("'\\", i) -> i = code.indexOf('\'', i + 2) + 1
-                code.startsWith("\"\"\"", i) -> i = (code.indexOf("\"\"\"", i + 3).let { if (it < 0) code.length else it + 3 })
+                code.startsWith("\"\"\"", i) -> {
+                    val end = code.indexOf("\"\"\"", i + 3).let { if (it < 0) code.length else it }
+                    out += Literal(i, code.substring(i + 3, end))
+                    i = end + 3
+                }
                 code[i] == '"' -> {
                     val start = i++
                     var braces = 0

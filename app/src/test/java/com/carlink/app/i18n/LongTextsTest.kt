@@ -80,7 +80,10 @@ class LongTextsTest {
                 key(entry, longer) { CarLinkTheme(UiProfile.CAR, ThemeMode.DARK, liteRendering = true) { entry.content() } }
             }
         }
-        val broken = galleryEntries.filter { "${it.area}/${it.name}" in screens }.flatMap { entry ->
+        val names = galleryEntries.map { "${it.area}/${it.name}" }
+        assertEquals("not in the gallery any more", emptyList<String>(), (screens - names.toSet()).toList())
+        // Every failure: each has its own sentence, blue button and rows.
+        val broken = galleryEntries.filter { "${it.area}/${it.name}" in screens || it.area == "home" && it.name.startsWith("failed-") }.flatMap { entry ->
             val english = damaged(entry, longer = false, screen)
             damaged(entry, longer = true, screen).filter { (text, _) -> english.none { PseudoResources.lengthen(it.first) == text } }
                 .map { (text, how) -> "${entry.area}/${entry.name}: $how: $text" }
@@ -117,11 +120,11 @@ class LongTextsTest {
     }
 
     private companion object {
-        /** Home, setup and Settings states that show most of the texts; gallery "area/name". */
+        /** Home, setup and Settings states that show most of the texts; gallery "area/name". Not home/dialog-wifi-password: Robolectric never comes to rest with it at 800x480, in English either. */
         val screens = setOf(
             "home/ready-no-phone", "home/ready-phone", "home/connecting-steps", "home/connecting-notice-wifi", "home/connected-carplay",
             "home/ready-overlay-ask", "home/ready-message", "home/cable-only-iphone", "home/sheet-phones", "home/dialog-phone-type",
-            "home/failed-wifi-off", "home/failed-wrong-type", "home/failed-same-wifi-password", "home/failed-iphone-not-joined",
+            "home/sheet-network", "home/dialog-forget-repair",
             "setup/hello", "setup/device-car", "setup/allow", "setup/pair-iphone", "setup/pair-cable", "setup/connect-iphone", "setup/done",
             "settings/root", "settings/connection-advanced", "settings/connection-external-module", "settings/display", "settings/display-schedule",
             "settings/display-advanced", "settings/sound", "settings/sound-advanced-carplay", "settings/car-brand", "settings/navigation-battery",
@@ -135,6 +138,9 @@ class LongTextsTest {
             // Home's journey strip and dock (HomeFlowUi.kt) give each stop one line.
             "home/ready-no-phone: cut off: " + PseudoResources.lengthen("No phone yet"),
             // The card beside Home gives the reason two lines (HomeFlowUi.kt).
+            // One line under each stop; their translator comments give the length. The network stop also has the network's name in it.
+            "cut off: " + PseudoResources.lengthen("Own hotspot"), "cut off: " + PseudoResources.lengthen("Hotspot off"),
+            "cut off: " + PseudoResources.lengthen("Location off"), "\u2069 · " + PseudoResources.lengthen("fastest"),
             "home/ready-overlay-ask: cut off: " + PseudoResources.lengthen("Its button needs Display over other apps"),
         )
     }

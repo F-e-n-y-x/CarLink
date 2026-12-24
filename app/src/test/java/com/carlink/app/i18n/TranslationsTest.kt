@@ -37,6 +37,25 @@ class TranslationsTest {
         assertEquals(problems.joinToString("\n"), emptyList<String>(), problems)
     }
 
+    /** Each compiles, keeps its value, and crashes or prints rubbish on screen. */
+    @Test fun aLonePercentSignIsFound() {
+        for (bad in listOf("Bereit: %1\$d %", "%1\$d % der Fälle", "%1\$d % fini", "%1\$d% s", "%1\$d %s")) {
+            assertTrue(bad, TranslationRules.formatProblem(bad) != null)
+        }
+        for (good in listOf("Bereit: %1\$d %%", "%2\$s : %1\$d", "%1\$.1f s", "100 %", "Ohne Wert")) {
+            assertEquals(good, null, TranslationRules.formatProblem(good))
+        }
+    }
+
+    @Test fun theEnglishTextsCanBeFilledIn() {
+        val problems = resources.flatMap { TranslationRules.read(File(it, "values")) }
+            .flatMap { t -> t.items.values.mapNotNull { text -> TranslationRules.formatProblem(numbered(text))?.let { "${t.name}: $it" } } }
+        assertEquals(problems.joinToString("\n"), emptyList<String>(), problems)
+    }
+
+    /** English may leave a single value without its number. */
+    private fun numbered(text: String) = Regex("""%([sd])""").replace(text.replace("%%", "\u0000")) { "%1\$${it.groupValues[1]}" }.replace("\u0000", "%%")
+
     @Test fun theLanguagesAreTheTranslationFolders() {
         assertEquals(listOf("en") + resources.flatMap(::translations).map(::tag).distinct().sorted(), BuildConfig.LANGUAGES.split(","))
     }

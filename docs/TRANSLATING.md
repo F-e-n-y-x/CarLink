@@ -41,10 +41,13 @@ screens as soon as you add it; where CarLink words an engine text differently
 ## Rules for the texts
 
 - **Values:** `%1$s`, `%2$d` and so on are filled in by the app (a phone's name, a number). Keep all
-  of them, with their numbers. You may change their order: `%2$s … %1$s` is fine. `%%` is a percent sign.
+  of them, with their numbers. You may change their order: `%2$s … %1$s` is fine. Next to a value, a
+  percent sign is `%%`: "Prêt : %1$d %%". A single `%` there crashes the screen.
   The comment above a text says what a value is.
 - **Counts:** `<plurals>` needs every form your language uses for whole numbers. French and German:
   `one` and `other`. Polish: `one`, `few`, `many` and `other`. The check tells you which are missing.
+  A form isn't only for its number: French uses `one` for 0 too, Russian also for 21 and 31. So keep the number
+  (`%1$d`) in it unless your language uses `one` for 1 alone.
 - **Apostrophes:** write `’` or `\'`. A plain `'` disappears. Also write `&amp;` for `&`, `&lt;` for `<`; `\n` is a new line.
 - **Capitals:** lines written in CAPITALS in English are small headings; keep them so if your language does that.
 - Don't join or split texts, and don't add explanations of your own. If an English text is unclear, ask in the issue.
@@ -66,6 +69,7 @@ about 30 % more than English; texts wrap where they can. Watch these:
 
 | Text | Room |
 |---|---|
+| Titles and sentences after a failed connection (`carlink_home_error_*`) | title about 45 letters, sentence about 120 in English; 30 % more still fits |
 | Buttons (Connect, Try again, Allow…) | 1 to 3 short words, about 20 letters |
 | `carlink_home_line_*` (under the stops of Home's line) | about 12 letters |
 | `carlink_home_chip_*`, `carlink_home_dock_*` and other labels in Home's bottom row | about 12 letters |
@@ -98,7 +102,8 @@ Look at least at: setup from start to end, Home (without a phone, connecting, af
 Phones, Network and Bluetooth lists, every Settings page with its sheets, Diagnostics, About, and the
 floating switcher over CarPlay or Android Auto if you have a phone. Screenshots in the pull request help.
 
-If you can't build it, say so in the issue: a maintainer can run the check and send you an APK.
+Pull requests aren't checked automatically: a maintainer runs these checks and the build before merging.
+If you can't build it yourself, say so in the issue: a maintainer can run the check and send you an APK.
 
 ## Later changes
 
