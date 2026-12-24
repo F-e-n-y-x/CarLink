@@ -7,6 +7,8 @@ interface IProjectionView {
         fun onSurfaceCreated(surface: Surface)
         fun onSurfaceDestroyed(surface: Surface)
         fun onSurfaceChanged(surface: Surface, width: Int, height: Int)
+        /** CarLink (#174): the same surface has another size; the TextureView backend reports this only here. */
+        fun onSurfaceResized(width: Int, height: Int) {}
     }
 
     fun addCallback(callback: Callbacks)

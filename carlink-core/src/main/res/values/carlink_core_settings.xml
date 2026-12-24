@@ -65,8 +65,6 @@
     <string name="carlink_engine_aa_codec_detail">H.265 is sharper over the same Wi-Fi, if this screen’s video chip handles it well.</string>
     <string name="carlink_engine_aa_screen_mode">Full screen</string>
     <string name="carlink_engine_aa_screen_mode_detail">How Android Auto uses the screen around the car’s bars.</string>
-    <string name="carlink_engine_aa_stretch">Stretch to fill</string>
-    <string name="carlink_engine_aa_stretch_detail">Fill the screen even if the picture’s shape differs.</string>
     <string name="carlink_engine_aa_sw_decode">Software video decoding</string>
     <string name="carlink_engine_aa_sw_decode_detail">Try this if Android Auto shows a black or broken picture.</string>
     <string name="carlink_engine_aa_view_mode">Video surface</string>
