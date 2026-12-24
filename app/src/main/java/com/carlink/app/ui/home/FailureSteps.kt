@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.carlink.app.R
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.theme.CarLinkTokens
@@ -82,10 +84,11 @@ internal fun ForgetRepairDialog(phones: List<PairedPhone>, initial: PairedPhone?
     val phone = phones.firstOrNull { it.address == chosen } ?: initial
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(phone?.let { stringResource(R.string.carlink_repair_title, isolate(it.name)) }
+        title = { Text(phone?.let { stringResource(R.string.carlink_repair_title, isolate(phoneTitle(it.name))) }
             ?: stringResource(R.string.carlink_repair_action)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+            // Scrolls: a low screen has no room for a longer language.
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
                 Text(stringResource(R.string.carlink_repair_body), color = scheme.onSurfaceVariant)
                 if (phones.size > 1) {
                     Column(Modifier.selectableGroup()) {
@@ -97,7 +100,7 @@ internal fun ForgetRepairDialog(phones: List<PairedPhone>, initial: PairedPhone?
                                     else R.drawable.carlink_ic_radio_button_unchecked), null, Modifier.size(dimens.iconSecondary),
                                     tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
                                 Spacer(Modifier.width(dimens.targetGap))
-                                Text(isolate(p.name), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+                                Text(isolate(phoneTitle(p.name)), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
                             }
                         }
                     }

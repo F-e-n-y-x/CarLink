@@ -107,13 +107,14 @@
     <!-- After a failure; %1$s is the Wi-Fi network's name. -->
     <string name="carlink_home_error_maybe_own_hotspot_body">If “%1$s” is your phone’s own hotspot, the phone can’t join it. If not, check the password and try again.</string>
     <string name="carlink_home_net_same_wifi">Same Wi-Fi · fastest</string>
-    <!-- %1$s = the Wi-Fi network's name -->
+    <!-- %1$s = the Wi-Fi network's name; "fastest" says why this way is good. One short line: at most about 8 letters after the dot. -->
     <string name="carlink_home_net_same_wifi_named">%1$s · fastest</string>
     <string name="carlink_home_net_hotspot">Car hotspot</string>
     <string name="carlink_home_net_direct" translatable="false">Wi-Fi Direct</string>
     <string name="carlink_home_net_server">Head unit server</string>
     <string name="carlink_home_network_sheet_title">Connection type</string>
     <string name="carlink_home_network_sheet_now">Bluetooth starts the connection; the picture and sound travel over Wi-Fi. Now using: %1$s.</string>
+    <!-- Also in Home's bottom row and under a stop on its line: at most about 12 letters. -->
     <string name="carlink_home_no_phones">No phone yet</string>
     <plurals name="carlink_home_phone_count">
         <item quantity="one">%d phone</item>
@@ -203,6 +204,7 @@
     <string name="carlink_home_error_overlay_body">So CarPlay or Android Auto can appear as soon as your phone connects.</string>
     <!-- Home, after setup: the floating switcher is on but "Display over other apps" is not allowed (ui/home/OverlayAsk). -->
     <string name="carlink_home_overlay_ask_title">The floating switcher can\'t show</string>
+    <!-- Two short lines on a card: at most about 40 letters. "Display over other apps" is Android's name of the permission in your language. -->
     <string name="carlink_home_overlay_ask_body">Its button needs Display over other apps</string>
     <!-- %1$s: CarPlay or Android Auto. -->
     <string name="carlink_home_error_overlay_engine_body">So %1$s can appear as soon as your phone connects.</string>

@@ -36,6 +36,7 @@ import com.carlink.app.R
 import com.carlink.app.ui.components.StatGrid
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.home.secondsText
 import com.carlink.app.ui.premium.Eyebrow
 import com.carlink.app.ui.premium.wirelessPathName
@@ -106,7 +107,7 @@ private fun PhoneHealthBlock(phone: PhoneHealth, now: Long) {
             RateGauge(phone.successRate, if (isCar) 104.dp else 68.dp)
             Spacer(Modifier.width(if (isCar) 24.dp else 16.dp))
             Column(Modifier.weight(1f)) {
-                Text(isolate(phone.phoneName ?: stringResource(R.string.carlink_diag_phone_unnamed)),
+                Text(isolate(phone.phoneName?.let { phoneTitle(it) } ?: stringResource(R.string.carlink_diag_phone_unnamed)),
                     style = MaterialTheme.typography.titleLarge, color = scheme.onSurface, maxLines = 2)
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.carlink_diag_phone_attempts, engineName(phone.engine), phone.successes, phone.attempts),

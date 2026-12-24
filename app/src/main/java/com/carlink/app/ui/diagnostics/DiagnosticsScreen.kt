@@ -1,5 +1,6 @@
 package com.carlink.app.ui.diagnostics
 
+import com.carlink.app.ui.components.phoneTitle
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -431,7 +432,7 @@ private fun ActiveSession(ui: DiagnosticsUi) {
     }
     val elapsed = rememberElapsed(since)
 
-    Text(link.phoneName ?: stringResource(R.string.carlink_diag_phone_unnamed), style = MaterialTheme.typography.headlineMedium,
+    Text(link.phoneName?.let { phoneTitle(it) } ?: stringResource(R.string.carlink_diag_phone_unnamed), style = MaterialTheme.typography.headlineMedium,
         color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(if (isCar) 20.dp else 14.dp))
 

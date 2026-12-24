@@ -16,18 +16,29 @@ object PhoneIdentity {
     // Android Auto's discovery names an unnamed phone "Android".
     private val generic = Regex("(?i)(iPhone|Android( phone)?)( \\(\\d+\\))?")
 
-    fun isGeneric(name: String?): Boolean = name.isNullOrBlank() || generic.matches(name.trim()) || name.trim() in standIns
+    fun isGeneric(name: String?): Boolean = name.isNullOrBlank() || generic.matches(name.trim())
 
-    /** The stand-ins given out in CarLink's language; no phone's own name either. */
-    private val standIns: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-
-    /** What a phone without a known name is called on screen: "iPhone", "Samsung phone" when only its [maker] is known, "Android phone". */
-    fun unnamed(context: Context, kind: PhoneKind, maker: String? = null): String {
-        if (kind == PhoneKind.IPHONE) return "iPhone"
-        val app = context.applicationContext ?: context
-        if (maker != null) return app.getString(R.string.carlink_core_phone_of_maker, maker)
-        return app.getString(R.string.carlink_core_phone_android).also { standIns += it }
+    /**
+     * The name a phone without a known one goes by: "iPhone", "Samsung phone" when only its [maker] is known,
+     * "Android phone". Data (requests, stored names and keys, logs, reports), so the same English word in every
+     * language; a screen shows it through [shown].
+     */
+    fun unnamed(kind: PhoneKind, maker: String? = null): String = when {
+        kind == PhoneKind.IPHONE -> "iPhone"
+        maker != null -> "$maker phone"
+        else -> "Android phone"
     }
+
+    /** [name] as a screen shows it: a stand-in ([unnamed]) in the driver's language, any other name as it is. */
+    fun shown(context: Context, name: String): String {
+        val (_, base, maker, ending) = standIn.matchEntire(name)?.groupValues ?: return name
+        val texts = context.resources
+        return (if (base == "Android") texts.getString(R.string.carlink_core_phone_android)
+            else texts.getString(R.string.carlink_core_phone_of_maker, maker)) + ending
+    }
+
+    /** With the address ending the phone list adds to equal names. Only makers known from USB: "My phone" is a name. */
+    private val standIn = Regex("(Android|(${PhoneFacts.USB_MAKERS.values.joinToString("|") { "(?i:$it)" }})) phone( · ….{5})?")
 
     // shortcut: iPhone 7 to 17 only; an unlisted model falls back to "iPhone", extend with each new release.
     private val models = mapOf(

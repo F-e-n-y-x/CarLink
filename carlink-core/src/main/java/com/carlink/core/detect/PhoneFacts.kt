@@ -145,7 +145,7 @@ data class PhoneFacts(
         )
 
         /** Keep in step with [PhoneClassifier]'s phone-vendor list. */
-        private val USB_MAKERS = mapOf(
+        internal val USB_MAKERS = mapOf(
             0x04E8 to "Samsung", 0x18D1 to "Google", 0x2717 to "Xiaomi", 0x2A70 to "OnePlus", 0x22D9 to "OPPO",
             0x2D95 to "vivo", 0x22B8 to "Motorola", 0x0FCE to "Sony", 0x12D1 to "Huawei",
         )

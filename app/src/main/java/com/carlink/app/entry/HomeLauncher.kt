@@ -68,7 +68,7 @@ object HomeLauncher : CarLinkHost {
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_carlink)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(phoneName?.let { context.getString(R.string.notification_phone_ready, it) }
+            .setContentText(phoneName?.let { context.getString(R.string.notification_phone_ready, com.carlink.core.detect.PhoneIdentity.shown(context, it)) }
                 ?: context.getString(R.string.notification_open))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)

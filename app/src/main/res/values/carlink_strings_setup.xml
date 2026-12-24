@@ -74,8 +74,11 @@
     <!-- %1$s = a permission: Bluetooth, Location… -->
     <string name="carlink_setup_blocked_title">CarLink can\'t use %1$s yet</string>
     <string name="carlink_setup_blocked_body">Android won\'t ask again. Open settings and allow it, or plug your phone in with a cable.</string>
-    <!-- %1$s = one or more permission names, separated by commas -->
-    <string name="carlink_setup_blocked_card">Turned off for CarLink: %1$s</string>
+    <!-- %1$s = the permissions that are off, separated by commas: "Bluetooth" or "Bluetooth, Location". The quantity is how many. -->
+    <plurals name="carlink_setup_blocked_card">
+        <item quantity="one">%1$s is off for CarLink</item>
+        <item quantity="other">%1$s are off for CarLink</item>
+    </plurals>
     <string name="carlink_setup_blocked_open">Open Android settings</string>
 
     <!-- Later: finish up -->

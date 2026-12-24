@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import com.carlink.app.R
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.theme.CarLinkTokens
@@ -29,7 +30,7 @@ internal fun PhoneTypeDialog(phone: PairedPhone, onPick: (PhoneKind) -> Unit, on
         title = { Text(stringResource(R.string.carlink_home_kind_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
-                Text(isolate(phone.name), color = MaterialTheme.colorScheme.onSurface)
+                Text(isolate(phoneTitle(phone.name)), color = MaterialTheme.colorScheme.onSurface)
                 Text(stringResource(R.string.carlink_home_kind_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },

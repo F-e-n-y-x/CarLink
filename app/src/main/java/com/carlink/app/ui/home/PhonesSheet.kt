@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.carlink.app.R
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.components.phoneIcon
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.GlassCard
@@ -90,7 +91,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onSwitch: (PairedPhon
                         IconTile(phoneIcon(phone.kind), tint = if (phone.connected) colors.success else null, size = dimens.avatarRow)
                         Spacer(Modifier.width(dimens.gutter))
                         Column(Modifier.weight(1f)) {
-                            Text(isolate(phone.name), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface,
+                            Text(isolate(phoneTitle(phone.name)), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val type = phone.kind.engine?.let { engineName(it) } ?: stringResource(R.string.carlink_home_kind_title)
                             Text(type, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2)
@@ -121,14 +122,14 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onSwitch: (PairedPhon
                         // A type CarLink got wrong, or the driver set wrong, is changed here; an unknown one is asked on tap.
                         if (phone.kind != PhoneKind.UNKNOWN) {
                             androidx.compose.material3.IconButton(onClick = { changeKind = phone }, Modifier.size(dimens.minTouch)) {
-                                Icon(painterResource(R.drawable.carlink_ic_edit), stringResource(R.string.carlink_home_change_type, phone.name),
+                                Icon(painterResource(R.drawable.carlink_ic_edit), stringResource(R.string.carlink_home_change_type, phoneTitle(phone.name)),
                                     Modifier.size(dimens.iconTertiary), tint = scheme.onSurfaceVariant)
                             }
                         }
                         // Delete: forget and unpair this phone (asks first).
                         androidx.compose.material3.IconButton(onClick = { confirmForget = phone }, Modifier.size(dimens.minTouch)) {
                             Icon(painterResource(R.drawable.carlink_ic_delete),
-                                stringResource(R.string.carlink_home_forget_title, phone.name), Modifier.size(dimens.iconTertiary),
+                                stringResource(R.string.carlink_home_forget_title, phoneTitle(phone.name)), Modifier.size(dimens.iconTertiary),
                                 tint = scheme.onSurfaceVariant)
                         }
                     }
@@ -185,7 +186,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onSwitch: (PairedPhon
     confirmForget?.let { phone ->
         AlertDialog(
             onDismissRequest = { confirmForget = null },
-            title = { Text(stringResource(R.string.carlink_home_forget_title, phone.name)) },
+            title = { Text(stringResource(R.string.carlink_home_forget_title, phoneTitle(phone.name))) },
             text = { Text(stringResource(R.string.carlink_home_forget_body)) },
             confirmButton = { GlassButton(stringResource(R.string.carlink_home_forget_action), {
                 actions.forgetPhone(phone); confirmForget = null }) },
