@@ -329,9 +329,10 @@
     <string name="carlink_home_line_starting">Starting</string>
     <string name="carlink_home_line_hotspot_off">Hotspot off</string>
     <string name="carlink_home_line_wifi_off">Wi-Fi off</string>
-    <string name="carlink_home_line_password">No password</string>
+    <string name="carlink_home_line_password">Password?</string>
     <string name="carlink_home_line_location_off">Location off</string>
     <string name="carlink_home_line_not_joined">Not joined</string>
+    <string name="carlink_home_line_phone_hotspot">Own hotspot</string>
     <!-- A failed attempt where the part itself is on (never a red "On"). Short: the line gives each about 14 letters. -->
     <string name="carlink_home_line_no_link">No link</string>
     <string name="carlink_home_line_phone_not_joined">Didn’t join</string>

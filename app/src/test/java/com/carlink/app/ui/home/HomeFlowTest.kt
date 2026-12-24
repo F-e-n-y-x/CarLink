@@ -61,6 +61,7 @@ class HomeFlowTest {
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.PHONE_DID_NOT_ANSWER)).phone.state)
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.LINK_TOO_WEAK)).picture.state)
         assertEquals(NodeState.FAIL, line(HomeMode.FAILED, failed(LinkProblem.BLUETOOTH)).bluetooth.state)
+        assertEquals(LineValue.PHONE_HOTSPOT, line(HomeMode.FAILED, failed(LinkProblem.SAME_WIFI_PHONE_HOTSPOT)).network.value)
         assertEquals(LineValue.WIFI_OFF, line(HomeMode.FAILED, failed(LinkProblem.WIFI_OFF)).network.value)
         assertEquals(LineStop(NodeState.FAIL, LineValue.MODULE), line(HomeMode.FAILED, failed(LinkProblem.EXTERNAL_BLUETOOTH)).bluetooth)
         // Never a red "On", "Same Wi-Fi" or "Plugged in": what failed has its own words.

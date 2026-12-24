@@ -566,6 +566,7 @@ private fun lineValueText(stop: LineStop, ui: HomeUi): String {
         LineValue.PASSWORD_NEEDED -> stringResource(R.string.carlink_home_line_password)
         LineValue.LOCATION_OFF -> stringResource(R.string.carlink_home_line_location_off)
         LineValue.NOT_JOINED -> stringResource(R.string.carlink_home_line_not_joined)
+        LineValue.PHONE_HOTSPOT -> stringResource(R.string.carlink_home_line_phone_hotspot)
         LineValue.PHONE -> phoneName?.let(::isolate) ?: stringResource(R.string.carlink_home_chip_phone)
         LineValue.NO_PHONE -> stringResource(R.string.carlink_home_no_phones)
         LineValue.STEP -> stepNames()[stop.step - 1]

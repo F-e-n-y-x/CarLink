@@ -19,7 +19,7 @@ internal enum class NodeState { DONE, READY, ACTIVE, WAIT, FAIL }
 /** What a line stop says under its dot; [LineStop.path], [LineStop.engine] and [LineStop.step] fill the gaps. */
 internal enum class LineValue {
     ON, OFF, NO_PERMISSION, UNSUPPORTED, MODULE, CABLE, USE_CABLE,
-    PATH, USB_CABLE, WIFI_OFF, HOTSPOT_OFF, PASSWORD_NEEDED, LOCATION_OFF, NOT_JOINED,
+    PATH, USB_CABLE, WIFI_OFF, HOTSPOT_OFF, PASSWORD_NEEDED, LOCATION_OFF, NOT_JOINED, PHONE_HOTSPOT,
     PHONE, NO_PHONE, STEP, NO_ANSWER,
     ENGINE, STARTING, NOT_STARTED,
     /** What an attempt broke on where the part's own setting is fine: the radio is on, the network chosen, and still no link. */
@@ -139,6 +139,7 @@ internal fun connectionLine(
             LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING -> LineValue.PASSWORD_NEEDED
             LinkProblem.LOCATION_OFF -> LineValue.LOCATION_OFF
             LinkProblem.SAME_WIFI_NOT_JOINED -> LineValue.NOT_JOINED
+            LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> LineValue.PHONE_HOTSPOT
             LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN -> LineValue.PHONE_NOT_JOINED
             LinkProblem.CAR_WIFI_SETUP_FAILED -> LineValue.NO_START
             LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> LineValue.NO_LINK
