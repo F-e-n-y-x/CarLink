@@ -5,6 +5,46 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+
+## [1.0.19] - 2026-12-24
+
+**CarLink has a new look, helps you when a connection fails, and works with more stereos.** It is the biggest update so far.
+
+**New**
+- **New design** for Home, Settings, setup and Diagnostics. Setup and Settings are shorter.
+- **When a connection fails,** CarLink says what happened and puts the most likely fix on the blue button.
+- **Small floating button** over CarPlay and Android Auto: switch phones, dim the screen or change the picture size. Drag it where you like.
+- **Two phones:** switch between an iPhone and an Android phone. Each keeps its own size. If a phone has the wrong type, CarLink says so.
+- **Steering-wheel buttons:** more of them can be learned, also on stereos that report them in their own way, and for a control knob.
+- **Smaller downloads:** one file per processor type.
+- **Ready for translations.** CarLink is still in English; you can add your language on GitHub.
+
+**Better connections**
+- **Same Wi-Fi** works on some more routers. CarLink asks for a missing Wi-Fi password.
+- **Wireless Android Auto** reconnects by itself after an interruption.
+- **Wireless CarPlay music** has fewer gaps on weak Wi-Fi. For difficult stereos there is a new audio delay, Very high.
+- **iPhone on the cable:** found more reliably after the car starts, and better on Android 7 stereos.
+- **Car hotspot:** CarLink can switch it on by itself on more Android versions.
+
+**For certain stereos**
+- **FYT:** CarPlay stays on screen during calls and no longer reconnects when the stereo's bars appear. CarLink helps when the stereo's own app blocks the phone.
+- **ZLink and Topway:** wireless CarPlay through the stereo's own Bluetooth on some models, and a button to pause zLink.
+- **BYD:** Apple Maps and Google Maps can use the car's battery level.
+- **Wide screens, and screens with a fixed bar:** Android Auto gets the right size, so taps land where you touch.
+
+**Privacy and security**
+- Logs you share no longer contain the car's position, street names, callers or song titles.
+- Other apps on the stereo can no longer send key presses to Android Auto or stop your connection.
+
+**Good to know**
+- Tested on an Android 16 tablet with an iPhone 12 mini and a Galaxy S25 Ultra, by cable and wirelessly. Many of the fixes for certain stereos have **not** been tried on those stereos yet.
+- Something moved in Settings? Expert options are now under **Advanced** at the end of each page.
+- If something doesn't work, please open an issue on GitHub with the log: Settings › Diagnostics › **Share log**.
+
+Thank you to everyone who sent code, logs and photos, especially thehijacker, burakCokyildirim, eyeslow, j0hann3sk, kthejoker20, 0nezar0 and BARDIA156.
+
+### All changes
+
 - A phone set to the wrong type: CarLink says "This looks like an iPhone" (or an Android phone) as soon as you pick a type that doesn't fit, and after 10 seconds instead of 30 when it doesn't answer. The Phones list no longer says "Connected" while a phone is still connecting or not answering, and tapping a phone that isn't answering starts a new try.
 - CarLink can now be translated. It stays English until someone adds a language: docs/TRANSLATING.md explains how, one pull request per language (#196). Once there is one, Settings › General gets a Language choice (the same as the system, or one of the languages), which CarPlay's and Android Auto's own screens follow too.
 - New screen after a failed connection: one line says what happened, one short sentence what to do, the most likely fix is the blue button with Back next to it, and "Other things to try" lists the rest. Each failure now offers something else than trying the same thing again, the sentence says why the blue button may help, and the connection line stays in view on 7-inch stereos.
@@ -133,7 +173,6 @@ is what the in-app update popup shows.
 - Home's "Turn on Bluetooth" now asks Android to turn Bluetooth on (one tap in the system dialog) instead of opening the Bluetooth settings page; the settings page opens only where that dialog is missing.
 - BYD: **Settings › Car › Share battery with the phone** (#115). Apple Maps in CarPlay warns at a low charge and offers chargers, and Google Maps in Android Auto treats the car as electric: charge on arrival, charging stops with charging time, and updates while driving. Choose the car model (or let CarLink learn the battery size) and the charging plugs. Off by default.
 - Android Auto: the head unit now answers the phone's ping with the phone's timestamp, and acknowledges one video or audio message once instead of once per fragment.
-- BYD: **Settings › Navigation › Share battery with the phone** (#115). Apple Maps in CarPlay warns at a low charge and offers chargers, and Google Maps in Android Auto treats the car as electric: charge on arrival, charging stops with charging time, and updates while driving. Choose the car model (or let CarLink learn the battery size) and the charging plugs. Off by default.
 - Steering-wheel buttons (Settings › Car) can now be learned for Left and Right (a navigation knob's turns), Up, Down, Select, Back and Home, for CarPlay and Android Auto (#106). Learn Back by pressing the car's Back button on the Back row: it no longer cancels there.
 - Updated the CarPlay engine (DiPlay, 2026-11-29): wireless CarPlay no longer drops after about 50 seconds
   while its screen is hidden, as long as the iPhone is still sending sound or picture; music that goes
