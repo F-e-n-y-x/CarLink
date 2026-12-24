@@ -2018,6 +2018,8 @@ private class AudioRenderer(
     private var rawScratch = ByteArray(0)
     /** CarLink: #97 how far a music stream that closed while playing had played ([playedAtClose]). */
     @Volatile private var headAtClose: Int? = null
+    /** CarLink: #97 the NowPlaying title when this stream closed: the music it keeps is that title's. */
+    @Volatile private var titleAtClose: String? = null
     /** CarLink: #97 the packets a closing music stream still queued, for [keepMusicOfClosedStream]. */
     @Volatile private var queuedAtClose: List<AudioPacket> = emptyList()
     /** CarLink: #97 [writePcm] keeps PCM here instead of playing it, while [decodeForKeep] runs. */
@@ -2188,6 +2190,7 @@ private class AudioRenderer(
         AmbientMusicController.closeRenderer(ambientRendererToken)
         PhonePausedMusic.unlisten(onPhonePaused) // CarLink: #97
         headAtClose = playedAtClose() // CarLink: #97 before the flush below
+        titleAtClose = PhonePausedMusic.nowTitle // CarLink: #97 before a skip's title can come (#190 review)
         if (headAtClose != null) queuedAtClose = takeQueued() // CarLink: #97 decoded into the kept music
         running = false
         // Drop packets queued for this track. They belong to the song playing
@@ -2214,7 +2217,7 @@ private class AudioRenderer(
      */
     private fun playedAtClose(): Int? {
         // Only what this thread may read; the worker checks that the track played and kept music did not wait.
-        if (!dropsMusicOnPause() || PhonePausedMusic.isPaused) return null
+        if (!keepsMusic() || PhonePausedMusic.isPaused) return null
         val current = track ?: return null
         return runCatching { current.pause(); current.playbackHeadPosition }.getOrNull()
     }
@@ -2259,7 +2262,7 @@ private class AudioRenderer(
         val queued = queuedAtClose.also { queuedAtClose = emptyList() }
         val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes) + decodeForKeep(queued)
         if (pcm.isEmpty()) return
-        if (!PhonePausedMusic.keepBeforePause(pcm, format.sampleRate, frameBytes, nanoTime())) return
+        if (!PhonePausedMusic.keepBeforePause(pcm, format.sampleRate, frameBytes, nanoTime(), titleAtClose)) return
         runCatching { report("Audio: music stream closed while playing, kept audioType=${format.audioType} " +
             "keptMs=${pcm.size * 1000L / bytesPerSecond}") }
     }
@@ -2859,7 +2862,8 @@ private class AudioRenderer(
         if (pauseHoldSinceNs != 0L && PhonePausedMusic.isPaused) return
         // CarLink: #97 kept music waits for the play report and its position: what comes meanwhile is held, to
         // play after it (the play report can come just after the music, tablet test 2026-12-23).
-        if (keptWaiting && (PhonePausedMusic.isPaused || !PhonePausedMusic.resumeKnown)) {
+        // Also once the play report came: until playKeptMusic writes it, nothing may play first (#190 review).
+        if (keptWaiting) {
             holdWhileKeptWaits(data, offset, length)
             return
         }
@@ -2878,7 +2882,7 @@ private class AudioRenderer(
         }
         // CarLink: #97 the music before the level and attenuation below: what a pause keeps is played through
         // here again, and gets them once (#190 review).
-        val raw = if (writtenTail != null || dropsMusicOnPause()) rawCopy(data, offset, length) else null
+        val raw = if (writtenTail != null || keepsMusic()) rawCopy(data, offset, length) else null
         diagnosticStage = "track-write"
         if (!firstPcmLogged && length > 0) {
             firstPcmLogged = true
@@ -3051,6 +3055,8 @@ private class AudioRenderer(
      * the music it still holds, so it stops now and not seconds later. Like [rebuildTrack] on the same track.
      */
     private fun dropMusicOnPause() {
+        // CarLink: #97 closed: keepMusicOfClosedStream keeps its music; the flushed head would read as a wrap.
+        if (headAtClose != null) return
         val pauses = PhonePausedMusic.pauses
         val stopped = pauseDropPending
         val track = track
@@ -3096,7 +3102,7 @@ private class AudioRenderer(
 
     /** CarLink: #97 the tail of written music, made once the format's rate is known. */
     private fun tailFor(): PcmTail? {
-        if (writtenTail == null && bytesPerSecond > 0) writtenTail = PcmTail(bytesPerSecond * KEPT_TAIL_SECONDS / frameBytes * frameBytes)
+        if (writtenTail == null && bytesPerSecond > 0 && keepsMusic()) writtenTail = PcmTail(bytesPerSecond * KEPT_TAIL_SECONDS / frameBytes * frameBytes)
         return writtenTail
     }
 
@@ -3146,7 +3152,7 @@ private class AudioRenderer(
      * report, for at most [KEPT_PLAY_WAIT_NS]; the packets wait in the queue meanwhile.
      */
     private fun awaitKeptMusic() {
-        if (!dropsMusicOnPause()) return
+        if (!keepsMusic()) return
         val kept = PhonePausedMusic.keptFor(format.sampleRate, frameBytes, nanoTime()) ?: return
         startKeptWait()
         keptWaitUntilNs = nanoTime() + KEPT_PLAY_WAIT_NS
@@ -3203,7 +3209,7 @@ private class AudioRenderer(
         if (waitingSoundSinceNs == 0L) waitingSoundSinceNs = nanoTime().coerceAtLeast(1L)
         heldWhileWaiting.write(data, offset, length)
         waitingSoundBytes += length
-        val full = heldWhileWaiting.size() >= bytesPerSecond.coerceAtLeast(1) * KEPT_TAIL_SECONDS
+        val full = heldWhileWaiting.size() >= bytesPerSecond.coerceAtLeast(1) * HELD_MAX_SECONDS
         if (!full && nanoTime() - waitingSoundSinceNs < KEPT_SOUND_WITHOUT_PLAY_NS) return
         endKeptWait(if (PhonePausedMusic.isPaused) "sound-without-play" else "no-position")
     }
@@ -3286,6 +3292,14 @@ private class AudioRenderer(
         if (PhonePausedMusic.takeKept(format.sampleRate, frameBytes, nanoTime()) == null) return
         runCatching { report("Audio: music kept at the pause not played audioType=${format.audioType} reason=$reason ${waitedFor()}") }
     }
+
+    /**
+     * CarLink: #97 whether this renderer keeps what a pause drops. Not with "Buffered music" (payload type 103):
+     * `BufferedAudioStream.restoreFedLocked()` sends the unheard frames again, so kept as well they played twice
+     * (#190 review).
+     */
+    private fun keepsMusic() = dropsMusicOnPause() &&
+        format.payloadType != com.shilapi.xcertplay.airplay.BufferedAudioStream.STREAM_TYPE
 
     private fun dropsMusicOnPause() = // CarLink: #97
         format.audioType == "media" && mediaBufferMillis > MediaAudioBuffer.MOST_STABLE_MILLIS &&
@@ -3633,7 +3647,10 @@ private class AudioRenderer(
         /** CarLink: #97 the longest [heldForPause] drops music after a pause. */
         const val PAUSE_HOLD_NS = 4_000_000_000L
         /** CarLink: #97 how much written music [writtenTail] keeps: more than the longest buffer. */
-        const val KEPT_TAIL_SECONDS = 4
+        /** CarLink: #97 up to the start level plus [KEPT_EXTRA_DELAY_SECONDS] can be unheard at a pause (#190 review). */
+        const val KEPT_TAIL_SECONDS = 7
+        /** CarLink: #97 the most sound held while kept music waits for the play report. */
+        const val HELD_MAX_SECONDS = 4
         /** CarLink: #97 how long a new stream waits for the play report before music kept at a pause. */
         const val KEPT_PLAY_WAIT_NS = 2_000_000_000L
         /** CarLink: #97 sound this long while paused means the play report was lost: the kept music is dropped. */

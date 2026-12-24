@@ -21,10 +21,10 @@ class PhonePausedMusicTest {
     private val reports = mutableListOf<String>()
     private val type = Class.forName("com.shilapi.xcertplay.media.AudioRenderer")
 
-    private fun renderer(bufferMillis: Int, audioType: String = "media"): Any = type.declaredConstructors
+    private fun renderer(bufferMillis: Int, audioType: String = "media", payloadType: Int = 96): Any = type.declaredConstructors
         .single { it.parameterCount == 13 }.apply { isAccessible = true }
         .newInstance(
-            AudioFormat(AudioCodecKind.LPCM, 48_000, 2, 96, audioType),
+            AudioFormat(AudioCodecKind.LPCM, 48_000, 2, payloadType, audioType),
             false, false, 0, 0, AudioFocusCoordinator(null, false, false),
             0, bufferMillis, { line: String -> reports.add(line) }, 0L, false, null, false,
         )
@@ -40,7 +40,7 @@ class PhonePausedMusicTest {
     }
 
     /** A playing renderer holding [queuedBytes] of music in its track. */
-    private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media"): Pair<Any, AudioTrack> {
+    private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media", payloadType: Int = 96): Pair<Any, AudioTrack> {
         FlushTrack.flushes = 0
         FlushTrack.head = 0
         FlushTrack.pauses = 0
@@ -53,7 +53,7 @@ class PhonePausedMusicTest {
                 .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
             .setBufferSizeInBytes(614_400)
             .build()
-        val renderer = renderer(bufferMillis, audioType)
+        val renderer = renderer(bufferMillis, audioType, payloadType)
         renderer.set("track", track)
         renderer.set("mappedChannel", AudioChannel.MEDIA)
         renderer.set("playbackStarted", true)
@@ -653,6 +653,84 @@ class PhonePausedMusicTest {
             assertTrue(reports.toString(), reports.any { "Audio: silence after the kept music skipped audioType=media skippedMs=500" in it })
             renderer.write(ByteArray(4_800))
             assertEquals("only at the start", quiet.size + 4_800, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
+    // --- #190 third review ---
+
+    @Test fun bufferedMusicIsNotKeptItSendsTheUnheardFramesAgainItself() {
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 0,
+            payloadType = com.shilapi.xcertplay.airplay.BufferedAudioStream.STREAM_TYPE)
+        try {
+            renderer.write(music(1_000))
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            assertEquals("still dropped at once", 1, FlushTrack.flushes)
+            assertEquals("but not kept: it would play twice", null, PhonePausedMusic.keptFor(48_000, 4, System.nanoTime()))
+            assertEquals(null, renderer.call("playedAtClose"))
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aClosedStreamKeepsTheTitleItHadAtTheClose() {
+        // The skip's title came between the close and the keep: the old music keeps the old title.
+        PhonePausedMusic.nowPlaying("New song")
+        PhonePausedMusic.keepBeforePause(ByteArray(4_800), 48_000, 4, 1_000_000_000L, "Old song")
+        PhonePausedMusic.paused("New song", 0, nowNanos = 1_200_000_000L)
+        assertEquals(null, PhonePausedMusic.keptFor(48_000, 4, 1_200_000_000L))
+        PhonePausedMusic.playing("New song", 0)
+        // The pause came first, then the keep, still with the old title.
+        PhonePausedMusic.paused("New song", 0, nowNanos = 2_000_000_000L)
+        assertFalse(PhonePausedMusic.keepBeforePause(ByteArray(4_800), 48_000, 4, 2_050_000_000L, "Old song"))
+        assertTrue(PhonePausedMusic.keepBeforePause(ByteArray(4_800), 48_000, 4, 2_060_000_000L, "New song"))
+    }
+
+    @Test fun keptMusicDoesNotMoveToTheNextPauseAfterAMovedPlay() {
+        PhonePausedMusic.paused("Song", 10_000)
+        PhonePausedMusic.keep(PhonePausedMusic.Kept(ByteArray(4_800), 48_000, 4, PhonePausedMusic.pauses, System.nanoTime()))
+        PhonePausedMusic.playing("Song", 70_000) // a seek while paused
+        PhonePausedMusic.paused("Song", 70_500)
+        assertEquals(null, PhonePausedMusic.keptFor(48_000, 4, System.nanoTime()))
+    }
+
+    @Test fun aPauseRightAfterACloseLeavesTheMusicToTheClosedStream() {
+        val (renderer, track) = playedSome(music(2_000))
+        try {
+            renderer.set("headAtClose", 0)
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            assertEquals("no drop, no keep with the flushed head", 0, FlushTrack.flushes)
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun theTailHoldsAllTheMusicThatCanBeUnheard() {
+        val unheard = music(6_500) // the start level and the extra delay
+        val (renderer, track) = playedSome(unheard)
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            assertEquals(unheard.size, PhonePausedMusic.keptFor(48_000, 4, System.nanoTime())?.pcm?.size)
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun nothingPlaysBeforeTheKeptMusicOnceThePlayReportCame() {
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            FlushTrack.written.reset()
+            renderer.write(music(20, seed = 3)) // decoded before playKeptMusic ran
+            assertEquals("held", 0, FlushTrack.written.size())
+            renderer.call("playKeptMusic")
+            assertEquals(music(500).size + music(20).size, FlushTrack.written.size())
         } finally {
             track.release()
         }

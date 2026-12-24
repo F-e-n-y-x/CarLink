@@ -58,6 +58,8 @@ object PhonePausedMusic {
     }
 
     private fun pausedLocked(title: String?, positionMillis: Long?, nowNanos: Long) {
+        // A play judged moved (a seek, a skip) left the kept music behind for good (#190 review).
+        val movedSincePause = !isPaused && resumeKnown && !resumesInPlace
         nowTitle = title
         pausedTitle = title
         pausedAtMillis = positionMillis
@@ -75,7 +77,7 @@ object PhonePausedMusic {
             kept = if (claimed) it.forPause(pause) else null
         }
         // Played and paused again before the kept music was played: it is still this pause's (#190 review).
-        kept?.takeIf { it.pause == pause - 1 }?.let { kept = it.forPause(pause) }
+        kept?.takeIf { it.pause == pause - 1 }?.let { kept = if (movedSincePause) null else it.forPause(pause) }
     }
 
     /** Different only when both are known: an update without a title says nothing about it. */
@@ -84,7 +86,9 @@ object PhonePausedMusic {
     /** CarLink: #97 every NowPlaying update: the title as it stands, for the music a closing stream keeps. */
     @Synchronized fun nowPlaying(title: String?) { nowTitle = title }
 
-    @Volatile private var nowTitle: String? = null
+    /** The NowPlaying title as it stands; a closing stream takes it for the music it keeps. */
+    @Volatile var nowTitle: String? = null
+        private set
 
     /** [positionMillis]: the position this NowPlaying update carried, or null; then the next one decides. */
     @Synchronized fun playing(title: String? = null, positionMillis: Long? = null) {
@@ -155,16 +159,19 @@ object PhonePausedMusic {
      * pause's only if that is reported within [CLOSED_BEFORE_PAUSE_NANOS]; a stream closed for another reason
      * (the next track) is never followed by one, and its music is never played.
      */
-    @Synchronized fun keepBeforePause(pcm: ByteArray, sampleRate: Int, frameBytes: Int, nowNanos: Long): Boolean {
+    @Synchronized fun keepBeforePause(pcm: ByteArray, sampleRate: Int, frameBytes: Int, nowNanos: Long,
+        title: String? = nowTitle): Boolean {
+        // [title]: as it stood at the close. Read later, a skip's title could have come in between (#190 review).
         if (!isPaused) {
-            kept = Kept(pcm, sampleRate, frameBytes, BEFORE_PAUSE, nowNanos, nowTitle)
+            kept = Kept(pcm, sampleRate, frameBytes, BEFORE_PAUSE, nowNanos, title)
             return true
         }
         // The pause came while the stream closed: no drop keeps this, the stream had stopped listening (ADB
         // tablet test: the report 17 ms after the close). Its music is that pause's, unless it kept its own.
         val pause = pauses
         if (kept?.pause == pause || nowNanos - pausedAtNanos !in 0..CLOSED_BEFORE_PAUSE_NANOS) return false
-        kept = Kept(pcm, sampleRate, frameBytes, pause, nowNanos, pausedTitle)
+        if (!sameTitle(title, pausedTitle)) return false // closed for a skip: the pause is the next title's
+        kept = Kept(pcm, sampleRate, frameBytes, pause, nowNanos, title ?: pausedTitle)
         return true
     }
 
