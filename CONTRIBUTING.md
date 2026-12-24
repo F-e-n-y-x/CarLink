@@ -11,8 +11,9 @@ How to build, test and submit a change to CarLink. Bug reports and ideas are wel
   Android Auto in its own `:aa` process, no BYD behaviour outside the BYD profile) are in
   [.claude/skills/carlink-dev/SKILL.md](.claude/skills/carlink-dev/SKILL.md).
 - For a larger change, open an issue first so the approach can be agreed.
-- CarLink ships in English only. UI text goes into string resources prefixed `carlink_`, never
-  hard-coded.
+- English is the source language. UI text goes into string resources prefixed `carlink_`, never
+  hard-coded. Translations are welcome: one pull request per language, with a named checker. See
+  [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 ## Build and test
 

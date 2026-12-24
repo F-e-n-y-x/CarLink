@@ -11,6 +11,7 @@ import android.util.Log
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.utils.Settings
 import com.carlink.core.diagnostics.EventLog
+import com.carlink.core.settings.AppLanguage
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -88,6 +89,7 @@ class AndroidAutoSettingsProvider : ContentProvider() {
      * running AapService to re-evaluate it, as DiAuto's own screens do.
      */
     private fun notifyEngine(context: Context, keys: Set<String>) {
+        if (AppLanguage.ANDROID_AUTO_KEY in keys) AppLanguage.onChanged?.invoke()
         if (keys.none { it.startsWith("night-mode") }) return
         // AapService listens for this package-local broadcast while it runs.
         context.sendBroadcast(Intent(AapService.ACTION_REQUEST_NIGHT_MODE_UPDATE).setPackage(context.packageName))

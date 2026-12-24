@@ -48,6 +48,7 @@ import com.carlink.app.ui.NetworkPreview
 import com.carlink.app.ui.Route
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.theme.CarLinkTokens
@@ -449,7 +450,7 @@ private fun ChoosePhoneDialog(phones: List<com.carlink.core.connection.PhoneOpti
                 Text(stringResource(R.string.carlink_choose_phone_body), style = MaterialTheme.typography.bodyLarge)
                 phones.forEach { phone ->
                     val engine = phone.kind.engine
-                    val label = (phone.name ?: phone.address) + (engine?.let { " · " + engineName(it) } ?: "")
+                    val label = (phone.name?.let { phoneTitle(it) } ?: phone.address) + (engine?.let { " · " + engineName(it) } ?: "")
                     IonButton(label, { onPick(phone) },
                         icon = if (phone.kind == PhoneKind.IPHONE) R.drawable.carlink_ic_phone_iphone else R.drawable.carlink_ic_phone_android)
                 }
@@ -503,7 +504,7 @@ internal fun SwitchPhoneDialog(phoneName: String, running: Engine?, how: String?
     com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onKeep,
-        title = { Text(stringResource(R.string.carlink_home_switch_title, isolate(phoneName))) },
+        title = { Text(stringResource(R.string.carlink_home_switch_title, isolate(phoneTitle(phoneName)))) },
         text = {
             Text(listOfNotNull(how, stringResource(R.string.carlink_home_switch_body, running?.let { engineName(it) } ?: "")).joinToString("\n"),
                 style = MaterialTheme.typography.bodyLarge)
@@ -640,7 +641,7 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
     val link = ui.home.link
     val engine = link.engine?.let { engineName(it) } ?: ""
     val phone = ui.home.usualPhone
-    val phoneName = isolate(link.phoneName ?: phone?.name ?: stringResource(
+    val phoneName = isolate((link.phoneName ?: phone?.name)?.let { phoneTitle(it) } ?: stringResource(
         if (link.engine == Engine.ANDROID_AUTO) R.string.carlink_home_kind_android else R.string.carlink_home_kind_iphone))
     return when (mode) {
         HomeMode.PERMISSION -> stringResource(R.string.carlink_home_permission_title) to stringResource(R.string.carlink_home_permission_body)
@@ -772,7 +773,7 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
         else -> main?.let { bodyFor(it, link.problem) } ?: copyBody
     }
     // Only the pairing-lost title takes an argument (the phone); the others ignore it.
-    val phone = link.phoneName ?: stringResource(R.string.carlink_home_error_pairing_lost_phone)
+    val phone = link.phoneName?.let { phoneTitle(it) } ?: stringResource(R.string.carlink_home_error_pairing_lost_phone)
     val shownTitle = if (link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.engine == Engine.CARPLAY) R.string.carlink_home_error_no_answer_title_iphone else title
     return stringResource(shownTitle, phone) to stringResource(body, link.engine?.let { engineName(it) } ?: stringResource(R.string.app_name))
 }

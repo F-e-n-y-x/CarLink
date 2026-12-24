@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,11 +65,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.carlink.app.Languages
 import com.carlink.app.R
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.LocalLiteRendering
 import com.carlink.app.ui.theme.LocalReduceMotion
-import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -210,7 +211,7 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = CarLinkT
     if (com.carlink.app.ui.flow.LocalFlow.current) {
         return Text(text, modifier, style = com.carlink.app.ui.flow.flowText(com.carlink.app.ui.flow.flowSizes.label), color = color, maxLines = 1)
     }
-    Text(text.uppercase(Locale.ROOT), modifier, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+    Text(text.uppercase(Languages.ofTexts(LocalContext.current)), modifier, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
 }
 
 /**
@@ -241,7 +242,7 @@ fun TellTale(text: String, color: Color, modifier: Modifier = Modifier, pill: Bo
             drawCircle(color)
         })
         Spacer(Modifier.width(if (car) 14.dp else 10.dp))
-        Text(text.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+        Text(text.uppercase(Languages.ofTexts(LocalContext.current)), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
     }
 }
 

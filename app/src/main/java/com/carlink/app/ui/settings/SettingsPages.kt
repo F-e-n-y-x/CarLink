@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ import com.carlink.app.ui.theme.ThemeMode
 import com.carlink.app.ui.theme.UiProfileMode
 import com.carlink.core.core.Engine
 import com.carlink.core.settings.AdvancedSetting
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.Applies
 import com.carlink.core.settings.AudioDelay
 import com.carlink.core.settings.ConnectionMethod
@@ -362,6 +364,10 @@ private fun BatteryGroup(ui: SettingsUi, actions: SettingsActions, openSheet: (S
     }
 }
 
+/** A language in its own name; null follows the system. */
+@Composable
+internal fun languageLabel(tag: String?): String = tag?.let(AppLanguage::nameOf) ?: stringResource(R.string.carlink_settings_language_system)
+
 /** The battery check's result as the row's value. */
 @Composable
 private fun batteryCheckTexts(): (com.shilapi.xcertplay.hud.BydAdbAccess.Status?) -> String {
@@ -387,6 +393,11 @@ private fun LazyListScope.generalPage(ui: SettingsUi, actions: SettingsActions, 
     val d = ui.display
     item("carlink") {
         SettingsGroup(stringResource(R.string.carlink_settings_group_carlink)) {
+            if (ui.languages.size > 1) {
+                ChoiceRow(stringResource(R.string.carlink_settings_language), languageLabel(AppLanguage.match(ui.languages, ui.language)),
+                    { openSheet(SheetKey.of(EssentialSheet.LANGUAGE)) }, description = stringResource(R.string.carlink_settings_language_detail))
+                GroupDivider()
+            }
             SegmentedRow(stringResource(R.string.carlink_settings_rendering), RenderingMode.entries.map { it to renderingLabel(it) },
                 d.renderingMode, actions::setRenderingMode,
                 description = if (d.renderingMode == RenderingMode.AUTO) stringResource(

@@ -222,7 +222,7 @@ class PhonesRepository(
                 kind.engine?.let { paths.wasWireless(it, address) } == true
         }
         .map { (address, kind) ->
-            PairedPhone(address, knownPhones.nameOf(address) ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
+            PairedPhone(address, knownPhones.nameOf(address) ?: PhoneIdentity.unnamed(kind),
                 kind, connected = false, detail = knownPhones.factsOf(address).detail())
         }
 
@@ -238,8 +238,8 @@ class PhonesRepository(
                 val kind = f.kind?.value ?: f.session!!
                 val wireless = setOf(kind, f.session!!).any { k -> k.engine?.let { paths.wasWireless(it, address) } == true }
                 val detail = listOfNotNull(f.detail(), if (!wireless) "USB" else null,
-                    if (address.equals(last, ignoreCase = true)) "last used" else null).joinToString(" · ").ifEmpty { null }
-                PairedPhone(address, knownPhones.nameOf(address) ?: f.name?.value ?: f.modelLabel() ?: if (kind == PhoneKind.IPHONE) "iPhone" else "Android phone",
+                    if (address.equals(last, ignoreCase = true)) app.getString(com.carlink.core.R.string.carlink_core_last_used) else null).joinToString(" · ").ifEmpty { null }
+                PairedPhone(address, knownPhones.nameOf(address) ?: f.name?.value ?: f.modelLabel() ?: PhoneIdentity.unnamed(kind),
                     kind, connected = false, detail = detail)
             }
     }

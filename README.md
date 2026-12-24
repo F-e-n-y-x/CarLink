@@ -188,8 +188,10 @@ Carlinkit dongles, which you buy. Headunit Reloaded is for Android Auto only.
 **Does it start by itself when the car starts?** Turn on **Settings › Connection › Start when the
 car turns on**. Some stereos also need CarLink allowed in their own auto-start list.
 
-**Android 4.4 to 7.0, or other languages?** Not supported: CarLink needs Android 7.1 or newer, and
-it is in English only for now.
+**Android 4.4 to 7.0?** Not supported: CarLink needs Android 7.1 or newer.
+
+**Other languages?** CarLink is in English for now. Translations are welcome:
+[docs/TRANSLATING.md](docs/TRANSLATING.md) explains how to add one.
 
 **More questions?** The user guide answers them: [connecting](docs/USER_GUIDE.md#how-connections-work),
 [car brands](docs/USER_GUIDE.md#car-brand),

@@ -99,7 +99,7 @@ object EngineChrome {
      *   label, physical size, transport), engine detail rather than something to act on.
      * - DOCK, HEVC, SYSTEM_BARS, DEBUG_LOGS, GESTURE_FINGERS: CarLink Settings › Advanced has them.
      * - AUTO_START: DiPlay's boot receiver is not used; CarLink's own auto-start applies.
-     * - LANGUAGE: CarLink ships in English only.
+     * - LANGUAGE: Settings › General › Language has it, for the languages CarLink itself is translated into.
      * - EXIT_APPLICATION: kills the whole CarLink process (Home and the SessionManager with it);
      *   CarLink's Disconnect ends a session.
      * Kept: the side panel, audio channel mapping, the car's name (CarPlaySettingsPolicy keeps a
@@ -124,8 +124,6 @@ object EngineChrome {
                 ThemeMode.LIGHT -> CarLinkAppearance.LIGHT
             }
         }
-        // Android Auto's Quick Settings is DiAuto's own settings screen; CarLink Settings owns them.
-        HostIntegration.exitMenuHomeLabel = app.getString(R.string.carlink_engine_open_carlink)
         HostIntegration.chromeStyler = { root, chrome -> styleAndroidAuto(root, chrome, tokens(night = true)) }
     }
 

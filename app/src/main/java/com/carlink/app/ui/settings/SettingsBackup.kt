@@ -144,16 +144,22 @@ object SettingsBackup {
             .toString(2)
     }
 
+    /** Why a file is not a backup this version can read; the dialog puts it in words. */
+    enum class Problem { NOT_JSON, NOT_CARLINK, NEWER, BAD_SECTION, TOO_LARGE }
+
+    /** [detail]: the backup's version for [Problem.NEWER], the section's name for [Problem.BAD_SECTION]. */
+    class NotABackup(val problem: Problem, val detail: String = "") : IllegalArgumentException("$problem $detail".trim())
+
     /**
-     * Parses and checks [text]; throws [IllegalArgumentException] naming the problem when it is not a backup this
+     * Parses and checks [text]; throws [NotABackup] naming the problem when it is not a backup this
      * version can read. A value it cannot take (another version's level, choice or car brand) is skipped, not
      * fatal. Writes nothing.
      */
     fun parse(text: String): Backup {
-        val root = runCatching { JSONObject(text) }.getOrElse { throw IllegalArgumentException("not JSON") }
-        require(root.optString("format") == FORMAT) { "not a CarLink settings backup" }
+        val root = runCatching { JSONObject(text) }.getOrElse { throw NotABackup(Problem.NOT_JSON) }
+        if (root.optString("format") != FORMAT) throw NotABackup(Problem.NOT_CARLINK)
         val version = root.optInt("version", -1)
-        require(version in 1..VERSION) { "backup version $version is newer than this CarLink" }
+        if (version !in 1..VERSION) throw NotABackup(Problem.NEWER, version.toString())
         val settings = root.optJSONObject("settings") ?: JSONObject()
         // Values are skipped one by one, never the whole file: a backup from another version may hold a level,
         // choice or brand this one lacks, or name a setting this one dropped. A skipped value is not written.
@@ -161,7 +167,7 @@ object SettingsBackup {
         val skippedKeys = mutableSetOf<String>()
         // Only the files the backup carries; an empty one still means "all defaults".
         val values = fields.groupBy { it.file }.filterKeys { settings.has(it) }.mapValues { (file, list) ->
-            val obj = settings.optJSONObject(file) ?: throw IllegalArgumentException("bad section $file")
+            val obj = settings.optJSONObject(file) ?: throw NotABackup(Problem.BAD_SECTION, file)
             list.filter { obj.has(it.key) }.mapNotNull { f ->
                 check(f, obj.get(f.key))?.let { f.key to it } ?: null.also { skipped += f.key; skippedKeys += f.key }
             }.toMap()

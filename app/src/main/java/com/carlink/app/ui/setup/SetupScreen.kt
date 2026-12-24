@@ -72,6 +72,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -93,6 +94,7 @@ import com.carlink.app.ui.CarLinkViewModel
 import com.carlink.app.ui.components.CarLinkMark
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.components.phoneIcon
 import com.carlink.app.ui.flow.FlowMaterial
 import com.carlink.app.ui.flow.FlowSegmented
@@ -627,7 +629,7 @@ private fun copyOf(ui: SetupUi): Copy {
         } else pairCopy(ui)
         SetupStep.DONE -> {
             val session = sessionOf(ui)
-            val name = isolate(ui.phone?.name?.ifBlank { null } ?: session?.phoneName ?: stringResource(R.string.carlink_notice_phone_other))
+            val name = isolate(phoneTitle(ui.phone?.name?.ifBlank { null } ?: session?.phoneName ?: stringResource(R.string.carlink_notice_phone_other)))
             val engine = (session?.engine ?: ui.kind.engine)?.let { engineName(it) } ?: ""
             Copy(stringResource(R.string.carlink_setup_done_eyebrow), c.ok, plain(stringResource(R.string.carlink_setup_done_title, name)),
                 stringResource(R.string.carlink_setup_done_body, engine))
@@ -645,7 +647,7 @@ private fun pairCopy(ui: SetupUi): Copy {
     val eyebrow = stringResource(R.string.carlink_setup_pair_eyebrow)
     val session = sessionOf(ui)
     val phone = ui.phone
-    val phoneName = isolate(phone?.name?.ifBlank { null } ?: session?.phoneName ?: stringResource(R.string.carlink_notice_phone_other))
+    val phoneName = isolate(phoneTitle(phone?.name?.ifBlank { null } ?: session?.phoneName ?: stringResource(R.string.carlink_notice_phone_other)))
     val engine = session?.engine ?: phone?.kind?.engine
     return when {
         session?.stage == LinkStage.CONNECTED -> Copy(stringResource(R.string.carlink_home_eyebrow_connected), c.ok,
@@ -672,7 +674,7 @@ private fun pairCopy(ui: SetupUi): Copy {
             plain(stringResource(R.string.carlink_setup_pair_accept_android)),
             stringResource(R.string.carlink_setup_pair_accept_android_body, phoneName))
         ui.pairing is PairingSession.State.Pairing -> Copy(eyebrow, c.accText,
-            plain((ui.pairing as PairingSession.State.Pairing).phoneName?.let { stringResource(R.string.carlink_setup_pair_pairing_title, isolate(it)) }
+            plain((ui.pairing as PairingSession.State.Pairing).phoneName?.let { stringResource(R.string.carlink_setup_pair_pairing_title, isolate(phoneTitle(it))) }
                 ?: stringResource(R.string.carlink_setup_pair_pairing_title_unnamed)),
             stringResource(R.string.carlink_setup_pair_pairing_body))
         else -> {
@@ -821,8 +823,8 @@ private fun AllowControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
     val dimens = CarLinkTokens.dimens
     val c = flowColors
     if (ui.blocked) {
-        val names = ui.findItems.filter { !it.granted }.map { stringResource(it.item.title) }.joinToString(", ")
-        NoticeLine(stringResource(R.string.carlink_setup_blocked_card, names), R.drawable.carlink_ic_warning)
+        val names = ui.findItems.filter { !it.granted }.map { stringResource(it.item.title) }
+        NoticeLine(pluralStringResource(R.plurals.carlink_setup_blocked_card, names.size, names.joinToString(", ")), R.drawable.carlink_ic_warning)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap),
             itemVerticalAlignment = Alignment.CenterVertically) {
             IonButton(stringResource(R.string.carlink_setup_blocked_open), actions::openAppSettings, first)
@@ -882,8 +884,7 @@ private fun isSingleAsk(item: SetupItem) = item.group != SetupGroup.FIND
 private fun OtherAppControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
     val dimens = CarLinkTokens.dimens
     val name = ui.otherApps.first()
-    NoticeLine(stringResource(R.string.carlink_setup_other_app_card, name) + ". " +
-        stringResource(R.string.carlink_setup_other_app_card_detail), R.drawable.carlink_ic_warning)
+    NoticeLine(stringResource(R.string.carlink_setup_other_app_card, name), R.drawable.carlink_ic_warning)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
         // The stereo's zLink is paused with its own command; its app info usually cannot disable it.
         IonButton(stringResource(if (ui.otherAppPausesZLink) R.string.carlink_setup_other_app_pause
@@ -988,7 +989,7 @@ private fun KnownPhones(phones: List<PairedPhone>, actions: SetupActions) {
         Spacer(Modifier.height(dimens.targetGap))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
             phones.forEach { phone ->
-                GlassButton(stringResource(R.string.carlink_setup_pair_connect_known, isolate(phone.name)), { actions.connectKnown(phone) },
+                GlassButton(stringResource(R.string.carlink_setup_pair_connect_known, isolate(phoneTitle(phone.name))), { actions.connectKnown(phone) },
                     icon = phoneIcon(phone.kind))
             }
         }
@@ -1076,7 +1077,7 @@ private fun ConnectRows(ui: SetupUi, session: LinkState?) {
     state[2] = when { connected -> 2; step >= 4 -> 1; else -> 0 }
     val engine = (session?.engine ?: ui.kind.engine)
     val rows = listOf(
-        Triple(stringResource(R.string.carlink_setup_row_paired), ui.phone?.name?.let { isolate(it) }, R.drawable.carlink_ic_check),
+        Triple(stringResource(R.string.carlink_setup_row_paired), ui.phone?.name?.let { isolate(phoneTitle(it)) }, R.drawable.carlink_ic_check),
         Triple(stringResource(R.string.carlink_setup_row_link),
             stringResource(if (ui.cable) R.string.carlink_setup_row_link_cable else R.string.carlink_setup_row_link_wireless), R.drawable.carlink_ic_link),
         Triple(stringResource(R.string.carlink_setup_row_picture),

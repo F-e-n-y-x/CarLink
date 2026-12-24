@@ -333,6 +333,7 @@ object AaSessionSettings {
                 is Set<*> -> bundle.putStringArrayList(key, ArrayList(value.map { it.toString() }))
             }
         }
+        com.carlink.core.settings.AppLanguage.forAndroidAuto(context, bundle)
         if (!AndroidAutoSettings.write(context, bundle)) {
             throw com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
         }

@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.carlink.core.settings.AppLanguage
 import kotlinx.coroutines.launch
 import com.carlink.app.R
 import com.carlink.app.ui.flow.flowColors
@@ -222,6 +223,12 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
                 nextConnection = true)
             CarBrandPicker(ui.carBrand, ui.detectedBrand, onSelect = { actions.setCarBrand(it); onDismiss() })
         }
+        EssentialSheet.LANGUAGE -> ChoiceSheet(
+            stringResource(R.string.carlink_settings_language), stringResource(R.string.carlink_settings_language_detail), false,
+            (listOf(null) + ui.languages).map { Preset(it ?: AppLanguage.SYSTEM, languageLabel(it)) },
+            AppLanguage.match(ui.languages, ui.language) ?: AppLanguage.SYSTEM,
+            onSelect = { tag -> onDismiss(); actions.setLanguage(tag) }, onDismiss = onDismiss,
+        )
         EssentialSheet.WHEEL_KEYS -> WheelKeysSheet(u.wheelKeys, onChange = { keys -> actions.update { it.copy(wheelKeys = keys) } },
             onDismiss = onDismiss)
     }

@@ -110,9 +110,9 @@
     <string name="carlink_engine_aa_low_latency">Low-latency decoder</string>
     <string name="carlink_engine_aa_low_latency_detail">Ask the decoder for its low-latency mode.</string>
 
-    <!-- Choices -->
+    <!-- Choices. fps = pictures per second -->
     <string name="carlink_engine_option_fps">%1$d fps</string>
-    <string name="carlink_engine_option_mm">%1$d mm</string>
+    <string name="carlink_engine_option_mm" translatable="false">%1$d mm</string>
     <string name="carlink_engine_option_mm_largest">%1$d mm (largest)</string>
     <string name="carlink_engine_option_mm_smallest">%1$d mm (smallest)</string>
     <string name="carlink_engine_option_automatic">Automatic</string>
@@ -141,9 +141,9 @@
     <string name="carlink_engine_option_full_screen_avoid_the_notch">Full screen, avoid the notch</string>
     <string name="carlink_engine_option_keep_the_status_bar">Keep the status bar</string>
     <string name="carlink_engine_option_keep_both_bars">Keep both bars</string>
-    <string name="carlink_engine_option_surfaceview">SurfaceView</string>
-    <string name="carlink_engine_option_textureview">TextureView</string>
-    <string name="carlink_engine_option_opengl">OpenGL</string>
+    <string name="carlink_engine_option_surfaceview" translatable="false">SurfaceView</string>
+    <string name="carlink_engine_option_textureview" translatable="false">TextureView</string>
+    <string name="carlink_engine_option_opengl" translatable="false">OpenGL</string>
     <string name="carlink_engine_option_own">Head unit’s own</string>
     <string name="carlink_engine_option_built_in_ffmpeg">Built-in FFmpeg</string>
     <string name="carlink_engine_option_always">Always</string>
