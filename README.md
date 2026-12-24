@@ -74,7 +74,7 @@ Drivers told us these work:
 | Topway UMS512 with ZLink 5, Android 10 | Wireless* | Cable, wireless* |
 | Topway Allwinner T3, Android 8.1, rooted | Wireless* | Wireless* |
 
-\* With version 1.0.19 or newer. Most rows are one driver's report, so yours may behave
+\* With version 1.1.0 or newer. Most rows are one driver's report, so yours may behave
 differently.
 
 We also tested a Redmi Pad Pro tablet: CarPlay and Android Auto, by cable and over Wi-Fi Direct

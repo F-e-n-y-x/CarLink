@@ -6,7 +6,7 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
-## [1.0.19] - 2026-12-24
+## [1.1.0] - 2026-12-24
 
 **CarLink has a new look, helps you when a connection fails, and works with more stereos.** It is the biggest update so far.
 
