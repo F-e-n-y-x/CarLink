@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import com.carlink.app.gallery.GalleryEntry
 import com.carlink.app.gallery.galleryEntries
 import com.carlink.app.gallery.captureWindows
+import com.carlink.app.ui.measureDialogsOnce
 import com.carlink.app.ui.theme.CarLinkTheme
 import com.carlink.app.ui.theme.ThemeMode
 import com.carlink.app.ui.theme.UiProfile
@@ -95,7 +96,11 @@ class LongTextsTest {
     private fun damaged(entry: GalleryEntry, longer: Boolean, screen: String): List<Pair<String, String>> {
         compose.activity.longer = longer
         shown = entry to longer
-        repeat(4) { compose.mainClock.advanceTimeBy(500); compose.waitForIdle() }
+        repeat(4) {
+            compose.mainClock.advanceTimeBy(500)
+            if ("${entry.area}/${entry.name}" in fieldDialogs) compose.measureDialogsOnce()
+            compose.waitForIdle()
+        }
         System.getenv("CARLINK_LONG_TEXTS_DIR")?.let { dir ->
             lateinit var bitmap: Bitmap
             compose.runOnUiThread { bitmap = captureWindows() }
@@ -120,11 +125,11 @@ class LongTextsTest {
     }
 
     private companion object {
-        /** Home, setup and Settings states that show most of the texts; gallery "area/name". Not home/dialog-wifi-password: Robolectric never comes to rest with it at 800x480, in English either. */
+        /** Home, setup and Settings states that show most of the texts; gallery "area/name". */
         val screens = setOf(
             "home/ready-no-phone", "home/ready-phone", "home/connecting-steps", "home/connecting-notice-wifi", "home/connected-carplay",
             "home/ready-overlay-ask", "home/ready-message", "home/cable-only-iphone", "home/sheet-phones", "home/dialog-phone-type",
-            "home/sheet-network", "home/dialog-forget-repair",
+            "home/sheet-network", "home/dialog-forget-repair", "home/dialog-wifi-password",
             "setup/hello", "setup/device-car", "setup/allow", "setup/pair-iphone", "setup/pair-cable", "setup/connect-iphone", "setup/done",
             "settings/root", "settings/connection-advanced", "settings/connection-external-module", "settings/display", "settings/display-schedule",
             "settings/display-advanced", "settings/sound", "settings/sound-advanced-carplay", "settings/car-brand", "settings/navigation-battery",
@@ -132,6 +137,9 @@ class LongTextsTest {
             "settings/sheet-wheel-keys", "settings/dialog-restore", "settings/sheet-language",
             "diagnostics/idle", "about/main",
         )
+
+        /** Dialogs with a text field, which need [measureDialogsOnce]. */
+        val fieldDialogs = setOf("home/dialog-wifi-password")
 
         /** Does not fit yet, with the reason. */
         val known = listOf(
