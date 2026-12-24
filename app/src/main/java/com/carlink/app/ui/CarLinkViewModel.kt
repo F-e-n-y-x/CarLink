@@ -112,6 +112,8 @@ data class NetworkPreview(
     val savedHotspot: String = "",
     /** Same Wi-Fi is saved without a password and Android does not confirm that it is open. */
     val passwordUnsure: Boolean = false,
+    /** Same Wi-Fi is saved without its password, and neither Android nor the driver called it open (as DevicePreflight checks). */
+    val passwordMissing: Boolean = false,
     /** The driver's choice; [path] is what it resolves to right now. */
     val method: ConnectionMethod = ConnectionMethod.AUTOMATIC,
     /** The car hotspot's name and password are neither saved nor readable from the car. */
@@ -119,7 +121,7 @@ data class NetworkPreview(
 ) {
     /** [method] cannot connect before the driver gives a Wi-Fi name or password. */
     fun missesWifi(method: ConnectionMethod): Boolean = when (method) {
-        ConnectionMethod.SAME_WIFI -> savedSameWifi.isBlank() || passwordUnsure
+        ConnectionMethod.SAME_WIFI -> savedSameWifi.isBlank() || passwordMissing
         ConnectionMethod.CAR_HOTSPOT -> hotspotMissing
         else -> false
     }
@@ -582,6 +584,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             joinedSsid = wifi.joinedSsid,
             savedSameWifi = saved.ssid,
             passwordUnsure = saved.ssid.isNotEmpty() && saved.password.isEmpty() && wifi.joinedOpen != true,
+            passwordMissing = saved.ssid.isNotEmpty() && saved.password.isEmpty() &&
+                !(wifi.joinedOpen ?: (saved.security == com.carlink.core.settings.WifiDetails.OPEN)),
             savedHotspot = effective.carHotspot.ssid,
             hotspotMissing = !effective.carHotspot.isValid(),
             method = settings.connectionMethod,
@@ -595,22 +599,25 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun saveSameWifi(ssid: String, password: String, replaces: String? = null) {
         updateSettings { com.carlink.core.settings.SameWifiNetworks.replace(it, replaces, com.carlink.core.settings.WifiDetails(ssid, password)) }
         // A blocked start has checked again by itself; one that failed for want of the password connects again too.
-        if (session.state.value is SessionState.Failed) retryUsualWay()
+        connectWithNewWifi()
     }
 
     /**
      * A connection type picked on Home together with the Wi-Fi it needs, so the type is never saved without
-     * it. The usual phone then connects; a start that failed or waited for this goes on by itself.
+     * it. A wireless start that failed or waited for this goes on by itself; with nothing under way, it only saves.
      */
     fun useWifi(method: ConnectionMethod, ssid: String, password: String, replaces: String?) {
         val details = com.carlink.core.settings.WifiDetails(ssid, password)
-        updateSettings { withWifi(it, method, details, replaces) }
-        when (session.state.value) {
-            is SessionState.Failed -> retryUsualWay()
-            SessionState.Idle -> home.value.defaultPhone?.let(::connect)
-            else -> Unit
-        }
-        if (method == ConnectionMethod.CAR_HOTSPOT) saveCarHotspot(details)
+        val newType = method != _unified.value.connectionMethod
+        val hotspot = method == ConnectionMethod.CAR_HOTSPOT
+        updateSettings(recheck = !hotspot) { withWifi(it, method, details, replaces) }
+        if (hotspot) applyCarHotspot(details, newType) else connectWithNewWifi()
+    }
+
+    private fun connectWithNewWifi() {
+        if (!session.onWifiDetailsSaved()) return
+        _attemptStartedAt.value = SystemClock.elapsedRealtime()
+        HomeMessages.onDriverRequest()
     }
 
     private var carHotspotImported = false
@@ -644,16 +651,26 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     /** Saves the car hotspot and, when it differs from what the car broadcasts, applies it to the car. */
     fun saveCarHotspot(details: com.carlink.core.settings.WifiDetails) {
-        updateSettings { it.copy(carHotspot = details) }
-        if (details.ssid.isEmpty()) return
-        // As for Same Wi-Fi: a start that failed over a wrong password connects again.
-        if (session.state.value is SessionState.Failed) retryUsualWay()
+        val named = details.ssid.isNotEmpty()
+        updateSettings(recheck = !named) { it.copy(carHotspot = details) }
+        if (named) applyCarHotspot(details, newType = false)
+    }
+
+    /**
+     * Puts [details] on the stereo's hotspot where it broadcasts something else. A blocked or failed wireless start
+     * goes on only after that, also when it did not work: the phone gets these details and must find them.
+     */
+    private fun applyCarHotspot(details: com.carlink.core.settings.WifiDetails, newType: Boolean) {
         viewModelScope.launch {
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val system = com.carlink.core.settings.SystemWifi.readHotspot(app, allowRoot = false)
-                if (system == details) null else com.carlink.core.settings.SystemWifi.writeHotspot(app, details)
-            } ?: return@launch
-            android.widget.Toast.makeText(app, if (result == com.carlink.core.settings.SystemWifi.Write.APPLIED)
+                runCatching {
+                    val system = com.carlink.core.settings.SystemWifi.readHotspot(app, allowRoot = false)
+                    if (system == details) null else com.carlink.core.settings.SystemWifi.writeHotspot(app, details)
+                }.getOrDefault(com.carlink.core.settings.SystemWifi.Write.FAILED)
+            }
+            session.onSettingsChanged(connectionType = newType)
+            connectWithNewWifi()
+            if (result != null) android.widget.Toast.makeText(app, if (result == com.carlink.core.settings.SystemWifi.Write.APPLIED)
                 com.carlink.app.R.string.carlink_settings_hotspot_applied else com.carlink.app.R.string.carlink_settings_hotspot_not_applied,
                 android.widget.Toast.LENGTH_LONG).show()
         }
@@ -679,7 +696,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
      * Saves a change to the unified settings and writes it into both engines. A blocked start
      * checks again, so a password or connection type the driver just gave takes effect at once.
      */
-    fun updateSettings(change: (UnifiedSettings) -> UnifiedSettings) {
+    fun updateSettings(change: (UnifiedSettings) -> UnifiedSettings) = updateSettings(recheck = true, change)
+
+    /** Without [recheck] the caller lets a blocked start check again, once what it changed is in place. */
+    private fun updateSettings(recheck: Boolean, change: (UnifiedSettings) -> UnifiedSettings) {
         val changed = change(_unified.value)
         val joined = _network.value?.joinedSsid
         val next = changed.copy(homeWifi = changed.homeWifi.matchedTo(joined), moreWifis = changed.moreWifis.map { it.matchedTo(joined) })
@@ -701,7 +721,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         refreshNetwork()
         val newType = next.connectionMethod != before.connectionMethod
         if (newType) HomeMessages.closeDirectOnce()
-        session.onSettingsChanged(connectionType = newType)
+        if (recheck) session.onSettingsChanged(connectionType = newType)
     }
 
     /** Share battery's check: may show the car's ADB approval dialog, then reads the battery once. */
