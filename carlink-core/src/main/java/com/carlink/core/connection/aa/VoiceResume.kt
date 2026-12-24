@@ -4,16 +4,17 @@ package com.carlink.core.connection.aa
  * Plays the music again after the phone's voice assistant, when the phone does not do it by itself.
  *
  * On the Changan CS75 Plus 2023 the phone stopped the music for the assistant and played
- * it again only when the driver pressed play or Next. Music counts as playing before the assistant
- * when the phone's last report said so, or said "paused" within [RECENT_MS] of the assistant starting
- * (the phone pauses just before it announces the assistant). [RESUME_DELAY_MS] after the assistant
+ * it again only when the driver pressed play or Next. Only music the phone itself paused within
+ * [RECENT_MS] before the assistant started is played again (it pauses just before it announces the
+ * assistant). Music still playing when the assistant started and paused later is left paused: the
+ * driver may have asked for that ("pause the music"). [RESUME_DELAY_MS] after the assistant
  * stops, play is pressed once unless the phone has reported playing again. Music that was paused before
  * the assistant is left paused.
  */
 class VoiceResume(private val clock: () -> Long) {
     private var playing = false
     private var stoppedAt = Long.MIN_VALUE / 2
-    private var wasPlaying = false
+    private var pausedForVoice = false
     private var generation = 0
 
     @Synchronized
@@ -27,18 +28,18 @@ class VoiceResume(private val clock: () -> Long) {
     fun onVoice(started: Boolean): Int? {
         generation++
         if (started) {
-            wasPlaying = playing || clock() - stoppedAt <= RECENT_MS
+            pausedForVoice = !playing && clock() - stoppedAt <= RECENT_MS
             return null
         }
-        return if (wasPlaying) generation else null
+        return if (pausedForVoice) generation else null
     }
 
     /** Whether to press play now; called once, [RESUME_DELAY_MS] after the stop that returned [token]. */
     @Synchronized
     fun check(token: Int): Boolean {
         if (token != generation) return false
-        val press = wasPlaying && !playing
-        wasPlaying = false
+        val press = pausedForVoice && !playing
+        pausedForVoice = false
         return press
     }
 
@@ -46,7 +47,7 @@ class VoiceResume(private val clock: () -> Long) {
     fun onSessionEnded() {
         generation++
         playing = false
-        wasPlaying = false
+        pausedForVoice = false
         stoppedAt = Long.MIN_VALUE / 2
     }
 

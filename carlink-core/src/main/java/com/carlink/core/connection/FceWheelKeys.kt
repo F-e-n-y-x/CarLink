@@ -31,14 +31,13 @@ import java.util.concurrent.TimeUnit
  * 1. CarLink asks the car's source manager (`fce_misc_service_source_ctrl`) for a source, because the
  *    car plays no sound without one ([sourceToRequest]). Both engines: an app or projection source
  *    from the car's own list (`app` on the CS75 Plus; a name that is not clearly one is never
- *    requested). Without one, Android Auto gets the car's Bluetooth music, as the wheel's Bluetooth
- *    key does, and CarPlay nothing.
+ *    requested). Without one nothing is asked for: CarLink never switches to the car's Bluetooth
+ *    music, which is what the wheel's Bluetooth key does.
  * 2. At each press it reads the car's active source (`fce_misc_service_source_msg`). The car's own
  *    sources keep the key (its Bluetooth music or call, and its players: radio, USB and the others
  *    with a screen of their own in its list), so one press never skips twice; otherwise CarLink
  *    presses the key in CarPlay or Android Auto.
- * 3. When the projection ends, a projection source it asked for is released (the car's Bluetooth stays,
- *    as after the wheel's key).
+ * 3. When the projection ends, the source it asked for is released.
  *
  * With the sound through the car's Bluetooth nothing here sends a key or asks for a source.
  */
@@ -91,7 +90,6 @@ internal object FceWheelKeys {
         CAR_KEEPS + CAR_PLAYERS + entries.filter { it["has_ui"]?.trim()?.lowercase() == "true" }
             .mapNotNull { it["name"]?.trim()?.lowercase()?.takeIf { n -> n.isNotEmpty() } }
 
-    const val BT_AUDIO = "btaudio"
     private const val SETTLE_MS = 500L
     /** How long a search that found no source list is trusted before the next connection looks again. */
     private const val NOT_FOUND_MS = 10 * 60 * 1000L
@@ -102,18 +100,13 @@ internal object FceWheelKeys {
      * no sound without an active source (a CS75 Plus log: with none, Next reached Android Auto but nothing was
      * heard until the wheel's Bluetooth key). First choice for both engines: an app source from the
      * car's list ([projection], `app` on the CS75 Plus: the music channel, no screen of its own), so the
-     * car's Bluetooth neither gets the keys nor stops the song. Without one, Android Auto gets the car's
-     * Bluetooth music, as the wheel's Bluetooth key does (sound and keys on a CS75 Plus); CarPlay gets nothing,
-     * because the car's Bluetooth stopped the iPhone's song at Next. Nothing during a call.
+     * car's Bluetooth neither gets the keys nor stops the song. Without one nothing is asked for: the car's
+     * Bluetooth music is the wheel's Bluetooth key's to choose, never CarLink's. Nothing during a call.
      */
-    fun sourceToRequest(engine: Engine, soundThroughCarLink: Boolean, active: String?, projection: String?): String? {
-        if (!soundThroughCarLink) return null
+    fun sourceToRequest(soundThroughCarLink: Boolean, active: String?, projection: String?): String? {
+        if (!soundThroughCarLink || projection == null) return null
         val now = active?.trim()?.lowercase()
-        val wanted = projection ?: when (engine) {
-            Engine.ANDROID_AUTO -> BT_AUDIO
-            Engine.CARPLAY -> return null
-        }
-        return if (now == wanted.lowercase() || now == "btphone") null else wanted
+        return if (now == projection.lowercase() || now == "btphone") null else projection
     }
 
     /** The source CarLink asks for from the car's source list (each entry's attributes), or null. */
@@ -187,7 +180,9 @@ internal object FceWheelKeys {
         notFoundAt = null
     }
 
-    internal class Session(val app: Context, val engine: Engine, val soundThroughCarLink: Boolean) {
+    internal class Session(val app: Context, val engine: Engine, soundThroughCarLink: Boolean = false) {
+        /** Read from the settings on [work] before anything listens; false until then, so no key is sent. */
+        @Volatile var soundThroughCarLink: Boolean = soundThroughCarLink
         /** The source CarLink asked for and gives back at the end; touched on [work] only. */
         var requested: String? = null
         /** The app source from the car's list, asked for again after a call if the car does not go back to it. */
@@ -203,16 +198,24 @@ internal object FceWheelKeys {
     /** Whether the car's source is a Bluetooth call (`btphone`) right now. */
     fun inCarCall(): Boolean = currentSource()?.trim()?.lowercase() == CallResume.CALL_SOURCE
 
-    /** A projection connected. Does nothing where the car has no FCE key service. */
+    /**
+     * A projection connected. Does nothing where the car has no FCE source service. Called on the main
+     * thread: the service lookup, the settings and every call to the car run on [work].
+     */
     fun start(context: Context, engine: Engine) {
-        val app = context.applicationContext
-        val throughCarLink = runCatching { !UnifiedSettingsStore(app).load().soundThroughCarBluetooth }.getOrDefault(false)
-        val s = Session(app, engine, throughCarLink)
+        val s = Session(context.applicationContext, engine)
         session = s
+        work.execute { runCatching { open(s) } }
+    }
+
+    /** Runs on [work]; internal for the tests. */
+    internal fun open(s: Session) {
+        if (session !== s || !present()) return
+        s.soundThroughCarLink = runCatching { !UnifiedSettingsStore(s.app).load().soundThroughCarBluetooth }.getOrDefault(false)
         FceKeys.onKey = { event -> keys.execute { runCatching { onKey(s, event) } } }
-        FceKeys.start("$engine")
-        work.execute { runCatching { begin(s) } }
+        FceKeys.start("${s.engine}")
         watchSource(s)
+        begin(s)
     }
 
     /**
@@ -220,7 +223,6 @@ internal object FceWheelKeys {
      * what the car did when the sound stopped (its Bluetooth key, the phone's voice assistant, a call).
      */
     private fun watchSource(s: Session) {
-        if (!carSources.present()) return
         Thread({
             var last = currentSource()
             while (session === s) {
@@ -252,8 +254,8 @@ internal object FceWheelKeys {
             runCatching {
                 if (session !== s) return@runCatching
                 val source = currentSource()
-                val again = sourceToRequest(s.engine, true, source, s.projection)
-                if (again != null && again != BT_AUDIO && source != null && source.trim().lowercase() != CallResume.CALL_SOURCE) {
+                val again = sourceToRequest(true, source, s.projection)
+                if (again != null && source != null && source.trim().lowercase() != CallResume.CALL_SOURCE) {
                     val result = sourceCall(REQUEST_SOURCE, again)
                     // Given back at the end like the first request.
                     if (result == "ok") s.requested = again
@@ -297,24 +299,24 @@ internal object FceWheelKeys {
         EventLog.add(TAG, "the music was playing before the call; play sent to ${s.engine}: ${if (sent) "ok" else "no session"}")
     }
 
-    /** The projection left Connected: stop listening and give the source back. */
+    /** The projection left Connected: no key is sent from now on; [work] stops listening and gives the source back. */
     fun stop() {
-        val s = session
+        val s = session ?: return
         session = null
-        FceKeys.onKey = null
-        FceKeys.stop()
-        if (s != null) work.execute { runCatching { end(s) } }
+        work.execute {
+            FceKeys.onKey = null
+            FceKeys.stop()
+            runCatching { end(s) }
+        }
     }
 
     /** Runs on [work]; internal for the tests. */
     internal fun begin(s: Session) {
-        if (!carSources.present()) return
         if (!s.soundThroughCarLink) {
             EventLog.add(TAG, "${s.engine}: sound through the car's Bluetooth; the car keeps the wheel keys (source ${currentSource()})")
             return
         }
         val before = currentSource()
-        // The list is looked up for CarPlay's source and logged for both engines.
         val list = sources?.also { EventLog.add(TAG, "car source list: ${it.size} entries (read at an earlier connection)") }
             ?: notFoundAt?.takeIf { android.os.SystemClock.elapsedRealtime() - it < NOT_FOUND_MS }
                 ?.let { EventLog.add(TAG, "car source list: not found at an earlier connection"); emptyList() }
@@ -324,33 +326,17 @@ internal object FceWheelKeys {
         if (list.isNotEmpty()) s.carOwn = carOwnSources(list)
         val projection = pickSource(list)
         s.projection = projection
-        val name = sourceToRequest(s.engine, true, before, projection)
+        val name = sourceToRequest(true, before, projection)
         if (name == null) {
             EventLog.add(TAG, "${s.engine}: nothing requested (source $before, projection source ${projection ?: "none"})")
             return
         }
         val result = sourceCall(REQUEST_SOURCE, name)
-        // The car's Bluetooth source stays after the session, as after a press of the wheel's Bluetooth key.
-        if (result == "ok" && name != BT_AUDIO) s.requested = name
+        // Recorded even when it does not show within [SETTLE_MS]: the car may take it later, and [end] gives it back.
+        if (result == "ok") s.requested = name
         Thread.sleep(SETTLE_MS)
         val after = currentSource()
         EventLog.add(TAG, "${s.engine}: asked the car for source $name: $result (source $before -> $after)")
-        val took = after?.trim()?.lowercase() == name.lowercase()
-        // The app source did not take: Android Auto falls back to the car's Bluetooth (as the wheel's Bluetooth key does), which
-        // stays after the session. The app request stays recorded: the car may take it later than
-        // [SETTLE_MS], and [end] gives it back like every accepted request.
-        if (name != BT_AUDIO && !took && s.engine == Engine.ANDROID_AUTO) {
-            // The projection ended during the wait: no Bluetooth request for a session that is gone
-            // ([end] runs after this on [work] and still gives back what was recorded).
-            if (session !== s) {
-                EventLog.add(TAG, "${s.engine}: the session ended before the fallback; nothing more asked for")
-                return
-            }
-            val fallback = sourceToRequest(s.engine, true, after, null) ?: return
-            val r = sourceCall(REQUEST_SOURCE, fallback)
-            Thread.sleep(SETTLE_MS)
-            EventLog.add(TAG, "${s.engine}: $name did not take; asked for $fallback instead: $r (source ${currentSource()})")
-        }
     }
 
     /**

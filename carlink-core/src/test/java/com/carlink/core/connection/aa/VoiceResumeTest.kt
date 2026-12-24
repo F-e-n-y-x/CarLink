@@ -22,10 +22,20 @@ class VoiceResumeTest {
         assertFalse(voice.check(token)) // once
     }
 
+    @Test fun musicTheDriverAskedTheAssistantToPauseStaysPaused() {
+        voice.onPhonePlaying(true)
+        now += 60_000
+        voice.onVoice(true) // still playing: the phone did not pause for the assistant
+        now += 2_000
+        voice.onPhonePlaying(false) // "pause the music"
+        now += 500
+        assertNull(voice.onVoice(false))
+    }
+
     @Test fun musicThePhonePlaysAgainByItselfIsLeftAlone() {
         voice.onPhonePlaying(true)
-        voice.onVoice(true)
         voice.onPhonePlaying(false)
+        voice.onVoice(true)
         val token = voice.onVoice(false)!!
         voice.onPhonePlaying(true)
         assertFalse(voice.check(token))
@@ -41,12 +51,14 @@ class VoiceResumeTest {
 
     @Test fun aNewAssistantOrTheSessionEndingCancelsThePress() {
         voice.onPhonePlaying(true)
+        voice.onPhonePlaying(false)
         voice.onVoice(true)
         val token = voice.onVoice(false)!!
         voice.onVoice(true)
         assertFalse(voice.check(token))
 
         voice.onPhonePlaying(true)
+        voice.onPhonePlaying(false)
         voice.onVoice(true)
         val second = voice.onVoice(false)!!
         voice.onSessionEnded()

@@ -68,9 +68,7 @@ class AaCommandReceiver : BroadcastReceiver() {
             AaProtocol.COMMAND_REPORT -> AaEngineHooks.report(app)
             AaProtocol.COMMAND_VOICE -> com.andrerinas.openheadunit.App.provide(app).commManager.sendToggleVoiceAssistant()
             AaProtocol.COMMAND_KEY -> intent.getIntExtra(AaProtocol.EXTRA_KEY_CODE, -1).takeIf { it > 0 }?.let { code ->
-                val comm = com.andrerinas.openheadunit.App.provide(app).commManager
-                comm.sendKey(code, true, null, "carlink-car-keys")
-                comm.sendKey(code, false, null, "carlink-car-keys")
+                AaEngineHooks.pressCarKey(app, code)
             }
             AaProtocol.COMMAND_SET_SIZE -> AaEngineHooks.setSize(app, intent.getIntExtra(AaProtocol.EXTRA_SIZE_PERCENT, 100))
             AaProtocol.COMMAND_USB_PERMISSION ->
