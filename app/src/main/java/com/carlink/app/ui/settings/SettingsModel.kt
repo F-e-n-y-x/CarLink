@@ -302,7 +302,7 @@ internal fun audioDelayDetailRes(delay: AudioDelay): Int = when (delay) {
     AudioDelay.LOW -> R.string.carlink_settings_audio_delay_low_detail
     AudioDelay.NORMAL -> R.string.carlink_settings_audio_delay_normal_detail
     AudioDelay.HIGH -> R.string.carlink_settings_audio_delay_high_detail
-    AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_detail
+    AudioDelay.VERY_HIGH -> R.string.carlink_settings_audio_delay_very_high_detail
 }
 
 @StringRes

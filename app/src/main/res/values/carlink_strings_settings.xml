@@ -151,7 +151,6 @@
     <string name="carlink_settings_sound_carlink_detail">The head unit plays all sound. Recommended.</string>
     <string name="carlink_settings_sound_bluetooth_detail">Music goes through the car’s own Bluetooth audio instead.</string>
     <string name="carlink_settings_audio_delay">CarPlay audio delay</string>
-    <string name="carlink_settings_audio_delay_detail">How far music and video sound is buffered behind the picture</string>
     <string name="carlink_settings_audio_delay_low">Low</string>
     <string name="carlink_settings_audio_delay_normal">Normal</string>
     <string name="carlink_settings_audio_delay_high">High</string>
@@ -159,6 +158,7 @@
     <string name="carlink_settings_audio_delay_low_detail">Sound closest to the picture: about 0.1\u00A0s over USB. Wireless stays at 0.3\u00A0s. Try Normal if music stutters.</string>
     <string name="carlink_settings_audio_delay_normal_detail">About 0.3\u00A0s over USB and wireless. Recommended.</string>
     <string name="carlink_settings_audio_delay_high_detail">Steadiest music on a weak link: about 0.5\u00A0s over USB, 1\u00A0s wireless.</string>
+    <string name="carlink_settings_audio_delay_very_high_detail">For Wi-Fi that stops for more than a second: about 3\u00A0s wireless, 0.5\u00A0s over USB. Sound may trail the picture.</string>
     <string name="carlink_settings_group_levels">Levels</string>
     <string name="carlink_settings_level_media">Media</string>
     <string name="carlink_settings_level_media_detail">Music, podcasts and other media</string>

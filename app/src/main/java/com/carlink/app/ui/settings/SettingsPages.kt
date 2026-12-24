@@ -221,10 +221,10 @@ private fun LazyListScope.displayPage(ui: SettingsUi, actions: SettingsActions, 
             if (u.dayNight == DayNight.SCHEDULE) {
                 GroupDivider()
                 ChoiceRow(stringResource(R.string.carlink_settings_night_start), clockText(u.nightStartMinute),
-                    { openSheet(SheetKey.of(EssentialSheet.NIGHT_START)) })
+                    { openSheet(SheetKey.of(EssentialSheet.NIGHT_START)) }, tags = nextConnection(ui))
                 GroupDivider()
                 ChoiceRow(stringResource(R.string.carlink_settings_night_end), clockText(u.nightEndMinute),
-                    { openSheet(SheetKey.of(EssentialSheet.NIGHT_END)) })
+                    { openSheet(SheetKey.of(EssentialSheet.NIGHT_END)) }, tags = nextConnection(ui))
             }
             GroupDivider()
             SegmentedRow(stringResource(R.string.carlink_settings_appearance_carlink),
