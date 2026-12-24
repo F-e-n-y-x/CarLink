@@ -64,6 +64,12 @@
     <string name="carlink_about_updates_unsupported">Cette version ne se met pas à jour seule. Installez la version officielle depuis GitHub pour recevoir les mises à jour.</string>
     <string name="carlink_about_auto_updates">Chercher les mises à jour automatiquement</string>
     <string name="carlink_about_auto_updates_body">Toutes les 6 heures, quand CarLink est ouvert sans téléphone connecté. Rien n’est téléchargé sans votre accord.</string>
-    <string name="carlink_about_test_versions">Recevoir les versions de test</string>
-    <string name="carlink_about_test_versions_body">Propose aussi les versions en test, avant leur sortie officielle. Elles peuvent avoir des bugs : signalez-les. Elles sont vérifiées comme les versions officielles.</string>
+    <!-- Which versions the driver is offered: a choice of two buttons, Stable or Beta. -->
+    <string name="carlink_about_channel">Versions reçues</string>
+    <string name="carlink_about_channel_stable">Stable</string>
+    <string name="carlink_about_channel_beta">Bêta</string>
+    <!-- Shown while Stable is chosen. -->
+    <string name="carlink_about_channel_stable_body">Seulement les versions terminées. Si vous avez une bêta, vous la gardez jusqu’à la sortie d’une version stable plus récente.</string>
+    <!-- Shown while Beta is chosen. -->
+    <string name="carlink_about_channel_beta_body">Les nouveautés arrivent plus tôt. Elles peuvent avoir des bugs : signalez-les. Pour revenir à une ancienne version, il faut réinstaller CarLink.</string>
 </resources>
