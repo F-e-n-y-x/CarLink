@@ -25,8 +25,6 @@ render() { # output width height query quality
   printf '%s %s bytes\n' "$1" "$(stat -c %s "$1")"
 }
 
-for theme in light dark; do
-  render "hero-$theme.webp" 1660 720 "layout=wide&theme=$theme" 92
-  render "hero-phone-$theme.webp" 1080 886 "layout=phone&theme=$theme" 92
-done
+render hero.webp 1680 880 "layout=wide" 88
+render hero-phone.webp 1080 836 "layout=phone" 88
 render download.webp 900 160 "layout=button" 95
