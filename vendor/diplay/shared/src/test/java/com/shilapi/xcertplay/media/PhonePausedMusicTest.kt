@@ -675,6 +675,22 @@ class PhonePausedMusicTest {
         }
     }
 
+    @Test fun aSkipNearAPausedTracksStartIsMovedBeforeTheNewTitleCame() {
+        // Paused 2.7 s into a song, then skipped: "playing 0.5 s" came a second before the next title.
+        PhonePausedMusic.paused("Sveta Noc", 2_672)
+        PhonePausedMusic.keep(PhonePausedMusic.Kept(ByteArray(4_800), 48_000, 4, PhonePausedMusic.pauses, System.nanoTime()))
+        PhonePausedMusic.playing("Sveta Noc", 531)
+        assertTrue(PhonePausedMusic.resumeKnown)
+        assertFalse(PhonePausedMusic.resumesInPlace)
+        // A resume in place at a track's start still is one.
+        PhonePausedMusic.paused("Song", 1_200)
+        PhonePausedMusic.playing("Song", 1_250)
+        assertTrue(PhonePausedMusic.resumesInPlace)
+        PhonePausedMusic.paused("Song", 9_000)
+        PhonePausedMusic.playing("Song", 7_500) // an app stepping back a little, away from the start
+        assertTrue(PhonePausedMusic.resumesInPlace)
+    }
+
     @Test fun aClosedStreamKeepsTheTitleItHadAtTheClose() {
         // The skip's title came between the close and the keep: the old music keeps the old title.
         PhonePausedMusic.nowPlaying("New song")

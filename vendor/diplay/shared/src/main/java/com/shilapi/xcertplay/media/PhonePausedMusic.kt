@@ -116,7 +116,7 @@ object PhonePausedMusic {
         // The title the music was kept with: an update while paused cannot change it (#190 review).
         val keptTitle = kept?.title ?: pausedTitle
         resumesInPlace = at != null && title == keptTitle && title == pausedTitle &&
-            kotlin.math.abs(at - positionMillis) <= RESUME_IN_PLACE_MILLIS
+            kotlin.math.abs(at - positionMillis) <= RESUME_IN_PLACE_MILLIS && !startsATrack(positionMillis, at)
         resumeKnown = true
     }
 
@@ -190,6 +190,16 @@ object PhonePausedMusic {
         keptFor(sampleRate, frameBytes, nowNanos).also { kept = null }
 
     const val RESUME_IN_PLACE_MILLIS = 4_000L
+
+    /**
+     * A skip while paused: the iPhone reports "playing" at the next track's start about a second before its title.
+     * A resume in place never goes back to a track's start ([TRACK_START_MILLIS]) from a pause more than
+     * [STEP_BACK_MILLIS] later, so that counts as moved even while the title is still the old one (#97).
+     */
+    const val TRACK_START_MILLIS = 2_000L
+    const val STEP_BACK_MILLIS = 1_000L
+
+    private fun startsATrack(at: Long, pausedAt: Long) = at < TRACK_START_MILLIS && pausedAt - at > STEP_BACK_MILLIS
     /** [Kept.pause] of music a stream kept when it closed, until a pause report claims it. */
     const val BEFORE_PAUSE = -1
     /** Spotify and Siri reported the pause 0.2 to 0.6 s after the stream closed. */
