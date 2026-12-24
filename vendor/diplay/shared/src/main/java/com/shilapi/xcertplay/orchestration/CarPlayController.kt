@@ -1283,6 +1283,13 @@ class CarPlayController(
                         ?: throw MfiCoprocessorNotFoundException() // CarLink
                     val chip = CachedCertificateAuthenticator(client, config.linuxI2cPath) // CarLink
                     mfiSession = MfiSession(chip, transport) // CarLink
+                    // CarLink: closed during the search. Checked after the line above, so either close() saw the
+                    // session or this sees `closed`; closing the bus twice is harmless.
+                    if (closed) { // CarLink
+                        mfiSession = null // CarLink
+                        transport.close() // CarLink
+                        return@execute // CarLink
+                    } // CarLink
                     chip.readEarly(::debugLog) // CarLink
                     debugLog("mfi Linux I2C coprocessor ready path=${config.linuxI2cPath}")
                     onBoardMfi?.invoke(true) // CarLink

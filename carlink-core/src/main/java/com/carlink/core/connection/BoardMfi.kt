@@ -82,11 +82,14 @@ object BoardMfi {
      */
     fun onAsked(context: Context, answered: Boolean) {
         val app = context.applicationContext
+        val settings = UnifiedSettingsStore(app).load()
+        if (!answered) CarPlayHostIntegration.installOfflineIdentity(app)
+        // Switched off while the engine was asking: nothing to look for or to show.
+        if (!settings.useBoardMfi) return
         if (answered) {
-            _search.value = Search.Found(UnifiedSettingsStore(app).load().boardMfiPath)
+            _search.value = Search.Found(settings.boardMfiPath)
             return
         }
-        CarPlayHostIntegration.installOfflineIdentity(app)
         searchFrom(app, _search.value)
     }
 

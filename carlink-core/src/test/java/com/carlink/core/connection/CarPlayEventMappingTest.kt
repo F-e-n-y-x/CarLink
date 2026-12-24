@@ -92,6 +92,24 @@ class CarPlayEventMappingTest {
         assertTrue(tracker.finished)
     }
 
+    /** #39: the chip answered the search and failed later; that was reported as a Bluetooth or USB problem. */
+    @Test fun aChipThatFailsAfterTheSearchIsNamed() {
+        val messages = listOf("I2C_RDWR failed: errno=121 (Remote I/O error)", "I2C_RDWR returned an incomplete I2C transfer",
+            "MFi authentication failed (error code unavailable)", "Certificate length 0 is outside 1..65525", "Invalid signature length 65535")
+        for ((transport, stage) in listOf(Transport.WIRELESS to CarPlayStatus.RunningWireless, Transport.USB to CarPlayStatus.RunningControl))
+            for (message in messages) {
+                val tracker = CarPlaySessionTracker(transport, maxUnboundedRetries = 1)
+                tracker.started()
+                tracker.onStatus(stage)
+                val failure = HostState.Retrying(1, null, 2_000L, CarPlayStatus.Failed(message), "r")
+                assertEquals("$transport $message", FailureReason.MFI_CHIP, (tracker.onHostState(failure).single() as AdapterEvent.Retrying).reason)
+                tracker.onStatus(stage)
+                assertEquals("$transport $message", listOf(AdapterEvent.Failed(FailureReason.MFI_CHIP, message)), tracker.onHostState(failure))
+            }
+        assertEquals("the chip answered with an error", FailureReason.AUTHENTICATION, CarPlayEventMapping.classify(
+            CarPlayStatus.Failed("MFi authentication failed with error 0x5"), CarPlayStatus.RunningWireless, Transport.WIRELESS).reason)
+    }
+
     @Test fun nullStatusIsNeverTheEndOfASession() {
         val tracker = CarPlaySessionTracker(Transport.WIRELESS)
         tracker.started()

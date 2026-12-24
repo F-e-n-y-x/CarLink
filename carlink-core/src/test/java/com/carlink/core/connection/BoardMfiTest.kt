@@ -91,6 +91,16 @@ class BoardMfiTest {
         assertEquals(Search.Found("/dev/i2c-1"), BoardMfi.search.value)
     }
 
+    /** The engine asks for up to 5 s, long enough to turn the switch off: then no bus is searched. */
+    @Test fun switchedOffWhileTheEngineAsksNothingIsSearched() {
+        UnifiedSettingsStore(app).save(UnifiedSettings(useBoardMfi = false))
+        BoardMfi.onSwitch(app, on = false)
+        for (answered in listOf(false, true)) {
+            BoardMfi.onAsked(app, answered)
+            assertEquals("answered=$answered", Search.NotDone, BoardMfi.search.value)
+        }
+    }
+
     @Test fun switchedOffDuringTheSearchNothingIsSaved() {
         val store = UnifiedSettingsStore(app)
         store.save(UnifiedSettings(useBoardMfi = false))

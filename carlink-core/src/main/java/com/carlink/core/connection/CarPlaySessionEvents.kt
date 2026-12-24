@@ -97,6 +97,15 @@ object CarPlayEventMapping {
         message.contains("socket might closed", ignoreCase = true) || message.contains("RFCOMM", ignoreCase = true) ||
             message.contains("Bluetooth connect", ignoreCase = true))
 
+    /**
+     * The board's own MFi chip answered the search and failed later, reading the certificate or signing (#39). CarLink
+     * uses I2C for nothing else (`I2cTransportException`). A chip lost while it signs is only noticed when the wait ends,
+     * and then has no error code (`MfiAuthenticationFailedException`); one that gives a code did answer. A bus that
+     * returns only ones or zeros shows as an impossible length (`MfiInvalidDataException`).
+     */
+    private val BOARD_CHIP = listOf("I2C", "MFi authentication failed (error code unavailable)", "Certificate length ", "Invalid signature length")
+    private fun isBoardChipFailure(message: String): Boolean = BOARD_CHIP.any { message.contains(it, ignoreCase = true) }
+
     /** DiPlay messages (CarPlayController.kt, ExistingWifiManager.kt) that no retry can fix. */
     private val HARD_BLUETOOTH = listOf(
         "Bluetooth is not enabled", "Bluetooth adapter is unavailable", "no longer paired",
@@ -165,6 +174,8 @@ object CarPlayEventMapping {
         }
         if (HARD_MODULE.any { message.contains(it, ignoreCase = true) }) return result(FailureReason.EXTERNAL_MODULE, hard = true)
         if (HARD_BLUETOOTH.any { message.contains(it, ignoreCase = true) }) return result(FailureReason.BLUETOOTH, hard = true)
+        // Soft: the next try asks the chip again, and one that stays silent ends at WaitingForMfi or on the offline files.
+        if (isBoardChipFailure(message)) return result(FailureReason.MFI_CHIP, hard = false)
         if (message.contains("MFi", ignoreCase = true) || message.contains("CH341", ignoreCase = true)) {
             return result(FailureReason.AUTHENTICATION, hard = message.contains("permission", ignoreCase = true))
         }
