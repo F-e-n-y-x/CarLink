@@ -49,10 +49,10 @@ class AndroidAutoAdapterTest {
     private fun wirelessPlan() = SessionPlan(Engine.ANDROID_AUTO, Transport.WIRELESS, WirelessPath.WIFI_DIRECT,
         "AA:BB:CC:DD:EE:FF", "Pixel 9")
 
-    private fun state(connection: String, running: Boolean = true, firstFrame: Boolean = false) {
+    private fun state(connection: String, running: Boolean = true, firstFrame: Boolean = false, pid: Int = 100) {
         app.sendBroadcast(Intent(P.ACTION_STATE).setPackage(app.packageName)
             .putExtra(P.EXTRA_CONNECTION, connection).putExtra(P.EXTRA_SERVICE_RUNNING, running)
-            .putExtra(P.EXTRA_FIRST_FRAME, firstFrame))
+            .putExtra(P.EXTRA_FIRST_FRAME, firstFrame).putExtra(P.EXTRA_PID, pid))
         idle()
     }
 
@@ -210,12 +210,42 @@ class AndroidAutoAdapterTest {
         advance(6_000)
         alive = false
         advance(4_000)
-        assertEquals(FailureReason.ENGINE, (events.last() as AdapterEvent.Failed).reason)
+        assertEquals(FailureReason.ENGINE_STOPPED, (events.last() as AdapterEvent.Failed).reason)
         assertTrue("the group may outlive the process", a.hasSession())
         a.stop {}
         val token = commands.last { command(it) == P.COMMAND_STOP }.getLongExtra(P.EXTRA_TOKEN, -1)
         stopped(token)
         assertFalse(a.hasSession())
+    }
+
+    /** Android (or a settings read) brought ":aa" back between two checks: the new process knows nothing of the session. */
+    @Test fun aReplacedEngineProcessIsADeadOneAtOnce() {
+        val a = started()
+        state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        state(P.CONNECTION_DISCONNECTED, running = false, pid = 200)
+        assertEquals(FailureReason.ENGINE_STOPPED, (events.last() as AdapterEvent.Failed).reason)
+        assertTrue("open until the leftovers are cleaned up", a.hasSession())
+    }
+
+    /** The driver's Exit stops the service in the same process: not a crash, so nothing may start it again. */
+    @Test fun aServiceThatStoppedInTheSameProcessIsNotADeadProcess() {
+        started()
+        state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        event(EngineEvent.SESSION_ENDED.name, "userExit=false;clean=false")
+        state(P.CONNECTION_DISCONNECTED, running = false)
+        assertEquals(FailureReason.ENGINE, (events.last() as AdapterEvent.Failed).reason)
+    }
+
+    /** ":aa" died between sessions: the first report of a session says which process runs it. */
+    @Test fun anotherProcessThanTheLastSessionsIsFine() {
+        val a = started()
+        state(P.CONNECTION_CONNECTING, pid = 100)
+        a.stop {}
+        stopped(commands.last { command(it) == P.COMMAND_STOP }.getLongExtra(P.EXTRA_TOKEN, -1))
+        events.clear()
+        a.start(wirelessPlan()) { e -> events += e }
+        state(P.CONNECTION_CONNECTING, pid = 200)
+        assertTrue("$events", events.none { it is AdapterEvent.Failed })
     }
 
     @Test fun anEngineFoundAtStartUpCountsAsASessionUntilItReportsIdle() {

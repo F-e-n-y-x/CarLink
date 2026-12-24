@@ -237,9 +237,10 @@ class AaSessionTrackerTest {
         assertEquals(emptyList<AdapterEvent>(), wireless().event(EngineEvent.USB_PERMISSION_DENIED))
     }
 
-    @Test fun startRefusedAndProcessDeathAreEngineFailures() {
+    @Test fun aDeadProcessIsToldApartFromTheEnginesOwnRefusals() {
         assertEquals(FailureReason.ENGINE, wireless().onEvent(P.KIND_START_REFUSED, null, now).failure().reason)
-        assertEquals(FailureReason.ENGINE, wireless().onProcessDied().failure().reason)
+        assertEquals(FailureReason.ENGINE, wireless().event(EngineEvent.BOOT_LOOP_PAUSE).failure().reason)
+        assertEquals(FailureReason.ENGINE_STOPPED, wireless().onProcessDied().failure().reason)
     }
 
     // ---- session end ----

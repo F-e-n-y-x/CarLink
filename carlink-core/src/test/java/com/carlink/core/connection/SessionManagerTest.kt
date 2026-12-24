@@ -182,9 +182,11 @@ class SessionManagerTest {
     private var profiles = ConnectionProfiles()
 
     private var perfDecisions = 0
+    private var applyFails: Exception? = null
+    private var applyFailures = Int.MAX_VALUE
     private fun manager() = SessionManager(
         mapOf(Engine.CARPLAY to carPlay, Engine.ANDROID_AUTO to androidAuto), env,
-        applySettings = { applied += it }, worker = { it.run() }, profiles = profiles,
+        applySettings = { applied += it; applyFails?.let { e -> if (applyFailures-- > 0) throw e } }, worker = { it.run() }, profiles = profiles,
         startPerfSession = { perfDecisions++ }, elapsed = { android.os.SystemClock.uptimeMillis() + sleptMillis },
     )
 
@@ -353,6 +355,109 @@ class SessionManagerTest {
         m.disconnect(); idle()
         m.connect(null, PhoneKind.ANDROID, null); idle()
         assertEquals(null, (m.state.value as SessionState.Active).request.phoneName)
+    }
+
+    @Test fun androidAutosProcessDyingAfterAPictureReconnectsWithoutATap() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals("the dead process's Wi-Fi Direct group is not reused", "ANDROID_AUTO stop", log.last())
+        advance(10_000)
+        assertEquals(2, starts.size)
+    }
+
+    @Test fun androidAutosProcessDyingBeforeAnyPictureIsAFailure() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun theEnginesOwnRefusalAfterAPictureStillStops() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE, "wireless is paused by the engine's boot-loop guard")); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun anEngineThatDoesNotTakeItsSettingsIsAFailureWithAReason() {
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        val failed = m.state.value as? SessionState.Failed
+        assertEquals("${m.state.value}", FailureReason.ENGINE_STOPPED, failed?.reason)
+        assertEquals("Android Auto did not take its settings", failed?.detail)
+        assertTrue("not started with the last session's settings", starts.isEmpty())
+        assertEquals("asked once more by itself", 2, applied.size)
+        assertEquals(1, tries.size)
+        applyFails = null
+        m.retry(); idle()
+        assertEquals("Try again works", 1, starts.size)
+    }
+
+    /** After boot a slow stereo can need longer than the deadline to start ":aa": that start connects late, as it always did. */
+    @Test fun anEngineThatIsSlowOnceStillStartsWithoutATap() {
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        applyFailures = 1
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals(1, starts.size)
+        assertEquals(2, applied.size)
+    }
+
+    /** Each crash after a stable minute gives the ordinary budget back; the crashes of one request have their own end. */
+    @Test fun anEngineThatKeepsDyingAfterAStablePictureIsGivenUp() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        fun crashAfterAMinute() {
+            androidAuto.emit(AdapterEvent.Connected); idle()
+            advance(61_000)
+            androidAuto.emit(AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")); idle()
+        }
+        repeat(6) { n ->
+            crashAfterAMinute()
+            assertTrue("crash ${n + 1}: ${m.state.value}", m.state.value is SessionState.Active)
+            advance(10_000)
+            assertEquals(n + 2, starts.size)
+        }
+        crashAfterAMinute()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+        m.onBluetoothPhone("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("its Bluetooth coming back does not start the loop again", 7, starts.size)
+        m.retry(); idle()
+        crashAfterAMinute()
+        assertTrue("Try again counts from the start", m.state.value is SessionState.Active)
+    }
+
+    @Test fun anEngineThatDoesNotTakeItsSettingsWhileDrivingIsTriedAgain() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Connected); idle()
+        applyFails = com.carlink.core.engine.EngineSettingsException("Android Auto did not take its settings")
+        androidAuto.emit(AdapterEvent.Failed(FailureReason.LINK_TOO_WEAK, null)); idle()
+        advance(10_000)
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+        assertEquals(1, starts.size)
+        applyFails = null
+        advance(10_000)
+        assertEquals(2, starts.size)
+    }
+
+    /** Anything else that goes wrong before the engine's settings are written never stopped a start, and still does not. */
+    @Test fun anotherErrorWhileApplyingSettingsStillStarts() {
+        applyFails = IllegalStateException("could not read the decoders")
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(1, starts.size)
     }
 
     @Test fun wirelessRecoveryRetriesFourTimesThenOffersTryAgain() {

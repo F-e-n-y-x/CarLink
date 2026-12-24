@@ -225,6 +225,8 @@ enum class FailureReason(val pathRelated: Boolean) {
     HEAD_UNIT_SERVER_OFF(false),
     /** Android Auto's head unit server runs but is stuck on an earlier connection; it needs a restart. */
     HEAD_UNIT_SERVER_STUCK(false),
+    /** The engine's own process died (a crash, or Android took its memory) or no longer answers. A new start gets a new process. */
+    ENGINE_STOPPED(false),
     /** Anything else the engine reported. */
     ENGINE(false),
 }
