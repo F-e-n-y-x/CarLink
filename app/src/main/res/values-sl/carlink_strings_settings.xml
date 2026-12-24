@@ -112,7 +112,7 @@
     <string name="carlink_settings_picture_detail">Ostrina in tekočnost slike</string>
     <string name="carlink_settings_picture_auto">Samodejno</string>
     <string name="carlink_settings_picture_best">Najboljša</string>
-    <string name="carlink_settings_picture_balanced">Uravnotež.</string>
+    <string name="carlink_settings_picture_balanced">Uravnotežena</string>
     <!-- Light work for a slow head unit (not a colour). -->
     <string name="carlink_settings_picture_light">Lahka</string>
     <string name="carlink_settings_picture_auto_detail">Priporočeno za ta avtoradio</string>
@@ -135,7 +135,7 @@
     <string name="carlink_settings_daynight">Dan in noč</string>
     <string name="carlink_settings_daynight_auto">Samodejno</string>
     <!-- Short for Automatic: one of four choices side by side, about 10 letters. -->
-    <string name="carlink_settings_daynight_auto_short">Samod.</string>
+    <string name="carlink_settings_daynight_auto_short">Samodejno</string>
     <string name="carlink_settings_daynight_day">Dan</string>
     <string name="carlink_settings_daynight_night">Noč</string>
     <string name="carlink_settings_daynight_schedule">Urnik</string>
