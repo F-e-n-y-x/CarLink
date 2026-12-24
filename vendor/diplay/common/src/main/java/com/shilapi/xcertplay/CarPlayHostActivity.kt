@@ -6516,7 +6516,10 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     /** Full-stack fallback when an AirPlay-only reconnect is unavailable. */
-    private fun restartCarPlay(reason: String, englishReason: String = reason) { // CarLink: englishReason for the log
+    private fun restartCarPlay(reason: String) = restartCarPlay(reason, reason)
+
+    // CarLink: englishReason for the log
+    private fun restartCarPlay(reason: String, englishReason: String) {
         if (!CarPlayBackgroundSession.isOwner(this)) return
         if (shuttingDown.get() || menuOpen || handshakeResetInProgress) return
         val size = activeDisplaySize ?: return
