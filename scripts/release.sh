@@ -97,6 +97,11 @@ for var in ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS AND
   [ -n "${!var:-}" ] || die "$var is not set by $SIGNING_ENV"
   export "${var?}"
 done
+# The path is absolute and goes stale when the folder moves (a new computer): the keystore lies next to signing.env.
+# A wrong key cannot slip through; every APK's signer is compared with the pinned certificate below.
+if [ ! -f "$ANDROID_KEYSTORE_PATH" ]; then
+  export ANDROID_KEYSTORE_PATH="$(dirname "$SIGNING_ENV")/$(basename "$ANDROID_KEYSTORE_PATH")"
+fi
 [ -f "$ANDROID_KEYSTORE_PATH" ] || die "the keystore named by ANDROID_KEYSTORE_PATH does not exist"
 echo "signing key loaded"
 
