@@ -42,6 +42,7 @@ class PhonePausedMusicTest {
     /** A playing renderer holding [queuedBytes] of music in its track. */
     private fun playing(bufferMillis: Int, queuedBytes: Int, audioType: String = "media"): Pair<Any, AudioTrack> {
         FlushTrack.flushes = 0
+        FlushTrack.head = 0
         FlushTrack.pauses = 0
         FlushTrack.plays = 0
         FlushTrack.written.reset()
@@ -246,7 +247,7 @@ class PhonePausedMusicTest {
 
     @Implements(AudioTrack::class)
     class FlushTrack {
-        @Implementation fun getPlaybackHeadPosition() = 0
+        @Implementation fun getPlaybackHeadPosition(): Int { headReads++; return head }
         @Implementation fun pause() { pauses++ }
         @Implementation fun play() { plays++ }
         @Implementation fun flush() { flushes++ }
@@ -255,7 +256,7 @@ class PhonePausedMusicTest {
             return sizeInBytes
         }
         companion object {
-            var flushes = 0; var pauses = 0; var plays = 0
+            var flushes = 0; var pauses = 0; var plays = 0; var head = 0; var headReads = 0
             val written = java.io.ByteArrayOutputStream()
         }
     }
@@ -292,7 +293,7 @@ class PhonePausedMusicTest {
             assertEquals(unheard.size, played.size)
             // The first few ms fade in; the rest is the music as it was.
             assertTrue(unheard.copyOfRange(9_600, unheard.size).contentEquals(played.copyOfRange(9_600, played.size)))
-            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 silenceCutMs=0 pauseMs=60000 playMs=58000" in it })
+            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 silenceCutMs=0 limitCutMs=0 pauseMs=60000 playMs=58000" in it })
             renderer.call("playKeptMusic")
             assertEquals("played once", unheard.size, FlushTrack.written.size())
         } finally {
@@ -563,6 +564,77 @@ class PhonePausedMusicTest {
         PhonePausedMusic.forgetKept()
         PhonePausedMusic.paused("Song", 1_000, nowNanos = 10_000_000_000L)
         assertFalse("a stream closed long after the pause", PhonePausedMusic.keepBeforePause(pcm, 48_000, 4, 12_000_000_000L))
+    }
+
+    // --- #190 second review ---
+
+    @Test fun aSkipWhilePausedWithoutAPositionIsMoved() {
+        PhonePausedMusic.paused("Old song", null) // the pause report carried no position
+        PhonePausedMusic.keep(PhonePausedMusic.Kept(ByteArray(4_800), 48_000, 4, PhonePausedMusic.pauses, System.nanoTime()))
+        PhonePausedMusic.position("New song", 0) // a skip while paused
+        PhonePausedMusic.playing("New song", 0)
+        assertTrue(PhonePausedMusic.resumeKnown)
+        assertFalse("the old song's last seconds must not play", PhonePausedMusic.resumesInPlace)
+        assertEquals("Old song", PhonePausedMusic.keptFor(48_000, 4, System.nanoTime())?.title)
+    }
+
+    @Test fun aStreamClosedForASkipIsNotClaimedByThePauseOfTheNextTitle() {
+        PhonePausedMusic.nowPlaying("Old song")
+        PhonePausedMusic.keepBeforePause(ByteArray(4_800), 48_000, 4, 1_000_000_000L)
+        PhonePausedMusic.paused("New song", 0, nowNanos = 1_500_000_000L)
+        assertEquals(null, PhonePausedMusic.keptFor(48_000, 4, 1_500_000_000L))
+
+        PhonePausedMusic.playing("Podcast", 0)
+        PhonePausedMusic.nowPlaying("Podcast")
+        PhonePausedMusic.keepBeforePause(ByteArray(4_800), 48_000, 4, 2_000_000_000L)
+        PhonePausedMusic.paused("Podcast", 34_000, nowNanos = 2_500_000_000L)
+        assertEquals("Podcast", PhonePausedMusic.keptFor(48_000, 4, 2_500_000_000L)?.title)
+    }
+
+    @Test fun playedAndPausedAgainBeforeTheKeptMusicPlayedKeepsIt() {
+        PhonePausedMusic.paused("Song", 10_000)
+        PhonePausedMusic.keep(PhonePausedMusic.Kept(ByteArray(4_800) { 1 }, 48_000, 4, PhonePausedMusic.pauses, System.nanoTime()))
+        PhonePausedMusic.playing("Song", 10_900)
+        PhonePausedMusic.paused("Song", 11_000) // before a stream played it
+        val kept = PhonePausedMusic.keptFor(48_000, 4, System.nanoTime())
+        assertEquals(4_800, kept?.pcm?.size)
+        // The new stream's own unheard music follows it.
+        PhonePausedMusic.keep(PhonePausedMusic.Kept(ByteArray(960) { 2 }, 48_000, 4, PhonePausedMusic.pauses, System.nanoTime()))
+        val both = PhonePausedMusic.keptFor(48_000, 4, System.nanoTime())!!
+        assertEquals(5_760, both.pcm.size)
+        assertEquals(1.toByte(), both.pcm[0]); assertEquals(2.toByte(), both.pcm[5_000])
+        assertEquals("Song", both.title)
+    }
+
+    @Test fun afterACloseTheWorkerNoLongerReadsTheFlushedHead() {
+        val (renderer, track) = playedSome(music(2_000))
+        try {
+            renderer.set("headAtClose", 24_000)
+            FlushTrack.headReads = 0
+            renderer.call("maintainPlaybackBuffer")
+            type.getDeclaredMethod("trimClock", AudioTrack::class.java).apply { isAccessible = true }.invoke(renderer, track)
+            assertEquals("a head of 0 after the flush reads as a wrap and loses the kept music", 0, FlushTrack.headReads)
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun keptMusicAndWaitStayWithinTheLimit() { // music without quiet stretches (#190 review)
+        val (renderer, track) = playing(MediaAudioBuffer.VERY_HIGH_MILLIS, 0)
+        try {
+            renderer.set("startThresholdBytes", 48_000 * 4 * 3)
+            PhonePausedMusic.paused("Song", 60_000)
+            PhonePausedMusic.keep(PhonePausedMusic.Kept(music(7_000), 48_000, 4, PhonePausedMusic.pauses, System.nanoTime()))
+            renderer.call("startKeptWait")
+            renderer.set("keptWaiting", true)
+            FlushTrack.written.reset()
+            PhonePausedMusic.playing("Song", 61_000)
+            renderer.call("playKeptMusic")
+            assertEquals("3 s start level and 3 s more", 48_000 * 4 * 6, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "limitCutMs=1000" in it })
+        } finally {
+            track.release()
+        }
     }
 
     /** An LPCM RTP packet: 12 header bytes, then [payload] big-endian, as the iPhone sends it. */

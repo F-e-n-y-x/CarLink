@@ -53,6 +53,12 @@ object PhonePausedMusic {
 
     /** [positionMillis]: the position this NowPlaying update carried, or null when it carried none. */
     fun paused(title: String? = null, positionMillis: Long? = null, nowNanos: Long = System.nanoTime()) {
+        synchronized(this) { pausedLocked(title, positionMillis, nowNanos) }
+        listeners.forEach { runCatching { it() } }
+    }
+
+    private fun pausedLocked(title: String?, positionMillis: Long?, nowNanos: Long) {
+        nowTitle = title
         pausedTitle = title
         pausedAtMillis = positionMillis
         playingAtMillis = null
@@ -63,14 +69,26 @@ object PhonePausedMusic {
         val pause = count.incrementAndGet()
         // Spotify, and the iPhone for Siri and calls, close the music stream just before they report the pause:
         // what that stream had not played is this pause's (final21 tablet test, 2026-12-23).
+        // Not after a skip: the stream closed for the next title, and the pause is that title's (#190 review).
         kept?.takeIf { it.pause == BEFORE_PAUSE }?.let {
-            kept = if (nowNanos - it.atNanos in 0..CLOSED_BEFORE_PAUSE_NANOS) Kept(it.pcm, it.sampleRate, it.frameBytes, pause, it.atNanos) else null
+            val claimed = nowNanos - it.atNanos in 0..CLOSED_BEFORE_PAUSE_NANOS && sameTitle(it.title, title)
+            kept = if (claimed) it.forPause(pause) else null
         }
-        listeners.forEach { runCatching { it() } }
+        // Played and paused again before the kept music was played: it is still this pause's (#190 review).
+        kept?.takeIf { it.pause == pause - 1 }?.let { kept = it.forPause(pause) }
     }
 
+    /** Different only when both are known: an update without a title says nothing about it. */
+    private fun sameTitle(a: String?, b: String?) = a == null || b == null || a == b
+
+    /** CarLink: #97 every NowPlaying update: the title as it stands, for the music a closing stream keeps. */
+    @Synchronized fun nowPlaying(title: String?) { nowTitle = title }
+
+    @Volatile private var nowTitle: String? = null
+
     /** [positionMillis]: the position this NowPlaying update carried, or null; then the next one decides. */
-    fun playing(title: String? = null, positionMillis: Long? = null) {
+    @Synchronized fun playing(title: String? = null, positionMillis: Long? = null) {
+        nowTitle = title
         playingAtMillis = null
         resumesInPlace = false
         resumeKnown = false
@@ -79,12 +97,10 @@ object PhonePausedMusic {
     }
 
     /** A NowPlaying update without a play or pause change carried [positionMillis]; [title] as it stands now. */
-    fun position(title: String?, positionMillis: Long) {
+    @Synchronized fun position(title: String?, positionMillis: Long) {
         if (isPaused) {
-            if (pausedAtMillis == null) {
-                pausedAtMillis = positionMillis
-                pausedTitle = title
-            }
+            // Only the position: a title that changed while paused is a skip, never where the pause was (#190 review).
+            if (pausedAtMillis == null) pausedAtMillis = positionMillis
         } else if (!resumeKnown) {
             decide(title, positionMillis)
         }
@@ -93,7 +109,10 @@ object PhonePausedMusic {
     private fun decide(title: String?, positionMillis: Long) {
         playingAtMillis = positionMillis
         val at = pausedAtMillis
-        resumesInPlace = at != null && title == pausedTitle && kotlin.math.abs(at - positionMillis) <= RESUME_IN_PLACE_MILLIS
+        // The title the music was kept with: an update while paused cannot change it (#190 review).
+        val keptTitle = kept?.title ?: pausedTitle
+        resumesInPlace = at != null && title == keptTitle && title == pausedTitle &&
+            kotlin.math.abs(at - positionMillis) <= RESUME_IN_PLACE_MILLIS
         resumeKnown = true
     }
 
@@ -101,7 +120,8 @@ object PhonePausedMusic {
      * The CarPlay session ended: a reconnect, or another iPhone, starts with nothing paused and nothing kept
      * (#190 review). [pauses] keeps counting, so a renderer never takes this for a new pause.
      */
-    fun sessionEnded() {
+    @Synchronized fun sessionEnded() {
+        nowTitle = null
         isPaused = false
         pausedTitle = null
         pausedAtMillis = null
@@ -112,34 +132,45 @@ object PhonePausedMusic {
     }
 
     /** Music a pause dropped before it was heard: 16-bit PCM in the renderer's format. */
-    class Kept(val pcm: ByteArray, val sampleRate: Int, val frameBytes: Int, val pause: Int, val atNanos: Long)
+    class Kept(val pcm: ByteArray, val sampleRate: Int, val frameBytes: Int, val pause: Int, val atNanos: Long,
+        /** The title it was kept with; set by [keep] and [keepBeforePause], never changed after. */
+        val title: String? = null) {
+        internal fun forPause(pause: Int) = Kept(pcm, sampleRate, frameBytes, pause, atNanos, title)
+    }
 
     @Volatile private var kept: Kept? = null
 
-    /** A renderer dropped this at pause number [Kept.pause]; it replaces anything kept before. */
-    fun keep(music: Kept) { kept = music }
+    /**
+     * A renderer dropped this at pause number [Kept.pause], with that pause's title. Music still kept for the same
+     * pause comes first: it was not played before the iPhone paused again (#190 review).
+     */
+    @Synchronized fun keep(music: Kept) {
+        val earlier = kept?.takeIf { it.pause == music.pause && it.sampleRate == music.sampleRate && it.frameBytes == music.frameBytes }
+        val title = earlier?.title ?: pausedTitle
+        kept = Kept((earlier?.pcm ?: ByteArray(0)) + music.pcm, music.sampleRate, music.frameBytes, music.pause, music.atNanos, title)
+    }
 
     /**
      * A music stream closed while playing: what it had not played, marked [BEFORE_PAUSE]. It becomes the next
      * pause's only if that is reported within [CLOSED_BEFORE_PAUSE_NANOS]; a stream closed for another reason
      * (the next track) is never followed by one, and its music is never played.
      */
-    fun keepBeforePause(pcm: ByteArray, sampleRate: Int, frameBytes: Int, nowNanos: Long): Boolean {
+    @Synchronized fun keepBeforePause(pcm: ByteArray, sampleRate: Int, frameBytes: Int, nowNanos: Long): Boolean {
         if (!isPaused) {
-            kept = Kept(pcm, sampleRate, frameBytes, BEFORE_PAUSE, nowNanos)
+            kept = Kept(pcm, sampleRate, frameBytes, BEFORE_PAUSE, nowNanos, nowTitle)
             return true
         }
         // The pause came while the stream closed: no drop keeps this, the stream had stopped listening (ADB
         // tablet test: the report 17 ms after the close). Its music is that pause's, unless it kept its own.
         val pause = pauses
         if (kept?.pause == pause || nowNanos - pausedAtNanos !in 0..CLOSED_BEFORE_PAUSE_NANOS) return false
-        kept = Kept(pcm, sampleRate, frameBytes, pause, nowNanos)
+        kept = Kept(pcm, sampleRate, frameBytes, pause, nowNanos, pausedTitle)
         return true
     }
 
     @Volatile private var pausedAtNanos = 0L
 
-    fun forgetKept() { kept = null }
+    @Synchronized fun forgetKept() { kept = null }
 
     /** What the last pause kept, for a renderer of this format, unless a later pause came or it is too old. */
     fun keptFor(sampleRate: Int, frameBytes: Int, nowNanos: Long): Kept? = kept?.takeIf {
@@ -148,7 +179,7 @@ object PhonePausedMusic {
     }
 
     /** Takes it: it is played once. */
-    fun takeKept(sampleRate: Int, frameBytes: Int, nowNanos: Long): Kept? =
+    @Synchronized fun takeKept(sampleRate: Int, frameBytes: Int, nowNanos: Long): Kept? =
         keptFor(sampleRate, frameBytes, nowNanos).also { kept = null }
 
     const val RESUME_IN_PLACE_MILLIS = 4_000L

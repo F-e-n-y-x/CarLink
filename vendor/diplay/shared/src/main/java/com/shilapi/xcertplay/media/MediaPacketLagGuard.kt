@@ -33,8 +33,8 @@ internal class MediaPacketLagGuard(private val clockRate: Int) {
         nowNs: Long,
     ): Int {
         val durationFrames = pendingFrames(queue, newestSample, timestampOf)
-        val allowance = allowanceNs
-        val delayNs = durationFrames * 1_000_000_000L / clockRate.coerceAtLeast(1) - allowance
+        val allowance = allowanceNs // CarLink: #97
+        val delayNs = durationFrames * 1_000_000_000L / clockRate.coerceAtLeast(1) - allowance // CarLink: #97 allowance
         if (!recovering) {
             if (delayNs <= CONGESTION_THRESHOLD_NS) {
                 congestionSinceNs = 0
@@ -55,7 +55,7 @@ internal class MediaPacketLagGuard(private val clockRate: Int) {
         var removed = 0
         while (queue.isNotEmpty() &&
             pendingFrames(queue, newestSample, timestampOf) * 1_000_000_000L /
-            clockRate.coerceAtLeast(1) - allowance > RECOVERY_TARGET_NS) {
+            clockRate.coerceAtLeast(1) - allowance > RECOVERY_TARGET_NS) { // CarLink: #97 allowance
             if (queue.poll() == null) break
             removed++
         }

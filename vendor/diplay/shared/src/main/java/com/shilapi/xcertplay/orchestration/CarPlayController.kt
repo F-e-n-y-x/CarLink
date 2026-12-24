@@ -1092,6 +1092,7 @@ class CarPlayController(
         }.also {
             // CarLink: #97 a position in an update that changed no play or pause decides where a play went on.
             val position = framePosition
+            com.shilapi.xcertplay.media.PhonePausedMusic.nowPlaying(title) // the title a closing stream keeps
             if (!statusChanged && position != null) com.shilapi.xcertplay.media.PhonePausedMusic.position(title, position)
         }?.let { (update, playingChanged) ->
             nowPlayingListener?.invoke(update)

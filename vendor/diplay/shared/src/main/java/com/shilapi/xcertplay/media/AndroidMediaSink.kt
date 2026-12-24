@@ -2205,12 +2205,6 @@ private class AudioRenderer(
     }
 
     /**
-     * Pause and discard the track's unplayed audio without taking the renderer
-     * monitor or waiting for the worker thread. The worker's finally block
-     * still runs release(), which repeats the pause/flush and releases the
-     * track; both paths are idempotent.
-     */
-    /**
      * CarLink: #97 the closing thread: a music stream that closes while it plays (Spotify, and the iPhone for Siri
      * and calls, close it just before they report a pause) stops its track here and says how far it played; the
      * worker keeps the rest in [keepMusicOfClosedStream]. Null when there is nothing to keep.
@@ -2267,6 +2261,12 @@ private class AudioRenderer(
             "keptMs=${pcm.size * 1000L / bytesPerSecond}") }
     }
 
+    /**
+     * Pause and discard the track's unplayed audio without taking the renderer
+     * monitor or waiting for the worker thread. The worker's finally block
+     * still runs release(), which repeats the pause/flush and releases the
+     * track; both paths are idempotent.
+     */
     private fun stopTrackNow() {
         val current = track ?: return
         runCatching { current.pause() }
@@ -3060,9 +3060,9 @@ private class AudioRenderer(
         val droppedMs = if (bytesPerSecond > 0) bufferProgress.queuedBytes(track.playbackHeadPosition) * 1000L / bytesPerSecond else 0L
         val droppedPackets = queue.size
         diagnosticStage = "pause-drop"
+        runCatching { track.pause() } // before the kept music is decoded, so it is not heard meanwhile (#190 review)
         val keptMs = keepUnheardMusic(track) // CarLink: #97
         queue.clear()
-        runCatching { track.pause() }
         runCatching { track.flush() }
         // A flushed track counts its frames from zero.
         playbackStarted = false
@@ -3113,8 +3113,10 @@ private class AudioRenderer(
         cutAtPauseBytes = 0
         if (tail == null || bytesPerSecond <= 0) return 0L
         val unheard = bufferProgress.queuedBytes(track.playbackHeadPosition) + cut
+        // Paused again while kept music still waited: what came after the play was held, not played (#190 review).
+        val held = if (keptWaiting) heldWhileWaiting.toByteArray().also { heldWhileWaiting.reset() } else ByteArray(0)
         // What arrived before the pause but was not decoded yet follows it (#190: about 1 s with Spotify).
-        val pcm = tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes) + decodeForKeep(takeQueued())
+        val pcm = held + tail.last(unheard.coerceAtLeast(0L).toInt() / frameBytes * frameBytes) + decodeForKeep(takeQueued())
         tail.clear()
         if (pcm.isEmpty()) return 0L
         PhonePausedMusic.keep(PhonePausedMusic.Kept(pcm, format.sampleRate, frameBytes, PhonePausedMusic.pauses, nanoTime()))
@@ -3136,6 +3138,19 @@ private class AudioRenderer(
         // the kept music and the waits can delay it, until playKeptMusic or endKeptWait knows.
         keptWaitStartNs = nanoTime()
         mediaLagGuard?.allowanceNs = durationNs(kept.pcm.size) + KEPT_PLAY_WAIT_NS + KEPT_POSITION_WAIT_NS
+    }
+
+    /** The last [FADE_OUT_MS] of [pcm] fade out: kept music cut at [KEPT_EXTRA_DELAY_SECONDS] ends without a click. */
+    private fun fadeOutEnd(pcm: ByteArray) {
+        val samples = minOf(pcm.size / 2, format.sampleRate * (frameBytes / 2) * FADE_OUT_MS / 1000)
+        val start = pcm.size - samples * 2
+        for (n in 0 until samples) {
+            val i = start + n * 2
+            val v = ((pcm[i].toInt() and 0xff) or (pcm[i + 1].toInt() shl 8)).toShort().toInt()
+            val scaled = v * (samples - n) / samples
+            pcm[i] = scaled.toByte()
+            pcm[i + 1] = (scaled shr 8).toByte()
+        }
     }
 
     /** How long a new stream's packets queued while it waited for the play report. */
@@ -3232,14 +3247,18 @@ private class AudioRenderer(
         val waitedBytes = (queuedWhileWaitingNs() * bytesPerSecond / 1_000_000_000L).toInt()
         val shortened = KeptSilence.shorten(kept.pcm, format.sampleRate, frameBytes,
             kept.pcm.size + waitedBytes - startThresholdBytes)
-        val pcm = shortened.pcm
+        // Music without quiet stretches cannot be shortened: past a fixed limit its end gives way (#190 review).
+        val limitBytes = startThresholdBytes + bytesPerSecond * KEPT_EXTRA_DELAY_SECONDS - waitedBytes
+        val limitCut = (shortened.pcm.size - limitBytes.coerceAtLeast(0)).coerceAtLeast(0) / frameBytes * frameBytes
+        val pcm = if (limitCut == 0) shortened.pcm else shortened.pcm.copyOf(shortened.pcm.size - limitCut).also { fadeOutEnd(it) }
         // The stream's own music now waits that much longer in the queue: not a backlog to skip (#190). Set
         // before the write, which blocks while the kept music does not fit the track.
         mediaLagGuard?.allowanceNs = durationNs(pcm.size) + queuedWhileWaitingNs()
         writePcm(pcm)
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
             "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
-            "silenceCutMs=${shortened.removedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
+            "silenceCutMs=${shortened.removedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
+            "limitCutMs=${limitCut * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
         writeHeld() // what came just before the play report follows the kept music
     }
 
@@ -3342,7 +3361,7 @@ private class AudioRenderer(
     }
 
     private fun reportNavigationPlayback(track: AudioTrack) {
-        if (!running) return
+        if (!running || headAtClose != null) return // CarLink: #97 headAtClose
         val priorityVoice = mappedChannel == AudioChannel.PHONE || mappedChannel == AudioChannel.ASSISTANT
         if (mappedChannel != AudioChannel.NAVIGATION && !priorityVoice) return
         // The optional key-routing hint must never interrupt audio on unusual vendor ROMs.
@@ -3358,6 +3377,7 @@ private class AudioRenderer(
     }
 
     private fun trimClock(track: AudioTrack) {
+        if (headAtClose != null) return // CarLink: #97 the flushed head would read as a wrap (#190 review)
         val trim = clockTrim ?: return
         val now = System.nanoTime()
         val compressedRtpFrames = mediaLagGuard?.pendingFrames(queue, newestRtpSample, AudioPacket::sample)
@@ -3426,6 +3446,7 @@ private class AudioRenderer(
 
     private fun maintainPlaybackBuffer() {
         val track = track ?: return
+        if (headAtClose != null) return // CarLink: #97 the flushed head would read as a wrap (#190 review)
         if (bufferProgress.shouldRebuffer(streamChannel() == AudioChannel.MEDIA, playbackStarted,
                 track.underrunCount > underrunsAtPlaybackStart, queue.isEmpty(), track.playbackHeadPosition,
                 startThresholdBytes / 2L)) {
@@ -3603,6 +3624,12 @@ private class AudioRenderer(
         const val KEPT_POSITION_WAIT_NS = 1_000_000_000L
         /** CarLink: #97 how long [decodeForKeep] waits for the decoder's last frames. */
         const val KEEP_DRAIN_NS = 30_000_000L
+        /**
+         * CarLink: #97 how much later than a fresh stream's start the music may play after kept music. Shortened
+         * quiet stretches keep speech below it; music without any reaches it after about six pauses in a row.
+         */
+        const val KEPT_EXTRA_DELAY_SECONDS = 3
+        const val FADE_OUT_MS = 10
         const val AUDIO_INPUT_WAIT_NS = 100_000_000L
         const val AUDIO_POLL_MILLIS = 10L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L
