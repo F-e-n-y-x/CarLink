@@ -80,4 +80,25 @@ class HomeMessagesTest {
         HomeLauncher.onEngineHint(app, "UNKNOWN")
         assertEquals(1, ShadowToast.shownToastCount())
     }
+
+    private fun once(phase: SessionState.Phase) = attempt("AA:01").let { it.copy(request = it.request.copy(directOnce = true), phase = phase) }
+
+    @Test fun `Wi-Fi Direct for once is said when it connects, one time, and ends with another way`() {
+        HomeMessages.onSession(once(SessionState.Phase.Starting))
+        assertNull(HomeMessages.current.value)
+        HomeMessages.onSession(once(SessionState.Phase.Connected))
+        assertEquals(HomeMessage.DIRECT_ONCE, HomeMessages.current.value)
+        HomeMessages.close()
+        HomeMessages.onSession(once(SessionState.Phase.Starting))
+        HomeMessages.onSession(once(SessionState.Phase.Connected))
+        assertNull("closed stays closed when the link comes back", HomeMessages.current.value)
+        HomeMessages.onSession(once(SessionState.Phase.Connected).let { it.copy(request = it.request.copy(phoneName = "Sara's phone")) })
+        assertNull("also when CarLink learned the phone's name meanwhile", HomeMessages.current.value)
+        HomeMessages.onSession(SessionState.Idle)
+        HomeMessages.onSession(once(SessionState.Phase.Connected))
+        HomeMessages.onSession(SessionState.Idle)
+        assertEquals("the driver sees Home after the drive", HomeMessage.DIRECT_ONCE, HomeMessages.current.value)
+        HomeMessages.onSession(attempt("AA:01"))
+        assertNull(HomeMessages.current.value)
+    }
 }

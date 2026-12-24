@@ -31,6 +31,11 @@ data class SessionRequest(
     val selfMode: Boolean = false,
     /** The engine tried first, when the phone turned out to be the other kind and CarLink switched by itself (once). */
     val correctedFrom: Engine? = null,
+    /**
+     * Wi-Fi Direct for this attempt only ([SessionManager.connectDirectOnce]), whatever connection type is saved.
+     * CarLink's own retries copy the request and so keep it; every new request starts without it.
+     */
+    val directOnce: Boolean = false,
 )
 
 /** Something that must be fixed before a session can start; each has a one-tap fix in the UI. */
@@ -76,6 +81,8 @@ sealed interface SessionState {
         val problems: List<Problem>,
         /** CarLink is switching the car hotspot on itself; the driver only needs its settings if that fails. */
         val turningOnHotspot: Boolean = false,
+        /** The wireless paths this request tried before the one that is blocked. */
+        val tried: List<WirelessPath> = emptyList(),
     ) : SessionState
 
     data class Active(
@@ -105,6 +112,8 @@ sealed interface SessionState {
         val bluetoothFailures: Int = 0,
         /** The joined Wi-Fi's name when the phone did not get onto it and it may be the phone's own hotspot (PhoneHotspot). */
         val ownHotspot: String? = null,
+        /** Every wireless path of this request that was tried, [path] included. */
+        val tried: List<WirelessPath> = emptyList(),
     ) : SessionState
 
     sealed interface Phase {
@@ -231,8 +240,11 @@ class SessionManager(
         fun carPlayPictureNeverCame() {}
         /** A CarPlay attempt showed its first picture ([CarPlayHevcMemory]). */
         fun carPlayPictureCame() {}
-        /** Remembers that [path] connected for [phoneAddress]. */
-        fun rememberWorkingPath(engine: Engine, phoneAddress: String, path: WirelessPath)
+        /**
+         * Remembers that [path] connected for [phoneAddress]. [once]: the driver took it for this attempt only, so it
+         * is no reason to try it first next time.
+         */
+        fun rememberWorkingPath(engine: Engine, phoneAddress: String, path: WirelessPath, once: Boolean = false)
         /**
          * Remembers [phoneAddress] as the last phone, with its [name] and, when known for certain,
          * its [kind]. A null [kind] keeps whatever type is stored (a tap is not proof of the type).
@@ -417,6 +429,11 @@ class SessionManager(
     private var networkRecheck: Runnable? = null
     /** When Wi-Fi was reported going off ([onWifiOff]); null while it is on. */
     private var wifiOffAt: Long? = null
+    /** [elapsed] when Wi-Fi went off, and how long the stereo had slept when Wi-Fi Direct was chosen for one attempt. */
+    private var wifiOffSince: Long? = null
+    private var sleptAtDirectOnce = 0L
+    /** Wi-Fi was off for longer than [SAME_DRIVE_MILLIS] since then. */
+    private var wifiWasLongOff = false
     /** The wireless request held while Wi-Fi is off (#167); it starts again at attempt 1 when Wi-Fi is back. */
     private var wifiHold: SessionRequest? = null
     private val networkWaitOver = Runnable {
@@ -949,9 +966,48 @@ class SessionManager(
     }
 
     /**
-     * The driver changed a setting (a Wi-Fi password, the connection type): a blocked request
-     * checks again at once, so the fix shows without a Try again.
+     * "Use Wi-Fi Direct once": the failed or blocked wireless request starts again over Wi-Fi Direct. The saved
+     * connection type stays, and applies again from the next request on.
      */
+    fun connectDirectOnce() {
+        val request = _state.value.takeIf { it is SessionState.Blocked || it is SessionState.Failed }?.request ?: return
+        if (request.transport != Transport.WIRELESS || request.selfMode) return
+        note("Wi-Fi Direct for this attempt only")
+        sleptAtDirectOnce = elapsed() - clock()
+        wifiWasLongOff = false
+        // Wi-Fi may be off already (its hotspot runs, on some stereos): only the time from this choice on counts.
+        if (wifiOffSince != null) wifiOffSince = elapsed()
+        environment.autoConnectPaused = false
+        request.phoneAddress?.let { startedAfterRead -= it.uppercase() }
+        start(request.copy(directOnce = true))
+    }
+
+    /** The driver saved a Wi-Fi name and password: a wireless request that failed starts again with them (true). A blocked one checks by itself ([onSettingsChanged]). */
+    fun onWifiDetailsSaved(): Boolean {
+        val failed = _state.value as? SessionState.Failed ?: return false
+        if (failed.request.transport != Transport.WIRELESS || failed.request.selfMode) return false
+        retryUsualWay()
+        return true
+    }
+
+    /** After [connectDirectOnce] failed: the same request with the saved connection type again. */
+    fun retryUsualWay() {
+        val request = _state.value.takeIf { it is SessionState.Blocked || it is SessionState.Failed }?.request ?: return
+        environment.autoConnectPaused = false
+        request.phoneAddress?.let { startedAfterRead -= it.uppercase() }
+        start(request.copy(directOnce = false))
+    }
+
+    /**
+     * [request], without its [SessionRequest.directOnce] once that attempt's drive is over: a request can wait
+     * through the stereo's sleep (held for Wi-Fi, #167, or in a recovery's pause) and start the next morning.
+     */
+    private fun ofThisDrive(request: SessionRequest): SessionRequest {
+        if (!request.directOnce || !wifiWasLongOff && elapsed() - clock() - sleptAtDirectOnce <= SAME_DRIVE_MILLIS) return request
+        note("Wi-Fi Direct was for one attempt on an earlier drive; using the saved connection type")
+        return request.copy(directOnce = false)
+    }
+
     /** The driver forgot this phone: its connection record and its misses go, so nothing stale meets it when it is paired again. */
     fun forgetPhone(phoneAddress: String) {
         profiles.forget(phoneAddress)
@@ -960,9 +1016,14 @@ class SessionManager(
         startedAfterRead -= phoneAddress.uppercase()
     }
 
-    fun onSettingsChanged() {
+    /**
+     * The driver changed a setting (a Wi-Fi password, the [connectionType]): a blocked request
+     * checks again at once, so the fix shows without a Try again.
+     */
+    fun onSettingsChanged(connectionType: Boolean = false) {
         if (_state.value !is SessionState.Blocked) return
         note("settings changed; checking the blocked request again")
+        if (connectionType) return retryUsualWay()
         retry()
     }
 
@@ -1040,7 +1101,7 @@ class SessionManager(
      * car hotspot on during a start, which turns the client off. USB and self mode are not touched.
      */
     fun onWifiOff() {
-        if (wifiOffAt == null) wifiOffAt = clock()
+        if (wifiOffAt == null) { wifiOffAt = clock(); wifiOffSince = elapsed() }
         val (request, path) = when (val s = _state.value) {
             is SessionState.Active -> (attempt?.request ?: s.request) to (attempt?.plan?.path ?: s.path)
             is SessionState.Failed ->
@@ -1057,6 +1118,8 @@ class SessionManager(
      */
     fun onWifiOn() {
         wifiOffAt = null
+        if (wifiOffSince?.let { elapsed() - it > SAME_DRIVE_MILLIS } == true) wifiWasLongOff = true
+        wifiOffSince = null
         val held = wifiHold
         if (held == null || (_state.value as? SessionState.Blocked)?.request !== held) return onSettingsChanged()
         note("Wi-Fi is back; starting the held ${held.engine} session again")
@@ -1065,7 +1128,8 @@ class SessionManager(
         val resume = Runnable {
             networkRecheck = null
             if (holdToken != token || wifiHold !== held || wifiOffAt != null || environment.autoConnectPaused) return@Runnable
-            begin(held, pathsFor(held), index = 0, token, warm = true)
+            val request = ofThisDrive(held)
+            begin(request, pathsFor(request), index = 0, token, warm = true)
         }
         networkRecheck = resume
         main.postDelayed(resume, NETWORK_SETTLE_MILLIS)
@@ -1156,7 +1220,8 @@ class SessionManager(
         runCatching { startPerfSession() }.onFailure { Log.w(TAG, "could not decide the perf experiments", it) }
     }
 
-    private fun start(request: SessionRequest) {
+    private fun start(asked: SessionRequest) {
+        val request = ofThisDrive(asked)
         request.phoneAddress?.let(::forgetServiceRead)
         _pendingChoice.value = null // a phone is starting: an open "Which phone?" is answered
         sessionId++
@@ -1200,7 +1265,8 @@ class SessionManager(
 
     /** The paths to try for [request] in order: the policy's, re-ordered by this phone's record; USB and self mode have one, null. */
     private fun pathsFor(request: SessionRequest): List<WirelessPath?> =
-        if (request.transport == Transport.WIRELESS && !request.selfMode) {
+        if (request.directOnce) listOf(WirelessPath.WIFI_DIRECT)
+        else if (request.transport == Transport.WIRELESS && !request.selfMode) {
             val policy = environment.wirelessPaths(request)
             profiles.rankPaths(request, policy).also {
                 if (it != policy) note("wireless paths $policy re-ordered by this phone's record: $it")
@@ -1257,21 +1323,22 @@ class SessionManager(
             // A path switch that ended here left the engine engaged; a recovery resume blocked after the
             // not-joined re-check still has running set, and must give the stereo's audio source back (#126).
             environment.onEngaged(null)
-            _state.value = SessionState.Blocked(request, problems)
+            val blocked = SessionState.Blocked(request, problems, tried = paths.take(index).filterNotNull())
+            _state.value = blocked
             // The hotspot was the only thing missing: switch it on and start again (once per start).
             if (problems == listOf(Problem.CAR_HOTSPOT_OFF) && hotspotTriedFor !== request) {
                 hotspotTriedFor = request
                 // Home shows "Turning on the car hotspot…", not the error, while the switch runs.
-                _state.value = SessionState.Blocked(request, problems, turningOnHotspot = true)
+                _state.value = blocked.copy(turningOnHotspot = true)
                 val trying = environment.turnOnCarHotspot { on ->
                     main.post {
                         if (sessionToken != token || _state.value !is SessionState.Blocked) return@post
                         note(if (on) "car hotspot is on; starting again" else "could not switch the car hotspot on")
                         if (on) begin(request, paths, index, sessionToken, phase, notice, warm)
-                        else _state.value = SessionState.Blocked(request, problems)
+                        else _state.value = blocked
                     }
                 }
-                if (trying) note("switching the car hotspot on") else _state.value = SessionState.Blocked(request, problems)
+                if (trying) note("switching the car hotspot on") else _state.value = blocked
             }
             if (problems.all { it in NETWORK_PROBLEMS }) watchForNetwork(request, paths, index, sessionToken) else unwatchNetwork()
             return
@@ -1405,7 +1472,7 @@ class SessionManager(
                 note("${plan.engine} connected on ${where(plan.path, plan.selfMode)} in $took ms")
                 environment.onConnected(plan.engine) // its audio can play from here (#126)
                 if (plan.path != null && request.phoneAddress != null) {
-                    environment.rememberWorkingPath(plan.engine, request.phoneAddress, plan.path)
+                    environment.rememberWorkingPath(plan.engine, request.phoneAddress, plan.path, once = request.directOnce)
                 }
                 val kind = if (plan.engine == Engine.CARPLAY) PhoneKind.IPHONE else PhoneKind.ANDROID
                 request.phoneAddress?.let { environment.rememberPhone(it, kind, request.phoneName) }
@@ -1414,7 +1481,7 @@ class SessionManager(
                 modulePhone?.let { (address, name) ->
                     if (address != request.phoneAddress) {
                         // Its path too: without one the phone list took it for a phone on the cable (#97).
-                        if (plan.engine == Engine.ANDROID_AUTO && plan.path != null) environment.rememberWorkingPath(plan.engine, address, plan.path)
+                        if (plan.engine == Engine.ANDROID_AUTO && plan.path != null) environment.rememberWorkingPath(plan.engine, address, plan.path, once = request.directOnce)
                         environment.rememberPhone(address, kind, name)
                     }
                 }
@@ -1851,7 +1918,8 @@ class SessionManager(
         running = null
         environment.onEngaged(null)
         stopEngine(a.plan.engine, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
-        val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses, ownHotspot)
+        val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses, ownHotspot,
+            tried = a.paths.take(a.index + 1).filterNotNull())
         _state.value = failed
         // Its cached services may be old or missing: read them while the failure shows, and decide again.
         if (phone != null && misses > 0 && !everConnected) readServices(phone, failed)
@@ -1907,7 +1975,9 @@ class SessionManager(
             recoveries.clear()
             quickRetries = 0
             // begin rechecks permissions/radios, and waits for stop completion before starting.
-            begin(a.request, a.paths, a.index, sessionToken, phase)
+            val request = ofThisDrive(a.request)
+            if (request === a.request) begin(request, a.paths, a.index, sessionToken, phase)
+            else begin(request, pathsFor(request), 0, sessionToken, phase)
             if (_state.value is SessionState.Blocked) {
                 running = null
                 environment.onEngaged(null) // the pause kept the stereo's audio source; the session ends here (#126)
@@ -1936,7 +2006,9 @@ class SessionManager(
             // A session held for Wi-Fi (#167) waits for Wi-Fi itself: a car-hotspot preflight does not ask for it.
             if (wifiHold === request && wifiOffAt != null) return@Runnable
             note("a network changed; checking the blocked start again")
-            begin(request, paths, index, sessionToken, warm = true)
+            val now = ofThisDrive(request)
+            if (now === request) begin(request, paths, index, sessionToken, warm = true)
+            else begin(now, pathsFor(now), 0, sessionToken, warm = true)
         }
         networkWatch = environment.watchNetworks {
             main.post {
@@ -2064,6 +2136,8 @@ class SessionManager(
         const val NETWORK_SETTLE_MILLIS = 1_000L
         /** A wireless failure this soon before Wi-Fi went off was the radios going off, not the link (#167). */
         const val RADIOS_OFF_WINDOW_MILLIS = 2_000L
+        /** Sleep or Wi-Fi off for longer than this is a new drive: what was chosen for one attempt is over. */
+        const val SAME_DRIVE_MILLIS = 60_000L
 
         private const val MAX_WIRELESS_RECOVERIES = 4
         /** Above the four in a row, so a few low-memory kills on a long trip still recover; an engine that dies every minute ends in about 10. */

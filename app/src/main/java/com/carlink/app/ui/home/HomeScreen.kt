@@ -136,7 +136,14 @@ internal data class HomeUi(
     val overlayAsk: Boolean = false,
     /** Something to know, in the notice box until it is closed ([HomeMessages]). */
     val message: HomeMessage? = null,
+    /** The Picture setting is Light already. */
+    val lightPicture: Boolean = false,
+    /** An FYT stereo's own Car Link app is here and enabled ([CAR_LINK_APP]). */
+    val carLinkApp: Boolean = false,
 ) {
+    /** This attempt used Wi-Fi Direct for once, while another connection type is saved. */
+    val directOnce: Boolean get() = home.link.directOnce && network?.method != ConnectionMethod.WIFI_DIRECT
+
     /**
      * Wireless cannot start for the default phone's engine here (for either engine when no phone is
      * known), so Home offers the cable instead of a Connect that can only fail.
@@ -210,6 +217,23 @@ internal interface HomeActions {
     fun setAutoConnect(on: Boolean) {}
     /** "Not now" on the overlay ask (its Allow is [fix] with LinkProblem.OVERLAY). */
     fun dismissOverlayAsk() {}
+    /** Home itself, for what only it can do (CarPlay's waiting view shows this screen too). */
+    fun openHome() {}
+    /** Wi-Fi Direct for this attempt; the saved connection type stays. */
+    fun connectDirectOnce() = openHome()
+    /** After that failed: the saved connection type again. */
+    fun retryUsualWay() = openHome()
+    /** "Keep using it": Wi-Fi Direct becomes the connection type. */
+    fun keepWifiDirect() = openHome()
+    /** The connection type together with the Wi-Fi it needs; then the usual phone connects. */
+    fun useWifi(method: ConnectionMethod, ssid: String, password: String, replaces: String?) = openHome()
+    /** Picture becomes Light, and the phone connects again. */
+    fun useLightPicture() = openHome()
+    fun openPictureSettings() = openHome()
+    /** Android's page of CarLink, with its permissions. */
+    fun openAppPage() = openHome()
+    /** How fast an iPhone charges on the cable; then it connects again. */
+    fun setUsbCharging(current: com.shilapi.xcertplay.UsbChargingCurrent) = openHome()
     /** The notice box's close button. */
     fun closeMessage() = HomeMessages.close()
 }
@@ -234,6 +258,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     val usual by vm.usual.collectAsStateWithLifecycle()
     val stereo by vm.stereoBluetooth.collectAsStateWithLifecycle()
     val fixProblem = rememberProblemFix(vm)
+    val appPage = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.recheckAfterFix() }
     val reportProblem = com.carlink.app.ui.diagnostics.rememberReportProblem(vm)
     // A failure gets its report ready at once, so the driver only scans the code on Home.
     val reportContext = androidx.compose.ui.platform.LocalContext.current
@@ -290,6 +315,14 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
             override fun startSelf() = vm.startSelf()
             override fun setAutoConnect(on: Boolean) = vm.setAutoConnectBluetooth(on)
             override fun dismissOverlayAsk() = vm.dismissOverlayAsk()
+            override fun connectDirectOnce() = vm.connectDirectOnce()
+            override fun retryUsualWay() = vm.retryUsualWay()
+            override fun keepWifiDirect() = vm.keepWifiDirect()
+            override fun useWifi(method: ConnectionMethod, ssid: String, password: String, replaces: String?) = vm.useWifi(method, ssid, password, replaces)
+            override fun useLightPicture() = vm.useLightPicture()
+            override fun openPictureSettings() = openSettings(com.carlink.core.settings.SettingsCategory.DISPLAY)
+            override fun openAppPage() { runCatching { appPage.launch(vm.appPageIntent()) }.onFailure { vm.openAppSettings() } }
+            override fun setUsbCharging(current: com.shilapi.xcertplay.UsbChargingCurrent) = vm.setUsbCharging(current)
         }
     }
     val attemptStartedAt by vm.attemptStartedAt.collectAsStateWithLifecycle()
@@ -301,7 +334,10 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
     val lastUsed = remember(home.phones, home.link.stage) { DeviceEnvironment.lastPhoneAddress(reportContext) }
     HomeContent(HomeUi(home, connection, network, permissionsNeeded, usual, effectiveStereo, effectiveStereoCarPlay, failureReport, lastPaths, lastUsed,
         attemptStartedAt, reportPending && failureReport == null, finishCount, stereo?.socketDenied == true, overlayAsk,
-        HomeMessages.current.collectAsStateWithLifecycle().value), actions,
+        HomeMessages.current.collectAsStateWithLifecycle().value,
+        lightPicture = vm.unified.collectAsStateWithLifecycle().value.picture == com.carlink.core.settings.Picture.LIGHT,
+        // Read again with each attempt: the driver may just have disabled it.
+        carLinkApp = remember(home.link) { home.link.problem == LinkProblem.EXTERNAL_MODULE && carLinkAppEnabled(reportContext) }), actions,
         openSheet = vm.homeSheet.collectAsStateWithLifecycle().value, onSheetOpened = { vm.homeSheet.value = null })
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
@@ -334,42 +370,69 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
 
 /** The failure report's QR code, as large as the screen allows. */
 @Composable
-private fun ReportQrDialog(report: com.carlink.app.diagnostics.GitHubIssueReport.Report, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+internal fun ReportQrDialog(report: com.carlink.app.diagnostics.GitHubIssueReport.Report?, onOpenHere: () -> Unit,
+                           onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     // The link opens the issue page; the text code carries the whole report and log to copy, since
     // the GitHub app keeps only a link's title.
     var asText by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    AlertDialog(
+    // A driver whose CarLink runs on the phone or tablet itself cannot scan its own screen.
+    val browser = remember(report) { report != null && com.carlink.app.diagnostics.IssueReporter.browserAvailable(context, report.url) }
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    @Composable fun Code(modifier: Modifier) = androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // As large as the dialog allows: a larger code carries more of the report at the same module size.
+        val size = minOf(maxWidth, maxHeight, 520.dp)
+        if (report == null) return@BoxWithConstraints Text(stringResource(R.string.carlink_home_report_preparing))
+        val shown = if (asText) report.qrText else report.qrUrlFor(size.value)
+        com.carlink.app.ui.components.QrCode(shown, size, stringResource(R.string.carlink_report_qr_a11y), Modifier.clickable(onClick = onDismiss))
+    }
+    @Composable fun Words() = Text(stringResource(R.string.carlink_report_qr_log), style = MaterialTheme.typography.bodyMedium)
+    @Composable fun ShareLog() = IonButton(stringResource(R.string.carlink_diag_log_share),
+        { scope.launch { com.carlink.app.ui.diagnostics.shareConnectionLog(context) } }, icon = R.drawable.carlink_ic_ios_share)
+    // Shows first what the public issue will hold, as in Diagnostics.
+    @Composable fun OpenHere() { if (browser) GlassButton(stringResource(R.string.carlink_report_open_here), onOpenHere, icon = R.drawable.carlink_ic_open_in_new) }
+    @Composable fun TextOrLink() = GlassButton(stringResource(if (asText) R.string.carlink_report_qr_simple else R.string.carlink_report_qr_with_log),
+        { asText = !asText })
+    @Composable fun Close() = GlassButton(stringResource(R.string.carlink_home_cable_ok), onDismiss)
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    val properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    // A stereo is low: the code gets the whole height, and everything else stands beside it.
+    if (wide) androidx.compose.ui.window.Dialog(onDismiss, properties) {
+        androidx.compose.material3.Surface(Modifier.padding(16.dp).widthIn(max = 1100.dp), shape = MaterialTheme.shapes.extraLarge, color = color) {
+            Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Code(Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.carlink_report_qr_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        androidx.compose.material3.IconButton(onDismiss, Modifier.size(com.carlink.app.ui.theme.CarLinkTokens.dimens.minTouch)) {
+                            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.carlink_ic_close),
+                                stringResource(R.string.carlink_home_cable_ok), Modifier.size(28.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) { Words() }
+                    Spacer(Modifier.height(12.dp))
+                    ShareLog()
+                    OpenHere()
+                    TextOrLink()
+                }
+            }
+        }
+    } else AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.carlink_report_qr_title)) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false),
-                    contentAlignment = Alignment.Center) {
-                    // As large as the dialog allows: a larger code carries more of the report at the same module size.
-                    val size = minOf(maxWidth, maxHeight, 520.dp)
-                    val shown = if (asText) report.qrText else report.qrUrlFor(size.value)
-                    com.carlink.app.ui.components.QrCode(shown, size, stringResource(R.string.carlink_report_qr_a11y),
-                        Modifier.clickable(onClick = onDismiss))
-                }
+                Code(Modifier.fillMaxWidth().weight(1f, fill = false))
                 Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.carlink_report_qr_log), style = MaterialTheme.typography.bodyMedium)
+                Words()
             }
         },
-        dismissButton = {
-            GlassButton(stringResource(if (asText) R.string.carlink_report_qr_simple else R.string.carlink_report_qr_with_log),
-                { asText = !asText })
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IonButton(stringResource(R.string.carlink_diag_log_share),
-                    { scope.launch { com.carlink.app.ui.diagnostics.shareConnectionLog(context) } }, icon = R.drawable.carlink_ic_ios_share)
-                GlassButton(stringResource(R.string.carlink_home_cable_ok), onDismiss)
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        dismissButton = { OpenHere(); TextOrLink() },
+        confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { ShareLog(); Close() } },
+        containerColor = color,
+        properties = properties,
         modifier = Modifier.padding(24.dp).widthIn(max = 600.dp),
     )
 }
@@ -465,14 +528,19 @@ internal fun WifiDirectRestartedDialog(onUseHotspot: () -> Unit, onLater: () -> 
     )
 }
 
-/** "How to connect" on a stereo where wireless cannot start: the cable, step by step. */
+/** The cable, step by step; [onlyWay]: and why it is the way on this stereo. */
 @Composable
-private fun CableHelpDialog(onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+private fun CableHelpDialog(onlyWay: Boolean, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.carlink_ic_usb), null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text(stringResource(R.string.carlink_home_cable_title)) },
-        text = { Text(stringResource(R.string.carlink_home_cable_body), style = MaterialTheme.typography.bodyLarge) },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.carlink_home_cable_body), style = MaterialTheme.typography.bodyLarge)
+                if (onlyWay) Text(stringResource(R.string.carlink_home_cable_why), style = MaterialTheme.typography.bodyLarge)
+            }
+        },
         confirmButton = { IonButton(stringResource(R.string.carlink_home_cable_ok), onDismiss) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
@@ -494,6 +562,10 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     var wifiPassword by rememberSaveable { mutableStateOf(false) }
     var repair by rememberSaveable { mutableStateOf(false) }
     var chooseType by rememberSaveable { mutableStateOf(false) }
+    var charging by rememberSaveable { mutableStateOf(false) }
+    var serverSteps by rememberSaveable { mutableStateOf(false) }
+    // A connection type that needs a Wi-Fi password CarLink does not have: it is asked for first.
+    var wifiFor by rememberSaveable { mutableStateOf<ConnectionMethod?>(null) }
     var switchTo by remember { mutableStateOf<PairedPhone?>(null) }
     val probed = ui.stereo != null
     LaunchedEffect(openSheet, probed) {
@@ -512,18 +584,32 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     val withSheets = remember(actions, ownSheets) {
         if (!ownSheets) actions else object : HomeActions by actions { override fun openPhones() { phonesOpen = true } }
     }
-    val local = remember(ownSheets) {
-        HomeLocal(cableHelp = { cableHelp = true }, reportQr = { reportOpen = true }, wifiPassword = { wifiPassword = true },
-            repair = { repair = true }, chooseType = { chooseType = true }, switchTo = { switchTo = it },
+    val reportHere by rememberUpdatedState(ui.report != null || ui.reportPending)
+    val local = remember(actions, ownSheets) {
+        // Questions whose answers only Home can carry out are asked there.
+        fun ask(open: () -> Unit): () -> Unit = if (ownSheets) open else actions::openHome
+        HomeLocal(cableHelp = { cableHelp = true }, report = { if (reportHere) reportOpen = true else actions.reportProblem() },
+            charging = ask { charging = true }, serverSteps = { serverSteps = true }, wifiPassword = ask { wifiPassword = true },
+            repair = ask { repair = true }, chooseType = ask { chooseType = true }, switchTo = { switchTo = it },
             network = if (ownSheets) ({ networkOpen = true }) else actions::openNetwork)
     }
     FlowHome(ui, withSheets, local)
     if (phonesOpen) PhonesSheet(ui, withSheets, onSwitch = { switchTo = it }, onDismiss = { phonesOpen = false })
-    if (networkOpen) NetworkSheet(ui, withSheets, onDismiss = { networkOpen = false })
-    if (cableHelp) CableHelpDialog { cableHelp = false }
+    if (networkOpen) NetworkSheet(ui, withSheets, onAskWifi = { networkOpen = false; wifiFor = it }, onDismiss = { networkOpen = false })
+    wifiFor?.let { method ->
+        val hotspot = method == ConnectionMethod.CAR_HOTSPOT
+        val known = knownWifi(hotspot, ui.network)
+        WifiPasswordDialog(hotspot, known, onSave = { ssid, password -> wifiFor = null; actions.useWifi(method, ssid, password, known) },
+            onDismiss = { wifiFor = null })
+    }
+    if (cableHelp) CableHelpDialog(ui.cableOnly || ui.home.link.problem == LinkProblem.EXTERNAL_BLUETOOTH ||
+        ui.home.link.problem == LinkProblem.EXTERNAL_MODULE) { cableHelp = false }
+    if (serverSteps) ServerStepsDialog(ui.home.link.problem == LinkProblem.HEAD_UNIT_SERVER_STUCK) { serverSteps = false }
+    if (charging) ChargingSheet(onPick = { charging = false; actions.setUsbCharging(it) }, onDismiss = { charging = false })
     val report = ui.report
-    if (reportOpen && report != null) ReportQrDialog(report) { reportOpen = false }
-    if (wifiPassword) MissingWifiDialog(ui.home.link.problem, ui.network, onSave = { hotspot, ssid, password, replaces ->
+    // Also while it is still being built, so the tap is answered at once.
+    if (reportOpen && reportHere) ReportQrDialog(report, onOpenHere = { reportOpen = false; actions.reportProblem() }) { reportOpen = false }
+    if (wifiPassword) MissingWifiDialog(ui.home.link.problem, ui.home.link.path, ui.network, onSave = { hotspot, ssid, password, replaces ->
         if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password, replaces)
         wifiPassword = false
     }, onDismiss = { wifiPassword = false })
@@ -589,7 +675,8 @@ internal fun heroCopy(mode: HomeMode, ui: HomeUi): Pair<String, String> {
         // "Sara's iPhone · Wi-Fi Direct": what runs and how (the panel has the time).
         HomeMode.CONNECTED -> stringResource(R.string.carlink_home_connected_title, engine) to
             listOfNotNull(phoneName, sessionPathLabel(ui)).joinToString(" · ")
-        HomeMode.FAILED -> failureCopy(link, ui.network, ui.wirelessUnavailable(Engine.ANDROID_AUTO), ui.stereoSocketDenied)
+        HomeMode.FAILED -> failureCopy(link, ui.network, ui.wirelessUnavailable(Engine.ANDROID_AUTO), ui.stereoSocketDenied, ui.carLinkApp, ui.lightPicture,
+            failureActionsFor(ui).first())
     }
 }
 
@@ -654,7 +741,8 @@ internal fun cableOnlyBodyRes(socketDenied: Boolean): Int =
 
 @Composable
 internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPreview? = null,
-                         androidAutoBlocked: Boolean = false, socketDenied: Boolean = false): Pair<String, String> {
+                         androidAutoBlocked: Boolean = false, socketDenied: Boolean = false, carLinkApp: Boolean = false,
+                         lightPicture: Boolean = false, main: FailureAction? = null): Pair<String, String> {
     if (link.problem == LinkProblem.SAME_WIFI_NOT_JOINED) wifiMismatch(network)?.let { (joined, saved) ->
         return stringResource(R.string.carlink_home_error_wifi_other_title, isolate(saved)) to
             stringResource(R.string.carlink_home_error_wifi_other_body, isolate(joined), isolate(saved))
@@ -662,25 +750,51 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
     if (suggestsLessCharging(link)) return stringResource(R.string.carlink_home_error_usb_drop_title) to
         stringResource(R.string.carlink_home_error_usb_drop_body)
     val (title, copyBody) = failureCopyRes(link.problem, link.engine, androidAutoBlocked, socketDenied)
-    link.ownHotspot?.let { ssid ->
-        return stringResource(title) to stringResource(if (wifiDirectHere()) R.string.carlink_home_error_maybe_own_hotspot_body
-            else R.string.carlink_home_error_maybe_own_hotspot_body_no_direct, isolate(ssid))
+    link.ownHotspot?.takeIf { main != FailureAction.ENTER_WIFI }?.let { ssid ->
+        return stringResource(title) to stringResource(if (main == FailureAction.DIRECT_ONCE) R.string.carlink_home_error_maybe_own_hotspot_body_try_direct
+            else R.string.carlink_home_error_maybe_own_hotspot_body, isolate(ssid))
     }
-    // A screen with no Wi-Fi Direct (#11): the hotspot is the only wireless way, so don't offer Wi-Fi Direct.
+    if (carLinkApp && link.problem == LinkProblem.EXTERNAL_MODULE)
+        return stringResource(R.string.carlink_home_error_car_link_title) to stringResource(R.string.carlink_home_error_car_link_body)
+    if (needsWifiDetails(link.problem)) knownWifi(link.problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, network)?.let {
+        return stringResource(R.string.carlink_home_error_wifi_details_title_named, isolate(it)) to stringResource(copyBody)
+    }
+    // A screen with no Wi-Fi Direct (#11): the hotspot is the only wireless way.
     val body = when {
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && wifiDirectCrashesStereo() -> R.string.carlink_home_error_hotspot_off_body_direct_crashes
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && !wifiDirectHere() -> R.string.carlink_home_error_hotspot_off_body_no_direct
-        link.problem == LinkProblem.SAME_WIFI_PHONE_HOTSPOT && !wifiDirectHere() -> R.string.carlink_home_error_own_hotspot_body_no_direct
         // Wi-Fi Direct has no password to check.
         link.problem == LinkProblem.PHONE_REFUSED_WIFI && link.path == WirelessPath.WIFI_DIRECT -> R.string.carlink_home_error_refused_body_direct
         // The cable has no Bluetooth or Wi-Fi to blame.
         link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.transport == Transport.USB -> R.string.carlink_home_error_no_answer_body_usb
         link.problem == LinkProblem.LINK_TOO_WEAK && link.transport == Transport.USB -> R.string.carlink_home_error_weak_body_usb
-        else -> copyBody
+        link.problem == LinkProblem.PICTURE_DECODER && lightPicture -> R.string.carlink_home_error_decoder_body_light
+        else -> main?.let { bodyFor(it, link.problem) } ?: copyBody
     }
     // Only the pairing-lost title takes an argument (the phone); the others ignore it.
     val phone = link.phoneName ?: stringResource(R.string.carlink_home_error_pairing_lost_phone)
-    return stringResource(title, phone) to stringResource(body, link.engine?.let { engineName(it) } ?: "")
+    val shownTitle = if (link.problem == LinkProblem.PHONE_DID_NOT_ANSWER && link.engine == Engine.CARPLAY) R.string.carlink_home_error_no_answer_title_iphone else title
+    return stringResource(shownTitle, phone) to stringResource(body, link.engine?.let { engineName(it) } ?: stringResource(R.string.app_name))
+}
+
+/** The sentence that explains the blue button [main], where [problem]'s usual one is about another fix. */
+@androidx.annotation.StringRes
+private fun bodyFor(main: FailureAction, problem: LinkProblem?): Int? = when (main) {
+    FailureAction.DIRECT_ONCE -> when (problem) {
+        LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> R.string.carlink_home_error_own_hotspot_body_try_direct
+        LinkProblem.PHONE_REFUSED_WIFI -> R.string.carlink_home_error_refused_body_try_direct
+        LinkProblem.PHONE_NEVER_REACHED_CAR -> R.string.carlink_home_error_unreached_body_try_direct
+        LinkProblem.PHONE_DID_NOT_JOIN -> R.string.carlink_home_error_not_joined_body_try_direct
+        LinkProblem.CAR_WIFI_SETUP_FAILED -> R.string.carlink_home_error_car_wifi_body_try_direct
+        else -> null
+    }
+    FailureAction.ENTER_WIFI -> R.string.carlink_home_error_password_missing_body.takeUnless { needsWifiDetails(problem) }
+    FailureAction.RETRY -> when (problem) {
+        LinkProblem.PHONE_REFUSED_WIFI -> R.string.carlink_home_error_refused_body_retry
+        LinkProblem.PHONE_NEVER_REACHED_CAR -> R.string.carlink_home_error_unreached_body_retry
+        else -> null
+    }
+    else -> null
 }
 
 @Composable
@@ -696,88 +810,6 @@ internal fun wifiDirectCrashesStereo(): Boolean {
     return androidx.compose.runtime.remember { com.carlink.core.connection.WifiDirectCrashGuard.blocks(context) }
 }
 
-/** A failure's buttons. */
-internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, TRY_DIRECT_AGAIN, ENTER_WIFI, PAIR, BLUETOOTH_SETTINGS, AA_SETTINGS, CABLE_HELP, SCREEN_BLUETOOTH, REPAIR, RETRY, DIAGNOSTICS, DISMISS, USE_CURRENT_WIFI,
-    /** "Use Android Auto" / "Use CarPlay": sets this phone's type and connects with the right engine. */
-    USE_OTHER_TYPE,
-    /** "Wrong phone type?": opens the type question for this phone. */
-    CHOOSE_TYPE }
-
-/**
- * A failure's buttons in order, the first one filled: its fix (if any), then Try again and
- * Diagnostics, which every failure offers (the report QR sits next to them).
- */
-internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
-                            otherWifiKnown: Boolean = false, directBlocked: Boolean = false, likelyKind: PhoneKind? = null,
-                            bluetoothFailures: Int = 0, overModule: Boolean = false, passwordUnsure: Boolean = false): List<FailureAction> {
-    val actions = withTypeActions(baseFailureActions(problem, path, wifiDirectHere, canRepair, otherWifiKnown), problem, likelyKind, bluetoothFailures)
-        // Saved without a password, perhaps by mistake: adding it leads.
-        .let { if (passwordMayBeMissing(problem, path, passwordUnsure)) listOf(FailureAction.ENTER_WIFI) + it else it }
-        // The phone may have moved from the stereo's Bluetooth to this screen's (#183).
-        .flatMap { if (it == FailureAction.DIAGNOSTICS && overModule && problem == LinkProblem.PHONE_DID_NOT_ANSWER) listOf(FailureAction.SCREEN_BLUETOOTH, it) else listOf(it) }
-    // Automatic skips Wi-Fi Direct only because the stereo restarted under it (WifiDirectCrashGuard): where Use Wi-Fi Direct
-    // would be offered, offer to lift that instead (Automatic stays), in the panel so the first button doesn't walk into a restart.
-    if (!directBlocked || wifiDirectHere || FailureAction.USE_DIRECT !in baseFailureActions(problem, path, true, canRepair, otherWifiKnown)) return actions
-    return actions - FailureAction.DISMISS + FailureAction.TRY_DIRECT_AGAIN + FailureAction.DISMISS
-}
-
-/**
- * A phone that never answered over Bluetooth may be the other kind of phone. When its own signals say
- * so, the other engine is the quiet button next to Try again; when it just keeps failing, the panel
- * asks "Wrong phone type?". ([LinkProblem.WRONG_PHONE_TYPE], the sure case, leads with the switch.)
- */
-private fun withTypeActions(actions: List<FailureAction>, problem: LinkProblem?, likelyKind: PhoneKind?, bluetoothFailures: Int): List<FailureAction> {
-    if (problem != LinkProblem.BLUETOOTH && problem != LinkProblem.PHONE_DID_NOT_ANSWER) return actions
-    return when {
-        likelyKind?.engine != null -> actions.flatMap { if (it == FailureAction.RETRY) listOf(it, FailureAction.USE_OTHER_TYPE) else listOf(it) }
-        bluetoothFailures >= REPEATED_FAILURES -> actions.flatMap { if (it == FailureAction.DIAGNOSTICS) listOf(FailureAction.CHOOSE_TYPE, it) else listOf(it) }
-        else -> actions
-    }
-}
-
-/** From this many unanswered attempts in a row, a failure also asks whether the phone's type is right. */
-private const val REPEATED_FAILURES = 2
-
-private fun baseFailureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
-                               otherWifiKnown: Boolean): List<FailureAction> {
-    // On another network whose name is known: set Same Wi-Fi up for it, or leave Same Wi-Fi. Trying again
-    // cannot help before one of the two, so it is not offered.
-    if (problem == LinkProblem.SAME_WIFI_NOT_JOINED && otherWifiKnown) {
-        return listOfNotNull(FailureAction.USE_CURRENT_WIFI, FailureAction.USE_DIRECT.takeIf { wifiDirectHere },
-            FailureAction.ONE_TAP_FIX, FailureAction.DIAGNOSTICS, FailureAction.DISMISS)
-    }
-    // On the phone's own hotspot: leaving Same Wi-Fi leads, then this screen's network.
-    if (problem == LinkProblem.SAME_WIFI_PHONE_HOTSPOT) {
-        return listOfNotNull(FailureAction.USE_DIRECT.takeIf { wifiDirectHere }, FailureAction.ONE_TAP_FIX, FailureAction.RETRY,
-            FailureAction.DIAGNOSTICS, FailureAction.DISMISS)
-    }
-    val fixes = if (oneTapFix(problem) != null) listOfNotNull(FailureAction.ONE_TAP_FIX,
-        // Or leave Same Wi-Fi or the hotspot for Wi-Fi Direct.
-        FailureAction.USE_DIRECT.takeIf { (problem == LinkProblem.SAME_WIFI_NOT_JOINED || problem == LinkProblem.CAR_HOTSPOT_OFF) && wifiDirectHere })
-    else when (problem) {
-        LinkProblem.CARPLAY_AUTH_MISSING -> listOf(FailureAction.DIAGNOSTICS)
-        LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED -> listOf(FailureAction.PAIR)
-        LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.SAME_WIFI_DETAILS_MISSING ->
-            listOfNotNull(FailureAction.ENTER_WIFI, FailureAction.USE_DIRECT.takeIf { wifiDirectHere })
-        LinkProblem.PAIRING_LOST -> listOf(FailureAction.BLUETOOTH_SETTINGS)
-        LinkProblem.WRONG_PHONE_TYPE -> listOf(FailureAction.USE_OTHER_TYPE)
-        LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> listOf(FailureAction.AA_SETTINGS)
-        // Or the choice sheet's "This screen's Bluetooth", for a phone paired with Android's own Bluetooth (#129).
-        LinkProblem.EXTERNAL_BLUETOOTH -> listOf(FailureAction.CABLE_HELP, FailureAction.SCREEN_BLUETOOTH)
-        LinkProblem.EXTERNAL_MODULE, LinkProblem.BLUETOOTH_UNUSABLE -> listOf(FailureAction.CABLE_HELP)
-        // Already on Wi-Fi Direct (tablet 2026-10-20): "Use Wi-Fi Direct" would change nothing.
-        LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN, LinkProblem.CAR_WIFI_SETUP_FAILED ->
-            // Not where Wi-Fi Direct is missing or restarts the stereo (WifiDirectSupport.supported).
-            if (path == WirelessPath.WIFI_DIRECT || !wifiDirectHere) emptyList() else listOf(FailureAction.USE_DIRECT)
-        else -> emptyList()
-    }
-    // "Forget and re-pair" for a stuck Bluetooth or handshake step, where the problem has no other fix for it.
-    val repair = FailureAction.REPAIR.takeIf { canRepair && (problem == LinkProblem.PAIRING_LOST || (fixes.isEmpty() && oneTapFix(problem) == null)) }
-    // Missing CarPlay files stay missing: trying again can only fail the same way.
-    val retry = FailureAction.RETRY.takeIf { problem != LinkProblem.CARPLAY_AUTH_MISSING }
-    return (fixes + listOfNotNull(retry, repair) + FailureAction.DIAGNOSTICS + FailureAction.DISMISS).distinct()
-}
-
 @Composable
 private fun pathName(path: WirelessPath?, transport: Transport?): String = stringResource(when {
     transport == Transport.USB -> R.string.carlink_home_path_usb
@@ -787,21 +819,16 @@ private fun pathName(path: WirelessPath?, transport: Transport?): String = strin
     else -> R.string.carlink_home_path_direct
 })
 
-/** The phone did not get onto a Same Wi-Fi saved without a password that Android does not call open ([com.carlink.app.ui.NetworkPreview.passwordUnsure]). */
-internal fun passwordMayBeMissing(problem: LinkProblem?, path: WirelessPath?, passwordUnsure: Boolean): Boolean =
-    passwordUnsure && path == WirelessPath.SAME_WIFI && (problem == LinkProblem.PHONE_REFUSED_WIFI ||
-        problem == LinkProblem.PHONE_NEVER_REACHED_CAR || problem == LinkProblem.PHONE_DID_NOT_JOIN)
-
-/** The start waits for a Wi-Fi name and password CarLink never got. */
-internal fun needsWifiDetails(problem: LinkProblem?): Boolean =
-    problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING || problem == LinkProblem.SAME_WIFI_DETAILS_MISSING
+/** The name to ask a password for: the saved hotspot, or the Wi-Fi this screen is on (else the saved one). */
+internal fun knownWifi(hotspot: Boolean, network: com.carlink.app.ui.NetworkPreview?): String? =
+    (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
 
 /** [WifiPasswordDialog] for a failure, with the name CarLink knows (Home and the setup). */
 @Composable
-internal fun MissingWifiDialog(problem: LinkProblem?, network: com.carlink.app.ui.NetworkPreview?,
+internal fun MissingWifiDialog(problem: LinkProblem?, path: WirelessPath?, network: com.carlink.app.ui.NetworkPreview?,
                                onSave: (hotspot: Boolean, ssid: String, password: String, replaces: String?) -> Unit, onDismiss: () -> Unit) {
-    val hotspot = problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
-    val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
+    val hotspot = problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING || !needsWifiDetails(problem) && path == WirelessPath.CAR_HOTSPOT
+    val known = knownWifi(hotspot, network)
     WifiPasswordDialog(hotspot, known, onSave = { ssid, password -> onSave(hotspot, ssid, password, known) }, onDismiss = onDismiss)
 }
 

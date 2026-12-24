@@ -19,23 +19,26 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
     is SessionState.Blocked -> if (turningOnHotspot) LinkState(LinkStage.WAITING, request.engine, request.shownTransport,
         request.phoneName, 1, STEPS, notice = LinkNotice(LinkNoticeKind.TURNING_ON_HOTSPOT))
     else LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
-        problem = problems.first().toLinkProblem())
+        problem = problems.first().toLinkProblem(), tried = tried)
     // The step it failed on, so Home can name it (0 = unknown).
     is SessionState.Failed -> LinkState(LinkStage.FAILED, request.engine, request.shownTransport, request.phoneName,
         stage?.let(::stepOf) ?: 0, if (stage != null) STEPS else 0, detail = EngineWording.clean(detail), problem = reason.toLinkProblem(), path = path,
-        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures, ownHotspot = ownHotspot,
+        likelyKind = likelyKind, bluetoothFailures = bluetoothFailures, ownHotspot = ownHotspot, tried = tried,
         wiredDrops = request.engine == Engine.CARPLAY && request.transport == Transport.USB && WiredDrops.suspected())
     is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
         stepMillis = stageMillis.mapKeys { stepOf(it.key) },
         connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
-}.copy(phoneAddress = requestedAddress)
+}.copy(phoneAddress = requestedAddress, directOnce = request?.directOnce == true)
 
-private val SessionState.requestedAddress: String?
+private val SessionState.requestedAddress: String? get() = request?.phoneAddress
+
+/** The request behind any state but Idle. */
+val SessionState.request: SessionRequest?
     get() = when (this) {
         SessionState.Idle -> null
-        is SessionState.Blocked -> request.phoneAddress
-        is SessionState.Failed -> request.phoneAddress
-        is SessionState.Active -> request.phoneAddress
+        is SessionState.Blocked -> request
+        is SessionState.Failed -> request
+        is SessionState.Active -> request
     }
 
 private fun SessionState.Active.activeLinkState(): LinkState = when (val p = phase) {

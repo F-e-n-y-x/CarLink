@@ -137,8 +137,8 @@ class DeviceEnvironment(
         CarPlayHevcMemory(app).onPicture()
     }
 
-    override fun rememberWorkingPath(engine: Engine, phoneAddress: String, path: WirelessPath) {
-        paths.remember(engine, phoneAddress, path)
+    override fun rememberWorkingPath(engine: Engine, phoneAddress: String, path: WirelessPath, once: Boolean) {
+        if (once) paths.rememberOnce(engine, phoneAddress) else paths.remember(engine, phoneAddress, path)
         if (path == WirelessPath.WIFI_DIRECT) {
             WifiDirectSupport.connected(app)
             WifiDirectCrashGuard.connected(app) // from here it can prove that this firmware copes

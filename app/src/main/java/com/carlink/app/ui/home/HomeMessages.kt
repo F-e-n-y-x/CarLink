@@ -5,6 +5,9 @@ import androidx.annotation.StringRes
 import com.carlink.app.R
 import com.carlink.core.connection.SessionRequest
 import com.carlink.core.connection.SessionState
+import com.carlink.core.connection.request
+import com.carlink.core.connection.toLinkState
+import com.carlink.core.core.LinkStage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +24,12 @@ enum class HomeMessage(@StringRes val text: Int, val untilConnected: Boolean) {
     PHONE_BLUETOOTH_AGAIN(R.string.carlink_message_bluetooth_again, true),
     /** Android Auto could not read the stereo's own hotspot name. */
     HOTSPOT_UNREADABLE(R.string.carlink_message_hotspot_unreadable, true),
+    /** Connected over Wi-Fi Direct for once; its text names the saved connection type, and it offers "Keep using it". */
+    DIRECT_ONCE(R.string.carlink_message_direct_once, false),
+    /** The driver kept it. */
+    DIRECT_KEPT(R.string.carlink_message_direct_kept, false),
+    /** "Use Light picture" after a failure changed the Picture setting. */
+    LIGHT_PICTURE(R.string.carlink_message_light_picture, false),
 }
 
 /** The one message waiting on Home; a newer one takes its place. Main process, kept only in memory. */
@@ -30,6 +39,8 @@ object HomeMessages {
 
     /** The attempt the message came from. */
     private var about: SessionRequest? = null
+    /** The one-time Wi-Fi Direct connection [HomeMessage.DIRECT_ONCE] was said for: once, however often it reconnects. */
+    private var saidOnceFor: SessionRequest? = null
     /** Home itself is on screen (HomeScreen): not another CarLink screen, which does not show the message. */
     var homeShowing = false
 
@@ -39,7 +50,18 @@ object HomeMessages {
     /** The driver connects, switches or tries again: what the last attempt said is over. */
     fun onDriverRequest() = closeAttempts()
     /** An attempt of another phone (or over another transport) does not show the last one's message. */
-    fun onSession(state: SessionState) { state.request?.let { if (!sameAttempt(about, it)) closeAttempts() } }
+    fun onSession(state: SessionState) {
+        val request = state.request
+        if (request != null && !sameAttempt(about, request)) closeAttempts()
+        when {
+            // Kept after the drive: that is when the driver sees Home again.
+            request == null -> saidOnceFor = null
+            !request.directOnce -> { saidOnceFor = null; closeDirectOnce() }
+            !sameAttempt(saidOnceFor, request) && state.toLinkState().stage == LinkStage.CONNECTED -> { saidOnceFor = request; post(HomeMessage.DIRECT_ONCE) }
+        }
+    }
+    /** A new connection type is saved, or another way was taken: the offer to keep Wi-Fi Direct is over. */
+    fun closeDirectOnce() { if (_current.value == HomeMessage.DIRECT_ONCE) close() }
 
     private fun closeAttempts() { if (_current.value?.untilConnected == true) close() }
 
@@ -53,11 +75,4 @@ object HomeMessages {
         if (!homeShowing)
             android.widget.Toast.makeText(context, message.text, android.widget.Toast.LENGTH_LONG).show()
     }
-}
-
-private val SessionState.request: SessionRequest? get() = when (this) {
-    is SessionState.Active -> request
-    is SessionState.Blocked -> request
-    is SessionState.Failed -> request
-    SessionState.Idle -> null
 }

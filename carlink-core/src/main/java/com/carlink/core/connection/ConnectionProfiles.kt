@@ -139,7 +139,8 @@ class ConnectionProfiles(
 
     fun recordSuccess(request: SessionRequest, path: WirelessPath?, millis: Long) {
         val p = profile(request)
-        p.outcomes.push(pathName(path), AttemptOutcome(wallClock(), ok = true, millis = millis), MAX_OUTCOMES)
+        // The outcomes order Automatic's paths; one the driver took for one attempt has no say in that.
+        if (!request.directOnce) p.outcomes.push(pathName(path), AttemptOutcome(wallClock(), ok = true, millis = millis), MAX_OUTCOMES)
         p.samples.push(sampleKey(pathName(path), null), millis, MAX_SAMPLES)
         save()
     }
@@ -147,7 +148,7 @@ class ConnectionProfiles(
     /** An attempt on [path] ended without a picture ([kind]: a [FailureReason] name or [AttemptOutcome.stallKind]). */
     fun recordFailure(request: SessionRequest, path: WirelessPath?, kind: String, stage: ProgressStage?, detail: String?) {
         val p = profile(request)
-        p.outcomes.push(pathName(path), AttemptOutcome(wallClock(), ok = false, kind = kind, stage = stage?.let(::normalize)), MAX_OUTCOMES)
+        if (!request.directOnce) p.outcomes.push(pathName(path), AttemptOutcome(wallClock(), ok = false, kind = kind, stage = stage?.let(::normalize)), MAX_OUTCOMES)
         problem(p, path, stage, kind, detail)
         save()
     }
