@@ -245,7 +245,7 @@ class ConnectionLogTest {
             it.save(it.load().copy(evModel = com.carlink.core.ev.EvCarModel.SEAL_82, chargingPlugs = com.carlink.core.ev.EvPlugs.GB_T))
         }
         com.carlink.app.ui.UiPreferences(context).let { it.autoCheckUpdates = !it.autoCheckUpdates; it.testVersions = true }
-        for (name in listOf("Car model: ", "Charging plugs: GB/T", "Automatically check for updates: ", "Get test versions: on")) assertTrue("$name in $aSettings", name in aSettings)
+        for (name in listOf("Car model: ", "Charging plugs: GB/T", "Automatically check for updates: ", "Versions you get: Beta")) assertTrue("$name in $aSettings", name in aSettings)
     }
 
     @Test fun knownPhonesAreHiddenWithoutBluetooth() {

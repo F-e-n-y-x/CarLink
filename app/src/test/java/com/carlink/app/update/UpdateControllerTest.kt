@@ -300,6 +300,109 @@ class UpdateControllerTest {
         assertNull(controller(supported = false).also { it.refreshNewer() }.newer.value)
     }
 
+    @Test fun aCheckWithoutAnAnswerIsTriedAgainSoon() {
+        val c = controller()
+        outcome = CheckOutcome.Failed("no internet yet")
+        assertTrue(c.maybeAutoCheck(true))
+        assertEquals("not a check", 0L, prefs.lastUpdateCheckMillis)
+        assertEquals(0L, c.lastCheck.value)
+        now += 4 * 60_000L
+        assertFalse(c.maybeAutoCheck(true))
+        now += 60_000L
+        outcome = CheckOutcome.RateLimited
+        assertTrue(c.maybeAutoCheck(true))
+        now += hour - 1
+        assertFalse("GitHub asked to wait", c.maybeAutoCheck(true))
+        now += 1
+        outcome = CheckOutcome.UpToDate
+        assertTrue(c.maybeAutoCheck(true))
+        assertEquals(now, prefs.lastUpdateCheckMillis)
+        now += 5 * hour
+        assertFalse("answered: six hours", c.maybeAutoCheck(true))
+        now += hour
+        assertTrue(c.maybeAutoCheck(true))
+    }
+
+    @Test fun aCheckBeforeTheNetworkIsUpIsRepeatedOnceItIs() {
+        val c = controller()
+        outcome = CheckOutcome.Failed("unknown host")
+        assertTrue(c.maybeAutoCheck(true, online = false))
+        now += 30 * 60_000L
+        assertFalse("still no network", c.maybeAutoCheck(true, online = false))
+        assertTrue("the network is up", c.maybeAutoCheck(true, online = true))
+        assertFalse("that one failed too: five minutes", c.maybeAutoCheck(true, online = true))
+        now += hour
+        outcome = CheckOutcome.UpToDate
+        assertTrue("internet Android knows nothing of", c.maybeAutoCheck(true, online = false))
+        assertEquals(now, prefs.lastUpdateCheckMillis)
+    }
+
+    @Test fun anAnswerThatCameAfterLeavingAboutDoesNotStopTheChecks() {
+        val c = controller()
+        for (late in listOf(CheckOutcome.UpToDate, CheckOutcome.Failed("timeout"))) {
+            outcome = late
+            c.checkNow()
+            now += 7 * hour
+            assertTrue("$late", c.maybeAutoCheck(true))
+            assertEquals(UpdateState.Idle, c.state.value)
+            now += 7 * hour
+        }
+    }
+
+    @Test fun aBetaFoundEarlierIsNotOfferedOnStable() {
+        val c = controller()
+        c.setTestVersions(true)
+        c.refreshNewer()
+        assertEquals(release, c.newer.value)
+        c.setTestVersions(false)
+        assertFalse(prefs.testVersions)
+        assertNull(c.newer.value)
+        c.offerNewer()
+        assertEquals(UpdateState.Idle, c.state.value)
+    }
+
+    @Test fun changingTheChannelClearsTheAnswerAndBetaIsCheckedSoon() {
+        val c = controller()
+        outcome = CheckOutcome.UpToDate
+        c.checkNow()
+        assertEquals(UpdateState.UpToDate, c.state.value)
+        c.setTestVersions(false)
+        assertEquals("the same channel changes nothing", UpdateState.UpToDate, c.state.value)
+        c.setTestVersions(true)
+        assertEquals(UpdateState.Idle, c.state.value)
+        assertTrue("the next automatic check is due at once", c.maybeAutoCheck(true))
+    }
+
+    @Test fun aCheckOfTheOtherChannelNeverAnswers() {
+        val queue = ArrayDeque<Runnable>()
+        val io = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) { queue.add(block) }
+        }
+        fun runAll() { while (queue.isNotEmpty()) queue.removeFirst().run() }
+        val c = controller(io = io)
+        c.setTestVersions(true)
+        c.checkNow()
+        assertEquals(UpdateState.Checking, c.state.value)
+        c.setTestVersions(false)
+        runAll()
+        assertEquals(UpdateState.Idle, c.state.value)
+        assertNull(c.newer.value)
+        outcome = CheckOutcome.UpToDate
+        c.checkNow()
+        runAll()
+        assertEquals("a new check works", UpdateState.UpToDate, c.state.value)
+    }
+
+    @Test fun changingTheChannelLeavesAnInstallWaitingForTheSessionAlone() {
+        val c = controller()
+        c.checkNow()
+        quiet = kotlinx.coroutines.CompletableDeferred()
+        c.download()
+        c.setTestVersions(true)
+        quiet!!.complete(Unit)
+        assertEquals(1, installer.installed.size)
+    }
+
     @Test fun ignoredVersionIsNotOfferedAgainButANewerOneIs() {
         val c = controller()
         c.maybeAutoCheck(true)

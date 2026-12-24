@@ -35,7 +35,8 @@ class UrlConnectionHttp(private val userAgent: String) : UpdateHttp {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.use { readLimited(it) }.orEmpty()
-            val rateLimited = code == 429 || (code == 403 && connection.getHeaderField("X-RateLimit-Remaining") == "0")
+            // GitHub's secondary limits and blocked addresses answer 403 without saying so: wait then too.
+            val rateLimited = code == 429 || code == 403
             return HttpText(code, body, rateLimited)
         } finally {
             connection.disconnect()

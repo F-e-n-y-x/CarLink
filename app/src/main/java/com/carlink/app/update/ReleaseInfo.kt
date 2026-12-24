@@ -8,7 +8,7 @@ import org.json.JSONObject
 object ReleaseRepo {
     const val OWNER_REPO = "F-e-n-y-x/CarLink"
     const val LATEST_URL = "https://api.github.com/repos/$OWNER_REPO/releases/latest"
-    /** The newest releases, pre-releases included (drafts are visible only when signed in): "Get test versions". */
+    /** The newest releases, pre-releases included (drafts are visible only when signed in): the Beta channel. */
     const val LIST_URL = "https://api.github.com/repos/$OWNER_REPO/releases?per_page=20"
     const val DOWNLOAD_PREFIX = "https://github.com/$OWNER_REPO/releases/download/"
     const val ACCEPT = "application/vnd.github+json"
@@ -59,7 +59,7 @@ object ReleaseParser {
     }
 
     /**
-     * "Get test versions": the highest usable version in `GET /repos/{owner}/{repo}/releases` (a
+     * The Beta channel: the highest usable version in `GET /repos/{owner}/{repo}/releases` (a
      * JSON array), pre-releases included; drafts never. A pre-release uses the same `vX.Y.Z` tag and
      * assets as a release, so it is verified exactly the same way. [ParsedRelease.Unusable] when none is.
      */
