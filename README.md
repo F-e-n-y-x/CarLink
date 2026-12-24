@@ -234,8 +234,10 @@ panel from the wheel.
 **Does it start by itself when the car starts?** Turn on **Settings › Connection › Start when the
 car turns on**. Some stereos also need CarLink allowed in their own auto-start list.
 
-**Android 4.4 to 7.0, or other languages?** Not supported: CarLink needs Android 7.1 or newer, and
-it is in English only for now.
+**Android 4.4 to 7.0?** Not supported: CarLink needs Android 7.1 or newer.
+
+**Other languages?** CarLink is in English for now. Translations are welcome:
+[docs/TRANSLATING.md](docs/TRANSLATING.md) explains how to add one.
 
 **Something doesn't work.** See [troubleshooting](docs/TROUBLESHOOTING.md) for every message
 Home shows. To report a bug from the stereo itself, tap **Report on GitHub** (on Home when it

@@ -271,7 +271,12 @@ verify.
 - Visual direction: the "Instrument" dashboard language (`design/HOME_V2_RATIONALE.md`,
   `design/RESEARCH_HOME_V2.md`): full-bleed dark canvas, bold type, one hero status, translucent
   cards faked without real-time blur (head-unit GPUs are weak).
-- English only. No hard-coded strings in code; prefix new strings `carlink_`.
+- English is the source; translations come per language with a checker (`docs/TRANSLATING.md`). No
+  hard-coded strings in code (`HardCodedTextTest`); prefix new strings `carlink_`. Write whole
+  sentences with numbered values (`%1$s`), `plurals` for counts, and a comment where a translator
+  needs to know what a word or value is. Text for developers (logs, summary, issue reports) stays
+  English: read it with `AppLanguage.english(context)`. Leave room: `LongTextsTest` renders the main
+  screens with texts about 30 % longer.
 - Two size profiles from `UiProfile`: CAR (76dp targets, 24sp minimum text) and HANDHELD
   (Material 3 sizes). Layouts adapt to window size classes: phone portrait/landscape, tablet,
   head unit, BYD split screen. The user's tablet (≈1458×911 dp) is a primary target.

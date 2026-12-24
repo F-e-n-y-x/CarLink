@@ -5,6 +5,7 @@ CarLink's releases, newest first. Versions follow `major.minor.patch`; each one 
 is what the in-app update popup shows.
 
 ## [Unreleased]
+- CarLink can now be translated. It stays English until someone adds a language: docs/TRANSLATING.md explains how, one pull request per language (#196). Once there is one, Settings › General gets a Language choice (the same as the system, or one of the languages), which CarPlay's and Android Auto's own screens follow too.
 - Home after a failed connection: the step that failed now says what failed in plain words ("No link", "Didn't join", "Blocked"), instead of showing the setting ("On") in red.
 - Fewer questions on top of each other: the update offer and "Finish setup" wait while Home is connecting or shows a failure, and picking another phone in the Phones list asks "Switch to …?" once, on Home.
 - While CarPlay waits for the iPhone, tapping Bluetooth, Network or Phones at the bottom now opens that list. Before, it only went back to Home.
