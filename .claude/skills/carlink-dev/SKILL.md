@@ -111,9 +111,9 @@ The hooks CarLink sets (where):
 
 | Engine | Hook | Set in |
 |---|---|---|
-| DiAuto `HostIntegration` | `homeActivity`, `appName`, `serviceChannelName`, `mediaSessionTag`, `toastHandler`, `openCarScreen` (car tile → Settings) | `CarLinkApplication.brandEngines` |
+| DiAuto `HostIntegration` | `homeActivity`, `appName`, `serviceChannelName` and `exitMenuHomeLabel` (`nameEngineTexts`, again when the language changes), `mediaSessionTag`, `toastHandler`, `openCarScreen` (car tile → Settings) | `CarLinkApplication.brandEngines` |
 | | `stickyService`, `restartOnTaskRemoved`, `claimHiddenBottomStrip`, `hostOwnsUsbSwitch`, `onEngineEvent`, `usbOnlySession`, `automaticDensityDpi`, `keepWifiDirectGroupOnStop`, `turningHighResStream` | `connection/aa/AaEngineHooks` (and `AaCommandHandler` per session) |
-| | `chromeStyler`, `exitMenuHomeLabel` | `engine/EngineChrome` |
+| | `chromeStyler` | `engine/EngineChrome` |
 | | `microphonePcm` (microphone level), `playbackPcm` (level boosts, soft clip), `onPhonePlaying` (resume music) | `connection/aa/AaEngineHooks` |
 | | `trackStream` (directions on the music stream while the mode stays IN_CALL after a hands-free call and can be neither reset nor taken over, #128; only with "Separate audio streams") | `connection/aa/CallModeGuard` (installed by `AaEngineHooks`) |
 | | `onLearnMediaButton` (wheel Learn during Android Auto, #81) | `settings/WheelMediaLearning` (installed by `AaEngineHooks`) |

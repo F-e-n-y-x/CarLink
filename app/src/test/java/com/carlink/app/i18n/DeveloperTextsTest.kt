@@ -54,6 +54,27 @@ class DeveloperTextsTest {
         assertEquals(report(app).title, report.title)
     }
 
+    /** DiPlay's session log takes a loss's English reason; the translated one is for its screen only. */
+    @Test fun carPlaysLogTakesTheEnglishReason() {
+        val root = java.io.File(System.getProperty("carlink.repoRoot") ?: "..")
+        val code = java.io.File(root, "vendor/diplay/common/src/main/java/com/shilapi/xcertplay/CarPlayHostActivity.kt").readText()
+        for (name in listOf("reconnectAfterLoss", "restartCarPlay")) {
+            val body = code.substringAfter("private fun $name(").substringBefore("\n    }\n")
+            val logged = Regex("""(appendLog|Log\.\w)\(.*""").findAll(body).map { it.value }.toList()
+            assertTrue(name, logged.any { "englishReason" in it })
+            assertEquals(emptyList<String>(), logged.filter { Regex("[$]reason|[(]reason").containsMatchIn(it) })
+        }
+    }
+
+    /** The driver's phone without a name is an "Android phone" in the report, also where the screen says it in French. */
+    @Test fun theReportNamesAPhoneWithoutANameInEnglish() {
+        val name = com.carlink.core.detect.PhoneIdentity.unnamed(PhoneKind.ANDROID)
+        assertFalse(com.carlink.core.detect.PhoneIdentity.shown(other, name) == name)
+        val failed = SessionState.Failed(SessionRequest(Engine.ANDROID_AUTO, Transport.USB, null, name), null, FailureReason.WIFI_OFF, null)
+        val report = IssueReporter.build(other, IssueReporter.Inputs(mapOf(Engine.ANDROID_AUTO to LastSession(failed, 0)), emptyList(), null, emptyList()))
+        assertTrue(report.url, "Android%20phone" in report.url || "Android+phone" in report.url)
+    }
+
     /** Diagnostics › Detected kept its words when they moved to the resources. */
     @Test fun whatDiagnosticsDetectedSays() {
         val host = HostFacts(HostKind.HEAD_UNIT, Confidence.HIGH, listOf(HostReason(HostSign.SMALLEST_WIDTH, "600"), HostReason(HostSign.STEREO_FIRMWARE, "FYT")))

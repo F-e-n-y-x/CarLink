@@ -114,6 +114,7 @@ internal object LogSummaryReader {
         val c = CarLinkPreferences(context)
         val ui = UiPreferences(context)
         val rows = mutableListOf(
+            s(R.string.carlink_settings_language) to ((if (stored) AppLanguage.current(context) else "").ifEmpty { "the system's" }),
             s(R.string.carlink_settings_method) to s(connectionMethodLabelRes(u.connectionMethod)),
             s(R.string.carlink_settings_hotspot) to if (u.carHotspot.ssid.isEmpty()) "not set" else "set",
             s(R.string.carlink_settings_same_wifi) to "${SameWifiNetworks.all(u).count { it.ssid.isNotEmpty() }} saved",

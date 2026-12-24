@@ -1,6 +1,7 @@
 package com.carlink.app.engine
 
 import android.content.Context
+import android.content.res.Resources
 import com.carlink.app.Languages
 import com.carlink.app.R
 import com.carlink.app.ui.home.HomeMessage
@@ -24,20 +25,23 @@ internal object EngineToastFilter {
 
     /**
      * [text], an engine text in the language of [context], in English for the log; as it is when it is none of
-     * the APK's plain texts (one with a value filled in). Resource ids of one type are consecutive, so no
-     * list of names is needed. Runs only for a toast in another language.
+     * the APK's plain texts (one with a value filled in). Runs only for a toast in another language.
      */
     fun english(context: Context, text: String): String {
         if (Languages.ofTexts(context).language == "en") return text
-        var id = R.string.app_name and 0xFFFF.inv()
-        return runCatching {
-            while (true) { // ends with NotFoundException after the last text
-                if (context.resources.getText(id).toString() == text) return AppLanguage.english(context).getString(id)
-                id++
-            }
-            @Suppress("UNREACHABLE_CODE") text
-        }.getOrDefault(text)
+        fun read(resources: Resources) = { id: Int -> runCatching { resources.getText(id).toString() }.getOrNull() }
+        return english(text, R.string.app_name, read(context.resources), read(AppLanguage.english(context).resources))
     }
+
+    /** All texts share [anyId]'s first two bytes; the last two count up, with gaps where a release dropped unused ones. */
+    internal fun english(text: String, anyId: Int, translated: (Int) -> String?, english: (Int) -> String?): String {
+        val first = anyId and 0xFFFF.inv()
+        val id = (first until first + MOST_TEXTS).firstOrNull { translated(it) == text } ?: return text
+        return english(id) ?: text
+    }
+
+    /** More text ids than an APK of CarLink has (EngineToastLogTest compares). */
+    internal const val MOST_TEXTS = 0x4000
 
     fun shows(forced: Boolean, isWirelessDisconnectHint: Boolean): Boolean = forced && !isWirelessDisconnectHint
 }

@@ -9,6 +9,7 @@ import com.carlink.app.ui.about.timeAgo
 import com.carlink.core.settings.AppLanguage
 import com.shilapi.xcertplay.AppLocale
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -30,7 +31,34 @@ class AppLanguageTest {
     private val app: Context get() = RuntimeEnvironment.getApplication()
     private fun cancel(context: Context) = context.getString(android.R.string.cancel)
 
-    @After fun reset() { AppLanguage.onChanged = null; AppLocale.hostLanguage = null }
+    @Before fun languages() { AppLanguage.available = listOf("en", "de", "fr", "sr-Latn", "zh-Hant") }
+    @After fun reset() { AppLanguage.onChanged = null; AppLocale.hostLanguage = null; AppLanguage.available = emptyList() }
+
+    /** An update took the language away, or it was the only other one: everything is the system's again, not half of it. */
+    @Test fun aRemovedLanguageIsNoLongerUsed() {
+        AppLanguage.choose(app, "fr")
+        AppLocale.hostLanguage = AppLanguage::current
+        for (left in listOf(listOf("en", "de"), listOf("en"), emptyList())) {
+            AppLanguage.available = left
+            assertEquals(AppLanguage.SYSTEM, AppLanguage.current(app))
+            assertSame(app, AppLanguage.wrap(app))
+            assertNull(AppLanguage.resources(app))
+            assertNull(AppLanguage.overlay(app))
+            assertEquals(Locale.getDefault(), AppLanguage.formatLocale(app))
+            assertEquals(AppLocale.SYSTEM, AppLocale.preference(app))
+            assertEquals("", Bundle().also { AppLanguage.forAndroidAuto(app, it) }.getString(AppLanguage.ANDROID_AUTO_KEY))
+        }
+        AppLanguage.available = listOf("en", "fr") // the choice was kept
+        assertEquals("fr", AppLanguage.current(app))
+    }
+
+    @Test fun theAndroidAutoSideReadsALanguageWithAScript() {
+        for (tag in listOf("sr-Latn", "zh-Hant", "pt-BR", "fr")) {
+            assertEquals(tag, com.andrerinas.openheadunit.utils.LocaleHelper.stringToLocale(tag)!!.toLanguageTag())
+        }
+        assertEquals("zh-TW", com.andrerinas.openheadunit.utils.LocaleHelper.stringToLocale("zh-rTW")!!.toLanguageTag())
+        assertNull(com.andrerinas.openheadunit.utils.LocaleHelper.stringToLocale(""))
+    }
 
     @Test fun theSystemsLanguageUntilTheDriverChooses() {
         assertEquals(AppLanguage.SYSTEM, AppLanguage.current(app))

@@ -33,14 +33,23 @@ object AppLanguage {
     /** Texts read once at process start (channel names, menu labels) are read again. Any thread, in the process that changed. */
     @Volatile var onChanged: (() -> Unit)? = null
 
+    /**
+     * The languages the APK has, as BCP 47 tags, English first; the app sets them before any text is read. A stored
+     * choice counts only while its language is among them ([current]), so a removed one is the system's again. The
+     * choice itself is kept: it applies again if the language returns.
+     */
+    @Volatile var available: List<String> = emptyList()
+
     @Volatile private var engineProcess: Boolean? = null
     private fun inEngineProcess(context: Context): Boolean =
         engineProcess ?: CarLinkCore.isAndroidAutoProcess(context).also { engineProcess = it }
 
     private fun preferences(context: Context): SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** The choice now; [SYSTEM] too while the preferences are locked (before the first unlock). */
-    fun current(context: Context): String = runCatching {
+    /** The choice now, one of [available]; [SYSTEM] too while the preferences are locked (before the first unlock). */
+    fun current(context: Context): String = if (available.size < 2) SYSTEM else match(available, stored(context)) ?: SYSTEM
+
+    private fun stored(context: Context): String = runCatching {
         when {
             Build.VERSION.SDK_INT >= 33 -> platform(context)
             inEngineProcess(context) -> LocaleHelper.preference(context)

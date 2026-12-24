@@ -26,10 +26,15 @@ class CarLinkApplication : App() {
 
     override fun initializesAndroidAutoEngine(): Boolean = isAndroidAutoProcess
 
+    override fun attachBaseContext(base: android.content.Context?) {
+        AppLanguage.available = Languages.available
+        super.attachBaseContext(base)
+    }
+
     /** Before Android 13 the driver's language choice reaches the app's own texts here; with one language nothing changes. */
     override fun getResources(): Resources {
         val own = super.getResources()
-        return if (Languages.offered) AppLanguage.resources(baseContext) ?: own else own
+        return AppLanguage.resources(baseContext) ?: own
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
