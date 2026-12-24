@@ -145,6 +145,8 @@ data class LinkState(
     val ownHotspot: String? = null,
     /** A failed wired CarPlay session that had started CarPlay and then lost it, once or more (connection/WiredDrops). */
     val wiredDrops: Boolean = false,
+    /** The driver took Wi-Fi Direct for this attempt only; the saved connection type is another one. */
+    val directOnce: Boolean = false,
 ) {
     val isActive: Boolean get() = stage != LinkStage.IDLE && stage != LinkStage.FAILED
 

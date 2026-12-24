@@ -28,14 +28,17 @@ fun SessionState.toLinkState(directVideoOutput: Boolean = true): LinkState = whe
     is SessionState.Active -> activeLinkState().copy(notice = linkNotice(directVideoOutput), path = path,
         stepMillis = stageMillis.mapKeys { stepOf(it.key) },
         connectedAt = connectedAt.takeIf { phase == SessionState.Phase.Connected })
-}.copy(phoneAddress = requestedAddress)
+}.copy(phoneAddress = requestedAddress, directOnce = request?.directOnce == true)
 
-private val SessionState.requestedAddress: String?
+private val SessionState.requestedAddress: String? get() = request?.phoneAddress
+
+/** The request behind any state but Idle. */
+val SessionState.request: SessionRequest?
     get() = when (this) {
         SessionState.Idle -> null
-        is SessionState.Blocked -> request.phoneAddress
-        is SessionState.Failed -> request.phoneAddress
-        is SessionState.Active -> request.phoneAddress
+        is SessionState.Blocked -> request
+        is SessionState.Failed -> request
+        is SessionState.Active -> request
     }
 
 private fun SessionState.Active.activeLinkState(): LinkState = when (val p = phase) {
