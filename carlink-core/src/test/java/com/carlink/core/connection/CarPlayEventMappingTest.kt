@@ -89,6 +89,18 @@ class CarPlayEventMappingTest {
         assertTrue(tracker.finished)
     }
 
+    /** #126: DiPlay's decoder failing at configure or on frames reaches the session before the first frame only. */
+    @Test fun decoderFailuresBeforeTheFirstFrameAreReported() {
+        val tracker = CarPlaySessionTracker(Transport.WIRELESS)
+        tracker.started()
+        val detail = "decoder failed api=29 stage=Config error=IllegalStateException"
+        assertEquals(listOf(AdapterEvent.PictureDecoderFailed(detail)), tracker.onDecoderFailed(detail))
+        assertFalse(tracker.finished)
+        tracker.onHostState(HostState.FirstFrame)
+        assertEquals("a picture on screen is not a failed one", emptyList<AdapterEvent>(),
+            tracker.onDecoderFailed(detail))
+    }
+
     @Test fun connectedOnlyAtTheFirstFrame() {
         val tracker = CarPlaySessionTracker(Transport.USB)
         tracker.started()
@@ -172,7 +184,8 @@ class CarPlayEventMappingTest {
             Triple(CarPlayStatus.Failed("Could not establish EXISTING_WIFI hotspot: Configured Wi-Fi does not match the connected network"),
                 CarPlayStatus.StartingHotspot, FailureReason.WIFI_SETUP_FAILED),
             // #11: a screen with no Wi-Fi Direct.
-            Triple(CarPlayStatus.Failed("Could not establish WIFI_P2P hotspot: Wi-Fi P2P createGroup failed: Wi-Fi P2P is unsupported (code=1)"),
+            Triple(com.shilapi.xcertplay.network.WifiDirectSupport.unsupported().let {
+                CarPlayStatus.Failed("Could not establish WIFI_P2P hotspot: ${it.message}", startupFailure = it.reason, knownCause = it.knownCause) },
                 CarPlayStatus.StartingHotspot, FailureReason.WIFI_SETUP_FAILED),
             // #11: the FYT module route cannot open its port, or the stock app holds it.
             Triple(CarPlayStatus.Failed("the stereo's Bluetooth module port /dev/rf_serial cannot be opened: Permission denied"),

@@ -27,6 +27,20 @@ class CarBrandTest {
         CarBrand.entries.filter { it != CarBrand.BYD }.forEach { assertEquals(it.name, VehicleProfile.GENERIC, it.profile) }
     }
 
+    @Test fun mazdaIsAChooseableGenericCarBrand() {
+        assertEquals("Mazda", CarBrand.MAZDA.displayName)
+        assertEquals(VehicleProfile.GENERIC, CarBrand.MAZDA.profile)
+        assertFalse(CarBrand.MAZDA.luxury)
+        assertFalse(CarBrand.MAZDA.motorcycle)
+    }
+
+    @Test fun dsIsAChooseableGenericCarBrand() {
+        assertEquals("DS", CarBrand.DS.displayName)
+        assertEquals(VehicleProfile.GENERIC, CarBrand.DS.profile)
+        assertTrue(CarBrand.DS.luxury)
+        assertFalse(CarBrand.DS.motorcycle)
+    }
+
     @Test fun popularBrandsComeFirstThenLuxuryThenOther() {
         val all = CarBrand.entries
         assertEquals(CarBrand.MARUTI_SUZUKI, all.first())

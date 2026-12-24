@@ -9,6 +9,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import com.carlink.core.connection.ZLinkPause
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.BluetoothAvailability
 import com.carlink.core.detect.ExternalBluetoothProbe
@@ -74,6 +75,9 @@ sealed interface CheckFix {
     /** Android's info screen of [packageName] (disable or force-stop a competing app). */
     data class OpenAppDetails(val packageName: String) : CheckFix
 
+    /** Pause the stereo's zLink with its own command (connection/ZLinkPause): its app info usually cannot disable it. */
+    data object PauseZLink : CheckFix
+
     /** Ask for runtime permissions; when Android no longer shows the prompt, open app settings. */
     data class RequestPermissions(val permissions: List<String>) : CheckFix
 }
@@ -113,6 +117,8 @@ data class CheckResult(
     val stereo: StereoBluetoothReport? = null,
     /** [CheckId.STEREO_BLUETOOTH]: the driver turned on "Wireless through the stereo's Bluetooth module (experimental)". */
     val overridden: Boolean = false,
+    /** [CheckId.STEREO_BLUETOOTH]: the Bluetooth sessions last connected over (DeviceEnvironment.provenRoute). */
+    val provenBluetooth: com.carlink.core.connection.BluetoothRoute? = null,
     /** [CheckId.COMPETING_APPS]: the enabled competing apps' labels. */
     val apps: List<String> = emptyList(),
     /** [CheckId.WIFI_DIRECT]: since when Automatic skips Wi-Fi Direct on this stereo (wall clock); null while it does not. */
@@ -146,7 +152,9 @@ object Checks {
 
         results += carPlayAuthentication(app)
         results += bluetooth(app, inputs)
-        results += stereoBluetooth(ExternalBluetoothProbe.await(app), inputs.wirelessOnExternalBluetooth)
+        results += ExternalBluetoothProbe.await(app).let {
+            stereoBluetooth(it, inputs.wirelessOnExternalBluetooth, com.carlink.core.connection.DeviceEnvironment.provenRoute(app, it))
+        }
         if (Build.VERSION.SDK_INT >= 31 && Manifest.permission.BLUETOOTH_CONNECT in requested) {
             results += permission(app, CheckId.BLUETOOTH_PERMISSION, CheckStatus.FAIL,
                 Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
@@ -200,16 +208,25 @@ object Checks {
 
     /**
      * Vendor projection apps grab the phone before CarLink: ZLink takes the iPhone's CarPlay
-     * Bluetooth link (DiPlay #630), Autokit or Car Link claim the USB phone. Enabled ones only.
+     * Bluetooth link (DiPlay #630), Autokit or Car Link claim the USB phone. Enabled ones only; a
+     * zLink the driver paused no longer counts, and an unpaused one is offered the pause first.
      */
     fun competingApps(app: Context): CheckResult {
         val pm = app.packageManager
+        val zLinkPaused = ZLinkPause.paused(app)
         val found = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
             .filter { it.enabled && it.packageName != app.packageName && isCompeting(it.packageName) }
+            .filterNot { zLinkPaused && it.packageName == ZLinkPause.PACKAGE }
+            // zLink first: its pause is the fix offered, so the setup's warning names it.
+            .sortedByDescending { it.packageName == ZLinkPause.PACKAGE }
         if (found.isEmpty()) return CheckResult(CheckId.COMPETING_APPS, CheckStatus.PASS)
-        return CheckResult(CheckId.COMPETING_APPS, CheckStatus.WARN, CheckFix.OpenAppDetails(found.first().packageName),
+        return CheckResult(CheckId.COMPETING_APPS, CheckStatus.WARN, competingFix(found.map { it.packageName }),
             apps = found.map { runCatching { pm.getApplicationLabel(it).toString() }.getOrDefault(it.packageName) })
     }
+
+    /** zLink, when found, gets its own pause; any other app its app info. */
+    fun competingFix(packages: List<String>): CheckFix =
+        if (ZLinkPause.PACKAGE in packages) CheckFix.PauseZLink else CheckFix.OpenAppDetails(packages.first())
 
     /** Earlier than this CarLink release can be: the clock was never set (1970 after a boot without network time). */
     const val EARLIEST_SANE_MILLIS = 1_767_225_600_000L // 2026-01-01T00:00:00Z
@@ -249,7 +266,7 @@ object Checks {
      */
     fun phoneHotspot(joinedSsid: String?, phoneNames: List<String>): CheckResult {
         val ssid = joinedSsid?.trim()?.removeSurrounding("\"")?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" }
-        val onPhone = ssid != null && phoneNames.any { it.isNotBlank() && it.trim().equals(ssid, ignoreCase = true) }
+        val onPhone = ssid != null && phoneNames.any { com.carlink.core.connection.PhoneHotspot.sameName(it, ssid) }
         return CheckResult(CheckId.PHONE_HOTSPOT, if (onPhone) CheckStatus.WARN else CheckStatus.PASS,
             fix = CheckFix.OpenWifiSettings.takeIf { onPhone }, apps = listOfNotNull(ssid.takeIf { onPhone }))
     }
@@ -265,7 +282,9 @@ object Checks {
         return name in COMPETING_PACKAGES || COMPETING_FRAGMENTS.any { it in name }
     }
 
-    private val COMPETING_PACKAGES = setOf("com.zjinnova.zlink", "com.syu.carlink")
+    private val COMPETING_PACKAGES = setOf("com.zjinnova.zlink", "com.syu.carlink",
+        // AC8227L (Jancar) firmware's own Android Auto and CarPlay; not Google's phone app, projection.gearhead.
+        "com.google.android.projection.sink", "com.autochips.carplayapp")
     // The last two are screen-mirroring receivers (LeBo/HappyCast and the like): they hold the Wi-Fi Direct group wireless needs.
     // Android has no public call naming a group's owner, so the installed app is what can be named.
     private val COMPETING_FRAGMENTS = listOf("zlink", "zjinnova", "autokit", "easyconn", "carbit", "tlink.", "phonelink",
@@ -339,13 +358,16 @@ object Checks {
     /**
      * Green when nothing points to an external Bluetooth module; otherwise an amber warning (the
      * doubtful [StereoBluetooth.LIKELY_FALSE_POSITIVE] too, in less certain words), so the summary
-     * never says "Everything looks ready" while wireless cannot start.
+     * never says "Everything looks ready" while wireless cannot start. Fine once sessions connected
+     * over one of the two ([proven]).
      */
-    fun stereoBluetooth(report: StereoBluetoothReport, overridden: Boolean): CheckResult = CheckResult(
+    fun stereoBluetooth(report: StereoBluetoothReport, overridden: Boolean,
+                        proven: com.carlink.core.connection.BluetoothRoute? = null): CheckResult = CheckResult(
         CheckId.STEREO_BLUETOOTH,
-        if (report.classification == StereoBluetooth.NONE) CheckStatus.PASS else CheckStatus.WARN,
+        if (report.classification == StereoBluetooth.NONE || proven != null) CheckStatus.PASS else CheckStatus.WARN,
         stereo = report,
         overridden = overridden && report.classification.hasSignals,
+        provenBluetooth = proven,
     )
 
     /** [CheckResult.count] is the number of paired phones; [CheckResult.unknownCount] those not yet identified. */

@@ -51,6 +51,9 @@ interface CarLinkHost {
      * Once per call, from a background thread.
      */
     fun onCallMicrophoneConflict(context: Context) {}
+
+    /** Android Auto's engine has something to say ([EngineHints.send], with the host's own [hint] name). Main process and thread. */
+    fun onEngineHint(context: Context, hint: String) {}
 }
 
 /**
@@ -103,7 +106,7 @@ object CarLinkCore {
             WifiDirectCrashGuard.checkAfterStart(app)
             // Before Home's automatic start reads a phone's type: old guessed types go (KnownPhones).
             val paths = PathMemory(app)
-            com.carlink.core.detect.KnownPhones(app).dropUnprovenAndroid { paths.lastWorking(com.carlink.core.core.Engine.ANDROID_AUTO, it) != null }
+            com.carlink.core.detect.KnownPhones(app).dropUnprovenAndroid { paths.wasWireless(com.carlink.core.core.Engine.ANDROID_AUTO, it) }
                 .takeIf { it.isNotEmpty() }?.let { EventLog.add("CarLink", "dropped ${it.size} guessed Android phone type(s)") }
             // Once per app start: what this stereo's Bluetooth is (its own thread; ~300 ms at most
             // for the port check). Its block goes into carlink.log; pre-flight reads it.
@@ -112,6 +115,8 @@ object CarLinkCore {
             // The car's name, the vehicle profile's BYD gate, the waiting view (DIPLAY.md §12, F2).
             CarPlayAdapter.install(app, Connection.vehicleProfile(app))
             CarPlayWaitingView.register(config.waitingView)
+            // Before a phone is plugged in: the stereo's zLink, when the driver paused it, stays paused.
+            ZLinkPause.reassert(app)
             UsbWatcher.get(app).start()
             HeadUnitSignals.install(app)
             app.registerComponentCallbacks(MemoryTrimmer)
@@ -132,6 +137,8 @@ object CarLinkCore {
     private fun deferStartupWork(app: Application) {
         Handler(Looper.getMainLooper()).postDelayed({
             Connection.prewarm(app)
+            // FYT units: announce CarPlay sessions to MainServer as zLink (the wheel's voice and call keys).
+            FytZLinkBridge.install(app)
             // The decoder probe for Automatic picture, so the first session does not pay for it.
             Thread({ runCatching { DeviceCapabilities.read(app) } }, "carlink-capabilities").apply {
                 priority = Thread.MIN_PRIORITY

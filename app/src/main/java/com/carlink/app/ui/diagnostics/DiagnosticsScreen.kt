@@ -1,5 +1,6 @@
 package com.carlink.app.ui.diagnostics
 
+import com.carlink.app.ui.components.phoneTitle
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -218,6 +219,7 @@ fun DiagnosticsScreen(vm: CarLinkViewModel, onBack: () -> Unit, openSettings: (S
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.fromParts("package", fix.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }.let { }
+                CheckFix.PauseZLink -> { vm.setPauseZLink(true); resumes += 1 }
                 is CheckFix.RequestPermissions ->
                     if (fix.permissions.isEmpty() || fix.permissions.any { it in asked }) vm.openAppSettings()
                     else {
@@ -430,7 +432,7 @@ private fun ActiveSession(ui: DiagnosticsUi) {
     }
     val elapsed = rememberElapsed(since)
 
-    Text(link.phoneName ?: stringResource(R.string.carlink_diag_phone_unnamed), style = MaterialTheme.typography.headlineMedium,
+    Text(link.phoneName?.let { phoneTitle(it) } ?: stringResource(R.string.carlink_diag_phone_unnamed), style = MaterialTheme.typography.headlineMedium,
         color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(if (isCar) 20.dp else 14.dp))
 
@@ -804,14 +806,4 @@ private fun DiagnosticsPhonePreview() {
     CarLinkTheme(profile = UiProfile.HANDHELD) {
         DiagnosticsContent(DiagnosticsUi(LinkState.Idle, null, null, previewChecks, emptyList()), PreviewActions)
     }
-}
-
-/** This device, then every phone CarLink holds facts about ([com.carlink.core.detect.KnownPhones.allFacts]). */
-private fun detectedDevices(context: android.content.Context): List<DetectedDevice> {
-    val host = com.carlink.core.detect.HostFacts.read(context)
-    val phones = com.carlink.core.detect.KnownPhones(context).allFacts().map { (address, facts) ->
-        DetectedDevice(facts.name?.value ?: facts.modelLabel() ?: address, facts.lines() + "Id: " + address)
-    }
-    return listOf(DetectedDevice("This device: ${host.kind.name.lowercase().replace('_', ' ')} (${host.confidence.name.lowercase()} confidence)",
-        host.evidence)) + phones
 }

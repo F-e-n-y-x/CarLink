@@ -3,12 +3,13 @@
     <!-- ===== Update dialog (ui/update/UpdateDialog.kt) ===== -->
     <string name="carlink_update_available_title">Update available</string>
     <!-- The new version, e.g. "CarLink 1.1.0". -->
-    <string name="carlink_update_version">CarLink %1$s</string>
+    <string name="carlink_update_version" translatable="false">CarLink %1$s</string>
     <!-- The installed version, e.g. "You have 1.0.0". -->
     <string name="carlink_update_installed">You have %1$s</string>
     <string name="carlink_update_whats_new">What’s new</string>
     <string name="carlink_update_no_notes">No release notes for this version.</string>
     <string name="carlink_update_ignore">Ignore this version</string>
+    <!-- Button: ask again another time. -->
     <string name="carlink_update_later">Later</string>
     <string name="carlink_update_download">Download &amp; install</string>
 
@@ -64,6 +65,12 @@
     <string name="carlink_about_updates_unsupported">This build doesn’t update itself. Install the release from GitHub to get updates.</string>
     <string name="carlink_about_auto_updates">Automatically check for updates</string>
     <string name="carlink_about_auto_updates_body">Every 6 hours while CarLink is open and no phone is connected. Nothing downloads without asking.</string>
-    <string name="carlink_about_test_versions">Get test versions</string>
-    <string name="carlink_about_test_versions_body">Also offer test versions published before a release. They may have new problems; please report them. Each is checked and signed like a release.</string>
+    <!-- Which versions the driver is offered: a choice of two buttons, Stable or Beta. -->
+    <string name="carlink_about_channel">Versions you get</string>
+    <string name="carlink_about_channel_stable">Stable</string>
+    <string name="carlink_about_channel_beta">Beta</string>
+    <!-- Shown while Stable is chosen. -->
+    <string name="carlink_about_channel_stable_body">Only finished versions. If a beta is installed, you keep it until a newer stable version is out.</string>
+    <!-- Shown while Beta is chosen. -->
+    <string name="carlink_about_channel_beta_body">New versions earlier. They may have new problems; please report them. You can’t go back to an older version without reinstalling CarLink.</string>
 </resources>

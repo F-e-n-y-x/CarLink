@@ -10,6 +10,7 @@ The index of CarLink's documentation: what each page covers and who it is for. S
 | [README › Install](../README.md#install) | Download, install and verify the APK |
 | [USER_GUIDE.md](USER_GUIDE.md) | First-time setup, how a phone is detected and connected, updates, the screens and settings, car brand, slower head units, connection times, known limits |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Every "why it's waiting" and failure message on Home and what to do, plus how to report a problem with Diagnostics › Share log |
+| [FAILURES.md](FAILURES.md) | Every message after a failed connection, its main button and the other things it offers |
 | [screenshots/README.md](screenshots/README.md) | Every screen and state, on tablet, car-display and phone sizes, light and dark |
 | [CHANGELOG.md](../CHANGELOG.md) | What changed in each release |
 
@@ -24,6 +25,7 @@ The index of CarLink's documentation: what each page covers and who it is for. S
 | [VENDOR_CHANGES.md](VENDOR_CHANGES.md) | Every change made inside the vendored DiPlay and DiAuto engines, and how to audit them |
 | [LOW_END_PERFORMANCE.md](LOW_END_PERFORMANCE.md) | Measurements and rules for cheap head units: lite rendering, deferred start-up, smaller APK |
 | [perf/LEDGER.md](perf/LEDGER.md) | The performance loop: KPIs per device class, experiments (A/B, kill switch), backlog, field tests. `scripts/perf/analyze.py` reads its logs; it is a dev tool, not part of the app |
+| [TRANSLATING.md](TRANSLATING.md) | Translating CarLink: the files, the rules, how to build and look at it |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How to build, test and submit a change; engine-edit rules; commit style |
 | [SECURITY.md](../SECURITY.md) | Reporting a vulnerability; the extractable CarPlay identity; update verification |
 | [dissection/DIPLAY.md](dissection/DIPLAY.md), [dissection/DIAUTO.md](dissection/DIAUTO.md) | How each engine works and fails (cited elsewhere as DP§… and DA§…) |

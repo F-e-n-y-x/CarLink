@@ -79,7 +79,7 @@ class MediaAudioBufferTest {
 
     @Test
     fun `wireless keeps the classic presets`() {
-        assertEquals(listOf(300, 500, 1000), MediaAudioBuffer.wirelessPresets)
+        assertEquals(listOf(300, 500, 1000, 3000), MediaAudioBuffer.wirelessPresets) // CarLink: #97 Very high
         assertEquals(MediaAudioBuffer.DEFAULT_MILLIS, MediaAudioBuffer.sanitizeWireless(50))
         assertEquals(MediaAudioBuffer.DEFAULT_MILLIS, MediaAudioBuffer.sanitizeWireless(400))
         assertEquals(50, MediaAudioBuffer.sanitizeWired(50))
@@ -101,6 +101,14 @@ class MediaAudioBufferTest {
         assertEquals(48_000, plan.trackBufferBytes)
         // A device minimum above the preset wins over it.
         assertEquals(15_360, MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 15_360, mediaMillis = 50).startBytes)
+    }
+
+    @Test
+    fun `very high buffers 3 s of wireless music`() { // CarLink: #97
+        assertEquals(3000, MediaAudioBuffer.sanitizeWireless(MediaAudioBuffer.VERY_HIGH_MILLIS))
+        val plan = MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 7_680, mediaMillis = 3000)
+        assertEquals(576_000, plan.startBytes)
+        assertEquals(614_400, plan.trackBufferBytes)
     }
 
     @Test

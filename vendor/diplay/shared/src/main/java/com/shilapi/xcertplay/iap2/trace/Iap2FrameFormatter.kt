@@ -43,7 +43,10 @@ object Iap2FrameFormatter {
         if (parameters == null) {
             lines += "  body=malformed TLV"
         } else {
-            appendParameters(
+            // CarLink: privateBody (Iap2Endpoint).
+            if (endpoint?.privateBody == true) {
+                parameters.asList().take(MAX_PARAMETERS).forEach { lines += "  [${it.id}] $REDACTED ${it.payload.size}B" }
+            } else appendParameters(
                 parameters = parameters,
                 specs = endpoint?.fields.orEmpty(),
                 depth = 1,
@@ -51,7 +54,7 @@ object Iap2FrameFormatter {
             )
         }
         // Decided from the spec, not the parsed body, so a malformed body hides its passphrase too.
-        val rawBody = if (endpoint?.fields.orEmpty().hasSecret()) REDACTED else hexPreview(frame.payload)
+        val rawBody = if (endpoint?.privateBody == true || endpoint?.fields.orEmpty().hasSecret()) REDACTED else hexPreview(frame.payload)
         lines += "  raw-body=$rawBody"
 
         val endpointText = endpoint?.let { " ${it.name}" }.orEmpty()

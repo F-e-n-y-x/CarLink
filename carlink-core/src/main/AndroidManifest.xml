@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- connection/NetworkArrival: a start blocked on the network checks again when one comes up (#144). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The engines open their projection from the background. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Android 17 Local Network Protection: without it a targetSdk 37 app's local IPv4 traffic
@@ -40,6 +42,8 @@
         <package android:name="com.syu.carlink" />
         <package android:name="com.zjinnova.zlink" />
         <package android:name="com.heytap.opluscarlink" />
+        <package android:name="com.google.android.projection.sink" />
+        <package android:name="com.autochips.carplayapp" />
         <!-- FYT's main service (toolkit binder) and floating button: FytHeadUnit. -->
         <package android:name="com.syu.ms" />
         <package android:name="com.fyt.screenbutton" />
@@ -133,19 +137,24 @@
         </activity>
         <!-- USB iPhones arrive through UsbRouterActivity. -->
         <!-- fullUser, not DiPlay's fullSensor: a phone with rotation locked keeps the plain canvas and must not turn. -->
-        <activity android:name="com.shilapi.xcertplay.SameTaskCarPlayHostActivity" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:screenOrientation" />
-        <activity android:name="com.shilapi.xcertplay.CarPlayHostActivity" android:exported="false" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:exported,android:screenOrientation">
+        <!-- locale|layoutDirection in configChanges (DiPlay's and DiAuto's lists plus these two): a new app language must not recreate a running projection. -->
+        <activity android:name="com.shilapi.xcertplay.SameTaskCarPlayHostActivity" android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|locale|layoutDirection" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:configChanges,android:screenOrientation" />
+        <activity android:name="com.shilapi.xcertplay.CarPlayHostActivity" android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|locale|layoutDirection" android:exported="false" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:configChanges,android:exported,android:screenOrientation">
             <intent-filter tools:node="removeAll" />
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" tools:node="remove" />
         </activity>
         <receiver android:name="com.shilapi.xcertplay.BootReceiver" tools:node="remove" />
+        <!-- The dashboard map for other launchers: CarLink has no switch to allow it, so no app may bind it. -->
+        <service android:name="com.shilapi.xcertplay.MapEmbedService" android:exported="false" tools:node="merge" tools:replace="android:exported">
+            <intent-filter tools:node="removeAll" />
+        </service>
         <service android:name="com.shilapi.xcertplay.shared.MyCarAppService" tools:node="remove" />
         <meta-data android:name="androidx.car.app.minCarApiLevel" tools:node="remove" />
 
         <!-- ============================== Android Auto engine (DiAuto), ":aa" process ============================== -->
 
         <!-- Not exported (DA§10.9): only the backend's own explicit intents open the projection. -->
-        <activity android:name="com.andrerinas.openheadunit.aap.AapProjectionActivity" android:exported="false" android:process=":aa" tools:node="merge" tools:replace="android:exported" />
+        <activity android:name="com.andrerinas.openheadunit.aap.AapProjectionActivity" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|locale|layoutDirection" android:exported="false" android:process=":aa" tools:node="merge" tools:replace="android:configChanges,android:exported" />
         <!-- Kept because DiAuto toggles it at runtime; never matched by the system any more. -->
         <activity android:name="com.andrerinas.openheadunit.app.UsbAttachedActivity" android:exported="false" android:process=":aa" tools:node="merge" tools:replace="android:exported">
             <intent-filter tools:node="removeAll" />

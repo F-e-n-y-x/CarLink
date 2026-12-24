@@ -111,9 +111,9 @@ The hooks CarLink sets (where):
 
 | Engine | Hook | Set in |
 |---|---|---|
-| DiAuto `HostIntegration` | `homeActivity`, `appName`, `serviceChannelName`, `mediaSessionTag`, `toastHandler`, `openCarScreen` (car tile → Settings) | `CarLinkApplication.brandEngines` |
+| DiAuto `HostIntegration` | `homeActivity`, `appName`, `serviceChannelName` and `exitMenuHomeLabel` (`nameEngineTexts`, again when the language changes), `mediaSessionTag`, `toastHandler`, `openCarScreen` (car tile → Settings) | `CarLinkApplication.brandEngines` |
 | | `stickyService`, `restartOnTaskRemoved`, `claimHiddenBottomStrip`, `hostOwnsUsbSwitch`, `onEngineEvent`, `usbOnlySession`, `automaticDensityDpi`, `keepWifiDirectGroupOnStop`, `turningHighResStream` | `connection/aa/AaEngineHooks` (and `AaCommandHandler` per session) |
-| | `chromeStyler`, `exitMenuHomeLabel` | `engine/EngineChrome` |
+| | `chromeStyler` | `engine/EngineChrome` |
 | | `microphonePcm` (microphone level), `playbackPcm` (level boosts, soft clip), `onPhonePlaying` (resume music) | `connection/aa/AaEngineHooks` |
 | | `trackStream` (directions on the music stream while the mode stays IN_CALL after a hands-free call and can be neither reset nor taken over, #128; only with "Separate audio streams") | `connection/aa/CallModeGuard` (installed by `AaEngineHooks`) |
 | | `onLearnMediaButton` (wheel Learn during Android Auto, #81) | `settings/WheelMediaLearning` (installed by `AaEngineHooks`) |
@@ -129,8 +129,14 @@ The hooks CarLink sets (where):
 | DiPlay `HostAudio` | `playbackPcm` (Sound levels), `microphonePcm`, `duckMediaForPrompts` (#83), `legacyStreamTypes` (Joying streams, `QzdHeadUnit.audioStreams`) | `CarPlaySettingsPolicy.apply` (also writes upstream's `call_media_output` for "Call audio plays as: Media") |
 | DiPlay `CarPlayHostIntegration` | `keyRemap`, `knobKeys` (learned wheel buttons, incl. navigation) | `CarPlaySettingsPolicy.apply` |
 | | `hostKey` (the learned CarLink controls wheel button opens the floating switcher, not CarPlay; asked by the CarPlay screen's key dispatch and by its media session's buttons; first drops a press the stereo also broadcast, `WheelKeyBroadcasts.duplicateOnCarPlay`) | `switcher/SwitcherController.install` |
+| | `requestSiri`, `answerCall`, `endCall` (calls: the stereo's voice intent, FYT MainServer's zLink keys, where they reach CarLink at all) | `connection/StereoVoiceKey`, `connection/FytZLinkBridge` |
+| | `keepSessionOnStereoBars` (FYT: a full window up to a fifth taller scales instead of reconnecting) | `CarPlayAdapter.install` |
 | DiPlay `CarPlayController` / `CarPlayHostIntegration` | `onPhonePlaying` / `pressPlay` (resume music, `connection/ResumeMusic`) | `CarPlayAdapter.install` |
 | DiPlay `WirelessStartupTimeline` | `milestoneListener` (wireless milestones as progress) | `CarPlayAdapter` |
+| DiPlay `CarPlayHostIntegration` | `sessionPicture` (Custom's per-session cut to what the decoder reports; the saved values stay the driver's, #126) | `CarPlaySettingsPolicy.apply` |
+| DiPlay `HostVideo` | `mainDecoderFailed` (decoder failures before the first frame → `FailureReason.PICTURE_DECODER`, #126) | `CarPlayAdapter` |
+| | `softwareAvc` (Advanced "Software video decoder"; the engine also changes to software by itself when hardware fails without a picture), `AvcMemory` with `setAvcMemoryListener`/`beginAvc`/`retryHardwareAvc` (what it learned, kept per firmware and app install, #175) | `CarPlaySoftwareVideo.prepare`, from `CarPlaySettingsPolicy.apply` |
+| DiPlay `CarPlayVpnService` | `rootReplyRoute` (Android 7.1: the wired tunnel's `local_network` route over `su`, only with Root mode on, #175) | `CarPlayAdapter.install` |
 | DiPlay `CarPlayController` | `openCarScreen` (the iPhone's car tile → Settings) | `CarLinkApplication.brandEngines` |
 | | `usbAttachAgeMillis` (default-grant wait counted from the attach, `detect/UsbAttachTimes`) | `CarPlayAdapter.install` |
 | | `resetWiredUsb` (one USB reset of a wired start stuck 8 s after the data paths, `connection/UsbReset`) | `CarPlayAdapter.install` |
@@ -184,9 +190,11 @@ it has its own `.sha256`, else the universal one. Do not publish or tag unless t
 
 `SmoothVideoHostLifecycleTest` (DiPlay) is a known flaky timing test: rerun when it is the only
 failure. Environment facts: the Gradle daemon needs JDK 25 (registered in
-`~/.gradle/gradle.properties`); the SDK is the writable overlay `~/android-sdk` (if the shell
-also exports `ANDROID_SDK_ROOT=/opt/android-sdk`, Gradle refuses to configure: run with
-`ANDROID_SDK_ROOT=$HOME/android-sdk`); CarPlay authentication files live only in
+`~/.gradle/gradle.properties`); the JDK and SDK live on the data drive (`/DATA/blue/toolchains/jdk-25`,
+`/DATA/blue/toolchains/android-sdk`, symlinked as `~/android-sdk`). Tool shells do not load the
+profile, so run `. /etc/profile.d/android-toolchain.sh && export PATH=/usr/bin:$PATH` before
+`dev.sh` or `gradlew` (it sets `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_SDK_ROOT` to the same
+path; never export a different `ANDROID_SDK_ROOT` by hand, Gradle refuses two SDK paths); CarPlay authentication files live only in
 `~/.carlink-private/offline-mfi/` and must never be committed (`.gitignore` blocks `*.pk8`,
 `*.p7b`).
 
@@ -228,7 +236,13 @@ Timing lines (always on, INFO, also in logcat):
   ms`, `<ENGINE> stopped in <ms> ms`, `<ENGINE> retrying at <STAGE> (attempt n, REASON: detail)`,
   `the phone has not answered for N s`, `stall: <ENGINE> <phase> on <PATH> has taken <ms> ms
   (deadline …, usual …); <ACTION>`, `wireless paths [...] re-ordered by this phone's record`,
-  `Bluetooth warm-up finished in <ms> ms`.
+  `Bluetooth warm-up finished in <ms> ms`, and one `try <ENGINE> <TRANSPORT> <PATH> stage=… ms=…
+  picture=<ms>|none result=… [reason=… detail=…]` per finished engine attempt (`TryRecord`).
+- The shared log starts with a plain-English summary (`app/.../diagnostics/LogSummary`: Android
+  version and API level, last tries, changed settings, Wi-Fi, other CarPlay apps, why CarLink's
+  processes ended, what the log covers). Read it before asking a reporter for ADB output.
+- A log or failure text that can hold a network, phone or serial name must be masked by `LogMasking`
+  (`carlink-core/.../diagnostics/EventLog.kt`): add its real format to `LogMaskingNamesTest`.
 
 Measured on the tablet (2026-10-09, plug-in/Connect to picture): USB CarPlay ≈ 3.4 s, USB Android
 Auto ≈ 3.8 s, wireless Android Auto ≈ 5 s, wireless CarPlay ≈ 16-20 s (mostly paging the iPhone
@@ -239,7 +253,7 @@ Several agents may run at once (the user's go-ahead, 2026-11-18), each in its ow
 (`isolation: "worktree"`), each owning separate files or topics. This PC has 32 GB and 12 cores,
 so builds take turns:
 - `dev.sh` runs Gradle under `flock /tmp/carlink-gradle.lock` (skipped when a parent already holds
-  it). Wrap any direct `./gradlew` the same way and end it with `./gradlew --stop`; prefer one test
+  it). Wrap any direct `./gradlew` the same way with `--no-daemon`. Never run `./gradlew --stop`: it aborts every other build on this PC. Prefer one test
   class (`--tests`) and run the full `$S test` once at the end. Six parallel builds once filled
   RAM and 38 GB of swap (load 120+); `~/.gradle/gradle.properties` caps heaps at 2 GB.
 - Merge agent branches into `main` one by one and test after merging. `CHANGELOG.md` uses
@@ -257,7 +271,12 @@ verify.
 - Visual direction: the "Instrument" dashboard language (`design/HOME_V2_RATIONALE.md`,
   `design/RESEARCH_HOME_V2.md`): full-bleed dark canvas, bold type, one hero status, translucent
   cards faked without real-time blur (head-unit GPUs are weak).
-- English only. No hard-coded strings in code; prefix new strings `carlink_`.
+- English is the source; translations come per language with a checker (`docs/TRANSLATING.md`). No
+  hard-coded strings in code (`HardCodedTextTest`); prefix new strings `carlink_`. Write whole
+  sentences with numbered values (`%1$s`), `plurals` for counts, and a comment where a translator
+  needs to know what a word or value is. Text for developers (logs, summary, issue reports) stays
+  English: read it with `AppLanguage.english(context)`. Leave room: `LongTextsTest` renders the main
+  screens with texts about 30 % longer.
 - Two size profiles from `UiProfile`: CAR (76dp targets, 24sp minimum text) and HANDHELD
   (Material 3 sizes). Layouts adapt to window size classes: phone portrait/landscape, tablet,
   head unit, BYD split screen. The user's tablet (≈1458×911 dp) is a primary target.

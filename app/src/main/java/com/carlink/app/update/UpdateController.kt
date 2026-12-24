@@ -114,6 +114,13 @@ class UpdateController(
     val newer: StateFlow<ReleaseInfo?> = _newer.asStateFlow()
 
     private var job: Job? = null
+    /** [job] while it only asks GitHub; never a download or an install. */
+    private var checkJob: Job? = null
+    /** When the last check got no answer (0: it did), and how long automatic checks wait after it. */
+    private var failedAt = 0L
+    private var retryWait = 0L
+    /** That check ran while Android reported no network: the next one need not wait once there is one. */
+    private var failedOffline = false
     private var verifiedFile: File? = null
 
     init {
@@ -127,25 +134,45 @@ class UpdateController(
     }
 
     private val _testVersions = MutableStateFlow(prefs.testVersions)
-    /** "Get test versions" (GitHub pre-releases). */
+    /** The Beta channel: GitHub pre-releases are offered too. */
     val testVersions: StateFlow<Boolean> = _testVersions.asStateFlow()
 
-    /** Turning it on makes the next automatic check due at once, so the driver sees a test version soon. */
+    /**
+     * About › Stable or Beta. What was found on the other channel no longer counts: an answer, a
+     * known newer release (a beta must not be offered on Stable) and a check still under way. A
+     * download or install the driver started goes on. The next automatic check is due at once.
+     */
     fun setTestVersions(enabled: Boolean) {
+        if (enabled == _testVersions.value) return
         prefs.testVersions = enabled
         _testVersions.value = enabled
-        if (enabled) prefs.lastUpdateCheckMillis = 0L
+        _newer.value = null
+        checkJob?.cancel()
+        when (_state.value) {
+            UpdateState.Checking, UpdateState.UpToDate, is UpdateState.CheckFailed, is UpdateState.Available -> _state.value = UpdateState.Idle
+            else -> Unit
+        }
+        failedAt = 0L
+        failedOffline = false
+        // Both ways: Stable may have a release that the offer just dropped named.
+        prefs.lastUpdateCheckMillis = 0L
     }
 
     /**
      * Home is in front: check if one is due and [sessionQuiet]. Also continues an install that
      * waited for "Install unknown apps". Returns true when a check started.
      */
-    fun maybeAutoCheck(sessionQuiet: Boolean): Boolean {
+    fun maybeAutoCheck(sessionQuiet: Boolean, online: Boolean = true): Boolean {
         resumeAfterPermission()
-        if (!sessionQuiet || job?.isActive == true || _state.value != UpdateState.Idle) return false
+        if (!sessionQuiet || job?.isActive == true) return false
+        // An answer to About's button that came after the driver left About must not stop the checks.
+        val state = _state.value
+        if (state != UpdateState.Idle && state != UpdateState.UpToDate && state !is UpdateState.CheckFailed) return false
         if (!UpdatePolicy.autoCheckDue(clock(), prefs.lastUpdateCheckMillis, prefs.autoCheckUpdates, supported)) return false
-        check(manual = false)
+        // No network reported: hardly ever worth asking, but some stereos have internet without telling Android.
+        val wait = if (online) retryWait else maxOf(retryWait, UpdatePolicy.OFFLINE_RETRY_MILLIS)
+        if (!(online && failedOffline) && !UpdatePolicy.retryDue(clock(), failedAt, wait)) return false
+        check(manual = false, online = online)
         return true
     }
 
@@ -156,14 +183,23 @@ class UpdateController(
         check(manual = true)
     }
 
-    private fun check(manual: Boolean) {
-        val now = clock()
-        prefs.lastUpdateCheckMillis = now
-        _lastCheck.value = now
+    private fun check(manual: Boolean, online: Boolean = true) {
         if (manual) _state.value = UpdateState.Checking
         job = scope.launch {
             val outcome = withContext(io) { source.latest() }
             log("check (${if (manual) "manual" else "automatic"}): $outcome")
+            // Only an answer starts the six hours: a check before the internet was up must not.
+            val now = clock()
+            failedOffline = !online && outcome is CheckOutcome.Failed
+            when (outcome) {
+                is CheckOutcome.Newer, CheckOutcome.UpToDate -> {
+                    failedAt = 0L
+                    prefs.lastUpdateCheckMillis = now
+                    _lastCheck.value = now
+                }
+                CheckOutcome.RateLimited -> { failedAt = now; retryWait = UpdatePolicy.RATE_LIMITED_RETRY_MILLIS }
+                is CheckOutcome.Failed -> { failedAt = now; retryWait = UpdatePolicy.RETRY_MILLIS }
+            }
             if (outcome is CheckOutcome.Newer) _newer.value = outcome.release
             _state.value = when (outcome) {
                 is CheckOutcome.Newer ->
@@ -174,6 +210,7 @@ class UpdateController(
                 is CheckOutcome.Failed -> if (manual) UpdateState.CheckFailed(rateLimited = false) else UpdateState.Idle
             }
         }
+        checkJob = job
     }
 
     /**
@@ -187,6 +224,7 @@ class UpdateController(
             log("check (report): $outcome")
             if (outcome is CheckOutcome.Newer) _newer.value = outcome.release
         }
+        checkJob = job
     }
 
     /** "Update first" on the report sheet: offer [newer] in the update dialog, even when its tag was ignored. */
@@ -228,7 +266,16 @@ class UpdateController(
             else -> null
         } ?: return
         if (job?.isActive == true) return
-        val file = File(downloadDir, ReleaseRepo.apkName(release.version))
+        // Each attempt gets its own file. A cancelled attempt's thread can sit in a blocking read
+        // for up to the read timeout and then deletes its file; with one shared name it deleted the
+        // file of the attempt the driver started after Cancel, which then failed as unreadable.
+        val file = try {
+            newDownloadFile(release)
+        } catch (e: IOException) {
+            log("download failed: ${e.message}")
+            fail(release, UpdateError.DOWNLOAD, null, e.message)
+            return
+        }
         _state.value = UpdateState.Downloading(release, 0L, release.apkSize.takeIf { it > 0 })
         job = scope.launch {
             try {
@@ -242,6 +289,8 @@ class UpdateController(
                 var lastPercent = -1L
                 withContext(io) {
                     http.download(release.apkUrl, file, isCancelled = { !context.isActive }) { bytes, total ->
+                        // A cancelled attempt still reading must not move the next attempt's bar.
+                        if (!context.isActive) return@download
                         val percent = if (total != null && total > 0) bytes * 100 / total else bytes / (512 * 1024)
                         if (percent != lastPercent) {
                             lastPercent = percent
@@ -262,17 +311,34 @@ class UpdateController(
                 installOrAsk(release, file)
             } catch (cancelled: CancellationException) {
                 file.delete()
+                log("download cancelled")
                 throw cancelled
             } catch (_: DownloadCancelledException) {
                 file.delete()
+                log("download cancelled")
             } catch (e: IOException) {
+                // A cancelled attempt blocked in a read (download or checksum) ends with the read
+                // timeout, not DownloadCancelledException. It must not fail the attempt the driver
+                // started after Cancel, nor delete that attempt's verified file.
+                if (!isActive) {
+                    file.delete()
+                    log("download cancelled")
+                    return@launch
+                }
                 log("download failed: ${e.message}")
                 fail(release, UpdateError.DOWNLOAD, file, e.message)
             }
         }
     }
 
-    /** Cancel a download or a pending permission; the offer stays open. */
+    /** A new, unique file in [downloadDir] for one download attempt (named after the release, ending in .apk). */
+    private fun newDownloadFile(release: ReleaseInfo): File {
+        downloadDir.mkdirs()
+        val prefix = ReleaseRepo.apkName(release.version).removeSuffix(".apk") + "-"
+        return File.createTempFile(prefix, ".apk", downloadDir)
+    }
+
+    /** Cancel a download, an install waiting for the session to end, or a pending permission; the offer stays open. */
     fun cancel() {
         val release = when (val s = _state.value) {
             is UpdateState.Downloading -> s.release
@@ -312,6 +378,9 @@ class UpdateController(
         val waiting = _state.value as? UpdateState.NeedsPermission ?: return
         val file = verifiedFile ?: return
         if (!installer.canInstall()) return
+        // Home resumes often: an install already waiting (for the session to end) is the only one.
+        // A second job would install twice, or fail visibly after Cancel had deleted the file.
+        if (job?.isActive == true) return
         job = scope.launch { installOrAsk(waiting.release, file) }
     }
 

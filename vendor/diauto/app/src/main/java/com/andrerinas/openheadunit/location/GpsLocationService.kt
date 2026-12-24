@@ -15,7 +15,8 @@ class GpsLocationService : Service() {
 
         gpsLocation?.start()
 
-        return START_STICKY
+        // CarLink: a hosted engine is started by its host only; a sticky GPS brought ":aa" back after a kill with no session.
+        return if (com.andrerinas.openheadunit.HostIntegration.stickyService) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {

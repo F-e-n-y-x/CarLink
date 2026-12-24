@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +36,7 @@ import com.carlink.app.R
 import com.carlink.app.ui.components.StatGrid
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.home.secondsText
 import com.carlink.app.ui.premium.Eyebrow
 import com.carlink.app.ui.premium.wirelessPathName
@@ -52,11 +54,11 @@ import com.carlink.core.connection.PhoneHealth
 import com.carlink.core.connection.ProblemRecord
 import com.carlink.core.connection.ProgressStage
 import com.carlink.core.core.Engine
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.WirelessPath
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 /** At most this many phones are listed (most recently used first). */
 private const val MAX_PHONES = 4
@@ -105,7 +107,7 @@ private fun PhoneHealthBlock(phone: PhoneHealth, now: Long) {
             RateGauge(phone.successRate, if (isCar) 104.dp else 68.dp)
             Spacer(Modifier.width(if (isCar) 24.dp else 16.dp))
             Column(Modifier.weight(1f)) {
-                Text(isolate(phone.phoneName ?: stringResource(R.string.carlink_diag_phone_unnamed)),
+                Text(isolate(phone.phoneName?.let { phoneTitle(it) } ?: stringResource(R.string.carlink_diag_phone_unnamed)),
                     style = MaterialTheme.typography.titleLarge, color = scheme.onSurface, maxLines = 2)
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.carlink_diag_phone_attempts, engineName(phone.engine), phone.successes, phone.attempts),
@@ -198,7 +200,7 @@ private fun pathLabel(path: String): String =
 
 /** What went wrong, from the record's kind (a [FailureReason] or a stalled phase), never its log text. */
 @Composable
-private fun problemName(record: ProblemRecord): String = stringResource(when (record.kind) {
+internal fun problemName(record: ProblemRecord): String = stringResource(when (record.kind) {
     FailureReason.PHONE_DID_NOT_ANSWER.name -> R.string.carlink_diag_problem_no_answer
     FailureReason.BLUETOOTH.name, FailureReason.BLUETOOTH_UNUSABLE.name -> R.string.carlink_diag_problem_bluetooth
     FailureReason.EXTERNAL_BLUETOOTH.name -> R.string.carlink_diag_problem_external_bt
@@ -209,11 +211,13 @@ private fun problemName(record: ProblemRecord): String = stringResource(when (re
     FailureReason.NOT_PAIRED.name -> R.string.carlink_diag_problem_bluetooth
     FailureReason.VPN_CONSENT_DENIED.name, FailureReason.LOCATION_OFF.name, FailureReason.BLUETOOTH_OFF.name, FailureReason.WIFI_OFF.name -> R.string.carlink_diag_problem_blocked
     FailureReason.LINK_TOO_WEAK.name -> R.string.carlink_diag_problem_dropped
+    FailureReason.PICTURE_DECODER.name -> R.string.carlink_diag_problem_decoder
     FailureReason.WIFI_SETUP_FAILED.name -> R.string.carlink_diag_problem_wifi_setup
     FailureReason.USB.name -> R.string.carlink_diag_problem_usb
     FailureReason.BLOCKED.name -> R.string.carlink_diag_problem_blocked
     FailureReason.AUTHENTICATION.name -> R.string.carlink_diag_problem_auth
-    FailureReason.ENGINE.name -> R.string.carlink_diag_problem_engine
+    FailureReason.WRONG_PHONE_TYPE.name -> R.string.carlink_diag_problem_wrong_type
+    FailureReason.ENGINE_STOPPED.name, FailureReason.ENGINE.name -> R.string.carlink_diag_problem_engine
     AttemptOutcome.stallKind(ProgressStage.WAITING_FOR_PHONE), AttemptOutcome.stallKind(ProgressStage.PHONE_NOT_ANSWERING) ->
         R.string.carlink_diag_problem_slow_reaching
     AttemptOutcome.stallKind(ProgressStage.HANDSHAKE) -> R.string.carlink_diag_problem_slow_handshake
@@ -226,15 +230,16 @@ private fun problemName(record: ProblemRecord): String = stringResource(when (re
 /** "14:02" today, "Yesterday 09:15", else "12 Oct 14:02" (24-hour, as everywhere in the car). */
 @Composable
 private fun problemTime(at: Long, now: Long): String {
+    val locale = AppLanguage.formatLocale(LocalContext.current)
     val day = Calendar.getInstance().apply { timeInMillis = now }
     val then = Calendar.getInstance().apply { timeInMillis = at }
-    val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+    val clock = SimpleDateFormat("HH:mm", locale).format(Date(at))
     fun sameDay(a: Calendar, b: Calendar) = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
         a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
     if (sameDay(day, then)) return clock
     day.add(Calendar.DAY_OF_YEAR, -1)
     if (sameDay(day, then)) return stringResource(R.string.carlink_diag_time_yesterday, clock)
-    return SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(at))
+    return SimpleDateFormat("d MMM HH:mm", locale).format(Date(at))
 }
 
 /** Two phones' records for previews and the screenshot gallery. */

@@ -30,13 +30,21 @@ object SameWifiNetworks {
     /** These settings with [UnifiedSettings.homeWifi] replaced by the entry for the joined network; what engines and pre-flight read. */
     fun forJoined(s: UnifiedSettings, joinedSsid: String?): UnifiedSettings = s.copy(homeWifi = pick(s, joinedSsid))
 
-    /** Adds [w], or replaces the saved network with the same name. */
+    /** Adds [w], or replaces the saved network with the same name. Without a password it is saved as an open network. */
     fun add(s: UnifiedSettings, w: WifiDetails, now: Long = System.currentTimeMillis()): UnifiedSettings {
         if (w.ssid.isEmpty()) return s
-        val entry = w.copy(lastUsed = now)
+        val entry = w.copy(security = if (w.password.isEmpty()) WifiDetails.OPEN else "", lastUsed = now)
         val list = all(s)
         val at = list.indexOfFirst { same(it.ssid, w.ssid) }
         return with(s, if (at < 0) list + entry else list.toMutableList().also { it[at] = entry })
+    }
+
+    /** Saves [w] in the place of [old], whose name the driver corrected: left in the list, [old] could still be picked and block the start. */
+    fun replace(s: UnifiedSettings, old: String?, w: WifiDetails, now: Long = System.currentTimeMillis()): UnifiedSettings {
+        if (w.ssid.isEmpty() || old.isNullOrEmpty() || same(old, w.ssid)) return add(s, w, now)
+        // The first of the two names keeps its place; [add] fills it in.
+        val renamed = all(s).map { if (same(it.ssid, old)) it.copy(ssid = w.ssid) else it }
+        return add(with(s, renamed.distinctBy { it.ssid.trim().lowercase() }), w, now)
     }
 
     fun remove(s: UnifiedSettings, ssid: String): UnifiedSettings = with(s, all(s).filterNot { same(it.ssid, ssid) })
@@ -52,6 +60,9 @@ object SameWifiNetworks {
             WifiDetails(it.getString("ssid"), it.optString("password"), it.optString("security"), it.optLong("lastUsed"))
         }.filter { it.ssid.isNotEmpty() }
     }.getOrDefault(emptyList())
+
+    /** The password saved for exactly [ssid] in a stored list ([encode]), or null when that network is not saved. */
+    fun savedPassword(storedList: String?, ssid: String): String? = decode(storedList).firstOrNull { it.ssid == ssid }?.password
 
     /**
      * The stored list plus the single `home_wifi_*` entry older versions (and a restored old backup) write:

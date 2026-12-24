@@ -81,6 +81,7 @@ class NcmUsbBridge internal constructor(
     private var statusQueued = false
     private var statusDisabled = statusEndpoint == null
     private var emptyStatusCompletions = 0
+    @Volatile private var statusNotifications = 0 // CarLink: #175
     private val nullReaps = UsbTransientFailureBudget() // CarLink
     private val linkStats = NcmLinkStats(onDiagnostic, nanoTime)
 
@@ -235,6 +236,7 @@ class NcmUsbBridge internal constructor(
 
     // CarLink
     private fun onStatusNotification(bytes: ByteArray) {
+        statusNotifications += 1 // CarLink: #175 (one reader thread writes it)
         val events = NcmNotificationParser.parse(bytes)
         Log.i(
             IphoneCarPlayConfiguration.TAG,
@@ -267,6 +269,17 @@ class NcmUsbBridge internal constructor(
 
     /** Frames to and from the iPhone so far, for a report line; see [NcmTrafficCounter]. */
     fun trafficSummary(airPlayPort: Int?): String = traffic.summary(airPlayPort)
+
+    /**
+     * CarLink: #175. Whether the status (interrupt-IN) endpoint exists and was read, for a report line: the
+     * notifications so far, whether a read is queued, and whether reading it was given up. Lock-free reads of
+     * fields the reader thread owns; a diagnostic only.
+     */
+    fun statusSummary(): String {
+        val endpoint = statusEndpoint ?: return "status=none"
+        return "status=0x${endpoint.address.toString(16)} notifications=$statusNotifications " +
+            "queued=$statusQueued disabled=$statusDisabled emptyCompletions=$emptyStatusCompletions"
+    }
 
     /** Whether the iPhone tried to connect to [port] at or after [sinceNanos]; see [NcmTrafficCounter]. */
     fun connectionAttemptSince(port: Int, sinceNanos: Long): Boolean = traffic.connectionAttemptSince(port, sinceNanos)

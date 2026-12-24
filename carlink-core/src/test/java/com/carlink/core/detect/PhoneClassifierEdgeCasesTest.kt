@@ -71,7 +71,7 @@ class PhoneClassifierEdgeCasesTest {
     }
 
     @Test fun lookalikeNamesAreNotIphones() {
-        listOf("Sara’s Apple Watch", "Sara’s AirPods Pro", "Galaxy S24", "i Phone", "").forEach {
+        listOf("Sara’s Apple Watch", "Sara’s AirPods Pro", "i Phone", "").forEach {
             assertEquals(it, PhoneKind.UNKNOWN, PhoneClassifier.classifyBluetooth(bt(it), null))
         }
         assertEquals(PhoneKind.UNKNOWN, PhoneClassifier.classifyBluetooth(bt(null), null))
@@ -95,13 +95,15 @@ class PhoneClassifierEdgeCasesTest {
             PhoneClassifier.classifyBluetooth(bt("Car phone", setOf(PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID), wearable), null))
     }
 
-    @Test fun iap2BeatsAnAndroidAutoServiceAndAnAndroidName() {
+    @Test fun androidAutosServiceBeatsIap2() {
+        // Only Android phones publish Android Auto's service; any Android app can publish iAP2's UUID.
         val both = setOf(PhoneClassifier.IAP2_BLUETOOTH_UUID, PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID)
-        assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyBluetooth(bt("Pixel 9", both), null))
+        assertEquals(PhoneKind.ANDROID, PhoneClassifier.classifyBluetooth(bt("Pixel 9", both), null))
     }
 
-    @Test fun phoneClassWithoutSdpRecordsWaits() {
-        assertEquals(PhoneKind.UNKNOWN, PhoneClassifier.classifyBluetooth(bt("Pixel 9", emptySet()), null))
+    @Test fun phoneClassWithoutSdpRecordsWaitsUnlessItsNameTells() {
+        assertEquals(PhoneKind.UNKNOWN, PhoneClassifier.classifyBluetooth(bt("Work phone", emptySet()), null))
+        assertEquals(PhoneKind.ANDROID, PhoneClassifier.classifyBluetooth(bt("Pixel 9", emptySet()), null))
     }
 
     @Test fun usbCDockPartsAreNotPhones() {

@@ -90,7 +90,7 @@ object EngineChrome {
      * - WIRELESS, WIFI_METHOD, LOCATION, DRIVING_SIDE, RESOLUTION, FRAME_RATE, PHYSICAL_LENGTH:
      *   CarLink writes these into DiPlay before every session (CarPlaySettingsPolicy in
      *   connection/CarPlaySettings.kt, applied from Connection), so an edit here would silently come undone; they live in CarLink Settings.
-     * - PHYSICAL_SIZE_BASIS: CarLink's Interface size writes a screen width in millimetres; with
+     * - PHYSICAL_SIZE_BASIS: CarLink's CarPlay size writes a screen width in millimetres; with
      *   "Longest height" DiPlay would read that number as the height and CarPlay would change size.
      * - MFI_TARGET: CarLink always signs with the offline identity; USB/CH341 needs an MFi chip
      *   on a serial adapter, and picking it breaks CarPlay.
@@ -99,7 +99,7 @@ object EngineChrome {
      *   label, physical size, transport), engine detail rather than something to act on.
      * - DOCK, HEVC, SYSTEM_BARS, DEBUG_LOGS, GESTURE_FINGERS: CarLink Settings › Advanced has them.
      * - AUTO_START: DiPlay's boot receiver is not used; CarLink's own auto-start applies.
-     * - LANGUAGE: CarLink ships in English only.
+     * - LANGUAGE: Settings › General › Language has it, for the languages CarLink itself is translated into.
      * - EXIT_APPLICATION: kills the whole CarLink process (Home and the SessionManager with it);
      *   CarLink's Disconnect ends a session.
      * Kept: the side panel, audio channel mapping, the car's name (CarPlaySettingsPolicy keeps a
@@ -124,8 +124,6 @@ object EngineChrome {
                 ThemeMode.LIGHT -> CarLinkAppearance.LIGHT
             }
         }
-        // Android Auto's Quick Settings is DiAuto's own settings screen; CarLink Settings owns them.
-        HostIntegration.exitMenuHomeLabel = app.getString(R.string.carlink_engine_open_carlink)
         HostIntegration.chromeStyler = { root, chrome -> styleAndroidAuto(root, chrome, tokens(night = true)) }
     }
 

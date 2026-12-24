@@ -42,6 +42,8 @@ class ZjSocketCarrier(
     private var attempts = 0
     private var refusedConnects = 0
     private var reportedUnavailable = false
+    /** CarLink (#154): the last served link's pipe broke (one fast redial per streak). */
+    private var lastLinkBroke = false
 
     /** The daemon wakes the phone on its own; nothing is sent. */
     override fun requestWake() {
@@ -101,8 +103,9 @@ class ZjSocketCarrier(
             AppLog.i("NativeAA: [ZJ] Connected to $socketPath (attempt #$attempts)")
             ExternalBtTransportPolicy.step(WirelessTimeline.Phase.MODULE_REACHABLE, "zj socket $socketPath connected")
             hooks.onPhoneEvidence()
+            val link = ZjSocketHandshakeLink(socket) // CarLink (#154)
             try {
-                hooks.serve(ZjSocketHandshakeLink(socket))
+                hooks.serve(link)
             } catch (e: CancellationException) {
                 // A session-end rearm cancels the handshake's own job, not this one.
                 if (ZjSocketPolicy.cancellationEndsCarrier(stopped, currentCoroutineContext().isActive)) throw e
@@ -113,7 +116,12 @@ class ZjSocketCarrier(
                 ZjSocketConnector.close(socket)
                 activeSocket = null
             }
-            delay(ZjSocketPolicy.retryDelayMs(afterServed = true, count = 0))
+            // CarLink (#154): a pipe that broke after carrying data is redialled at once (once per streak).
+            val broke = link.pipeWatch.broke
+            val gap = ZjSocketPolicy.servedRetryDelayMs(broke, link.pipeWatch.wroteBeforeBreak, lastLinkBroke)
+            lastLinkBroke = broke
+            if (broke) AppLog.i("NativeAA: [ZJ] the link's pipe broke; next dial in ${gap}ms.")
+            delay(gap)
         }
     }
 

@@ -237,9 +237,10 @@ class AaSessionTrackerTest {
         assertEquals(emptyList<AdapterEvent>(), wireless().event(EngineEvent.USB_PERMISSION_DENIED))
     }
 
-    @Test fun startRefusedAndProcessDeathAreEngineFailures() {
+    @Test fun aDeadProcessIsToldApartFromTheEnginesOwnRefusals() {
         assertEquals(FailureReason.ENGINE, wireless().onEvent(P.KIND_START_REFUSED, null, now).failure().reason)
-        assertEquals(FailureReason.ENGINE, wireless().onProcessDied().failure().reason)
+        assertEquals(FailureReason.ENGINE, wireless().event(EngineEvent.BOOT_LOOP_PAUSE).failure().reason)
+        assertEquals(FailureReason.ENGINE_STOPPED, wireless().onProcessDied().failure().reason)
     }
 
     // ---- session end ----
@@ -394,6 +395,19 @@ class AaSessionTrackerTest {
         val failure = self().event(EngineEvent.HEAD_UNIT_SERVER_STUCK, "endpoint=127.0.0.1:5277;count=1").failure()
         assertEquals(FailureReason.HEAD_UNIT_SERVER_STUCK, failure.reason)
         assertEquals(com.carlink.core.core.LinkProblem.HEAD_UNIT_SERVER_STUCK, failure.reason.toLinkProblem())
+    }
+
+    @Test fun aStuckHeadUnitServerFailsEvenAfterTheEngineReportedConnecting() { // #162
+        val t = self()
+        t.state(P.CONNECTION_CONNECTING)
+        assertEquals(FailureReason.HEAD_UNIT_SERVER_STUCK,
+            t.event(EngineEvent.HEAD_UNIT_SERVER_STUCK, "endpoint=127.0.0.1:5277;count=3").failure().reason)
+    }
+
+    @Test fun aStuckReportDuringAPictureIsIgnored() {
+        val t = self()
+        t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
+        assertEquals(emptyList<AdapterEvent>(), t.event(EngineEvent.HEAD_UNIT_SERVER_STUCK, "endpoint=127.0.0.1:5277;count=1"))
     }
 
     @Test fun stableWirelessProjectionResetsTheLossStreak() {

@@ -2007,7 +2007,16 @@ class NativeAaHandshakeManager(
                         socket.retransmitsWhileSilent, session.messagesReceived > 0, lastOpenerSentAt, now)) return
                 AppLog.i("NativeAA: [TX] repeating $what - the phone has answered nothing yet.")
                 lastOpenerSentAt = now
-                runCatching { send() }.onFailure { AppLog.w("NativeAA: [TX] the repeat of $what failed: ${it.message}") }
+                runCatching { send() }.onFailure {
+                    AppLog.w("NativeAA: [TX] the repeat of $what failed: ${it.message}")
+                    // CarLink (#154): a broken pipe is the module closing the channel, not the phone's
+                    // silence: end this attempt now (not counted against the backoff) so the carrier
+                    // redials, instead of waiting out the stage deadline on a dead socket.
+                    if (com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.writeEndsAttempt(it.message)) {
+                        abortedLocally = true
+                        throw java.io.IOException("the channel closed while repeating $what (${it.message}); ending this attempt", it)
+                    }
+                }
             }
 
             AppLog.i("NativeAA: Phone connected. Current credentials state: SSID=${credentials?.ssid ?: "<null>"}, IP=${credentials?.ip ?: "<null>"}")

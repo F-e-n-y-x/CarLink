@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Engine strings the driver can see during a session (CarPlay picture, notifications, cluster,
+  system settings), reworded for CarLink. App resources override library resources of the same
+  name; each name is listed in scripts/resource_collisions_allowlist.txt. Keep every format
+  placeholder of the engine's original. Strings only on DiPlay's/DiAuto's own screens (never shown
+  in CarLink) are left alone.
+  Translations: a text missing in values-<language>/carlink_engine_overrides.xml shows this English
+  one, not the engine's own translation (CarLinkLanguageResources in app/build.gradle.kts).
+-->
+<resources>
+    <string name="back_to_diplay">Nazaj v CarLink</string>
+    <string name="could_not_start_carplay_return_to_diplay_and_check_app_per">CarPlaya ni bilo mogoče zagnati. Vrnite se v CarLink in preverite dovoljenja aplikacije.</string>
+    <string name="allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per">V dovoljenjih aplikacij avtoradia za CarLink dovolite Naprave v bližini.</string>
+    <string name="allow_precise_location_for_diplay_in_the_head_unit_s_app_p">V dovoljenjih aplikacij avtoradia za CarLink dovolite natančno lokacijo.</string>
+    <string name="existing_wifi_instructions">Avto in iPhone v sistemskih nastavitvah povežite z istim zunanjim omrežjem Wi-Fi. Spodaj vnesite njegovo točno ime in geslo WPA2; geslo pustite prazno samo za odprto omrežje. Uporabite WPA2 ali mešani način WPA2/WPA3 in na usmerjevalniku izklopite izolacijo odjemalcev. CarLink ohrani to povezavo Wi-Fi in ne ustvari dostopne točke.</string>
+    <string name="open_diplay_settings_hint">Med CarPlayem povlecite navzdol s %1$d prsti, da odprete meni CarPlay.</string>
+    <string name="carplay_settings">Meni CarPlay</string>
+    <string name="side_panel_full_screen">Celozaslonsko</string>
+    <string name="setup_error_auth">V tej različici manjkajo datoteke za preverjanje pristnosti CarPlay. Diagnostika CarLinka (Nastavitve, na dnu stranskega menija) pojasni, kaj je potrebno.</string>
+    <!-- DiPlay: dashboard map and the accessibility service shown in system settings -->
+    <string name="cluster_waiting_for_map">CarLink · čakanje na zemljevid CarPlay</string>
+    <string name="wheel_key_service_label">Tipke na volanu za CarLink</string>
+    <string name="wheel_key_service_description">CarLinku omogoča, da z izbranimi tipkami na volanu povečuje zemljevid CarPlay na armaturni plošči in se premika po zaslonu CarPlay. Prejema samo pritiske tipk in ne bere zaslona.</string>
+
+    <string name="exit_dialog_stop">Prekini povezavo</string>
+    <string name="exit_dialog_background">Premakni v ozadje</string>
+    <string name="gesture_hint">Namig: z dvema prstoma povlecite z levega roba, da odprete meni Android Auto.</string>
+
+    <!-- DiAuto: AapService notifications -->
+    <string name="notification_service_running">Android Auto je pripravljen</string>
+    <string name="boot_loop_paused_generic">Ta naprava se je trikrat zapored znova zagnala kmalu po tem, ko je CarLink zagnal brezžični Android Auto, zato je bila brezžična povezava tokrat izklopljena. USB še vedno deluje. Odprite CarLink, da jo znova vklopite.</string>
+    <string name="boot_loop_paused_native_wifi_direct">Ta naprava se je trikrat zapored znova zagnala kmalu po tem, ko je CarLink zagnal brezžični Android Auto, zato je bila brezžična povezava tokrat izklopljena. Pri nekaterih avtoradiih čipovje Wi-Fi sesuje ves sistem, ko se telefon pridruži omrežju Wi-Fi Direct. Za brezžično povezavo poskusite dostopno točko avtomobila. USB še vedno deluje.</string>
+</resources>

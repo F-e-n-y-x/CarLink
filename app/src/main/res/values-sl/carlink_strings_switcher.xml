@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Floating switcher: the round button over CarPlay / Android Auto and the panel it opens. -->
+    <string name="carlink_switcher_bubble">Upravljanje CarLinka</string>
+    <!-- %1$s: the running engine, %2$s: the engine that starts, %3$s: the phone switched to. -->
+    <string name="carlink_switcher_switch_body">%1$s se bo ustavil. %2$s se zažene na telefonu %3$s.</string>
+    <!-- %1$s: the phone (or the engine when the phone has no name). -->
+    <string name="carlink_switcher_disconnect_title">Želite prekiniti povezavo %1$s?</string>
+    <string name="carlink_switcher_disconnect_body">Navodila za pot in glasba se ustavijo. Samodejno povezovanje se ustavi za 10 minut.</string>
+    <plurals name="carlink_switcher_phones">
+        <item quantity="one">%1$d telefon</item>
+        <item quantity="two">%1$d telefona</item>
+        <item quantity="few">%1$d telefoni</item>
+        <item quantity="other">%1$d telefonov</item>
+    </plurals>
+    <string name="carlink_switcher_picture_size">Velikost slike</string>
+    <string name="carlink_switcher_stereo_apps">Aplikacije avtoradia</string>
+    <!-- The stereo's own home screen. -->
+    <string name="carlink_switcher_stereo_apps_value">Zaganjalnik</string>
+    <!-- The CarLink tile's value: it opens CarLink's Home. -->
+    <string name="carlink_switcher_open">Odpri</string>
+    <string name="carlink_switcher_open_carlink">Odpri CarLink</string>
+    <string name="carlink_switcher_reconnecting">Ponovno povezovanje</string>
+    <!-- %1$d: the step, %2$d: the number of steps. -->
+    <string name="carlink_switcher_step_of">Korak %1$d od %2$d</string>
+    <string name="carlink_switcher_picture_stopped">Slika se je ustavila</string>
+    <string name="carlink_switcher_smaller">Manjše</string>
+    <string name="carlink_switcher_larger">Večje</string>
+    <!-- %1$s: CarPlay or Android Auto. -->
+    <string name="carlink_switcher_size_hint">Sliko spremeni takoj. Telefon izriše %1$s večje ali manjše.</string>
+    <string name="carlink_switcher_size_pending">Shranjeno. Ta velikost potrebuje novo povezavo; do takrat slika ohrani svojo velikost.</string>
+    <string name="carlink_switcher_size_reconnect">Znova poveži z novo velikostjo</string>
+    <!-- Android Auto on a tablet held upright: larger sizes would break its layout. %1$s: a size name. -->
+    <string name="carlink_switcher_size_upright">V pokončni legi se Android Auto ustavi pri %1$s</string>
+    <!-- %1$d: the picture's size in percent (100 % is Small). -->
+    <string name="carlink_switcher_size_percent">%1$d&#160;%%</string>
+    <string name="carlink_switcher_back">Nazaj</string>
+    <!-- The USB switch prompt ("Switch to <phone>?"). -->
+    <string name="carlink_switcher_plugged_in">Telefon priključen</string>
+    <!-- %1$s: the new phone's engine, %2$s: USB cable or Wireless, %3$s: the running engine. -->
+    <string name="carlink_switcher_prompt_body">%1$s · %2$s. %3$s se bo ustavil.</string>
+    <string name="carlink_switcher_not_now">Ne zdaj</string>
+    <!-- Name of a plugged-in phone that did not report one. -->
+    <string name="carlink_switcher_phone_fallback">nov telefon</string>
+    <!-- Makes the whole screen darker at night. -->
+    <string name="carlink_switcher_dimmer">Zatemnitev</string>
+    <string name="carlink_switcher_dimmer_off">Izklopljeno</string>
+</resources>

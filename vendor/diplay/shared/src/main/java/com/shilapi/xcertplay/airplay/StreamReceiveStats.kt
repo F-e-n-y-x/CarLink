@@ -75,6 +75,9 @@ internal class StreamReceiveStats(
         maxDecryptNs = maxOf(maxDecryptNs, durationNs)
     }
 
+    /** CarLink: #97 a packet the iPhone sent again is next: timed from here, not counted as received. */
+    fun resent() { processingStart = nowNs() }
+
     fun processed() {
         maxProcessNs = maxOf(maxProcessNs, nowNs() - processingStart)
         flush()

@@ -58,6 +58,8 @@ internal object AaProtocol {
     const val EXTRA_CONNECTION = "connection"
     const val EXTRA_MESSAGE = "message"
     const val EXTRA_SERVICE_RUNNING = "service_running"
+    /** The ":aa" process that sent the report: another one under a session means the first died. */
+    const val EXTRA_PID = "pid"
     /** True once the current session rendered a video frame. */
     const val EXTRA_FIRST_FRAME = "first_frame"
 
@@ -82,6 +84,9 @@ internal object AaProtocol {
     const val KIND_SIZE = "CARLINK_SIZE"
     /** What the receiver did with a wireless start ([WirelessStartDecision] name in the detail). */
     const val KIND_START_DECISION = "CARLINK_START_DECISION"
+
+    /** Something the driver should read; the detail is the host's name for it ([com.carlink.core.connection.EngineHints]). */
+    const val KIND_HINT = "CARLINK_HINT"
 
     /** The stop finished: AapService is gone and the Wi-Fi Direct group was handled. */
     const val ACTION_STOPPED = "com.carlink.app.action.AA2_STOPPED"

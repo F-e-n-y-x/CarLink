@@ -85,7 +85,7 @@ Sources: `common/src/main/AndroidManifest.xml`, `shared/src/main/AndroidManifest
 | `AdbClusterActivity` | Activity, exported, embeddable | DiLink 4 dashboard-cluster map surface launched over local ADB | BYD-specific | Kept (see §12) |
 | `DiPlaySessionService` | FGS `connectedDevice\|microphone\|location` | Notification "CarPlay connection running" plus Disconnect; `ACTION_STOP` → `CarPlayBackgroundSession.stop()`; task removed → stop (`DiPlaySessionService.kt:19-62`) | **Core (required)** | Kept |
 | `CarPlayVpnService` | VpnService | Hosts the AirPlay listener. For **wired**, also creates a TUN with a link-local IPv6 route that bridges NCM (`network/CarPlayVpnService.kt:95-104`). Wireless binds it for the listener only (`CarPlayController.kt:2464-2473`) | **Core (required)** | Kept |
-| `MapEmbedService` | Service, **exported**, action `com.shihab.diplay.action.EMBED_MAP` | Streams the dashboard map into third-party launchers | Optional | Kept. [I] An exported surface CarLink may not want |
+| `MapEmbedService` | Service, **exported**, action `com.shihab.diplay.action.EMBED_MAP` | Streams the dashboard map into third-party launchers | Optional | Not exported in CarLink (`carlink-core` manifest; VENDOR_CHANGES.md) |
 | `WheelKeyService` | AccessibilityService | Steering-wheel keys for map zoom and call keys (BYD key codes) | Optional / BYD | Kept |
 | `UsbAutoConfirmService` | AccessibilityService | Auto-ticks "Always" and taps OK on the system USB-permission dialog (`UsbAutoConfirmService.kt:1-40`) | Optional | Kept |
 | `MyCarAppService` | androidx.car.app service | Placeholder POI car app | Unused | Removed |

@@ -53,7 +53,8 @@ data class PictureChoice(
  * 3. Android Auto frame rate: 60 fps only when the decoder carries 60 at that size and the device
  *    is not low-end ([DeviceSignals.lowEnd]); otherwise 30.
  * 4. CarPlay size: the panel at 100 %, 75 % or 50 %, the first the decoder carries at 30 fps
- *    (a software decoder no more than 1280×720 pixels; slow hardware no more than 1600×900).
+ *    ([carPlayCeiling]; a software decoder no more than 1280×720 pixels; slow hardware no more than
+ *    1600×900). Best, Balanced, Light and Custom stay within the same ceiling ([fitCarPlay], #126).
  *    CarPlay frame rate: 60 fps by the Android Auto rule above on hardware that is not slow, else 30. Qualcomm decoders hold
  *    about two frames, so 30 fps cost ~70 ms of lag on a phone used as the screen (2026-11-10).
  * 5. CarPlay video output: on slow hardware ([DeviceSignals.liteRendering]: ≤ 3 GB, weak GPU, slow
@@ -112,7 +113,7 @@ object PicturePolicy {
         if (avc == null || avc.maxFps.isEmpty()) {
             return codecRule.copy(summary = "no H.264 decoder answered; engine defaults" + directNote(slow) + lowEndNote(caps.signals))
         }
-        val fits = { size: VideoSize -> avc.carries(size) && (avc.hardware || size.pixels <= SOFTWARE_MAX_PIXELS) }
+        val fits = { size: VideoSize -> decoderCarries(avc, size) }
 
         val portrait = caps.panel.portrait
         val panelClass = aaPanelClass(caps.panel)
@@ -122,7 +123,9 @@ object PicturePolicy {
         val aa = AaResolution.entries.filter { it <= aaCeiling }.reversed().firstOrNull { fits(it.stream(portrait)) }
             ?: AaResolution.P480
         val aaFps = if (avc.hardware && !caps.signals.lowEnd && avc.carries(aa.stream(portrait), 60)) 60 else 30
-        val scale = CARPLAY_SCALES.firstOrNull { percent ->
+        // The decoder's ceiling (shared with the Picture presets, #126), then the slow-hardware caps.
+        val ceiling = carPlayCeiling(caps) ?: CARPLAY_SCALES.first()
+        val scale = CARPLAY_SCALES.filter { it <= ceiling }.firstOrNull { percent ->
             caps.panel.scaled(percent).let {
                 fits(it) && (!slow || it.pixels <= SLOW_HARDWARE_MAX_PIXELS) &&
                     (!caps.signals.constrained || it.pixels <= CONSTRAINED_MAX_PIXELS)
@@ -149,6 +152,73 @@ object PicturePolicy {
             aaSurfaceView = if (caps.signals.constrained) true else null,
             summary = summary,
         )
+    }
+
+    /** The H.264 decoder carries [size] at 30 fps (a software one no more than 1280x720 pixels). */
+    private fun decoderCarries(avc: DecoderInfo, size: VideoSize) =
+        avc.carries(size) && (avc.hardware || size.pixels <= SOFTWARE_MAX_PIXELS)
+
+    /**
+     * The largest of [CARPLAY_SCALES] this screen's H.264 decoder carries at 30 fps, as [choose] reads
+     * it (its CarPlay size, before the slow-hardware caps), the smallest when none fits; null when no
+     * decoder answered the probe. Every Picture choice stays within it (#126).
+     */
+    fun carPlayCeiling(caps: DeviceCapabilities): Int? {
+        val avc = caps.h264?.takeIf { it.maxFps.isNotEmpty() } ?: return null
+        return CARPLAY_SCALES.firstOrNull { decoderCarries(avc, caps.panel.scaled(it)) } ?: CARPLAY_SCALES.last()
+    }
+
+    /** A Picture preset's CarPlay values after [fitCarPlay]; [note] says what was cut, null when nothing was. */
+    data class CarPlayFit(val scalePercent: Int, val fps: Int, val hevc: Boolean?, val note: String?)
+
+    /**
+     * A Picture preset (Best, Balanced, Light) asks for [scalePercent] at [fps]; this keeps it within
+     * what the decoder carries (#126: Best sent a FYT unit's full 2000x1200 panel, which its decoder
+     * could not open, so CarPlay stayed black). The size is cut to [carPlayCeiling] the way Automatic
+     * sizes it, then 60 fps drops to 30 where the decoder does not carry 60 at that size. The codec:
+     * presets leave DiPlay's HEVC switch alone (null) where a hardware HEVC decoder carries the
+     * result, since either codec plays it; elsewhere they send H.264 (false), because the switch may
+     * still say HEVC from an earlier Automatic start. Without a probe ([caps] null) nothing changes.
+     */
+    fun fitCarPlay(caps: DeviceCapabilities?, scalePercent: Int, fps: Int): CarPlayFit {
+        val avc = caps?.h264?.takeIf { it.maxFps.isNotEmpty() } ?: return CarPlayFit(scalePercent, fps, null, null)
+        val ceiling = carPlayCeiling(caps) ?: scalePercent
+        val scale = minOf(scalePercent, ceiling)
+        val size = caps.panel.scaled(scale)
+        val rate = if (fps > 30 && !avc.carries(size, fps)) 30 else fps
+        val hevc = caps.h265
+        val hevcCarries = hevc != null && hevc.hardware && hevc.carries(size, rate)
+        val cut = listOfNotNull(
+            "${scale}% of ${caps.panel} instead of ${scalePercent}%".takeIf { scale != scalePercent },
+            "$rate fps instead of $fps".takeIf { rate != fps },
+            "H.264 (the HEVC decoder does not carry it)".takeIf { !hevcCarries && caps.hardwareHevc },
+        )
+        val note = if (cut.isEmpty()) null else "CarPlay ${cut.joinToString(", ")}: the most decoder ${avc.name} carries"
+        return CarPlayFit(scale, rate, if (hevcCarries) null else false, note)
+    }
+
+    /**
+     * Custom's stored CarPlay picture against what the decoders *report* (#126 review): no software
+     * rule of thumb and no hardware requirement, since a Custom value is the driver's way past a
+     * cautious probe. A size counts as carried when the H.264 decoder reports it, or a probed larger
+     * one, at 30 fps; else it steps down [CARPLAY_SCALES]. 60 fps drops to 30 where not reported at
+     * that size; HEVC goes to H.264 where no HEVC decoder reports it. Without a probe nothing changes.
+     */
+    fun fitCustomCarPlay(caps: DeviceCapabilities?, scalePercent: Int, fps: Int, hevc: Boolean): CarPlayFit {
+        val avc = caps?.h264?.takeIf { it.maxFps.isNotEmpty() } ?: return CarPlayFit(scalePercent, fps, hevc, null)
+        fun reports(decoder: DecoderInfo?, percent: Int, rate: Int) = decoder != null &&
+            (listOf(percent) + CARPLAY_SCALES.filter { it >= percent }).any { decoder.carries(caps.panel.scaled(it), rate) }
+        val scale = if (reports(avc, scalePercent, 30)) scalePercent
+            else CARPLAY_SCALES.filter { it < scalePercent }.firstOrNull { reports(avc, it, 30) } ?: CARPLAY_SCALES.last()
+        val rate = if (fps > 30 && !reports(avc, scale, fps)) 30 else fps
+        val codec = hevc && reports(caps.h265, scale, rate)
+        val cut = listOfNotNull(
+            "$scale% instead of $scalePercent%".takeIf { scale != scalePercent },
+            "$rate fps instead of $fps".takeIf { rate != fps },
+            "H.264 instead of HEVC".takeIf { codec != hevc },
+        )
+        val note = if (cut.isEmpty()) null else "cut to ${cut.joinToString(", ")}: the most decoder ${avc.name} reports"
+        return CarPlayFit(scale, rate, codec, note)
     }
 
     private fun directNote(slow: Boolean) = if (slow) " direct video output" else ""

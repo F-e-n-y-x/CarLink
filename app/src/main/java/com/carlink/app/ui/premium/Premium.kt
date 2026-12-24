@@ -43,6 +43,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,11 +65,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.carlink.app.Languages
 import com.carlink.app.R
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.LocalLiteRendering
 import com.carlink.app.ui.theme.LocalReduceMotion
-import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -209,7 +211,7 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = CarLinkT
     if (com.carlink.app.ui.flow.LocalFlow.current) {
         return Text(text, modifier, style = com.carlink.app.ui.flow.flowText(com.carlink.app.ui.flow.flowSizes.label), color = color, maxLines = 1)
     }
-    Text(text.uppercase(Locale.ROOT), modifier, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+    Text(text.uppercase(Languages.ofTexts(LocalContext.current)), modifier, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
 }
 
 /**
@@ -240,7 +242,7 @@ fun TellTale(text: String, color: Color, modifier: Modifier = Modifier, pill: Bo
             drawCircle(color)
         })
         Spacer(Modifier.width(if (car) 14.dp else 10.dp))
-        Text(text.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+        Text(text.uppercase(Languages.ofTexts(LocalContext.current)), style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
     }
 }
 
@@ -266,9 +268,9 @@ fun IconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier, tint: Color?
  * make it read as a lit control rather than a flat Material pill (RESEARCH_HOME_V2 §4).
  */
 @Composable
-fun IonButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null) {
+fun IonButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, enabled: Boolean = true) {
     if (com.carlink.app.ui.flow.LocalFlow.current) {
-        return com.carlink.app.ui.flow.FlowButton(text, com.carlink.app.ui.flow.ButtonStyle.SOLID, onClick, modifier, compact = true)
+        return com.carlink.app.ui.flow.FlowButton(text, com.carlink.app.ui.flow.ButtonStyle.SOLID, onClick, modifier, compact = true, enabled = enabled)
     }
     val dimens = CarLinkTokens.dimens
     val scheme = MaterialTheme.colorScheme
@@ -287,7 +289,8 @@ fun IonButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
                     if (pressed) drawRect(Color.Black.copy(alpha = 0.12f))
                 }
                 .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0f))), CircleShape))
-            .clickable(interaction, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
+            .clickable(interaction, indication = androidx.compose.material3.ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (enabled) Modifier else Modifier.alpha(0.5f))
             .padding(horizontal = dimens.gutter * 1.5f, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

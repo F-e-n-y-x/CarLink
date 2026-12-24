@@ -27,6 +27,7 @@ import com.shilapi.xcertplay.AirPlayPersistence
 import com.shilapi.xcertplay.CarPlayHostActivity
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import com.shilapi.xcertplay.CarPlayHostIntegration.HostState
+import com.shilapi.xcertplay.UsbChargingCurrent
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.orchestration.CarPlayStatus
 import com.shilapi.xcertplay.orchestration.CarPlayStatusBus
@@ -50,13 +51,17 @@ class CarPlayAdapter internal constructor(
     private val hooks: CarPlayEngineHooks,
     /** Signs of an external Bluetooth module on this stereo (detect/ExternalBluetoothProbe). */
     private val externalBluetooth: () -> Boolean = { false },
-    /** Sees each failure's detail (WifiDirectSupport.noteFailure). */
-    private val onFailure: (String?) -> Unit = {},
+    /** Sees why each session failed (WifiDirectSupport.noteFailure). */
+    private val onFailure: (CarPlayFailure?) -> Unit = {},
+    /** The iPhone is already offered the lowest charging current, so less charging is no advice. */
+    private val chargingLow: () -> Boolean = { false },
 ) : EngineAdapter {
 
     constructor(context: Context) : this(DiPlayEngineHooks(context.applicationContext), {
         com.carlink.core.detect.ExternalBluetoothProbe.current(context.applicationContext).classification.hasSignals
-    }, { WifiDirectSupport.noteFailure(context.applicationContext, it) })
+    }, { WifiDirectSupport.noteFailure(context.applicationContext, it) }, {
+        AirPlayPersistence.loadUsbChargingCurrent(context.applicationContext) == UsbChargingCurrent.LOW
+    })
 
     override val engine: Engine = Engine.CARPLAY
 
@@ -72,6 +77,11 @@ class CarPlayAdapter internal constructor(
     private val hostStateListener: (HostState) -> Unit = { state -> main.post { onHostState(state) } }
     private val milestoneListener: (WirelessStartupTimeline.Phase) -> Unit = { phase -> main.post { onMilestone(phase) } }
     private val wiredStartListener: () -> Unit = { main.post { onWiredStartSession() } }
+    /** Wired: CarPlay had started, so losing the iPhone now is a drop ([WiredDrops]). */
+    private var wiredUp = false
+    /** When it was lost; counted once the iPhone is back on the cable by itself. A pulled cable ends the session first (SessionManager). */
+    private var lostAt: Long? = null
+    private val decoderListener: (String) -> Unit = { detail -> main.post { onDecoderFailed(detail) } }
 
     /** Wireless CarPlay on Wi-Fi Direct only: stuck starts and a departed iPhone ([CarPlayLinkWatch]). */
     private val linkWatch = CarPlayLinkWatch()
@@ -107,11 +117,15 @@ class CarPlayAdapter internal constructor(
             externalBluetooth = plan.transport == Transport.WIRELESS && runCatching(externalBluetooth).getOrDefault(false))
         this.tracker = tracker
         this.plan = plan
+        wiredUp = false
+        lostAt = null
+        if (plan.transport == Transport.USB && chargingLow()) WiredDrops.clear()
         this.listener = listener
         hooks.addHostStateListener(hostStateListener)
         hooks.addStatusListener(statusListener)
         hooks.setMilestoneListener(milestoneListener)
         hooks.setWiredStartSessionListener(wiredStartListener)
+        hooks.setDecoderFailureListener(decoderListener)
         Log.i(TAG, "start transport=${plan.transport} path=${plan.path} attempt=${plan.attempt} " +
             "phone=${plan.phoneAddress != null} usb=${plan.usbAttach != null}")
         // DiPlay reads the transport and the iPhone from its preferences when the host opens (§6).
@@ -172,6 +186,12 @@ class CarPlayAdapter internal constructor(
         val tracker = tracker ?: return
         if (listener == null) return
         if (status is CarPlayStatus.HotspotReady) logApIpv6(status)
+        val lost = lostAt
+        if (lost != null && status != null && CarPlayEventMapping.stageOf(status, Transport.USB) == ProgressStage.HANDSHAKE) {
+            // Before the listener: the screens read it with the state this event makes.
+            WiredDrops.note(lost)
+            lostAt = null
+        }
         deliver(tracker.onStatus(status))
     }
 
@@ -197,7 +217,14 @@ class CarPlayAdapter internal constructor(
     private fun onWiredStartSession() {
         val tracker = tracker ?: return
         if (listener == null) return
+        wiredUp = plan?.transport == Transport.USB
         deliver(tracker.onWiredStartSession())
+    }
+
+    private fun onDecoderFailed(detail: String) {
+        val tracker = tracker ?: return
+        if (listener == null) return
+        deliver(tracker.onDecoderFailed(detail))
     }
 
     private fun onHostState(state: HostState) {
@@ -206,10 +233,15 @@ class CarPlayAdapter internal constructor(
         Log.i(TAG, "host state $state")
         when (state) {
             is HostState.Retrying -> linkWatch.reset() // DiPlay brings the link up again
-            HostState.FirstFrame -> { linkWatch.onConnected(); hooks.setStartSessionAgain(null) }
+            HostState.FirstFrame -> { linkWatch.onConnected(); wiredUp = plan?.transport == Transport.USB; hooks.setStartSessionAgain(null) }
             else -> Unit
         }
-        deliver(tracker.onHostState(state))
+        val events = tracker.onHostState(state)
+        if (state is HostState.Retrying) {
+            if (wiredUp && tracker.lastFailure?.reason == FailureReason.USB && !chargingLow()) lostAt = SystemClock.elapsedRealtime()
+            wiredUp = false
+        }
+        deliver(events)
     }
 
     private fun onLinkVerdict(verdict: CarPlayLinkWatch.Verdict) {
@@ -234,7 +266,7 @@ class CarPlayAdapter internal constructor(
     private fun deliver(events: List<AdapterEvent>) {
         for (event in events) {
             Log.i(TAG, "event $event")
-            if (event is AdapterEvent.Failed) onFailure(event.detail)
+            if (event is AdapterEvent.Failed) onFailure(lastFailure)
             listener?.invoke(event)
         }
         if (tracker?.finished == true) {
@@ -256,6 +288,7 @@ class CarPlayAdapter internal constructor(
         hooks.removeHostStateListener(hostStateListener)
         hooks.setMilestoneListener(null)
         hooks.setWiredStartSessionListener(null)
+        hooks.setDecoderFailureListener(null)
         hooks.setHostWaitListener(null)
     }
 
@@ -283,12 +316,19 @@ class CarPlayAdapter internal constructor(
                 marks.edit().putBoolean("forget_ipv6_guess", true).apply()
             }
             CarPlayHostIntegration.vehicleIntegrations = profile == VehicleProfile.BYD_DILINK
+            // FYT's bars make the full window up to ~15 % taller on return from its home screen: scale, keep the session.
+            CarPlayHostIntegration.keepSessionOnStereoBars = com.carlink.core.detect.HeadUnitDetector.isFyt
             CarPlayHostIntegration.onHostState = HostStates::dispatch
             // The default-grant wait counts from the iPhone's attach (UsbAttachTimes).
             com.shilapi.xcertplay.orchestration.CarPlayController.usbAttachAgeMillis =
                 { com.carlink.core.detect.UsbAttachTimes.ageMillis(it.deviceName) }
             // A wired start with no session 8 s after the data paths gets one USB reset (DiPlay WiredStuckReset).
             com.shilapi.xcertplay.orchestration.CarPlayController.resetWiredUsb = { UsbReset.reset(app, it) }
+            // Android 7 stereos that lose the answer to the iPhone's wired connection (#175): the route, only with Root mode on.
+            com.shilapi.xcertplay.network.CarPlayVpnService.rootReplyRoute = { tunnel, add ->
+                (!add || com.carlink.core.settings.CarLinkPreferences(app).rootMode) &&
+                    com.carlink.core.settings.RootMode.wiredReplyRoute(tunnel, add)
+            }
             // Resume music after reconnecting (opt-in): the iPhone's play state, and play pressed after the first picture.
             val resume = ResumeMusic(app.getSharedPreferences("carlink_resume_music", Context.MODE_PRIVATE), "carplay_playing")
             com.shilapi.xcertplay.orchestration.CarPlayController.onPhonePlaying = { playing ->
@@ -342,6 +382,9 @@ interface CarPlayEngineHooks {
     /** DiPlay's wireless `WIRELESS_TIMING` milestones (any thread); null stops them. */
     fun setMilestoneListener(listener: ((WirelessStartupTimeline.Phase) -> Unit)?) {}
     fun setWiredStartSessionListener(listener: (() -> Unit)?) {}
+
+    /** DiPlay's main-screen decoder failures (any thread); null stops them. */
+    fun setDecoderFailureListener(listener: ((String) -> Unit)?) {}
 
     /** DiPlay's iAP2 thread asks it whether to send StartSession once more; null: never. */
     fun setStartSessionAgain(hook: (() -> Boolean)?) {}
@@ -404,6 +447,10 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
 
     override fun setWiredStartSessionListener(listener: (() -> Unit)?) {
         WiredStartupTimeline.startSessionListener = listener
+    }
+
+    override fun setDecoderFailureListener(listener: ((String) -> Unit)?) {
+        com.shilapi.xcertplay.media.HostVideo.mainDecoderFailed = listener
     }
 
     override fun setStartSessionAgain(hook: (() -> Boolean)?) {

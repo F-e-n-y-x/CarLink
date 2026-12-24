@@ -59,7 +59,18 @@ data class Iap2Endpoint(
     val direction: Iap2Direction,
     val confidence: Iap2Confidence = Iap2Confidence.HIGH,
     val fields: List<Iap2FieldSpec> = emptyList(),
-)
+) {
+    /**
+     * CarLink: the body says where the driver is or goes, or who they talk to, so the trace shows
+     * each parameter's size only. These endpoints have no field specs to mark one by one.
+     */
+    val privateBody: Boolean get() = id in PRIVATE_BODIES
+
+    private companion object {
+        /** Route, maneuver and lane guidance, shared destinations; calls, dialled numbers and tones, recents and favorites; what is playing. */
+        val PRIVATE_BODIES = setOf(0x5201, 0x5202, 0x5204, 0x10DB, 0x4155, 0x4158, 0x415A, 0x4161, 0x4171, 0x5001)
+    }
+}
 
 /**
  * The endpoint registry from IAP2_ENDPOINT_BODY_REFERENCE.zh-CN.md.
@@ -404,7 +415,8 @@ object Iap2Endpoints {
         "LocationInformation",
         "Location",
         Iap2Direction.ACCESSORY_TO_IPHONE,
-        fields = listOf(field(0, "NMEA", Iap2WireType.STRING)),
+        // CarLink: secret, so the trace in logcat never says where the car is.
+        fields = listOf(field(0, "NMEA", Iap2WireType.STRING, secret = true)),
     )
     val STOP_LOCATION_INFORMATION = endpoint(
         0xfffc,
@@ -487,7 +499,7 @@ object Iap2Endpoints {
         "DeviceInformationUpdate",
         "DeviceNotifications",
         Iap2Direction.IPHONE_TO_ACCESSORY,
-        fields = listOf(field(0, "deviceName", Iap2WireType.STRING)),
+        fields = listOf(field(0, "deviceName", Iap2WireType.STRING, secret = true)), // CarLink: often a person's name
     )
     val DEVICE_LANGUAGE_UPDATE = endpoint(
         0x4e0a,

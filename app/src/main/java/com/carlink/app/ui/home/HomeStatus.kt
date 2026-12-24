@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.carlink.app.R
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.components.phoneIcon
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.UiProfile
@@ -35,7 +36,7 @@ internal fun statusItems(mode: HomeMode, ui: HomeUi, taps: StatusTaps): List<Sta
     val path = if ((inSession && link.transport == Transport.USB) || mode == HomeMode.CABLE_ONLY) null
         else link.path.takeIf { inSession } ?: ui.network?.path ?: WirelessPath.WIFI_DIRECT
     val phones = ui.home.phones
-    val phone = ui.home.defaultPhone
+    val phone = ui.home.usualPhone
     // USB sessions have no Bluetooth address, so the paired list may not hold the phone; its name still does.
     val sessionPhone = link.phoneName?.takeIf { inSession }
     val sessionKind = when (link.engine) {
@@ -69,11 +70,11 @@ internal fun statusItems(mode: HomeMode, ui: HomeUi, taps: StatusTaps): List<Sta
             null -> R.drawable.carlink_ic_usb
         }, if (path == WirelessPath.SAME_WIFI) colors.success else null, taps.onNetwork),
         if (sessionPhone != null) {
-            StatusItem(stringResource(R.string.carlink_home_chip_phone), isolate(sessionPhone), phoneIcon(sessionKind),
+            StatusItem(stringResource(R.string.carlink_home_chip_phone), isolate(phoneTitle(sessionPhone)), phoneIcon(sessionKind),
                 if (mode == HomeMode.CONNECTED) colors.success else null, taps.onPhones)
         } else {
             StatusItem(stringResource(R.string.carlink_home_chip_phone),
-                phone?.name?.let(::isolate)
+                phone?.name?.let { isolate(phoneTitle(it)) }
                     ?: if (phones.isEmpty()) stringResource(R.string.carlink_home_no_phones)
                     else pluralStringResource(R.plurals.carlink_home_phone_count, phones.size, phones.size),
                 phone?.let { phoneIcon(it.kind) } ?: R.drawable.carlink_ic_smartphone,

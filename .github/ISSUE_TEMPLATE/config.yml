@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/F-e-n-y-x/CarLink/discussions/categories/q-a
+    about: Setup help, "does it work on my stereo?" and how-to questions.
   - name: Troubleshooting guide
     url: https://github.com/F-e-n-y-x/CarLink/blob/main/docs/TROUBLESHOOTING.md
     about: What each message on Home means and what to do.

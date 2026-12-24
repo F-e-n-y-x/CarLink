@@ -130,6 +130,14 @@ object StallPlaybook {
         }
     }
 
+    /**
+     * The picture step's failure when the screen's video decoder failed [failures] times and no
+     * frame came (#126): the picture asked for is more than the decoder opens, not a weak link.
+     */
+    fun decoderFailure(failures: Int, waitedMillis: Long): Pair<FailureReason, String> =
+        FailureReason.PICTURE_DECODER to "no picture ${waitedMillis / 1000} s after the iPhone connected: " +
+            "this screen's video decoder failed $failures times (try Picture: Automatic)"
+
     /** A phase before the phone uses the Wi-Fi link: a stall there does not put the network in doubt. */
     fun beforeNetwork(stage: ProgressStage?): Boolean = stage == ProgressStage.WAITING_FOR_PHONE ||
         stage == ProgressStage.PHONE_NOT_ANSWERING || stage == ProgressStage.HANDSHAKE

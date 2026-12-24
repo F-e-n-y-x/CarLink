@@ -1,7 +1,6 @@
 package com.carlink.core.detect
 
 import com.carlink.core.core.PhoneKind
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -23,6 +22,8 @@ object PhoneClassifier {
 
     /** Bluetooth major device class for phones (BluetoothClass.Device.Major.PHONE). */
     const val BLUETOOTH_MAJOR_PHONE = 0x0200
+    /** BluetoothClass.Device.Major.UNCATEGORIZED: some phones report it. */
+    const val BLUETOOTH_MAJOR_UNCATEGORIZED = 0x1F00
 
     data class UsbInterfaceInfo(
         val interfaceClass: Int,
@@ -108,22 +109,16 @@ object PhoneClassifier {
     }
 
     /**
-     * Strongest evidence first:
-     * 1. a phone the driver or a previous session already identified ([remembered]);
-     * 2. the iAP2 service UUID, which only Apple devices publish;
-     * 3. an "iPhone"/"iPad" device name (the default name, and DiPlay's own picker rule);
-     * 4. the Android Auto service UUID, which wireless Android Auto itself needs.
-     * Anything else stays UNKNOWN and Home asks the driver once: hands-free, contacts and messages are
-     * on iPhones too, and iOS 27 iPhones with a custom name sent no iAP2 record (GitHub #89, #90).
+     * The phone's type from what is stored about it ([remembered], with its source), its services and
+     * its name; [KindEvidence] holds the precedence. UNKNOWN when nothing says anything, and Home asks
+     * the driver once: hands-free, contacts and messages are on iPhones too, and iOS 27 iPhones with
+     * a custom name sent no iAP2 record (GitHub #89, #90). A device that says it is no phone (a watch, a car kit)
+     * is not typed by its name.
      */
-    fun classifyBluetooth(device: BluetoothDeviceInfo, remembered: PhoneKind?): PhoneKind {
-        // iAP2 is proof of an Apple device, so it overrides an older weak guess of ANDROID (2026-11-08:
-        // an iPhone guessed ANDROID from an SDP record without iAP2 was sent to Android Auto for good).
-        if (IAP2_BLUETOOTH_UUID in device.uuids) return PhoneKind.IPHONE
-        if (remembered != null && remembered != PhoneKind.UNKNOWN) return remembered
-        val name = device.name.orEmpty().lowercase(Locale.ROOT)
-        if ("iphone" in name || "ipad" in name) return PhoneKind.IPHONE
-        if (ANDROID_AUTO_BLUETOOTH_UUID in device.uuids) return PhoneKind.ANDROID
-        return PhoneKind.UNKNOWN
+    fun decideBluetooth(device: BluetoothDeviceInfo, remembered: Fact<PhoneKind>?): KindEvidence.Decision {
+        val phone = device.majorClass == null || device.majorClass == BLUETOOTH_MAJOR_PHONE || device.majorClass == BLUETOOTH_MAJOR_UNCATEGORIZED
+        return KindEvidence.decide(remembered, device.name.takeIf { phone }, device.uuids)
     }
+
+    fun classifyBluetooth(device: BluetoothDeviceInfo, remembered: Fact<PhoneKind>?): PhoneKind = decideBluetooth(device, remembered).kind
 }

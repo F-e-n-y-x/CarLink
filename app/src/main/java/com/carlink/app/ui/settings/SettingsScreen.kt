@@ -78,15 +78,14 @@ import com.carlink.app.ui.theme.UiProfileMode
 import com.carlink.core.core.Engine
 import com.carlink.core.settings.AdvancedSetting
 import com.carlink.core.settings.AdvancedSettings
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.Control
 import com.carlink.core.settings.EngineAccess
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.Overrides
-import com.carlink.core.settings.Picture
 import com.carlink.core.settings.SettingsCategory
 import com.carlink.core.settings.UnifiedSettings
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -110,8 +109,10 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val engineValues = remember { mutableStateOf<Map<String, String>?>(null) }
 
     // Engine values are only needed while an Advanced view is open. Android Auto's come over IPC
-    // from ":aa", so read everything on a background dispatcher. Re-read after a Picture or
-    // Interface size change: the coordinator rewrites those engine values then.
+    // from ":aa", so read everything on a background dispatcher. A Picture change, or a change of
+    // CarPlay's or Android Auto's own Interface size, writes no engine value here: Connection
+    // writes them right before the next session starts, so until then the rows show the values
+    // stored now; re-reading would show nothing new.
     var wantsEngineValues by remember { mutableStateOf(false) }
     // Root mode is offered where an `su` binary exists (a file check: running su would prompt);
     // a vendor projection app that takes the phone first is named with the way to turn it off.
@@ -126,16 +127,17 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             otherApps = runCatching { Checks.competingApps(context.applicationContext) }.getOrNull()
         }
     }
-    LaunchedEffect(wantsEngineValues, unified.picture, unified.interfaceSize) {
+    LaunchedEffect(wantsEngineValues) {
         if (!wantsEngineValues) return@LaunchedEffect
-        if (engineValues.value != null) delay(ENGINE_REREAD_DELAY_MS)
         engineValues.value = withContext(Dispatchers.IO) { readEngineValues(access) }
     }
 
     // Re-read on every resume: the driver grants "Display over other apps" in Android's settings.
     var overlayAllowed by remember { mutableStateOf(true) }
+    var systemSettingsAllowed by remember { mutableStateOf(true) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         overlayAllowed = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(context)
+        systemSettingsAllowed = android.provider.Settings.System.canWrite(context)
         onPauseOrDispose { }
     }
 
@@ -143,7 +145,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     var askPasswords by remember { mutableStateOf(false) }
     var withPasswords by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<SettingsBackup.Backup?>(null) }
-    var restoreError by remember { mutableStateOf<String?>(null) }
+    var restoreError by remember { mutableStateOf<Throwable?>(null) }
     val toast = { res: Int -> android.widget.Toast.makeText(context, res, android.widget.Toast.LENGTH_SHORT).show() }
     val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -163,7 +165,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         vm.viewModelScope.launch {
             withContext(Dispatchers.IO) { runCatching { SettingsBackup.parse(readSmallText(context, uri)) } }
                 .onSuccess { pendingRestore = it }
-                .onFailure { restoreError = it.message }
+                .onFailure { restoreError = it }
         }
     }
 
@@ -184,6 +186,12 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             override fun openOverlayPermission() = vm.fix(com.carlink.core.core.LinkProblem.OVERLAY)
             override fun resumeAutoConnect() = vm.resumeAutoConnect()
             override fun setThemeMode(mode: ThemeMode) = vm.setThemeMode(mode)
+            override fun setLanguage(tag: String) {
+                if (tag == AppLanguage.current(context)) return
+                AppLanguage.choose(context, tag)
+                // Android 13+ recreates CarLink's screen by itself; the projection keeps running either way.
+                if (Build.VERSION.SDK_INT < 33) context.findActivity()?.recreate()
+            }
             override fun setUiProfileMode(mode: UiProfileMode) = vm.setUiProfileMode(mode)
             override fun setInterfaceScale(scale: Float) = vm.setInterfaceScale(scale)
             override fun setRenderingMode(mode: com.carlink.app.ui.theme.RenderingMode) = vm.setRenderingMode(mode)
@@ -200,21 +208,29 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             override fun openOtherProjectionApp() {
                 (otherApps?.fix as? CheckFix.OpenAppDetails)?.let { vm.openAppDetails(it.packageName) }
             }
+            override fun setPauseZLink(on: Boolean) { vm.setPauseZLink(on); resumes++ }
+            override fun setActAsZLink(on: Boolean) = vm.setActAsZLink(on)
             override fun engineRowsVisible(visible: Boolean) { wantsEngineValues = visible }
             override fun restoreSettings() = runCatching { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                 .getOrElse { toast(R.string.carlink_backup_failed) }
 
             override fun setAdvanced(setting: AdvancedSetting, value: String) {
                 // An exact per-engine value replaces the unified preset: mark it Custom first so
-                // the settings applier stops writing the preset over it.
-                when (setting.overrides) {
-                    Overrides.PICTURE -> vm.updateSettings { it.copy(picture = Picture.CUSTOM) }
-                    Overrides.INTERFACE_SIZE -> vm.updateSettings { it.copy(interfaceSize = InterfaceSize.CUSTOM) }
-                    null -> Unit
+                // the settings applier stops writing the preset over it. From Automatic, its values
+                // are stored first (vm.overridePicture queues them on EngineWrites).
+                val seeded = when (setting.overrides) {
+                    Overrides.PICTURE -> vm.overridePicture()
+                    Overrides.INTERFACE_SIZE -> { vm.updateSettings { it.withSize(setting.engine, InterfaceSize.CUSTOM) }; false }
+                    null -> false
                 }
                 engineValues.value = engineValues.value.orEmpty() + (setting.id to value)
-                // The ViewModel's scope, so leaving Settings never cancels a pending write.
-                vm.viewModelScope.launch(Dispatchers.IO) { runCatching { writeEngineValue(access, setting, value) } }
+                // One queue for every engine write, in the order made: an edit during the seed lands after it
+                // (#126). It outlives Settings, so leaving never cancels a pending write.
+                com.carlink.core.connection.EngineWrites.submit {
+                    writeEngineValue(access, setting, value)
+                    // The other picture rows now show Automatic's values.
+                    if (seeded) engineValues.value = readEngineValues(access)
+                }
             }
         }
     }
@@ -222,22 +238,25 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val ui = SettingsUi(
         unified = unified, connection = connection, display = display,
         joinedWifi = network?.joinedSsid,
+        missingWifi = com.carlink.core.settings.ConnectionMethod.entries.filter { network?.missesWifi(it) == true }.toSet(),
         // The BYD-only rows follow the car brand the driver chose (or the detected one).
         isByd = vehicle.profile == com.carlink.core.settings.VehicleProfile.BYD_DILINK,
         versionName = AppInfo.versionName,
         advancedValues = engineValues.value,
         overlayAllowed = overlayAllowed,
+        systemSettingsAllowed = systemSettingsAllowed,
         carBrand = vehicle.brand,
         detectedBrand = vehicle.detected,
         // The module's own markers: the rows stay offered where a phone bonded to Android made the
         // probe call the module a likely false positive.
         stereoBluetoothExternal = stereoBluetooth?.moduleOnly?.blocksWireless == true,
         stereoBluetoothFyt = stereoBluetooth?.classification == com.carlink.core.detect.StereoBluetooth.FYT_MODULE,
-        liveEngine = link.engine?.takeIf { link.stage == com.carlink.core.core.LinkStage.CONNECTED }
-            ?.let { com.carlink.app.ui.components.engineName(it) },
+        liveEngine = link.engine?.takeIf { link.stage == com.carlink.core.core.LinkStage.CONNECTED },
+        language = remember { AppLanguage.current(context) },
         phones = home.phones,
         rootAvailable = rootAvailable,
-        otherProjectionApps = otherApps?.apps.orEmpty(),
+        // zLink has its own switch (ConnectionPrefs.pauseZLink); the app-info row is for the others.
+        otherProjectionApps = otherApps?.takeIf { it.fix is CheckFix.OpenAppDetails }?.apps.orEmpty(),
     )
     SettingsContent(ui, actions, onBack, startCategory)
     if (askPasswords) BackupPasswordsDialog(onChoose = { include ->
@@ -248,15 +267,14 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     pendingRestore?.let { backup ->
         RestoreConfirmDialog(backup, onConfirm = {
             pendingRestore = null
-            vm.restoreSettings(backup)
-            // Engine values go through the same writer as the Advanced rows (":aa" over IPC: off the main thread).
-            vm.viewModelScope.launch(Dispatchers.IO) {
+            // Engine values go through the same writer as the Advanced rows, after the preferences and before the
+            // refresh, so a blocked start retried by the restore sees them; the toast comes once all is written.
+            vm.restoreSettings(backup, writeAdvanced = {
                 backup.advanced.forEach { (id, value) ->
-                    AdvancedSettings.all.firstOrNull { it.id == id }?.let { runCatching { writeEngineValue(access, it, value) } }
+                    AdvancedSettings.all.firstOrNull { it.id == id }?.let { runCatching { restoreEngineValue(access, it, value) } }
                 }
                 engineValues.value = readEngineValues(access)
-            }
-            toast(R.string.carlink_restore_done)
+            }, done = { toast(R.string.carlink_restore_done) })
         }, onDismiss = { pendingRestore = null })
     }
     restoreError?.let { RestoreErrorDialog(it) { restoreError = null } }
@@ -274,13 +292,11 @@ private fun readSmallText(context: android.content.Context, uri: android.net.Uri
         val buffer = ByteArray(limit + 1)
         var n = 0
         while (n < buffer.size) { val read = input.read(buffer, n, buffer.size - n); if (read < 0) break; n += read }
-        require(n <= limit) { "file too large" }
+        if (n > limit) throw SettingsBackup.NotABackup(SettingsBackup.Problem.TOO_LARGE)
         buffer.copyOf(n)
     }
     return String(bytes, Charsets.UTF_8)
 }
-
-private const val ENGINE_REREAD_DELAY_MS = 500L
 
 /** Every Advanced and Lab value as the row encodes it. Blocking (IPC to ":aa"). */
 internal fun readEngineValues(access: EngineAccess): Map<String, String> {
@@ -288,11 +304,18 @@ internal fun readEngineValues(access: EngineAccess): Map<String, String> {
     return AdvancedSettings.all.mapNotNull { setting ->
         runCatching {
             setting.id to when (val control = setting.control) {
-                is Control.Toggle -> control.read(access).toString()
+                is Control.Toggle -> control.encoded(access)
                 is Control.Choice -> control.read(access)
             }
         }.getOrNull()
     }.toMap()
+}
+
+/** [writeEngineValue] from a backup: its "off" is no wish to end what CarLink switched on by itself on this stereo. */
+internal fun restoreEngineValue(access: EngineAccess, setting: AdvancedSetting, value: String) {
+    val control = setting.control
+    if (value == "false" && control is Control.Toggle && control.encoded(access) == Control.Toggle.AUTOMATIC) return
+    writeEngineValue(access, setting, value)
 }
 
 /** Blocking (IPC to ":aa" for Android Auto settings). */
@@ -329,7 +352,7 @@ fun SettingsContent(
     var sheet by rememberSaveable { mutableStateOf(initialSheet) }
     // The Advanced view open on the selected page, and the engine its tab shows.
     var advanced by rememberSaveable(selected) { mutableStateOf(initialAdvanced != null && selected == startCategory?.onScreen) }
-    var engine by rememberSaveable { mutableStateOf(initialAdvanced ?: liveEngineOf(ui) ?: Engine.CARPLAY) }
+    var engine by rememberSaveable { mutableStateOf(initialAdvanced ?: ui.liveEngine ?: Engine.CARPLAY) }
     LaunchedEffect(advanced) { actions.engineRowsVisible(advanced) }
     BackHandler(enabled = advanced) { advanced = false }
 
@@ -355,12 +378,6 @@ fun SettingsContent(
     SettingsSheetHost(sheet, ui, actions, onDismiss = { sheet = null })
 }
 
-private fun liveEngineOf(ui: SettingsUi): Engine? = when (ui.liveEngine) {
-    null -> null
-    "CarPlay" -> Engine.CARPLAY
-    else -> Engine.ANDROID_AUTO
-}
-
 @Composable
 private fun WideSettings(
     selected: SettingsCategory, ui: SettingsUi, actions: SettingsActions, onSelect: (SettingsCategory) -> Unit, onBack: () -> Unit,
@@ -381,7 +398,7 @@ private fun WideSettings(
         ) {
             RailTile(stringResource(R.string.carlink_settings_title), R.drawable.carlink_ic_arrow_back, false, onBack)
             ui.liveEngine?.let { live ->
-                IonButton(stringResource(R.string.carlink_home_return, live), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                IonButton(stringResource(R.string.carlink_home_return, com.carlink.app.ui.components.engineName(live)), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
             }
             Spacer(Modifier.height(s.gap * 0.5f))
             categoryOrder.forEach { category ->
@@ -418,7 +435,7 @@ private fun NarrowSettings(
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RailTile(stringResource(R.string.carlink_settings_title), R.drawable.carlink_ic_arrow_back, false, onBack)
                 ui.liveEngine?.let { live ->
-                    IonButton(stringResource(R.string.carlink_home_return, live), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                    IonButton(stringResource(R.string.carlink_home_return, com.carlink.app.ui.components.engineName(live)), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 }
                 Spacer(Modifier.height(s.gap * 0.5f))
                 categoryOrder.forEach { item ->
@@ -490,4 +507,10 @@ private fun SettingsPane(
         if (advanced) advancedPage(category, engine, ui, actions, openSheet, engineTitle = engines.size < 2)
         else categoryPage(category, ui, actions, openSheet, openAdvanced)
     }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

@@ -40,10 +40,12 @@ internal object PlatformTetheringStart {
      *
      * Android 11 moved tethering out of IConnectivityManager into the tethering module, which an app
      * cannot reach.
+     * CarLink: it can, see [TetheringManagerStart], which [start] uses there; this only decides about DiPlay's own switch.
      */
     fun supported(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk in Build.VERSION_CODES.O..Build.VERSION_CODES.Q
 
     fun start(context: Context, receiver: ResultReceiver, log: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return TetheringManagerStart.start(context, receiver, log) // CarLink
         val failures = mutableListOf<String>()
         fun attempt(): Boolean {
             val service = connectivityService(context, failures) ?: return false

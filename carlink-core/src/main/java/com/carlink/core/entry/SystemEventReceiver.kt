@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.carlink.core.core.PhoneKind
+import com.carlink.core.detect.KindEvidence
 import com.carlink.core.detect.KnownPhones
 import com.carlink.core.detect.PhoneClassifier
 import com.carlink.core.connection.CarLinkCore
@@ -65,9 +66,17 @@ class SystemEventReceiver : BroadcastReceiver() {
             return
         }
         val device = bluetoothDevice(intent) ?: return
+        // Before anything else: neither Home, nor the debounce, nor another query may follow from our own one.
+        if (Connection.get(context).readingServices(device.address, linkCameUp = !sdpDone)) {
+            EventLog.add("CarLink", "Bluetooth link sdp=$sdpDone; ignored: CarLink is reading this phone's services after a failure")
+            return
+        }
         val uuids = if (sdpDone) parcelUuids(intent) else device.uuids?.map { it.uuid }?.toSet().orEmpty()
-        val kind = classify(context, device, uuids)
-        Log.i(TAG, "Bluetooth link sdp=$sdpDone -> $kind")
+        val decision = classify(context, device, uuids)
+        val kind = decision.kind
+        EventLog.add("CarLink", "Bluetooth link sdp=$sdpDone; phone type: ${decision.describe()}")
+        // A guess, or evidence that disagrees: read the services again, so the next decision has fresh records.
+        if (kind != PhoneKind.UNKNOWN && !sdpDone && (decision.weak || decision.contradicted)) runCatching { device.fetchUuidsWithSdp() }
         if (kind == PhoneKind.UNKNOWN) {
             // No cached service records yet: ask once, and decide when the answer arrives.
             if (!sdpDone) awaitSdp(context, device)
@@ -77,14 +86,14 @@ class SystemEventReceiver : BroadcastReceiver() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun classify(context: Context, device: BluetoothDevice, uuids: Set<java.util.UUID>): PhoneKind {
+    private fun classify(context: Context, device: BluetoothDevice, uuids: Set<java.util.UUID>): KindEvidence.Decision {
         val info = PhoneClassifier.BluetoothDeviceInfo(
             address = device.address,
             name = runCatching { device.name }.getOrNull(),
             uuids = uuids,
             majorClass = runCatching { device.bluetoothClass?.majorDeviceClass }.getOrNull(),
         )
-        return PhoneClassifier.classifyBluetooth(info, KnownPhones(context).kindOf(device.address))
+        return PhoneClassifier.decideBluetooth(info, KnownPhones(context).kindFactOf(device.address))
     }
 
     @SuppressLint("MissingPermission")
@@ -130,8 +139,9 @@ class SystemEventReceiver : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val answered = bluetoothDevice(intent) ?: return
                 if (!answered.address.equals(device.address, ignoreCase = true)) return
-                val kind = classify(app, answered, parcelUuids(intent))
-                Log.i(TAG, "Bluetooth SDP answer -> $kind")
+                val decision = classify(app, answered, parcelUuids(intent))
+                val kind = decision.kind
+                EventLog.add("CarLink", "Bluetooth services read; phone type: ${decision.describe()}")
                 if (kind != PhoneKind.UNKNOWN) act(app, answered, kind)
                 finish()
             }

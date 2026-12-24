@@ -54,6 +54,7 @@ import com.carlink.app.ui.settings.isCar
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.update.Updates
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.carlink.core.settings.AppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -118,7 +119,8 @@ fun rememberReportProblem(vm: CarLinkViewModel): () -> Unit {
     }
 }
 
-private fun logHeader(context: Context) = context.getString(R.string.carlink_diag_log_report_header, AppInfo.versionName,
+/** The log is for the developers: its header stays English in every language. */
+internal fun logHeader(context: Context) = AppLanguage.english(context).getString(R.string.carlink_diag_log_report_header, AppInfo.versionName,
     AppInfo.versionCode, AppInfo.carPlayEngineVersion, AppInfo.androidAutoEngineVersion, AppInfo.manufacturer, AppInfo.model,
     AppInfo.androidRelease)
 
@@ -132,16 +134,14 @@ internal suspend fun shareConnectionLog(context: Context) {
 }
 
 /**
- * Puts the combined log on the clipboard (Copy full log) for pasting into the issue. A clip travels
- * through one Binder transaction (1 MB), so a log over [CLIP_MAX_CHARS] keeps its head (versions,
- * stereo probe) and newest lines.
+ * Puts the combined log on the clipboard (Copy full log) for pasting into the issue, cut to what a
+ * clip can hold ([ConnectionLog.clip]).
  */
 internal suspend fun copyConnectionLog(context: Context) {
     val text = withContext(Dispatchers.IO) {
         runCatching { ConnectionLog.export(context, logHeader(context)).readText() }.getOrNull()
     } ?: return
-    val clip = if (text.length <= CLIP_MAX_CHARS) text
-    else text.take(4_000) + "\n…\n" + text.takeLast(CLIP_MAX_CHARS - 4_000)
+    val clip = ConnectionLog.clip(text)
     val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
     runCatching { clipboard.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.carlink_diag_log_share_subject), clip)) }
         .onSuccess {
@@ -151,8 +151,6 @@ internal suspend fun copyConnectionLog(context: Context) {
             }
         }
 }
-
-private const val CLIP_MAX_CHARS = 300_000
 
 private val monoStyle: TextStyle
     @Composable get() = MaterialTheme.typography.bodySmall.merge(TextStyle(fontFamily = FontFamily.Monospace,
@@ -239,7 +237,7 @@ private fun Note(@DrawableRes icon: Int, text: String) {
 private fun ColumnScope.Included(report: GitHubIssueReport.Report) {
     val scheme = MaterialTheme.colorScheme
     val tertiary = CarLinkTokens.colors.onSurfaceTertiary
-    Text(stringResource(R.string.carlink_report_included).uppercase(), style = MaterialTheme.typography.labelSmall, color = tertiary)
+    Text(stringResource(R.string.carlink_report_included).uppercase(com.carlink.app.Languages.ofTexts(LocalContext.current)), style = MaterialTheme.typography.labelSmall, color = tertiary)
     Spacer(Modifier.height(8.dp))
     val labels = listOf(
         "title" to R.string.carlink_report_field_title, "version" to R.string.carlink_report_field_version,

@@ -2,7 +2,7 @@
 
 | Ready | Connecting | Car brand |
 |---|---|---|
-| ![Home, ready to connect](https://raw.githubusercontent.com/F-e-n-y-x/CarLink/{{TAG}}/docs/screenshots/home/home_ready-iphone-usual_tablet_dark.webp) | ![Connecting by cable](https://raw.githubusercontent.com/F-e-n-y-x/CarLink/{{TAG}}/docs/screenshots/home/home_connecting-carplay-usb_tablet_dark.webp) | ![Car brand picker](https://raw.githubusercontent.com/F-e-n-y-x/CarLink/{{TAG}}/docs/screenshots/setup/setup_car_tablet_dark.webp) |
+| ![Home, ready to connect](https://raw.githubusercontent.com/F-e-n-y-x/CarLink/{{TAG}}/docs/screenshots/home/home_ready-phone_tablet_dark.webp) | ![Connecting by cable](https://raw.githubusercontent.com/F-e-n-y-x/CarLink/{{TAG}}/docs/screenshots/home/home_connecting-carplay-usb_tablet_dark.webp) | ![Setup: what the screen is in](https://raw.githubusercontent.com/F-e-n-y-x/CarLink/{{TAG}}/docs/screenshots/setup/setup_device-car_tablet_dark.webp) |
 
 More in the [screenshot gallery](https://github.com/F-e-n-y-x/CarLink/tree/{{TAG}}/docs/screenshots).
 
