@@ -7,6 +7,7 @@ import com.carlink.core.connection.Connection
 import com.carlink.core.connection.SessionState
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.core.Transport
+import com.carlink.core.detect.ExternalBluetoothProbe
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,12 +28,14 @@ class CarLinkViewModelPhonesTest {
         shadowOf(app).grantPermissions("${app.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
         val adapter = app.getSystemService(BluetoothManager::class.java).adapter
         shadowOf(adapter).setEnabled(true)
+        // Otherwise the view model waits for this on another thread and reads the list once it is there.
+        ExternalBluetoothProbe.await(app, 30_000)
         val vm = CarLinkViewModel(app)
         shadowOf(Looper.getMainLooper()).idle()
         val late = "AA:BB:CC:00:00:02"
         shadowOf(adapter).setBondedDevices(setOf(ShadowBluetoothDevice.newInstance(late)))
         shadowOf(Looper.getMainLooper()).idle()
-        assertFalse(vm.home.value.phones.any { it.address == late })
+        assertFalse("read before the session started", vm.home.value.phones.any { it.address == late })
 
         val session = Connection.get(app)
         session.connect("AA:BB:CC:00:00:01", PhoneKind.ANDROID, "Pixel 8", Transport.WIRELESS)
