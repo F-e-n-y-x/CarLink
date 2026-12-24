@@ -7,6 +7,8 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.andrerinas.openheadunit.aap.AapProjectionActivity
+import com.carlink.app.ui.home.HomeMessage
+import com.carlink.app.ui.home.HomeMessages
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkStage
 import com.carlink.core.core.LinkState
@@ -156,10 +158,10 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     /** A second USB phone waiting for the driver's "Switch to …?" answer. */
     val pendingSwitch = session.pendingSwitch
-    fun acceptSwitch() = session.acceptSwitch()
+    fun acceptSwitch() { HomeMessages.onDriverRequest(); session.acceptSwitch() }
     /** Home asks which phone connects when an iPhone and an Android phone both could (PhoneChoice). */
     val pendingChoice = session.pendingChoice
-    fun choosePhone(phone: com.carlink.core.connection.PhoneOption) = session.choosePhone(phone)
+    fun choosePhone(phone: com.carlink.core.connection.PhoneOption) { HomeMessages.onDriverRequest(); session.choosePhone(phone) }
     fun dismissChoice() = session.dismissChoice()
     fun declineSwitch() = session.declineSwitch()
 
@@ -389,6 +391,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch {
             session.state.collect { state ->
+                HomeMessages.onSession(state)
                 state.engine?.let { lastSessions[it] = com.carlink.app.diagnostics.LastSession(state, System.currentTimeMillis()) }
                 if (state is SessionState.Active && state.phase == SessionState.Phase.Connected) rememberPhone(state.request)
             }
@@ -407,7 +410,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
                         if (state.stage == LinkStage.IDLE) _attemptStartedAt.value = null
                     }
                 }
-                if (state.stage == LinkStage.CONNECTED) { _attemptStartedAt.value = null; com.carlink.app.ui.home.HomeMessages.onConnected() }
+                if (state.stage == LinkStage.CONNECTED) { _attemptStartedAt.value = null; HomeMessages.onConnected() }
             }
         }
     }
@@ -423,6 +426,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun connect(phone: PairedPhone) {
         _connection.value = _connection.value.copy(autoConnectPaused = false)
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
+        HomeMessages.onDriverRequest()
         session.connect(phone.address, phone.kind, phone.name, Transport.WIRELESS)
     }
 
@@ -435,6 +439,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** Wired start for a phone that is already plugged in but was not started automatically. */
     fun connectUsb(kind: PhoneKind) {
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
+        HomeMessages.onDriverRequest()
         session.connect(null, kind, null, Transport.USB)
     }
 
@@ -443,6 +448,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         val current = session.state.value
         if (current is SessionState.Blocked || current is SessionState.Failed) {
             _attemptStartedAt.value = SystemClock.elapsedRealtime()
+            HomeMessages.onDriverRequest()
             return session.retry()
         }
         val state = link.value
@@ -469,7 +475,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** CarPlay sound but no picture (iOS 27, DiPlay #249): Direct video output on, then a fresh start. */
     fun turnOnDirectVideo() {
         AirPlayPersistence.saveDirectVideoOutput(app, true)
-        com.carlink.app.ui.home.HomeMessages.post(com.carlink.app.ui.home.HomeMessage.DIRECT_VIDEO_ON)
+        HomeMessages.post(HomeMessage.DIRECT_VIDEO_ON)
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
         session.retry()
     }
@@ -705,7 +711,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** Setup's own iPhone/Android choice for a phone that shows no evidence: a guess, not the driver's word on this phone. */
     fun assumePhoneKind(phone: PairedPhone, kind: PhoneKind) = phonesRepository.assumeKind(phone.address, kind)
     /** Connects a phone not known yet through the stereo's module (no address: the module finds it). */
-    fun connectNew(kind: PhoneKind) = session.connect(null, kind, null)
+    fun connectNew(kind: PhoneKind) { HomeMessages.onDriverRequest(); session.connect(null, kind, null) }
 
     /** Forgets [phone] and unpairs it; where Android refuses the unpair, its Bluetooth settings open. */
     fun forgetPhone(phone: PairedPhone) {
@@ -912,6 +918,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun startSelf() {
         _connection.value = _connection.value.copy(autoConnectPaused = false)
         _attemptStartedAt.value = SystemClock.elapsedRealtime()
+        HomeMessages.onDriverRequest()
         session.startSelf()
     }
 

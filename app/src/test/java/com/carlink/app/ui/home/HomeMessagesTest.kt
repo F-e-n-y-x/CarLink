@@ -1,12 +1,34 @@
 package com.carlink.app.ui.home
 
+import com.carlink.app.entry.HomeLauncher
+import com.carlink.core.connection.SessionRequest
+import com.carlink.core.connection.SessionState
+import com.carlink.core.core.Engine
+import com.carlink.core.core.Transport
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class HomeMessagesTest {
-    @After fun tearDown() = HomeMessages.close()
+    private val app get() = RuntimeEnvironment.getApplication()
+
+    @After fun tearDown() { HomeMessages.close(); HomeMessages.homeShowing = false }
+
+    private fun attempt(address: String?, engine: Engine = Engine.ANDROID_AUTO, transport: Transport = Transport.WIRELESS) =
+        SessionState.Active(SessionRequest(engine, transport, address, "Phone"), null, 1, SessionState.Phase.Starting)
+
+    private fun hintDuring(state: SessionState) {
+        HomeMessages.homeShowing = true
+        HomeMessages.postOrToast(app, HomeMessage.PHONE_BLUETOOTH_AGAIN, state)
+    }
 
     @Test fun `a message about the attempt ends with the picture`() {
         HomeMessages.post(HomeMessage.PHONE_BLUETOOTH_AGAIN)
@@ -17,8 +39,45 @@ class HomeMessagesTest {
     @Test fun `a changed setting stays until the driver closes it`() {
         HomeMessages.post(HomeMessage.DIRECT_VIDEO_ON)
         HomeMessages.onConnected()
+        HomeMessages.onDriverRequest()
+        HomeMessages.onSession(attempt("AA:02"))
         assertEquals(HomeMessage.DIRECT_VIDEO_ON, HomeMessages.current.value)
         HomeMessages.close()
         assertNull(HomeMessages.current.value)
+    }
+
+    @Test fun `CarLink's own retries of the same phone keep it`() {
+        hintDuring(attempt("AA:01"))
+        HomeMessages.onSession(attempt("aa:01"))
+        HomeMessages.onSession(SessionState.Idle)
+        HomeMessages.onSession(attempt("AA:01").copy(attempt = 2))
+        assertEquals(HomeMessage.PHONE_BLUETOOTH_AGAIN, HomeMessages.current.value)
+    }
+
+    @Test fun `another phone's attempt does not show it`() {
+        for (other in listOf(attempt("AA:02"), attempt("AA:01", engine = Engine.CARPLAY), attempt(null, transport = Transport.USB))) {
+            hintDuring(attempt("AA:01"))
+            HomeMessages.onSession(other)
+            assertNull("$other", HomeMessages.current.value)
+        }
+    }
+
+    @Test fun `the driver's next request ends it`() {
+        hintDuring(attempt("AA:01"))
+        HomeMessages.onDriverRequest()
+        assertNull(HomeMessages.current.value)
+    }
+
+    @Test fun `Android Auto's hint reaches Home, and a toast says it where Home is not seen`() {
+        HomeMessages.homeShowing = true
+        HomeLauncher.onEngineHint(app, HomeMessage.HOTSPOT_UNREADABLE.name)
+        assertEquals(HomeMessage.HOTSPOT_UNREADABLE, HomeMessages.current.value)
+        assertEquals(0, ShadowToast.shownToastCount())
+        HomeMessages.homeShowing = false
+        HomeLauncher.onEngineHint(app, HomeMessage.PHONE_BLUETOOTH_AGAIN.name)
+        assertEquals(HomeMessage.PHONE_BLUETOOTH_AGAIN, HomeMessages.current.value)
+        assertEquals(app.getString(HomeMessage.PHONE_BLUETOOTH_AGAIN.text), ShadowToast.getTextOfLatestToast())
+        HomeLauncher.onEngineHint(app, "UNKNOWN")
+        assertEquals(1, ShadowToast.shownToastCount())
     }
 }

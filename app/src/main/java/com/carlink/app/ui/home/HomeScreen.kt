@@ -220,6 +220,10 @@ internal fun HomeMode.isIdle(): Boolean =
 fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
                openSettings: (com.carlink.core.settings.SettingsCategory) -> Unit = { navigate(Route.SETTINGS) }) {
     val home by vm.home.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        HomeMessages.homeShowing = true
+        onPauseOrDispose { HomeMessages.homeShowing = false }
+    }
     val connection by vm.connection.collectAsStateWithLifecycle()
     val network by vm.network.collectAsStateWithLifecycle()
     val permissionsNeeded by vm.permissionsNeeded.collectAsStateWithLifecycle()

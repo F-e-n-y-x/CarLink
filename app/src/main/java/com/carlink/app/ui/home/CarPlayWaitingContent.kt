@@ -16,6 +16,7 @@ import com.carlink.app.ui.NetworkPreview
 import com.carlink.core.core.LinkProblem
 import com.carlink.core.detect.PhonesRepository
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.carlink.core.settings.CarLinkPreferences
@@ -41,7 +42,7 @@ object CarPlayWaitingContent {
         val connectionPrefs = CarLinkPreferences(context)
         val actions = object : HomeActions {
             override fun disconnect() = session.disconnect()
-            override fun retry() = session.retry()
+            override fun retry() { HomeMessages.onDriverRequest(); session.retry() }
             override fun dismissFailure() { session.dismissFailure(); openHome(context) }
             override fun navigate(route: Route) { context.startActivity(homeIntent(context, route)) }
             override fun fix(problem: LinkProblem) = openHome(context)
@@ -56,8 +57,10 @@ object CarPlayWaitingContent {
                 session.retry()
             }
         }
+        HomeMessages.onSession(session.state.value)
         setContent {
             val state by session.state.collectAsStateWithLifecycle()
+            LaunchedEffect(state) { HomeMessages.onSession(state) }
             // The real Bluetooth state and phones for the strip and the dock, while the view is shown.
             val repository = remember { PhonesRepository(context) }
             DisposableEffect(repository) {

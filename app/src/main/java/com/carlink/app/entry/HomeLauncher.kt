@@ -50,7 +50,9 @@ object HomeLauncher : CarLinkHost {
     }
 
     override fun onEngineHint(context: Context, hint: String) {
-        HomeMessage.entries.firstOrNull { it.name == hint }?.let { HomeMessages.postOrToast(context, it) }
+        HomeMessage.entries.firstOrNull { it.name == hint }?.let {
+            HomeMessages.postOrToast(context, it, com.carlink.core.connection.Connection.get(context).state.value)
+        }
     }
 
     private fun notify(context: Context, intent: Intent, phoneName: String?) {
