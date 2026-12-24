@@ -109,4 +109,15 @@ class KindEvidenceTest {
             assertTrue(name, wrong(Engine.CARPLAY, PhoneKind.IPHONE, FactSource.ASSUMED, name, neither)!!.autoSwitch)
         }
     }
+
+    @Test fun looksLikeNeedsServicesOrAClearNameThatDoNotDisagree() {
+        val iap2 = setOf(PhoneClassifier.IAP2_BLUETOOTH_UUID)
+        val auto = setOf(PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID)
+        assertEquals(PhoneKind.IPHONE, KindEvidence.looksLike("Sara", iap2))
+        assertEquals(PhoneKind.IPHONE, KindEvidence.looksLike("iPhone 12 mini", emptySet()))
+        assertEquals(PhoneKind.ANDROID, KindEvidence.looksLike("Sara", auto + iap2))
+        assertEquals(null, KindEvidence.looksLike("Galaxy S25", iap2))
+        assertEquals(null, KindEvidence.looksLike("Honor", emptySet()))
+        assertEquals(null, KindEvidence.looksLike(null, emptySet()))
+    }
 }

@@ -108,7 +108,11 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onSwitch: (PairedPhon
                                 !(link.isActive && link.transport == com.carlink.core.core.Transport.USB && phone.kind == sessionKind)
                             val (icon, text) = when {
                                 current -> com.carlink.app.ui.premium.transportIcon(link.transport, link.path ?: ui.network?.path) to
-                                    stringResource(R.string.carlink_transport_with_path, stringResource(R.string.carlink_home_eyebrow_connected),
+                                    stringResource(R.string.carlink_transport_with_path, stringResource(when {
+                                        live -> R.string.carlink_home_eyebrow_connected
+                                        link.notice?.kind == com.carlink.core.core.LinkNoticeKind.NOT_ANSWERING -> R.string.carlink_home_eyebrow_not_answering
+                                        else -> R.string.carlink_home_eyebrow_connecting
+                                    }),
                                         com.carlink.app.ui.premium.transportLabel(link.transport!!, link.path ?: ui.network?.path))
                                 plugged -> R.drawable.carlink_ic_usb to stringResource(R.string.carlink_transport_plugged_in)
                                 else -> com.carlink.app.ui.premium.transportIcon(com.carlink.core.core.Transport.WIRELESS) to
@@ -116,7 +120,7 @@ internal fun PhonesSheet(ui: HomeUi, actions: HomeActions, onSwitch: (PairedPhon
                             }
                             Spacer(Modifier.height(2.dp))
                             com.carlink.app.ui.premium.TransportInline(icon, text,
-                                if (current) colors.success else if (plugged) scheme.primary else scheme.onSurfaceVariant)
+                                if (current && live) colors.success else if (plugged) scheme.primary else scheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.width(12.dp))
                         // A type CarLink got wrong, or the driver set wrong, is changed here; an unknown one is asked on tap.

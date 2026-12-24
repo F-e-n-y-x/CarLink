@@ -64,6 +64,15 @@ object KindEvidence {
         }
     }
 
+    /**
+     * What a phone shows clearly enough to warn before the driver sets the other type: its services, or a
+     * clear name when they say nothing. Null when the two disagree.
+     */
+    fun looksLike(name: String?, uuids: Set<UUID>): PhoneKind? {
+        val services = fromServices(uuids) ?: return fromClearName(name)
+        return services.takeUnless { it == PhoneKind.IPHONE && fromName(name) == PhoneKind.ANDROID }
+    }
+
     /** What CarLink concluded and from what, for the log line and Diagnostics. */
     data class Decision(
         val kind: PhoneKind,

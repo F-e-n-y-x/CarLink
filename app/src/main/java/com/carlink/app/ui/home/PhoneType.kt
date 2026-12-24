@@ -6,6 +6,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.carlink.app.R
 import com.carlink.app.ui.components.engineName
@@ -22,9 +26,14 @@ import com.carlink.core.detect.PairedPhone
 /**
  * "What kind of phone is this?": asked for a phone CarLink cannot tell, and to change a type that is
  * wrong. The answer is the driver's own choice for this phone (PhonesRepository.setKind), so it stays.
+ * An answer the phone itself clearly contradicts is asked about once: it could only fail to connect.
  */
 @Composable
 internal fun PhoneTypeDialog(phone: PairedPhone, onPick: (PhoneKind) -> Unit, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+    var doubted by rememberSaveable { mutableStateOf(false) }
+    val real = phone.looksLike
+    if (doubted && real != null) return@FlowMaterial LooksLikeDialog(phone, real, onPick, onDismiss)
+    fun pick(kind: PhoneKind) = if (real != null && kind != real) doubted = true else onPick(kind)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.carlink_home_kind_title)) },
@@ -37,11 +46,34 @@ internal fun PhoneTypeDialog(phone: PairedPhone, onPick: (PhoneKind) -> Unit, on
         // The filled button is the likely answer: the other type for a phone that has one, else iPhone.
         confirmButton = {
             val lead = if (phone.kind == PhoneKind.IPHONE) PhoneKind.ANDROID else PhoneKind.IPHONE
-            IonButton(kindName(lead), { onPick(lead) })
+            IonButton(kindName(lead), { pick(lead) })
         },
         dismissButton = {
             val other = if (phone.kind == PhoneKind.IPHONE) PhoneKind.IPHONE else PhoneKind.ANDROID
-            GlassButton(kindName(other), { onPick(other) })
+            GlassButton(kindName(other), { pick(other) })
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
+}
+
+/** "This looks like an iPhone": the driver picked the type [real] contradicts. */
+@Composable
+private fun LooksLikeDialog(phone: PairedPhone, real: PhoneKind, onPick: (PhoneKind) -> Unit, onDismiss: () -> Unit) {
+    val iphone = real == PhoneKind.IPHONE
+    val picked = if (iphone) PhoneKind.ANDROID else PhoneKind.IPHONE
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (iphone) R.string.carlink_home_error_is_iphone_title else R.string.carlink_home_error_is_android_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
+                Text(isolate(phoneTitle(phone.name)), color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(if (iphone) R.string.carlink_home_error_is_iphone_body else R.string.carlink_home_error_is_android_body),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { IonButton(useEngineLabel(real), { onPick(real) }) },
+        dismissButton = {
+            GlassButton(stringResource(R.string.carlink_home_use_engine_anyway, picked.engine?.let { engineName(it) } ?: ""), { onPick(picked) })
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )

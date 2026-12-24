@@ -2683,6 +2683,47 @@ class SessionManagerTest {
         assertEquals("with the type changed it connects", 2, starts.size)
     }
 
+    @Test fun aSilentPhoneOfTheOtherKindIsNamedAtTheFirstDeadline() {
+        env.wrong = { KindEvidence.WrongType(PhoneKind.IPHONE, strong = true, explicit = true, "services show iAP2") }
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "iPhone"); idle()
+        androidAuto.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        advance(10_001)
+        val link = m.state.value.toLinkState()
+        assertEquals(LinkProblem.WRONG_PHONE_TYPE, link.problem)
+        assertEquals(PhoneKind.IPHONE, link.likelyKind)
+        assertEquals("no pointless second call", emptyList<RecoveryAction>(), androidAuto.recovered)
+        assertFalse(androidAuto.session)
+        advance(60_000)
+        assertEquals(1, starts.size)
+    }
+
+    @Test fun aPhoneThatAnsweredBeforeKeepsItsRoundsWhateverItLooksLike() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        env.wrong = { KindEvidence.WrongType(PhoneKind.IPHONE, strong = true, explicit = true, "services show iAP2") }
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Sara"); idle()
+        androidAuto.emit(AdapterEvent.Progress(2, 4, ProgressStage.HANDSHAKE)); idle()
+        val before = starts.size
+        repeat(60) { if (starts.size == before) advance(1_000) }
+        assertEquals("the handshake stall retries the step", before + 1, starts.size)
+        androidAuto.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        advance(10_001)
+        assertTrue("still trying", m.state.value is SessionState.Active)
+    }
+
+    @Test fun tappingAPhoneThatIsNotAnsweringStartsANewTry() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        androidAuto.emit(AdapterEvent.Progress(1, 4, ProgressStage.WAITING_FOR_PHONE)); idle()
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals("a second tap right away changes nothing", 1, starts.size)
+        advance(10_001)
+        advance(4_000)
+        m.connect("AA:BB", PhoneKind.ANDROID, "Pixel"); idle()
+        assertEquals(2, starts.size)
+    }
+
     @Test fun weakEvidenceKeepsTheFailureAndNamesTheLikelyKind() {
         env.wrong = android(strong = false)
         val m = manager()
