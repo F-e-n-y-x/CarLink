@@ -370,43 +370,69 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
 
 /** The failure report's QR code, as large as the screen allows. */
 @Composable
-private fun ReportQrDialog(report: com.carlink.app.diagnostics.GitHubIssueReport.Report?, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+internal fun ReportQrDialog(report: com.carlink.app.diagnostics.GitHubIssueReport.Report?, onOpenHere: () -> Unit,
+                           onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     // The link opens the issue page; the text code carries the whole report and log to copy, since
     // the GitHub app keeps only a link's title.
     var asText by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    AlertDialog(
+    // A driver whose CarLink runs on the phone or tablet itself cannot scan its own screen.
+    val browser = remember(report) { report != null && com.carlink.app.diagnostics.IssueReporter.browserAvailable(context, report.url) }
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val wide = configuration.screenWidthDp > configuration.screenHeightDp
+    @Composable fun Code(modifier: Modifier) = androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // As large as the dialog allows: a larger code carries more of the report at the same module size.
+        val size = minOf(maxWidth, maxHeight, 520.dp)
+        if (report == null) return@BoxWithConstraints Text(stringResource(R.string.carlink_home_report_preparing))
+        val shown = if (asText) report.qrText else report.qrUrlFor(size.value)
+        com.carlink.app.ui.components.QrCode(shown, size, stringResource(R.string.carlink_report_qr_a11y), Modifier.clickable(onClick = onDismiss))
+    }
+    @Composable fun Words() = Text(stringResource(R.string.carlink_report_qr_log), style = MaterialTheme.typography.bodyMedium)
+    @Composable fun ShareLog() = IonButton(stringResource(R.string.carlink_diag_log_share),
+        { scope.launch { com.carlink.app.ui.diagnostics.shareConnectionLog(context) } }, icon = R.drawable.carlink_ic_ios_share)
+    // Shows first what the public issue will hold, as in Diagnostics.
+    @Composable fun OpenHere() { if (browser) GlassButton(stringResource(R.string.carlink_report_open_here), onOpenHere, icon = R.drawable.carlink_ic_open_in_new) }
+    @Composable fun TextOrLink() = GlassButton(stringResource(if (asText) R.string.carlink_report_qr_simple else R.string.carlink_report_qr_with_log),
+        { asText = !asText })
+    @Composable fun Close() = GlassButton(stringResource(R.string.carlink_home_cable_ok), onDismiss)
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    val properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    // A stereo is low: the code gets the whole height, and everything else stands beside it.
+    if (wide) androidx.compose.ui.window.Dialog(onDismiss, properties) {
+        androidx.compose.material3.Surface(Modifier.padding(16.dp).widthIn(max = 1100.dp), shape = MaterialTheme.shapes.extraLarge, color = color) {
+            Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Code(Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.carlink_report_qr_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        androidx.compose.material3.IconButton(onDismiss, Modifier.size(com.carlink.app.ui.theme.CarLinkTokens.dimens.minTouch)) {
+                            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.carlink_ic_close),
+                                stringResource(R.string.carlink_home_cable_ok), Modifier.size(28.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) { Words() }
+                    Spacer(Modifier.height(12.dp))
+                    ShareLog()
+                    OpenHere()
+                    TextOrLink()
+                }
+            }
+        }
+    } else AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.carlink_report_qr_title)) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false),
-                    contentAlignment = Alignment.Center) {
-                    // As large as the dialog allows: a larger code carries more of the report at the same module size.
-                    val size = minOf(maxWidth, maxHeight, 520.dp)
-                    if (report == null) return@BoxWithConstraints Text(stringResource(R.string.carlink_home_report_preparing))
-                    val shown = if (asText) report.qrText else report.qrUrlFor(size.value)
-                    com.carlink.app.ui.components.QrCode(shown, size, stringResource(R.string.carlink_report_qr_a11y),
-                        Modifier.clickable(onClick = onDismiss))
-                }
+                Code(Modifier.fillMaxWidth().weight(1f, fill = false))
                 Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.carlink_report_qr_log), style = MaterialTheme.typography.bodyMedium)
+                Words()
             }
         },
-        dismissButton = {
-            GlassButton(stringResource(if (asText) R.string.carlink_report_qr_simple else R.string.carlink_report_qr_with_log),
-                { asText = !asText })
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IonButton(stringResource(R.string.carlink_diag_log_share),
-                    { scope.launch { com.carlink.app.ui.diagnostics.shareConnectionLog(context) } }, icon = R.drawable.carlink_ic_ios_share)
-                GlassButton(stringResource(R.string.carlink_home_cable_ok), onDismiss)
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        dismissButton = { OpenHere(); TextOrLink() },
+        confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { ShareLog(); Close() } },
+        containerColor = color,
+        properties = properties,
         modifier = Modifier.padding(24.dp).widthIn(max = 600.dp),
     )
 }
@@ -582,7 +608,7 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     if (charging) ChargingSheet(onPick = { charging = false; actions.setUsbCharging(it) }, onDismiss = { charging = false })
     val report = ui.report
     // Also while it is still being built, so the tap is answered at once.
-    if (reportOpen && reportHere) ReportQrDialog(report) { reportOpen = false }
+    if (reportOpen && reportHere) ReportQrDialog(report, onOpenHere = { reportOpen = false; actions.reportProblem() }) { reportOpen = false }
     if (wifiPassword) MissingWifiDialog(ui.home.link.problem, ui.home.link.path, ui.network, onSave = { hotspot, ssid, password, replaces ->
         if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password, replaces)
         wifiPassword = false

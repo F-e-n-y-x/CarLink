@@ -77,7 +77,7 @@ hands-free device, so answer calls on the Android Auto screen. Details:
 [DA§4.2](dissection/DIAUTO.md#42-the-poke-connectionnativeaahandshakemanagerkt591-788-aapbluetoothwakepolicykt).
 
 **"Pair your iPhone first" / "This phone isn't paired".** Wireless needs pairing once, started on
-the phone (its Bluetooth settings, tap this screen's name). A cable works without pairing.
+the phone (its Bluetooth settings, tap this screen's name). A USB cable needs no pairing.
 
 ## Wi-Fi and networks
 
@@ -268,7 +268,8 @@ itself.
 ## Reporting a problem
 
 **With your phone: Report this problem.** When Home says it couldn't connect, tap **Report this problem**
-and scan the code with your phone: it opens the report with the details filled in.
+and scan the code with your phone: it opens the report with the details filled in. On a screen
+with a web browser, **Open GitHub here** does the same without a phone.
 
 **From the stereo, in one step: Report on GitHub.** Reproduce the problem, then tap **Report on
 GitHub** at the top of **Diagnostics** (at the foot of the Settings rail). A sheet shows what goes into the report; **Open GitHub** opens

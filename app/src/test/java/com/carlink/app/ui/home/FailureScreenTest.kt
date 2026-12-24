@@ -184,6 +184,28 @@ class FailureScreenTest {
         rule.onNodeWithText("CarPlay starts by itself").assertDoesNotExist()
     }
 
+    @Test fun aScreenWithABrowserCanOpenTheReportItself() {
+        val pm = shadowOf(RuntimeEnvironment.getApplication().packageManager)
+        val browser = android.content.ComponentName("browser", "browser.Main")
+        pm.addActivityIfNotPresent(browser)
+        pm.addIntentFilterForActivity(browser, android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {
+            addCategory(android.content.Intent.CATEGORY_BROWSABLE); addCategory(android.content.Intent.CATEGORY_DEFAULT); addDataScheme("https") })
+        show { HomeContent(ui(LinkProblem.ENGINE), actions) }
+        rule.onNodeWithText("Report this problem").performClick()
+        rule.onNodeWithText("Open GitHub here").performClick()
+        assertEquals("through the sheet that shows what is public", listOf("report"), calls)
+        rule.onNodeWithText("Open GitHub here").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "w1350dp-h810dp-land-mdpi") fun aStereoWithoutABrowserShowsOnlyTheCode() {
+        show { HomeContent(ui(LinkProblem.ENGINE), actions) }
+        rule.onNodeWithText("Report this problem").performClick()
+        rule.onNodeWithText("Share log").assertExists()
+        val code = rule.onNode(hasContentDescription("QR code that opens the problem report on GitHub")).getUnclippedBoundsInRoot()
+        assertTrue("large enough to scan: ${code.height}", code.height.value >= 400)
+        rule.onNodeWithText("Open GitHub here").assertDoesNotExist()
+    }
+
     @Test fun wifiDirectIsForOnceAndTheRowsSayWhatStays() {
         show { HomeContent(ui(LinkProblem.SAME_WIFI_PHONE_HOTSPOT), actions) }
         rule.onNodeWithText("Same Wi-Fi stays your choice").assertDoesNotExist() // the blue button has no second line

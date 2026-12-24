@@ -10,7 +10,7 @@ is what the in-app update popup shows.
 - Choosing Same Wi-Fi or Car hotspot while its password is missing now asks for it right away, on Home and in Settings; the choice is saved together with the password. With no connection under way it only saves; a wireless connection that failed starts again, for the car hotspot once the stereo has the new password. A connection over the cable is left alone.
 - When wired CarPlay keeps dropping, less iPhone charging can be chosen right on the failure screen. When this screen can't show the picture, "Use Light picture" sets it, says so and connects again.
 - FYT stereos: when the stereo's own Car Link app may be holding the Bluetooth module, a button opens that app's page to disable it, and CarLink tries again when you come back.
-- After a failed connection "Report this problem" is one row that shows the code for your phone at full size. "Report on GitHub" on the stereo itself is in Diagnostics.
+- After a failed connection "Report this problem" is one row that shows the code for your phone at full size. On a screen with a web browser it also has "Open GitHub here".
 - Home after a failed connection: the step that failed now says what failed in plain words ("No link", "Didn't join", "Blocked"), instead of showing the setting ("On") in red.
 - Fewer questions on top of each other: the update offer and "Finish setup" wait while Home is connecting or shows a failure, and picking another phone in the Phones list asks "Switch to …?" once, on Home.
 - While CarPlay waits for the iPhone, tapping Bluetooth, Network or Phones at the bottom now opens that list. Before, it only went back to Home.
