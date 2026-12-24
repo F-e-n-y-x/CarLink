@@ -7,7 +7,7 @@
 #   scripts/release.sh 1.0.0 --publish               ... then tag v1.0.0, push the tag and create the
 #                                                    GitHub release (notes from CHANGELOG.md)
 #   scripts/release.sh 1.0.0 --notes-file F --publish   ... with the release notes in F
-#   scripts/release.sh 1.0.0 --prerelease --publish  ... as a GitHub pre-release ("Get test versions" only)
+#   scripts/release.sh 1.0.0 --prerelease --publish  ... as a GitHub pre-release (a beta: only copies set to Beta in Settings > About)
 #
 # Every check stops the script with "release: ERROR: ...". Never run it in CI.
 # Rehearsal on another branch (never publishes): CARLINK_RELEASE_ALLOW_BRANCH=1 scripts/release.sh 1.0.0
@@ -218,10 +218,10 @@ PAGE_FILE="$(mktemp)"
   fi
 } > "$PAGE_FILE"
 grep -q '{{' "$PAGE_FILE" && die "release page still has an unfilled {{placeholder}}"
-# A pre-release reaches only copies with "Get test versions" on (releases/latest skips it);
+# A pre-release reaches only copies set to Beta in Settings > About (releases/latest skips it);
 # promote it later with: gh release edit "$TAG" --prerelease=false --latest
 if [ "$PRERELEASE" = 1 ]; then
-  KIND=(--prerelease --latest=false); TITLE="CarLink $VERSION (test version)"
+  KIND=(--prerelease --latest=false); TITLE="CarLink $VERSION (beta)"
 else
   KIND=(--latest); TITLE="CarLink $VERSION"
 fi

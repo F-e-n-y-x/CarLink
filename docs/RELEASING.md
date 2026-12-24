@@ -18,7 +18,7 @@ published exactly as `scripts/release.sh` produces it.
 - The Git tag and GitHub release are `vX.Y.Z`; the assets are the universal `CarLink-X.Y.Z.apk`
   (all ABIs) and one APK per ABI, `CarLink-X.Y.Z-arm64-v8a.apk`, `-armeabi-v7a.apk` and
   `-x86.apk`, each with its `.sha256`. The app ignores releases with other tags or asset names and
-  drafts, and offers pre-releases only to copies with "Get test versions" on (see "Test
+  drafts, and offers pre-releases only to copies set to Beta (see "Beta
   versions"). **The universal `CarLink-X.Y.Z.apk` must always be published:** copies up to 1.0.18
   look for that name only, and newer copies fall back to it.
 - All four APKs have the same versionCode (an ABI split changes only the native libraries), so
@@ -119,10 +119,10 @@ Never commit any of these files. `.gitignore` blocks `*.jks`, `*.keystore`, `*.p
    with the notes followed by `<!-- more -->` and the footer (see "The release page").
    Installed copies see it within six hours.
 
-## Test versions (pre-releases)
+## Beta versions (pre-releases)
 
-A test version is an ordinary release (same `vX.Y.Z` tag, same assets, same key and checks)
-that GitHub marks as a pre-release. Only copies with Settings › About › **Get test versions** on
+A beta is an ordinary release (same `vX.Y.Z` tag, same assets, same key and checks)
+that GitHub marks as a pre-release. Only copies set to Settings › About › Versions you get › **Beta**
 see it: they read `GET /repos/F-e-n-y-x/CarLink/releases?per_page=20` instead of
 `releases/latest` and take the highest usable version, pre-release or not
 (`ReleaseParser.newest`). Every other copy keeps reading `releases/latest`, which GitHub never
@@ -130,16 +130,18 @@ points at a pre-release. The download is verified exactly as for a release.
 
 ```sh
 scripts/release.sh 1.0.16                          # build and check, as for a release
-scripts/release.sh 1.0.16 --prerelease --publish   # tag v1.0.16, "CarLink 1.0.16 (test version)"
+scripts/release.sh 1.0.16 --prerelease --publish   # tag v1.0.16, "CarLink 1.0.16 (beta)"
 ```
 
 `--prerelease` changes only the last step: `gh release create … --prerelease --latest=false`.
 All checks (branch `main` equal to `origin/main`, the changelog section, tests, signer) still run.
 
+- The `test-<date>` builds for one reporter are something else: the separate package
+  `com.carlink.app.hudtest`, with a tag the updater never offers.
 - The version number is used up: the next build, test or release, needs a higher version.
 - To make a tested pre-release the release for everyone, without rebuilding:
   `gh release edit v1.0.16 --prerelease=false --latest` (and edit the title).
-- A driver who turns test versions off keeps the installed test version until a higher release
+- A driver who goes back to Stable keeps the installed beta until a higher release
   appears; Android cannot install a lower versionCode over it.
 
 A rehearsal on another branch: `CARLINK_RELEASE_ALLOW_BRANCH=1 scripts/release.sh 1.0.0`. It runs
@@ -157,11 +159,13 @@ The updater lives in `app/src/main/java/com/carlink/app/update/` (logic, no UI) 
 
 - Only the release package `com.carlink.app`, signed with the pinned key, checks for updates.
   Debug builds (`com.carlink.app.hudtest`) and builds signed with any other key never do.
-- `GET https://api.github.com/repos/F-e-n-y-x/CarLink/releases/latest` (with "Get test versions"
-  on, `releases?per_page=20`, pre-releases included; turning it on makes a check due), at most every 6 hours
+- `GET https://api.github.com/repos/F-e-n-y-x/CarLink/releases/latest` (on
+  Beta, `releases?per_page=20`, pre-releases included; turning it on makes a check due), at most every 6 hours
   (Home in front, setup finished, "Automatically check for updates" on, and no projection
   session starting, running or asking to switch), or when the driver taps Check for updates.
-  GitHub's rate limits (403/429) are handled quietly.
+  GitHub's rate limits (403/429) are handled quietly. Only an answer starts the 6 hours: a check
+  without one is tried again after 5 minutes (an hour when rate-limited). GitHub cannot push to the
+  app: that needs a server and Google services, which many stereos lack.
 - A release is offered when its tag `vX.Y.Z` is newer than the installed version and the driver
   has not chosen "Ignore this version" for that tag.
 - The APK is downloaded into the app's cache. Before installing, all three must pass, or the file

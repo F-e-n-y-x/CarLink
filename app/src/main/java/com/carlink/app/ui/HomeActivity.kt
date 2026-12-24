@@ -87,16 +87,31 @@ class HomeActivity : ComponentActivity() {
         super.onPause()
     }
 
-    /** At most every 6 hours, with Home in front, set up done and no session (UpdatePolicy). */
-    private val autoUpdateCheck = Runnable {
-        if (!UiPreferences(this).setupDone) return@Runnable
-        val connection = Connection.get(this)
-        Updates.get(this).maybeAutoCheck(UpdatePolicy.sessionQuiet(connection.state.value, connection.pendingSwitch.value))
+    /**
+     * At most every 6 hours, with Home in front, set up done, a network and no session (UpdatePolicy).
+     * Looks again every minute while CarLink stays open: the internet may come up later than the stereo.
+     */
+    private val autoUpdateCheck = object : Runnable {
+        override fun run() {
+            window.decorView.postDelayed(this, UPDATE_CHECK_REPEAT_MILLIS)
+            if (!UiPreferences(this@HomeActivity).setupDone) return
+            val connection = Connection.get(this@HomeActivity)
+            val quiet = UpdatePolicy.sessionQuiet(connection.state.value, connection.pendingSwitch.value) && hasInternet()
+            Updates.get(this@HomeActivity).maybeAutoCheck(quiet)
+        }
     }
+
+    /** A network that offers internet; unreadable counts as yes, the check then finds out. */
+    private fun hasInternet(): Boolean = runCatching {
+        val connectivity = getSystemService(android.net.ConnectivityManager::class.java)
+        connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(true)
 
     override fun onResume() {
         super.onResume()
         // After Connection.onHomeShown below had its chance to start a session, and after startup.
+        window.decorView.removeCallbacks(autoUpdateCheck)
         window.decorView.postDelayed(autoUpdateCheck, UPDATE_CHECK_DELAY_MILLIS)
         // After the first frames: the ":aa" process start competes with Home's first draw (CarLinkApplication.deferStartupWork).
         window.decorView.postDelayed({ Connection.prewarm(this) }, PREWARM_DELAY_MILLIS)
@@ -171,6 +186,7 @@ class HomeActivity : ComponentActivity() {
         const val EXTRA_AUTO_PHONE_NAME = "com.carlink.app.extra.AUTO_PHONE_NAME"
         private const val PREWARM_DELAY_MILLIS = 2_500L
         private const val UPDATE_CHECK_DELAY_MILLIS = 8_000L
+        private const val UPDATE_CHECK_REPEAT_MILLIS = 60_000L
         fun intent(context: Context): Intent = Intent(context, HomeActivity::class.java)
 
         /** DiPlay's page name for its settings, also used by CarPlay's "CarLink settings" menu button. */

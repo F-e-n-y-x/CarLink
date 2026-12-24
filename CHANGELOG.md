@@ -6,6 +6,10 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+- **Stable or Beta:** choose in Settings › About which versions you get. Beta offers new versions earlier. It replaces "Get test versions".
+- **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
+- **Slovenian** translation, by @thehijacker.
+
 ## [1.1.0] - 2026-12-24
 
 **CarLink has a new look, helps you when a connection fails, and works with more stereos.** It is the biggest update so far.

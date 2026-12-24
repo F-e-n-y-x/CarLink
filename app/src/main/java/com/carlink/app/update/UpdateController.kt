@@ -114,6 +114,11 @@ class UpdateController(
     val newer: StateFlow<ReleaseInfo?> = _newer.asStateFlow()
 
     private var job: Job? = null
+    /** [job] while it only asks GitHub; never a download or an install. */
+    private var checkJob: Job? = null
+    /** When the last check got no answer (0: it did), and how long automatic checks wait after it. */
+    private var failedAt = 0L
+    private var retryWait = 0L
     private var verifiedFile: File? = null
 
     init {
@@ -127,13 +132,25 @@ class UpdateController(
     }
 
     private val _testVersions = MutableStateFlow(prefs.testVersions)
-    /** "Get test versions" (GitHub pre-releases). */
+    /** The Beta channel: GitHub pre-releases are offered too. */
     val testVersions: StateFlow<Boolean> = _testVersions.asStateFlow()
 
-    /** Turning it on makes the next automatic check due at once, so the driver sees a test version soon. */
+    /**
+     * About › Stable or Beta. What was found on the other channel no longer counts: an answer, a
+     * known newer release (a beta must not be offered on Stable) and a check still under way. A
+     * download or install the driver started goes on. Beta makes the next automatic check due at once.
+     */
     fun setTestVersions(enabled: Boolean) {
+        if (enabled == _testVersions.value) return
         prefs.testVersions = enabled
         _testVersions.value = enabled
+        _newer.value = null
+        checkJob?.cancel()
+        when (_state.value) {
+            UpdateState.Checking, UpdateState.UpToDate, is UpdateState.CheckFailed, is UpdateState.Available -> _state.value = UpdateState.Idle
+            else -> Unit
+        }
+        failedAt = 0L
         if (enabled) prefs.lastUpdateCheckMillis = 0L
     }
 
@@ -145,6 +162,7 @@ class UpdateController(
         resumeAfterPermission()
         if (!sessionQuiet || job?.isActive == true || _state.value != UpdateState.Idle) return false
         if (!UpdatePolicy.autoCheckDue(clock(), prefs.lastUpdateCheckMillis, prefs.autoCheckUpdates, supported)) return false
+        if (!UpdatePolicy.retryDue(clock(), failedAt, retryWait)) return false
         check(manual = false)
         return true
     }
@@ -157,13 +175,21 @@ class UpdateController(
     }
 
     private fun check(manual: Boolean) {
-        val now = clock()
-        prefs.lastUpdateCheckMillis = now
-        _lastCheck.value = now
         if (manual) _state.value = UpdateState.Checking
         job = scope.launch {
             val outcome = withContext(io) { source.latest() }
             log("check (${if (manual) "manual" else "automatic"}): $outcome")
+            // Only an answer starts the six hours: a check before the internet was up must not.
+            val now = clock()
+            when (outcome) {
+                is CheckOutcome.Newer, CheckOutcome.UpToDate -> {
+                    failedAt = 0L
+                    prefs.lastUpdateCheckMillis = now
+                    _lastCheck.value = now
+                }
+                CheckOutcome.RateLimited -> { failedAt = now; retryWait = UpdatePolicy.RATE_LIMITED_RETRY_MILLIS }
+                is CheckOutcome.Failed -> { failedAt = now; retryWait = UpdatePolicy.RETRY_MILLIS }
+            }
             if (outcome is CheckOutcome.Newer) _newer.value = outcome.release
             _state.value = when (outcome) {
                 is CheckOutcome.Newer ->
@@ -174,6 +200,7 @@ class UpdateController(
                 is CheckOutcome.Failed -> if (manual) UpdateState.CheckFailed(rateLimited = false) else UpdateState.Idle
             }
         }
+        checkJob = job
     }
 
     /**
@@ -187,6 +214,7 @@ class UpdateController(
             log("check (report): $outcome")
             if (outcome is CheckOutcome.Newer) _newer.value = outcome.release
         }
+        checkJob = job
     }
 
     /** "Update first" on the report sheet: offer [newer] in the update dialog, even when its tag was ignored. */
