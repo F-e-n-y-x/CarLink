@@ -495,12 +495,17 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     var repair by rememberSaveable { mutableStateOf(false) }
     var chooseType by rememberSaveable { mutableStateOf(false) }
     var switchTo by remember { mutableStateOf<PairedPhone?>(null) }
-    LaunchedEffect(openSheet) {
+    val probed = ui.stereo != null
+    LaunchedEffect(openSheet, probed) {
         // One sheet at a time: the one just asked for replaces the other.
         when (openSheet ?: return@LaunchedEffect) {
             HomeSheet.PHONES -> { phonesOpen = true; networkOpen = false }
             HomeSheet.NETWORK -> { networkOpen = true; phonesOpen = false }
-            HomeSheet.BLUETOOTH -> actions.chooseBluetooth()
+            HomeSheet.BLUETOOTH -> {
+                // Home was just started for this: which Bluetooths there are is known a moment later (it runs again then).
+                if (!probed) kotlinx.coroutines.delay(PROBE_WAIT_MILLIS)
+                actions.chooseBluetooth()
+            }
         }
         onSheetOpened()
     }
@@ -533,6 +538,9 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
             onKeep = { switchTo = null })
     }
 }
+
+/** How long an asked-for Bluetooth sheet waits for the stereo's Bluetooth to be read; without it Android's settings open. */
+private const val PROBE_WAIT_MILLIS = 5_000L
 
 @Composable
 internal fun stepNames() = listOf(

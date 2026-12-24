@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.carlink.app.gallery.HomeFakes
 import com.carlink.app.ui.diagnostics.problemName
 import com.carlink.app.ui.setup.SetupActions
@@ -109,13 +110,46 @@ class PhoneTypeTest {
                 carName = "CarLink", visible = true, link = failed(LinkProblem.CAR_HOTSPOT_DETAILS_MISSING), phone = s25,
                 network = com.carlink.app.ui.NetworkPreview(WirelessPath.CAR_HOTSPOT, null, savedHotspot = "MyCar")),
                 object : SetupActions {
-                    override fun saveWifi(hotspot: Boolean, ssid: String, password: String) { saved += "$hotspot $ssid $password" }
+                    override fun saveWifi(hotspot: Boolean, ssid: String, password: String, replaces: String?) { saved += "$hotspot $ssid $password" }
                 })
         }
         rule.onNodeWithText("Add password").performScrollTo().performClick()
         rule.onNode(hasSetTextAction()).performTextInput("drive2024")
         rule.onNodeWithText("Save").performClick()
         assertEquals(listOf("true MyCar drive2024"), saved)
+    }
+
+    /** A wrong name corrected in the dialog tells which saved network it was. */
+    @Test fun aCorrectedWifiNameReplacesTheOldOne() {
+        val saved = mutableListOf<String>()
+        show {
+            HomeContent(HomeFakes.ui(link = failed(LinkProblem.SAME_WIFI_DETAILS_MISSING), phones = listOf(s25),
+                network = com.carlink.app.ui.NetworkPreview(WirelessPath.SAME_WIFI, null, savedSameWifi = "Hme")), object : HomeActions {
+                override fun saveSameWifi(ssid: String, password: String, replaces: String?) { saved += "$ssid $password for $replaces" }
+            })
+        }
+        rule.onNodeWithText("Add password").performClick()
+        rule.onNodeWithText("Change network name").performClick()
+        rule.onNodeWithText("Hme").performTextReplacement("Home")
+        rule.onAllNodes(hasSetTextAction())[1].performTextInput("homepassword")
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf("Home homepassword for Hme"), saved)
+    }
+
+    /** CarPlay's waiting view starts Home for the Bluetooth sheet: it waits until the stereo's Bluetooth is known. */
+    @Test fun theBluetoothSheetWaitsForTheProbe() {
+        val asked = mutableListOf<String>()
+        val ui = androidx.compose.runtime.mutableStateOf(HomeFakes.ui(phones = listOf(s25)).copy(stereo = null))
+        val sheet = androidx.compose.runtime.mutableStateOf<HomeSheet?>(HomeSheet.BLUETOOTH)
+        show {
+            HomeContent(ui.value, object : HomeActions { override fun chooseBluetooth() { asked += "stereo known: ${ui.value.stereo != null}" } },
+                openSheet = sheet.value, onSheetOpened = { sheet.value = null })
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), asked)
+        ui.value = ui.value.copy(stereo = com.carlink.core.detect.StereoBluetooth.NONE)
+        rule.waitForIdle()
+        assertEquals(listOf("stereo known: true"), asked)
     }
 
     @Test fun setupFixesAWrongTypeInOneTap() {
