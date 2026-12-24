@@ -79,6 +79,7 @@ import com.carlink.app.ui.flow.flowTitle
 import com.carlink.app.ui.Route
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.components.phoneIcon
 import com.carlink.app.ui.components.rememberElapsedMillis
 import com.carlink.app.ui.offersAndroidAutoOnScreen
@@ -508,7 +509,7 @@ private fun lineValueText(stop: LineStop, ui: HomeUi): String {
         LineValue.LOCATION_OFF -> stringResource(R.string.carlink_home_line_location_off)
         LineValue.NOT_JOINED -> stringResource(R.string.carlink_home_line_not_joined)
         LineValue.PHONE_HOTSPOT -> stringResource(R.string.carlink_home_line_phone_hotspot)
-        LineValue.PHONE -> phoneName?.let(::isolate) ?: stringResource(R.string.carlink_home_chip_phone)
+        LineValue.PHONE -> phoneName?.let { isolate(phoneTitle(it)) } ?: stringResource(R.string.carlink_home_chip_phone)
         LineValue.NO_PHONE -> stringResource(R.string.carlink_home_no_phones)
         LineValue.STEP -> stepNames()[stop.step - 1]
         LineValue.NO_ANSWER -> stringResource(R.string.carlink_home_eyebrow_not_answering)
@@ -634,7 +635,7 @@ private fun ColumnScope.PhonesPanel(mode: HomeMode, ui: HomeUi, actions: HomeAct
             stringResource(R.string.carlink_home_last_used).takeIf { ui.lastUsed != null && phone.address.equals(ui.lastUsed, ignoreCase = true) })
             .joinToString(" · ")
         // A phone of unknown kind asks first (the Phones sheet's chooser).
-        PanelRow(phoneIcon(phone.kind), isolate(phone.name), sub,
+        PanelRow(phoneIcon(phone.kind), isolate(phoneTitle(phone.name)), sub,
             { if (phone.kind == PhoneKind.UNKNOWN) actions.openPhones() else actions.connect(phone) }, first)
         first = false
     }
@@ -688,7 +689,7 @@ private fun ColumnScope.StepsPanel(mode: HomeMode, ui: HomeUi) {
     // The phone's usual time to picture on this path, where its record has one (no Wi-Fi band: CarLink cannot read it).
     val usual = ui.usual?.takeIf { it.path == link.path || (it.path == null && link.transport == Transport.USB) }
         ?.let { stringResource(R.string.carlink_home_steps_usually, secondsText(it.millis)) }
-    Text(listOfNotNull(link.phoneName?.let(::isolate), sessionPathLabel(ui), usual).joinToString(" · "),
+    Text(listOfNotNull(link.phoneName?.let { isolate(phoneTitle(it)) }, sessionPathLabel(ui), usual).joinToString(" · "),
         Modifier.padding(start = 8.dp, end = 8.dp, top = s.gap * 0.9f), style = flowText(s.label, line = 1.4f), color = c.dim)
 }
 
@@ -755,7 +756,7 @@ private fun ColumnScope.SessionPanel(ui: HomeUi, local: HomeLocal) {
     val minutes = (elapsed / 60_000).toInt()
     PanelHeader(stringResource(R.string.carlink_home_connection_title),
         ui.home.connectedSince?.let { pluralStringResource(R.plurals.carlink_home_connection_minutes, minutes, minutes) })
-    KvRow(R.string.carlink_home_kv_phone, link.phoneName?.let(::isolate) ?: "", first = true)
+    KvRow(R.string.carlink_home_kv_phone, link.phoneName?.let { isolate(phoneTitle(it)) } ?: "", first = true)
     KvRow(R.string.carlink_home_kv_running, link.engine?.let { engineName(it) } ?: "")
     sessionPathLabel(ui)?.let { KvRow(R.string.carlink_home_kv_path, it) }
     // By address, not by the listed name: same-named phones carry an address ending in the list.
@@ -766,7 +767,7 @@ private fun ColumnScope.SessionPanel(ui: HomeUi, local: HomeLocal) {
         others.forEachIndexed { i, phone ->
             val kind = stringResource(if (phone.kind == PhoneKind.IPHONE) R.string.carlink_home_kind_iphone else R.string.carlink_home_kind_android_short)
             val sub = listOfNotNull(phone.detail ?: kind, ui.lastPaths[phone.address]?.let { pathLabel(it) }).joinToString(" · ")
-            PanelRow(phoneIcon(phone.kind), isolate(phone.name), sub, { local.switchTo(phone) }, first = i == 0) { SwitchMini() }
+            PanelRow(phoneIcon(phone.kind), isolate(phoneTitle(phone.name)), sub, { local.switchTo(phone) }, first = i == 0) { SwitchMini() }
         }
     }
 }

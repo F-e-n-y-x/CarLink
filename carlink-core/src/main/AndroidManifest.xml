@@ -137,8 +137,9 @@
         </activity>
         <!-- USB iPhones arrive through UsbRouterActivity. -->
         <!-- fullUser, not DiPlay's fullSensor: a phone with rotation locked keeps the plain canvas and must not turn. -->
-        <activity android:name="com.shilapi.xcertplay.SameTaskCarPlayHostActivity" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:screenOrientation" />
-        <activity android:name="com.shilapi.xcertplay.CarPlayHostActivity" android:exported="false" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:exported,android:screenOrientation">
+        <!-- locale|layoutDirection in configChanges (DiPlay's and DiAuto's lists plus these two): a new app language must not recreate a running projection. -->
+        <activity android:name="com.shilapi.xcertplay.SameTaskCarPlayHostActivity" android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|locale|layoutDirection" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:configChanges,android:screenOrientation" />
+        <activity android:name="com.shilapi.xcertplay.CarPlayHostActivity" android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|locale|layoutDirection" android:exported="false" android:screenOrientation="fullUser" tools:node="merge" tools:replace="android:configChanges,android:exported,android:screenOrientation">
             <intent-filter tools:node="removeAll" />
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" tools:node="remove" />
         </activity>
@@ -153,7 +154,7 @@
         <!-- ============================== Android Auto engine (DiAuto), ":aa" process ============================== -->
 
         <!-- Not exported (DA§10.9): only the backend's own explicit intents open the projection. -->
-        <activity android:name="com.andrerinas.openheadunit.aap.AapProjectionActivity" android:exported="false" android:process=":aa" tools:node="merge" tools:replace="android:exported" />
+        <activity android:name="com.andrerinas.openheadunit.aap.AapProjectionActivity" android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|locale|layoutDirection" android:exported="false" android:process=":aa" tools:node="merge" tools:replace="android:configChanges,android:exported" />
         <!-- Kept because DiAuto toggles it at runtime; never matched by the system any more. -->
         <activity android:name="com.andrerinas.openheadunit.app.UsbAttachedActivity" android:exported="false" android:process=":aa" tools:node="merge" tools:replace="android:exported">
             <intent-filter tools:node="removeAll" />

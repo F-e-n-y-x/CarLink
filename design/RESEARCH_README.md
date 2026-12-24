@@ -96,3 +96,38 @@ Car projects:
 Not adopted: store badges (CarLink is only on GitHub Releases), donation and sponsor sections,
 an anchor navigation bar (GitHub's outline button already gives one), and animated GIFs (the
 gallery is rendered without a device, so there is nothing real to record yet).
+
+## Second rewrite, December 2026
+
+The reader is a driver with a cheap Android stereo, often on a phone, often not a native English
+speaker. In ten seconds they should know what CarLink is, that it is free, whether it fits and where
+to download it. Read on 2026-12-24: NewPipe, AntennaPod, Obtainium, Immich, Organic Maps, LocalSend
+and Aegis. What was taken from them:
+
+- One sentence before anything else (Obtainium, LocalSend), and one large picture instead of a wall
+  (Immich).
+- The download is a button in the first screen, not a link among links (AntennaPod).
+- Limits have their own place and are said plainly (Obtainium).
+- The proof that a file is genuine stays in the README, next to the download (Aegis, NewPipe).
+- What only some readers need is folded or moved to `docs/`.
+
+Where each section of the October README went:
+
+| Old section | Now |
+|---|---|
+| Logo, tagline, six badges | First screen; release, downloads and license badges stay. Android version is a sentence; Sponsor and UPI badges are only in Support CarLink |
+| Intro, "generic", the two engines | First screen, What it does, For developers; BYD extras in the user guide (Car brand) |
+| Eight pictures | One hero picture and two others; the rest in the screenshot gallery |
+| Comparison with ZLink, Autokit and others | FAQ |
+| Features (12) | What it does (7); the details were already in the user guide (How connections work, What the app has, Steering-wheel buttons, Slower head units, Updates, Car brand) |
+| Requirements | Does it fit your stereo? (old anchor kept) |
+| Install, APK choice, SHA-256, certificate, Obtainium | Install; the checks, Play Protect and Obtainium are folded |
+| First-time setup and its six pictures | User guide, First-time setup (four of the pictures); four steps in Install (old anchor kept) |
+| Updates | One sentence in Install; user guide, Updates (old anchor kept) |
+| What works and what's tested | Does it fit your stereo? (old anchor kept); times and Same Wi-Fi in the user guide |
+| FAQ: which phone gets what, router, connecting by itself, brand, wheel buttons | User guide: How connections work, Known limits, Car brand, Steering-wheel buttons |
+| FAQ: failure messages | FAQ, Wireless doesn't connect; TROUBLESHOOTING.md and FAILURES.md |
+| FAQ: ZLink takes the phone, auto-start, languages, something doesn't work | FAQ |
+| CarPlay notice | Same words, now before Install |
+| For developers, tests, the weekly upstream check | For developers; tests in BUILDING.md and CONTRIBUTING.md; the check is `.github/workflows/upstream-watch.yml` |
+| Support, Sponsors, credits, license, trademarks | Same data, same anchors |

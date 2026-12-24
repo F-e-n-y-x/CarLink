@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
+import com.carlink.app.Languages
 import com.carlink.app.R
 import com.carlink.app.ui.ConnectionPrefs
 import com.carlink.app.ui.DisplayPrefs
@@ -14,6 +15,7 @@ import com.carlink.app.ui.theme.UiProfileMode
 import com.carlink.core.core.Engine
 import com.carlink.core.settings.AdvancedSetting
 import com.carlink.core.settings.AdvancedSettings
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.AudioDelay
 import com.carlink.core.settings.ConnectionMethod
 import com.carlink.core.settings.Control
@@ -63,8 +65,11 @@ data class SettingsUi(
     val stereoBluetoothExternal: Boolean = false,
     /** That module is FYT's, whose own "Car Link" app (com.syu.carlink) must be disabled for the module route. */
     val stereoBluetoothFyt: Boolean = false,
-    /** "CarPlay" / "Android Auto" while a session shows a picture: Settings offers the way back to it. */
-    val liveEngine: String? = null,
+    /** The running engine while a session shows a picture: Settings offers the way back to it. */
+    val liveEngine: Engine? = null,
+    /** CarLink's language: the driver's choice as a BCP 47 tag, empty for the system's; offered when [languages] has several. */
+    val language: String = AppLanguage.SYSTEM,
+    val languages: List<String> = Languages.available,
     /** Paired phones: Connection › "Forget and re-pair" offers them. */
     val phones: List<com.carlink.core.detect.PairedPhone> = emptyList(),
     /** An `su` binary exists on disk (checked by file, never by running it): Root mode is offered. */
@@ -101,6 +106,8 @@ interface SettingsActions {
     fun openOverlayPermission() {}
     fun resumeAutoConnect() {}
     fun setThemeMode(mode: ThemeMode) {}
+    /** CarLink's language (a BCP 47 tag, or empty for the system's). */
+    fun setLanguage(tag: String) {}
     fun setUiProfileMode(mode: UiProfileMode) {}
     fun setInterfaceScale(scale: Float) {}
     fun setRenderingMode(mode: com.carlink.app.ui.theme.RenderingMode) {}
@@ -195,6 +202,8 @@ internal enum class EssentialSheet {
     BACKUP,
     /** Share battery's car model (BYD, #115). */
     EV_MODEL,
+    /** CarLink's language; only when the APK has several. */
+    LANGUAGE,
 }
 
 internal object SheetKey {

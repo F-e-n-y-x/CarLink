@@ -6,6 +6,48 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 - New: on devices with Apple's MFi chip on their own board (some AI boxes and stereos), CarPlay can sign with that chip: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. CarLink finds the chip by itself, says so when there is none, and goes back to its own files if the chip stops answering; where it has none, Home names the chip (#39).
+
+## [1.1.0] - 2026-12-24
+
+**CarLink has a new look, helps you when a connection fails, and works with more stereos.** It is the biggest update so far.
+
+**New**
+- **New design** for Home, Settings, setup and Diagnostics. Setup and Settings are shorter.
+- **When a connection fails,** CarLink says what happened and puts the most likely fix on the blue button.
+- **Small floating button** over CarPlay and Android Auto: switch phones, dim the screen or change the picture size. Drag it where you like.
+- **Two phones:** switch between an iPhone and an Android phone. Each keeps its own size. If a phone has the wrong type, CarLink says so.
+- **Steering-wheel buttons:** more of them can be learned, also on stereos that report them in their own way, and for a control knob.
+- **Smaller downloads:** one file per processor type.
+- **Ready for translations.** CarLink is still in English; you can add your language on GitHub.
+
+**Better connections**
+- **Same Wi-Fi** works on some more routers. CarLink asks for a missing Wi-Fi password.
+- **Wireless Android Auto** reconnects by itself after an interruption.
+- **Wireless CarPlay music** has fewer gaps on weak Wi-Fi. For difficult stereos there is a new audio delay, Very high.
+- **iPhone on the cable:** found more reliably after the car starts, and better on Android 7 stereos.
+- **Car hotspot:** CarLink can switch it on by itself on more Android versions.
+
+**For certain stereos**
+- **FYT:** CarPlay stays on screen during calls and no longer reconnects when the stereo's bars appear. CarLink helps when the stereo's own app blocks the phone.
+- **ZLink and Topway:** wireless CarPlay through the stereo's own Bluetooth on some models, and a button to pause zLink.
+- **BYD:** Apple Maps and Google Maps can use the car's battery level.
+- **Wide screens, and screens with a fixed bar:** Android Auto gets the right size, so taps land where you touch.
+
+**Privacy and security**
+- Logs you share no longer contain the car's position, street names, callers or song titles.
+- Other apps on the stereo can no longer send key presses to Android Auto or stop your connection.
+
+**Good to know**
+- Tested on an Android 16 tablet with an iPhone 12 mini and a Galaxy S25 Ultra, by cable and wirelessly. Many of the fixes for certain stereos have **not** been tried on those stereos yet.
+- Something moved in Settings? Expert options are now under **Advanced** at the end of each page.
+- If something doesn't work, please open an issue on GitHub with the log: Settings › Diagnostics › **Share log**.
+
+Thank you to everyone who sent code, logs and photos, especially thehijacker, burakCokyildirim, eyeslow, j0hann3sk, kthejoker20, 0nezar0 and BARDIA156.
+
+### All changes
+
+- A phone set to the wrong type: CarLink says "This looks like an iPhone" (or an Android phone) as soon as you pick a type that doesn't fit, and after 10 seconds instead of 30 when it doesn't answer. The Phones list no longer says "Connected" while a phone is still connecting or not answering, and tapping a phone that isn't answering starts a new try.
+- CarLink can now be translated. It stays English until someone adds a language: docs/TRANSLATING.md explains how, one pull request per language (#196). Once there is one, Settings › General gets a Language choice (the same as the system, or one of the languages), which CarPlay's and Android Auto's own screens follow too.
 - New screen after a failed connection: one line says what happened, one short sentence what to do, the most likely fix is the blue button with Back next to it, and "Other things to try" lists the rest. Each failure now offers something else than trying the same thing again, the sentence says why the blue button may help, and the connection line stays in view on 7-inch stereos.
 - "Use Wi-Fi Direct once" replaces "Use Wi-Fi Direct" after a failure: it is for that attempt only and your connection type stays. Before, the button changed the setting without saying so. Once connected, Home says so and offers "Keep using it".
 - Choosing Same Wi-Fi or Car hotspot while its password is missing now asks for it right away, on Home and in Settings; the choice is saved together with the password. With no connection under way it only saves; a wireless connection that failed starts again, for the car hotspot once the stereo has the new password. A connection over the cable is left alone.
@@ -61,7 +103,9 @@ is what the in-app update popup shows.
 - Wireless CarPlay: when the iPhone sends back only part of the music Wi-Fi lost, CarLink now waits for it once instead of once per missing piece, so the music no longer stops to refill on a weak link (#97, thehijacker).
 - CarPlay with Picture set to Best, Balanced or Light no longer asks for a bigger picture than the screen's video decoder can play. On a stereo whose decoder can't carry the full screen (seen on a FYT UIS7862S with a 2000x1200 screen), Best stayed black; it now uses the largest size the decoder carries, at 30 frames a second where 60 is too much, as Automatic already did. If the decoder still keeps failing on wireless CarPlay, Home now says the screen couldn't show the picture and suggests Picture: Automatic, instead of "The connection was interrupted" and advice about Wi-Fi (reported by wipika (#126)).
 - Changing an Advanced picture setting (such as Direct video output) while Picture is Automatic no longer leaves CarPlay black. Picture turns Custom, and Custom used to keep sizes and HEVC left over from an earlier preset that the screen's decoder couldn't play; it now starts from what Automatic was using on this screen, for CarPlay and Android Auto, and a Custom CarPlay size, frame rate or HEVC choice the decoder says it can't play runs at what it can for that connection, while your saved Custom values stay as you set them (reported by wipika (#126)).
-- CarPlay audio delay has a new choice, Very high, for stereos whose Wi-Fi stops for more than a second now and then: wireless music is buffered 3 s instead of 1 s, so those stops are no longer heard. Music then starts about 3 s after you press play, but pausing on the iPhone or the CarPlay screen still stops it at once. Each pause, Siri request or call skips up to about 3 s of what had not been heard yet: the iPhone resumes from where it was sending, so audiobooks and podcasts without a step-back on resume lose a few seconds per pause. Over USB, Very high is the same as High (#97, thehijacker).
+- CarPlay audio delay has a new choice, Very high, for stereos whose Wi-Fi stops for more than a second now and then: wireless music is buffered 3 s instead of 1 s, so those stops are no longer heard. Music then starts about 3 s after you press play, but pausing on the iPhone or the CarPlay screen still stops it at once. What had not been heard yet when you pause is kept and played first when you press play again, also after a long pause; after a skip or a seek while paused, or another track, you hear what you chose. This also works when Siri or a phone call interrupts the music. When you pause several times in a row, quiet moments in what was kept are shortened a little, so the delay does not grow; music without quiet moments may skip a fraction of a second after about six pauses in a row. Over USB, Very high is the same as High (#97, thehijacker).
+- Android Auto on a stereo that keeps a bar no app can cover (for example a climate bar on a portrait 1200x1920 screen) is now told the size of the room that is really left, from the first connection, instead of the full screen, which squeezed its picture. This fixes the size only: the almost empty picture reported in #174 is still being looked into (#174, reported by fitzysean1123-ux).
+- Android Auto with Picture set to Balanced or Light now fits screens of another shape than its picture: on a 1920x720 screen, for example, a third of the picture lay outside the screen and taps landed beside what you touched. Android Auto's "Stretch to fill" setting is gone, as the picture now always fills the screen in the right shape (#174).
 - CarPlay and Android Auto now each keep their own interface size, so switching between an iPhone and an Android phone no longer means changing it every time. Change it from the floating panel's Picture size while connected (it applies to the connected side only), or under Settings › Display. Both start with the size you had (#97).
 - Android phones that connect through a stereo's own Bluetooth module (ZLink-type) are now saved in your phone list under their own name, and an Android Auto session no longer shows your iPhone's name (#97, by thehijacker).
 - Wireless CarPlay: music and audiobooks lost on Wi-Fi for a moment are now asked for again from the iPhone, so short Wi-Fi dropouts are often no longer heard. This happens at every CarPlay audio delay, but only above Normal does the music also wait a moment for them, so it works best on High (#97, by thehijacker).
@@ -130,7 +174,6 @@ is what the in-app update popup shows.
 - Home's "Turn on Bluetooth" now asks Android to turn Bluetooth on (one tap in the system dialog) instead of opening the Bluetooth settings page; the settings page opens only where that dialog is missing.
 - BYD: **Settings › Car › Share battery with the phone** (#115). Apple Maps in CarPlay warns at a low charge and offers chargers, and Google Maps in Android Auto treats the car as electric: charge on arrival, charging stops with charging time, and updates while driving. Choose the car model (or let CarLink learn the battery size) and the charging plugs. Off by default.
 - Android Auto: the head unit now answers the phone's ping with the phone's timestamp, and acknowledges one video or audio message once instead of once per fragment.
-- BYD: **Settings › Navigation › Share battery with the phone** (#115). Apple Maps in CarPlay warns at a low charge and offers chargers, and Google Maps in Android Auto treats the car as electric: charge on arrival, charging stops with charging time, and updates while driving. Choose the car model (or let CarLink learn the battery size) and the charging plugs. Off by default.
 - Steering-wheel buttons (Settings › Car) can now be learned for Left and Right (a navigation knob's turns), Up, Down, Select, Back and Home, for CarPlay and Android Auto (#106). Learn Back by pressing the car's Back button on the Back row: it no longer cancels there.
 - Updated the CarPlay engine (DiPlay, 2026-11-29): wireless CarPlay no longer drops after about 50 seconds
   while its screen is hidden, as long as the iPhone is still sending sound or picture; music that goes

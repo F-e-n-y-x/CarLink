@@ -23,24 +23,25 @@ key is not CarLink's release: Android refuses to install it over the release, an
 
 ## First-time setup
 
-The first time CarLink opens, **Set up CarLink** walks through five steps (about two minutes;
-**Skip setup** leaves it, and everything can be done later from Home and Settings):
+Setup takes about two minutes, and **Skip to Home** works on every step. (Version 1.0.18 and older
+ask the same things in another order.)
 
-1. **Welcome.** Tap **Start**.
-2. **Access.** Tap **Allow all**; Android asks for each permission once: Bluetooth, nearby Wi-Fi
-   devices, location (Android needs it for Wi-Fi Direct; maps get the car's position), local
-   network, microphone (Siri, Google Assistant, calls), notifications, display over other apps,
-   running in the background, and the wired CarPlay link (a local network link to an iPhone on
-   the cable, no internet traffic). Items marked **Optional** can be allowed later.
-3. **Car.** Pick the car's brand, or **Other / not listed** (see [Car brand](#car-brand)).
-4. **Phone.** On the phone, open Bluetooth and tap this screen's name. If the phone shows a
-   code, check that it matches and tap **Pair**. A tablet cannot start the car-kit side of
-   pairing itself, so pairing is always started on the phone. Or choose **Plug in with a cable
-   instead**: a cable works without pairing. Then accept **Use CarPlay** on the iPhone, or
-   Android Auto's screens on the Android phone, and keep the phone unlocked; the first
-   connection can take up to half a minute.
-5. **Done.** Next time the phone connects by itself when it is near the screen, or when you plug
-   it in.
+1. **Your device.** Say what the screen is in: Car, Two-wheeler, Tablet or Mobile. The brand is
+   optional (see [Car brand](#car-brand)).
+2. **Your phone.** iPhone (CarPlay) or Android (Android Auto).
+3. **Connect.** One **Allow** for what CarLink needs to find your phone: Bluetooth, nearby Wi-Fi
+   devices and location (Android needs it for Wi-Fi Direct). Then pair from the phone: open its
+   Bluetooth settings and tap the name shown on screen. If the phone shows a code, check that it
+   matches and tap **Pair**. A tablet cannot start the car-kit side of pairing itself, so pairing is
+   always started on the phone. A USB cable needs no pairing.
+4. **Done.** CarLink connects. On the phone, accept "Use CarPlay" or Android Auto's prompt the first
+   time, and keep it unlocked; the first connection can take up to half a minute. The microphone
+   (Siri, Google Assistant, calls), notifications and running in the background are asked after that.
+
+| | |
+|:---:|:---:|
+| <a href="screenshots/setup/setup_device-car_car-landscape_dark.webp"><img src="screenshots/setup/setup_device-car_car-landscape_dark.webp" alt="Setup: what is this screen in, Car selected"></a><br>Your device | <a href="screenshots/setup/setup_phone_car-landscape_dark.webp"><img src="screenshots/setup/setup_phone_car-landscape_dark.webp" alt="Setup: which phone"></a><br>Your phone |
+| <a href="screenshots/setup/setup_allow_car-landscape_dark.webp"><img src="screenshots/setup/setup_allow_car-landscape_dark.webp" alt="Setup: let CarLink find your phone, with the permissions it needs"></a><br>Allow | <a href="screenshots/setup/setup_pair-iphone_car-landscape_dark.webp"><img src="screenshots/setup/setup_pair-iphone_car-landscape_dark.webp" alt="Setup: pair from the iPhone's Bluetooth settings"></a><br>Pair from the phone |
 
 Later, **Pair a phone** on Home or in **Settings › Connection** opens the same step-by-step pairing,
 and **Connect** on Home (or plugging in) starts a session.
@@ -151,12 +152,17 @@ It is off by default.
 
 ## Steering-wheel buttons
 
-**Settings › Car › Steering-wheel buttons** lets a button on the steering wheel do one of six
-things in both CarPlay and Android Auto: **Voice assistant** (Siri or Google Assistant), **Answer
-call**, **Hang up**, **Play / Pause**, **Next** and **Previous**. Tap **Learn** next to an action,
-then press the button within 15 seconds; **Cancel** or Back stops waiting. Each action has one
-button, and a button learnt for a second action moves to it. **Reset all** forgets every button.
-The buttons apply from the next connection.
+**Settings › Car › Steering-wheel buttons** teaches CarLink your wheel's buttons, for CarPlay and
+Android Auto. Tap **Learn** next to an action, then press the button within 15 seconds; **Cancel**
+stops waiting. Each action has one button, and a button learnt for a second action moves to it.
+**Reset all** forgets every button. The buttons apply from the next connection.
+
+- **Voice assistant** (Siri or Google Assistant), **Answer call**, **Hang up**, **Play / Pause**,
+  **Next** and **Previous**.
+- Newer than 1.0.18: **Left**, **Right**, **Up**, **Down** and **Select / OK** for a navigation knob,
+  **Back**, **Home**, and **CarLink controls**, which opens the floating button's panel. For a knob,
+  learn Left, Right and Select (CarPlay ignores the knob until they are learnt). A learnt knob also
+  moves through CarLink's own screens.
 
 CarLink turns the learnt button into the standard Android key for that action, which both
 engines already handle. In CarPlay this works while the CarPlay screen is in front; in Android
@@ -168,9 +174,9 @@ Limits:
   buttons in their firmware (often volume, mode, the stereo's own voice or phone button). No app
   sees those presses, so Learn waits and then says no button arrived. On some stereos the
   manufacturer's "steering wheel" settings app can give such a button a standard function first.
-- Volume, Back and Home cannot be learnt: they keep their usual job.
-- Buttons a stereo reports only through its own broadcast (some FYT, NWD, Eonon units) cannot be
-  learnt here yet, because CarLink's screen sees key presses only.
+- The car's Volume and Home buttons cannot be learnt: they keep their usual job.
+- Some stereos report wheel buttons only through their own broadcast. Versions newer than 1.0.18 can
+  learn these on Microntek, NWD, Winca, FlyAudio, Eryanet and Joying units; others may still not work.
 
 ## Slower head units
 
@@ -191,20 +197,19 @@ Galaxy S25 Ultra, from plug-in or Connect to the first picture, 2026-10-09:
 | Android Auto, wireless (Wi-Fi Direct) | about 5 s |
 | CarPlay, wireless (Wi-Fi Direct) | about 16-20 s, dominated by paging the iPhone over Bluetooth |
 
-Other head units, tablets and phones are expected to be in the same range but have not been
-measured. Each engine writes always-on timing lines (`WIRED_TIMING`, `WIRELESS_TIMING`) to its
+Your stereo may be slower. Drivers' logs often show 3 to 5 s for CarPlay over USB on one MediaTek
+stereo, and 9 to 14 s for wireless Android Auto on another screen. Each engine writes always-on timing lines (`WIRED_TIMING`, `WIRELESS_TIMING`) to its
 log, so any device can be measured; see [BUILDING.md › Testing on a device](BUILDING.md#testing-on-a-device).
 
 ## Known limits
 
 - **Some stereos cannot connect wirelessly yet.** On many FYT and ZLink-type stereos the
-  Bluetooth is a separate module that apps cannot use; the phone pairs with that module, not with
-  Android. Wireless CarPlay and Android Auto both start over Bluetooth, so CarLink does not try
-  wireless there: Home says "Wireless isn't available on this stereo yet" and Diagnostics names
-  what it found. A USB cable works the same. See
-  [troubleshooting](TROUBLESHOOTING.md#while-connecting) and
+  Bluetooth is a separate module; the phone pairs with that module, not with Android. Wireless
+  CarPlay and Android Auto both start over Bluetooth, so CarLink must talk to the module. It can on
+  some stereos (the README's [list](../README.md#does-it-fit-your-stereo)) and not on others. Where
+  it can't, Home says "Wireless isn't available on this stereo yet" and Diagnostics names what it
+  found. Use a USB cable there. See [troubleshooting](TROUBLESHOOTING.md#while-connecting) and
   [design/EXTERNAL_BLUETOOTH.md](../design/EXTERNAL_BLUETOOTH.md).
-
 - **During wireless Android Auto the phone uses mobile data.** The phone joins the display's
   Wi-Fi link, which has no internet, so its apps go over mobile data. Allow Android Auto to use
   mobile data on the phone. No app on the display can change this.

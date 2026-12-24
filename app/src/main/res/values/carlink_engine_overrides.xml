@@ -5,10 +5,12 @@
   name; each name is listed in scripts/resource_collisions_allowlist.txt. Keep every format
   placeholder of the engine's original. Strings only on DiPlay's/DiAuto's own screens (never shown
   in CarLink) are left alone.
+  Translations: a text missing in values-<language>/carlink_engine_overrides.xml shows this English
+  one, not the engine's own translation (CarLinkLanguageResources in app/build.gradle.kts).
 -->
 <resources>
     <!-- DiPlay: CarPlayHostActivity -->
-    <string name="diplay">CarLink</string>
+    <string name="diplay" translatable="false">CarLink</string>
     <string name="back_to_diplay">Back to CarLink</string>
     <string name="could_not_start_carplay_return_to_diplay_and_check_app_per">Could not start CarPlay. Return to CarLink and check app permissions.</string>
     <string name="allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per">Allow Nearby devices for CarLink in the head unit’s app permissions.</string>
@@ -24,7 +26,7 @@
     <string name="wheel_key_service_description">Lets CarLink use the chosen steering-wheel keys to zoom the CarPlay map on the dashboard and to move around CarPlay\'s screen. It only receives key presses and does not read the screen.</string>
 
     <!-- DiAuto: AapProjectionActivity's exit menu (two-finger swipe from the edge) and its one-time hint -->
-    <string name="exit_dialog_title">Android Auto</string>
+    <string name="exit_dialog_title" translatable="false">Android Auto</string>
     <string name="exit_dialog_stop">Disconnect</string>
     <string name="exit_dialog_background">Move to background</string>
     <string name="gesture_hint">Tip: swipe in from the left edge with two fingers to open the Android Auto menu.</string>

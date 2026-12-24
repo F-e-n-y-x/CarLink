@@ -1,5 +1,6 @@
 package com.carlink.app.ui.about
 
+import android.icu.text.RelativeDateTimeFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -373,7 +374,21 @@ private fun UpdatesCard(facts: AboutFacts, updates: AboutUpdatesUi, actions: Abo
 @Composable
 private fun relativeTime(time: Long, now: Long): String =
     if (now - time in 0 until 60_000L) stringResource(R.string.carlink_about_updates_just_now)
-    else android.text.format.DateUtils.getRelativeTimeSpanString(time, now, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+    else timeAgo(time, now, com.carlink.core.settings.AppLanguage.formatLocale(androidx.compose.ui.platform.LocalContext.current))
+
+/** Android's wording in the default language; its own formatter in [locale] when the driver chose another (before Android 13). */
+internal fun timeAgo(time: Long, now: Long, locale: java.util.Locale): String {
+    val age = now - time
+    val (unit, length) = when {
+        age < android.text.format.DateUtils.HOUR_IN_MILLIS -> RelativeDateTimeFormatter.RelativeUnit.MINUTES to android.text.format.DateUtils.MINUTE_IN_MILLIS
+        age < android.text.format.DateUtils.DAY_IN_MILLIS -> RelativeDateTimeFormatter.RelativeUnit.HOURS to android.text.format.DateUtils.HOUR_IN_MILLIS
+        else -> RelativeDateTimeFormatter.RelativeUnit.DAYS to android.text.format.DateUtils.DAY_IN_MILLIS
+    }
+    if (locale == java.util.Locale.getDefault() || age < 0) {
+        return android.text.format.DateUtils.getRelativeTimeSpanString(time, now, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+    return RelativeDateTimeFormatter.getInstance(locale).format((age / length).toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
+}
 
 // ---- Information --------------------------------------------------------------------------
 

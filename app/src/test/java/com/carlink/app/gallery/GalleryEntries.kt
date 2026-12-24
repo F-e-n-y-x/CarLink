@@ -375,7 +375,7 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
         SettingsContent(settingsPreviewUi(), SettingsPreviewActions, onBack = {})
     },
     GalleryEntry("settings", "from-car-live") {
-        SettingsContent(settingsPreviewUi().copy(liveEngine = "Android Auto"), SettingsPreviewActions, onBack = {})
+        SettingsContent(settingsPreviewUi().copy(liveEngine = com.carlink.core.core.Engine.ANDROID_AUTO), SettingsPreviewActions, onBack = {})
     },
     GalleryEntry("settings", "connection-paused") {
         SettingsContent(settingsPreviewUi(paused = true), SettingsPreviewActions, onBack = {},
@@ -420,7 +420,7 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
     },
     // A phone is connected: the rows read at the start of a session say so.
     GalleryEntry("settings", "display-live") {
-        SettingsContent(settingsPreviewUi().copy(liveEngine = "CarPlay"), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.DISPLAY)
+        SettingsContent(settingsPreviewUi().copy(liveEngine = com.carlink.core.core.Engine.CARPLAY), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.DISPLAY)
     },
     // Display › Resolution, frame rate and video: the picture settings power users change.
     GalleryEntry("settings", "display-advanced") {
@@ -459,6 +459,11 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
     GalleryEntry("settings", "general-lab") {
         val ui = settingsPreviewUi(lab = true).let { it.copy(display = it.display.copy(autoLite = true)) }
         SettingsContent(ui, SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.GENERAL)
+    },
+    // Opt-in for the gallery: the language row exists only with a second language. The long-text test renders it.
+    GalleryEntry("settings", "sheet-language", opensWindow = true, configs = emptySet()) {
+        SettingsContent(settingsPreviewUi().copy(languages = listOf("en", "fr", "pt-BR"), language = "fr"), SettingsPreviewActions, onBack = {},
+            startCategory = SettingsCategory.GENERAL, initialSheet = SheetKey.of(EssentialSheet.LANGUAGE))
     },
     GalleryEntry("settings", "sheet-backup", opensWindow = true) {
         SettingsContent(settingsPreviewUi(), SettingsPreviewActions, onBack = {}, startCategory = SettingsCategory.GENERAL,

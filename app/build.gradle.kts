@@ -34,6 +34,81 @@ abstract class CarLinkLicenseAssets : DefaultTask() {
     }
 }
 
+// The languages CarLink is translated into: every values-<qualifier> folder of :app or :carlink-core
+// that holds texts in a carlink_*.xml (docs/TRANSLATING.md). Adding the folders is all it takes: the
+// APK's language filter, Android's per-app language list and Settings › General › Language follow.
+val textFolders = listOf("app/src/main/res", "carlink-core/src/main/res").map(rootProject::file)
+val carLinkLanguages: List<String> = textFolders
+    .flatMap { it.listFiles().orEmpty().toList() }
+    .filter { dir -> dir.name.startsWith("values-") && dir.listFiles().orEmpty().any { file ->
+        file.name.startsWith("carlink_") && file.extension == "xml" && Regex("<(string|plurals)\\s").containsMatchIn(file.readText())
+    } }
+    .map { it.name.removePrefix("values-") }.distinct().sorted()
+
+/** A resource qualifier as a BCP 47 tag: pt-rBR → pt-BR, b+sr+Latn → sr-Latn. */
+fun languageTag(qualifier: String): String =
+    if (qualifier.startsWith("b+")) qualifier.removePrefix("b+").replace('+', '-') else qualifier.replace("-r", "-")
+val carLinkLanguageTags: List<String> = listOf("en") + carLinkLanguages.map(::languageTag)
+
+/**
+ * What a language needs besides its translation:
+ * - xml/locales_config.xml, the languages Android 13+ offers for CarLink in its own settings;
+ * - CarLink's words for the engine texts :app rewords (carlink_engine_overrides.xml and any other
+ *   name an engine has too) where the translation lacks them. The engines have their own
+ *   translations, and Android prefers those to our English: a French screen would name DiPlay.
+ * With English alone only the list is written.
+ */
+abstract class CarLinkLanguageResources : DefaultTask() {
+    /** Qualifier → BCP 47 tag of each translation. */
+    @get:Input abstract val languages: MapProperty<String, String>
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val ownResources: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val engineResources: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    private val string = Regex("""<string\s+name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+    private val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
+
+    /** Folder qualifier ("" for values/) → name → text, over all of [files]. */
+    private fun texts(files: Iterable<File>): Map<String, Map<String, String>> = files
+        .filter { it.extension == "xml" && it.parentFile.name.substringBefore('-') == "values" }
+        .groupBy { it.parentFile.name.removePrefix("values").removePrefix("-") }
+        .mapValues { (_, group) -> group.flatMap { file ->
+            string.findAll(file.readText().replace(comment, "")).map { it.groupValues[1] to it.groupValues[2] }
+        }.toMap() }
+
+    private fun language(qualifier: String) = qualifier.removePrefix("b+").split('-', '+').first()
+
+    @TaskAction
+    fun write() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        val tags = listOf("en") + languages.get().values
+        out.resolve("xml").apply { mkdirs() }.resolve("locales_config.xml").writeText(buildString {
+            appendLine("""<?xml version="1.0" encoding="utf-8"?>""")
+            appendLine("""<locale-config xmlns:android="http://schemas.android.com/apk/res/android">""")
+            tags.forEach { appendLine("""    <locale android:name="$it" />""") }
+            appendLine("</locale-config>")
+        })
+        val own = texts(ownResources.files)
+        val english = own[""].orEmpty()
+        val translated = languages.get().keys
+        // Every engine folder of a translated language: a French-Canadian or es-ES one would win over ours too.
+        texts(engineResources.files).forEach { (folder, engine) ->
+            val base = translated.firstOrNull { it == folder } ?: translated.filter { language(it) == language(folder) }.minByOrNull { it.length }
+                ?: return@forEach
+            val missing = english.filterKeys { it in engine && it !in own[folder].orEmpty() }
+                .mapValues { (name, text) -> own[base].orEmpty()[name] ?: text }
+            if (missing.isEmpty()) return@forEach
+            out.resolve("values-$folder").apply { mkdirs() }.resolve("carlink_engine_fallback.xml").writeText(buildString {
+                appendLine("""<?xml version="1.0" encoding="utf-8"?>""")
+                appendLine("<resources>")
+                missing.toSortedMap().forEach { (name, text) -> appendLine("""    <string name="$name">$text</string>""") }
+                appendLine("</resources>")
+            })
+        }
+    }
+}
+
 /** `major.minor.patch` → major * 10000 + minor * 100 + patch (see defaultConfig). */
 fun carLinkVersionCode(name: String): Int {
     val parts = Regex("""(\d{1,4})\.(\d{1,2})\.(\d{1,2})""").matchEntire(name)?.destructured?.toList()
@@ -48,6 +123,14 @@ androidComponents {
             gplText.set(rootProject.file("vendor/diplay/LICENSE"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(licenses, CarLinkLicenseAssets::outputDir)
+        val languages = tasks.register<CarLinkLanguageResources>("${variant.name}CarLinkLanguageResources") {
+            languages.set(carLinkLanguages.associateWith(::languageTag))
+            ownResources.from(fileTree("src/main/res") { include("values*/*.xml") })
+            engineResources.from(fileTree(rootProject.file("vendor")) {
+                include("diplay/common/src/main/res/values-*/*.xml", "diplay/shared/src/main/res/values-*/*.xml", "diauto/app/src/main/res/values-*/*.xml")
+            })
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(languages, CarLinkLanguageResources::outputDir)
     }
 }
 
@@ -64,8 +147,9 @@ android {
         // Releases: change versionName only. versionCode = major * 10000 + minor * 100 + patch
         // (1.0.0 → 10000, 1.2.3 → 10203), so minor and patch stay below 100. The in-app updater
         // (update/AppVersion.kt) and scripts/release.sh rely on it; docs/RELEASING.md.
-        versionName = "1.0.18"
+        versionName = "1.1.0"
         versionCode = carLinkVersionCode(versionName!!)
+        buildConfigField("String", "LANGUAGES", "\"${carLinkLanguageTags.joinToString(",")}\"")
         buildConfigField("String", "DIPLAY_VERSION_NAME", "\"$diPlayVersionName\"")
         // Field builds for the performance loop (docs/perf/LEDGER.md): `-Pcarlink.field=<label>`
         // adds "-field-<label>" to the version and alternates experiment variants per session.
@@ -145,10 +229,10 @@ android {
         buildConfig = true
     }
 
-    // CarLink ships in English only, including the engines' own screens (they carry 20
-    // translations). Remove this filter and extend xml/locales_config.xml to bring them back.
+    // Only the languages CarLink itself has (carLinkLanguages above): the engines carry 20 translations
+    // of their own, which would otherwise put a half-translated app and 20 languages into every APK.
     androidResources {
-        localeFilters += listOf("en")
+        localeFilters += listOf("en") + carLinkLanguages
         // Engine assets only the engines' own screens load, which CarLink never opens:
         // DiPlayActivity's test tone and backup pages, DiAuto's map picker (MapPickerFragment).
         // Matched by name; the files stay in vendor/.
@@ -172,7 +256,7 @@ android {
                 // Bouncy Castle's Picnic (post-quantum signature) tables, 1.2 MB: neither engine
                 // uses Picnic, and only Picnic's own classes read them.
                 "org/bouncycastle/pqc/crypto/picnic/*.properties",
-                // Its German certificate-path messages (CarLink ships English only).
+                // Its German certificate-path messages (a developer text, never shown).
                 "org/bouncycastle/x509/CertPathReviewerMessages_de.properties",
                 // kotlinx-coroutines' debug-agent probes; only read by an attached debug agent.
                 "DebugProbesKt.bin",

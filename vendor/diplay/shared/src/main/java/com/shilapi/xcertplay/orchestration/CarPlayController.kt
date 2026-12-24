@@ -499,6 +499,7 @@ class CarPlayController(
                 videoListener?.onVideoSessionEnded()
                 synchronized(playbackStatus) {
                     positionMillis = null // CarLink: #97 the next session's first position is no skip
+                    com.shilapi.xcertplay.media.PhonePausedMusic.sessionEnded() // CarLink: #97 (#190 review)
                     positionTitle = null
                     val wasPlaying = playbackStatus.playing
                     playbackStatus.clearAll()?.let { it to wasPlaying }
@@ -1079,10 +1080,22 @@ class CarPlayController(
         BydNavigationOutputs.onFrame(frame)
         com.shilapi.xcertplay.glance.CarPlayGlance.onFrame(frame)
         var previousPaused = false // CarLink: #97
+        var framePosition: Long? = null // CarLink: #97 only what this frame carried
+        var title: String? = null
+        var statusChanged = false
         synchronized(playbackStatus) {
             val previousPlaying = playbackStatus.playing
             previousPaused = playbackStatus.nowPlaying.paused // CarLink: #97
-            playbackStatus.acceptUpdate(frame)?.let { it to (it.playing != previousPlaying) }
+            playbackStatus.acceptUpdate(frame).also {
+                framePosition = playbackStatus.frameElapsedMillis
+                title = playbackStatus.nowPlaying.title
+                statusChanged = it != null && (it.playing != previousPlaying || (it.paused && !previousPaused))
+            }?.let { it to (it.playing != previousPlaying) }
+        }.also {
+            // CarLink: #97 a position in an update that changed no play or pause decides where a play went on.
+            val position = framePosition
+            com.shilapi.xcertplay.media.PhonePausedMusic.nowPlaying(title) // the title a closing stream keeps
+            if (!statusChanged && position != null) com.shilapi.xcertplay.media.PhonePausedMusic.position(title, position)
         }?.let { (update, playingChanged) ->
             nowPlayingListener?.invoke(update)
             if (playingChanged) playbackListener?.invoke(update.playing)
@@ -1090,12 +1103,12 @@ class CarPlayController(
             // CarLink: #97 only Paused drops a long music buffer: at Stopped (the end of a playlist or book) the
             // last seconds still play out, and holding seek keeps its scan audio (#180 review).
             if (playingChanged && update.playing) {
-                com.shilapi.xcertplay.media.PhonePausedMusic.playing()
-                runCatching { sessionListener.onDebugLog("Audio: phone playing (NowPlaying)") }
+                com.shilapi.xcertplay.media.PhonePausedMusic.playing(update.title, framePosition)
+                runCatching { sessionListener.onDebugLog("Audio: phone playing (NowPlaying) positionMs=$framePosition") }
             }
             if (update.paused && !previousPaused) {
-                com.shilapi.xcertplay.media.PhonePausedMusic.paused()
-                runCatching { sessionListener.onDebugLog("Audio: phone paused (NowPlaying)") }
+                com.shilapi.xcertplay.media.PhonePausedMusic.paused(update.title, framePosition)
+                runCatching { sessionListener.onDebugLog("Audio: phone paused (NowPlaying) positionMs=$framePosition") }
             } else if (playingChanged && !update.playing && !update.paused) {
                 runCatching { sessionListener.onDebugLog("Audio: phone stopped or seeking (NowPlaying)") }
             }
