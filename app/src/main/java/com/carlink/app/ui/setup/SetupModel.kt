@@ -324,7 +324,7 @@ interface SetupActions {
     /** The one-tap fix for the first connection's problem, as Home offers it (home/rememberProblemFix). */
     fun fix(problem: com.carlink.core.core.LinkProblem) {}
     /** Saves the missing Wi-Fi or car [hotspot] name and password; the blocked connection then goes on by itself. */
-    fun saveWifi(hotspot: Boolean, ssid: String, password: String) {}
+    fun saveWifi(hotspot: Boolean, ssid: String, password: String, replaces: String?) {}
     /** Pauses the stereo's zLink ([SetupUi.otherAppPausesZLink]), else Android's app info of the first of [SetupUi.otherApps]. */
     fun openOtherApp() {}
     /** "Continue anyway" on the vendor-app warning. */

@@ -98,6 +98,17 @@ class FailureActionsTest {
             directBlocked = true))
     }
 
+    /** A secured network saved without its password by mistake: Android 11 and older only show it by the phone not joining. */
+    @Test fun aPhoneThatDidNotJoinAWifiWithoutAPasswordAsksForIt() {
+        for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN)) {
+            assertEquals("$problem", listOf(FailureAction.ENTER_WIFI, FailureAction.RETRY, FailureAction.DISMISS),
+                splitFailureActions(failureActions(problem, WirelessPath.SAME_WIFI, true, false, passwordUnsure = true)).first)
+            assertFalse("$problem, another way", FailureAction.ENTER_WIFI in
+                failureActions(problem, WirelessPath.WIFI_DIRECT, true, false, passwordUnsure = true))
+        }
+        assertFalse(FailureAction.ENTER_WIFI in failureActions(LinkProblem.LINK_TOO_WEAK, WirelessPath.SAME_WIFI, true, false, passwordUnsure = true))
+    }
+
     @Test fun theFixLeads() {
         assertEquals(FailureAction.ONE_TAP_FIX, failureActions(LinkProblem.BLUETOOTH_OFF, null, true, false).first())
         assertEquals(FailureAction.CABLE_HELP, failureActions(LinkProblem.EXTERNAL_MODULE, null, true, false).first())

@@ -18,6 +18,13 @@ class WifiPasswordTest {
         assertFalse(canSaveWifi(hotspot = true, "Car", ""))
     }
 
+    /** Above a keyboard an 800x480 or 1024x600 stereo has room for the field and the buttons only. */
+    @Test fun onALowScreenTheWordsMakeRoomWhileTyping() {
+        listOf(480, 600, 411).forEach { assertTrue("$it", typingHidesWords(typing = true, it)) }
+        assertFalse("not typing: everything is read first", typingHidesWords(typing = false, 480))
+        assertFalse("phone portrait", typingHidesWords(typing = true, 891))
+    }
+
     @Test fun aNameIsAlwaysNeeded() {
         assertFalse(canSaveWifi(hotspot = false, "", "12345678"))
         assertFalse(canSaveWifi(hotspot = false, "  ", "12345678"))

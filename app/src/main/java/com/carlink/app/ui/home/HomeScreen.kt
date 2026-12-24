@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -192,7 +193,8 @@ internal interface HomeActions {
     fun dismissFailure() {}
     fun returnToProjection() {}
     fun resumeAutoConnect() {}
-    fun saveSameWifi(ssid: String, password: String) {}
+    /** [replaces]: the saved name the driver corrected. */
+    fun saveSameWifi(ssid: String, password: String, replaces: String?) {}
     fun saveCarHotspot(ssid: String, password: String) {}
     fun setConnectionMethod(method: ConnectionMethod) {}
     /** The one-tap fix for [problem]: turn a radio on, open a permission screen, switch path. */
@@ -278,7 +280,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
             override fun dismissFailure() = vm.dismissFailure()
             override fun returnToProjection() = vm.returnToProjection()
             override fun resumeAutoConnect() = vm.resumeAutoConnect()
-            override fun saveSameWifi(ssid: String, password: String) = vm.saveSameWifi(ssid, password)
+            override fun saveSameWifi(ssid: String, password: String, replaces: String?) = vm.saveSameWifi(ssid, password, replaces)
             override fun saveCarHotspot(ssid: String, password: String) = vm.saveCarHotspot(ssid, password)
             override fun setConnectionMethod(method: ConnectionMethod) = vm.updateSettings { it.copy(connectionMethod = method) }
             override fun fix(problem: LinkProblem) = fixProblem(problem)
@@ -516,8 +518,8 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     if (cableHelp) CableHelpDialog { cableHelp = false }
     val report = ui.report
     if (reportOpen && report != null) ReportQrDialog(report) { reportOpen = false }
-    if (wifiPassword) MissingWifiDialog(ui.home.link.problem, ui.network, onSave = { hotspot, ssid, password ->
-        if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password)
+    if (wifiPassword) MissingWifiDialog(ui.home.link.problem, ui.network, onSave = { hotspot, ssid, password, replaces ->
+        if (hotspot) actions.saveCarHotspot(ssid, password) else actions.saveSameWifi(ssid, password, replaces)
         wifiPassword = false
     }, onDismiss = { wifiPassword = false })
     if (repair) failedPhone(ui)?.let { phone ->
@@ -699,8 +701,10 @@ internal enum class FailureAction { ONE_TAP_FIX, USE_DIRECT, TRY_DIRECT_AGAIN, E
  */
 internal fun failureActions(problem: LinkProblem?, path: WirelessPath?, wifiDirectHere: Boolean, canRepair: Boolean,
                             otherWifiKnown: Boolean = false, directBlocked: Boolean = false, likelyKind: PhoneKind? = null,
-                            bluetoothFailures: Int = 0, overModule: Boolean = false): List<FailureAction> {
+                            bluetoothFailures: Int = 0, overModule: Boolean = false, passwordUnsure: Boolean = false): List<FailureAction> {
     val actions = withTypeActions(baseFailureActions(problem, path, wifiDirectHere, canRepair, otherWifiKnown), problem, likelyKind, bluetoothFailures)
+        // Saved without a password, perhaps by mistake: adding it leads.
+        .let { if (passwordMayBeMissing(problem, path, passwordUnsure)) listOf(FailureAction.ENTER_WIFI) + it else it }
         // The phone may have moved from the stereo's Bluetooth to this screen's (#183).
         .flatMap { if (it == FailureAction.DIAGNOSTICS && overModule && problem == LinkProblem.PHONE_DID_NOT_ANSWER) listOf(FailureAction.SCREEN_BLUETOOTH, it) else listOf(it) }
     // Automatic skips Wi-Fi Direct only because the stereo restarted under it (WifiDirectCrashGuard): where Use Wi-Fi Direct
@@ -775,6 +779,11 @@ private fun pathName(path: WirelessPath?, transport: Transport?): String = strin
     else -> R.string.carlink_home_path_direct
 })
 
+/** The phone did not get onto a Same Wi-Fi saved without a password that Android does not call open ([com.carlink.app.ui.NetworkPreview.passwordUnsure]). */
+internal fun passwordMayBeMissing(problem: LinkProblem?, path: WirelessPath?, passwordUnsure: Boolean): Boolean =
+    passwordUnsure && path == WirelessPath.SAME_WIFI && (problem == LinkProblem.PHONE_REFUSED_WIFI ||
+        problem == LinkProblem.PHONE_NEVER_REACHED_CAR || problem == LinkProblem.PHONE_DID_NOT_JOIN)
+
 /** The start waits for a Wi-Fi name and password CarLink never got. */
 internal fun needsWifiDetails(problem: LinkProblem?): Boolean =
     problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING || problem == LinkProblem.SAME_WIFI_DETAILS_MISSING
@@ -782,10 +791,10 @@ internal fun needsWifiDetails(problem: LinkProblem?): Boolean =
 /** [WifiPasswordDialog] for a failure, with the name CarLink knows (Home and the setup). */
 @Composable
 internal fun MissingWifiDialog(problem: LinkProblem?, network: com.carlink.app.ui.NetworkPreview?,
-                               onSave: (hotspot: Boolean, ssid: String, password: String) -> Unit, onDismiss: () -> Unit) {
+                               onSave: (hotspot: Boolean, ssid: String, password: String, replaces: String?) -> Unit, onDismiss: () -> Unit) {
     val hotspot = problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING
     val known = (if (hotspot) network?.savedHotspot else network?.joinedSsid ?: network?.savedSameWifi)?.ifBlank { null }
-    WifiPasswordDialog(hotspot, known, onSave = { ssid, password -> onSave(hotspot, ssid, password) }, onDismiss = onDismiss)
+    WifiPasswordDialog(hotspot, known, onSave = { ssid, password -> onSave(hotspot, ssid, password, known) }, onDismiss = onDismiss)
 }
 
 /**
@@ -794,6 +803,12 @@ internal fun MissingWifiDialog(problem: LinkProblem?, network: com.carlink.app.u
  */
 internal fun canSaveWifi(hotspot: Boolean, ssid: String, password: String): Boolean =
     WifiDetails(ssid, password).isValid() && ssid.isNotBlank() && (password.isNotEmpty() || !hotspot)
+
+/** Lower than this (7-inch stereos, a phone on its side), a keyboard hides most of a dialog. */
+private const val LOW_SCREEN_DP = 600
+
+/** Whether [WifiPasswordDialog] shows its fields and buttons only. */
+internal fun typingHidesWords(typing: Boolean, screenHeightDp: Int): Boolean = typing && screenHeightDp <= LOW_SCREEN_DP
 
 /**
  * The password (and the network's name, when CarLink does not know it or the driver changes it) a
@@ -809,22 +824,25 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
     var reveal by rememberSaveable { mutableStateOf(false) }
     var editName by rememberSaveable { mutableStateOf(knownSsid == null) }
     val showError = password.isNotEmpty() && password.length !in 8..63
+    // On a low screen the keyboard leaves room for the field and the buttons only: the words go while one types.
+    var typing by remember { mutableStateOf(false) }
+    val fieldOnly = typingHidesWords(typing, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     @Suppress("DEPRECATION") // shortcut: SecureTextField needs a TextFieldState, these fields are String-based; migrate when they move to TextFieldState.
     val mask = if (reveal) VisualTransformation.None else PasswordVisualTransformation()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
+        title = if (fieldOnly) null else ({
             Text(when {
                 hotspot -> stringResource(R.string.carlink_home_error_hotspot_details_title)
                 !editName && knownSsid != null -> stringResource(R.string.carlink_home_same_wifi_title, isolate(knownSsid))
                 else -> stringResource(R.string.carlink_home_wifi_dialog_title)
             })
-        },
+        }),
         text = {
             // Scrolls: the keyboard takes half of a 7-inch screen.
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            Column(Modifier.onFocusChanged { typing = it.hasFocus }.verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
-                Text(stringResource(R.string.carlink_home_wifi_dialog_body), color = scheme.onSurfaceVariant)
+                if (!fieldOnly) Text(stringResource(R.string.carlink_home_wifi_dialog_body), color = scheme.onSurfaceVariant)
                 if (editName) {
                     OutlinedTextField(value = ssid, onValueChange = { ssid = it }, singleLine = true,
                         label = { Text(stringResource(R.string.carlink_settings_wifi_name)) },

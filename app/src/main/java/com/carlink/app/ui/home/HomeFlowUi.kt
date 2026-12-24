@@ -336,7 +336,7 @@ internal fun failureActionsFor(ui: HomeUi): List<FailureAction> =
     failureActions(ui.home.link.problem, ui.home.link.path ?: ui.network?.path, wifiDirectHere(),
         failedPhone(ui) != null && offersRepair(ui.home.link), otherWifiKnown = wifiMismatch(ui.network) != null,
         directBlocked = wifiDirectCrashesStereo(), likelyKind = ui.home.link.likelyKind, bluetoothFailures = ui.home.link.bluetoothFailures,
-        overModule = ui.failedOverModule)
+        overModule = ui.failedOverModule, passwordUnsure = ui.network?.passwordUnsure == true)
 
 /** What a failure action says and does. */
 @Composable

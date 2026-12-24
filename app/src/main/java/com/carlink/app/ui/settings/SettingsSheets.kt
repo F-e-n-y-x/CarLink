@@ -510,9 +510,9 @@ private fun SameWifiSheet(u: com.carlink.core.settings.UnifiedSettings, joined: 
     val initial = saved.firstOrNull { it.ssid == old } ?: WifiDetails(ssid = if (old.isEmpty()) joined.orEmpty() else old)
     WifiSheet(title, body, initial, suggestion = joined, onSave = { w ->
         actions.update { s ->
-            // Forget (empty details) only removes; a rename removes the old name; the same name replaces in place.
-            val base = if (old.isNotEmpty() && w.ssid != old) com.carlink.core.settings.SameWifiNetworks.remove(s, old) else s
-            com.carlink.core.settings.SameWifiNetworks.add(base, w)
+            // Forget saves empty details.
+            if (w.ssid.isEmpty()) com.carlink.core.settings.SameWifiNetworks.remove(s, old)
+            else com.carlink.core.settings.SameWifiNetworks.replace(s, old, w)
         }
         editing = null
     }, onDismiss = { editing = null }, savedPassword = actions::readSavedWifiPassword)

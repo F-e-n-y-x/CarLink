@@ -110,6 +110,8 @@ data class NetworkPreview(
     /** The saved Same Wi-Fi and car hotspot names ("" when none): Home's password prompt shows them. */
     val savedSameWifi: String = "",
     val savedHotspot: String = "",
+    /** Same Wi-Fi is saved without a password and Android does not confirm that it is open. */
+    val passwordUnsure: Boolean = false,
     /** The driver's choice; [path] is what it resolves to right now. */
     val method: ConnectionMethod = ConnectionMethod.AUTOMATIC,
 )
@@ -527,19 +529,27 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         } else settings
         val path = WirelessPolicy.candidates(WirelessPolicy.Inputs(engine, effective, wifi,
             headUnit = com.carlink.app.ui.theme.UiProfileDetector.looksLikeCarDisplay(app))).first()
+        val saved = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid)
         _network.value = NetworkPreview(
             path = path,
             ssid = if (path == WirelessPath.SAME_WIFI) wifi.joinedSsid else null,
             joinedSsid = wifi.joinedSsid,
-            savedSameWifi = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid).ssid,
+            savedSameWifi = saved.ssid,
+            passwordUnsure = saved.ssid.isNotEmpty() && saved.password.isEmpty() && wifi.joinedOpen != true,
             savedHotspot = effective.carHotspot.ssid,
             method = settings.connectionMethod,
         )
     }
 
-    /** Saves a Same Wi-Fi network next to the others (a network of the same name is replaced); wireless CarPlay and Android Auto use the one the car has joined. */
-    fun saveSameWifi(ssid: String, password: String) =
-        updateSettings { com.carlink.core.settings.SameWifiNetworks.add(it, com.carlink.core.settings.WifiDetails(ssid, password)) }
+    /**
+     * Saves a Same Wi-Fi network next to the others (a network of the same name, or [replaces] when the driver
+     * corrected its name, is replaced); wireless CarPlay and Android Auto use the one the car has joined.
+     */
+    fun saveSameWifi(ssid: String, password: String, replaces: String? = null) {
+        updateSettings { com.carlink.core.settings.SameWifiNetworks.replace(it, replaces, com.carlink.core.settings.WifiDetails(ssid, password)) }
+        // A blocked start has checked again by itself; one that failed for want of the password connects again too.
+        if (session.state.value is SessionState.Failed) retry()
+    }
 
     private var carHotspotImported = false
 
