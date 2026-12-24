@@ -40,6 +40,8 @@ data class SettingsUi(
     val display: DisplayPrefs,
     /** The car's current Wi-Fi when readable: offered as a one-tap fill for "Same Wi-Fi". */
     val joinedWifi: String?,
+    /** Connection types that need a Wi-Fi password CarLink does not have yet: choosing one asks for it. */
+    val missingWifi: Set<com.carlink.core.settings.ConnectionMethod> = emptySet(),
     /** BYD head units also show directions on the HUD and instrument cluster. */
     val isByd: Boolean,
     val versionName: String,

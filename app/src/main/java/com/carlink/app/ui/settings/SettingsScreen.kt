@@ -231,6 +231,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     val ui = SettingsUi(
         unified = unified, connection = connection, display = display,
         joinedWifi = network?.joinedSsid,
+        missingWifi = com.carlink.core.settings.ConnectionMethod.entries.filter { network?.missesWifi(it) == true }.toSet(),
         // The BYD-only rows follow the car brand the driver chose (or the detected one).
         isByd = vehicle.profile == com.carlink.core.settings.VehicleProfile.BYD_DILINK,
         versionName = AppInfo.versionName,

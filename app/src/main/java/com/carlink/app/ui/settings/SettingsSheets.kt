@@ -117,9 +117,25 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
     val u = ui.unified
     val select: ((com.carlink.core.settings.UnifiedSettings) -> com.carlink.core.settings.UnifiedSettings) -> Unit =
         { change -> actions.update(change); onDismiss() }
+    // A connection type that needs a password first; it is saved together with it.
+    var wifiFor by rememberSaveable(key) { mutableStateOf<ConnectionMethod?>(null) }
+    fun useWifi(method: ConnectionMethod, details: WifiDetails, replaces: String?) {
+        // The hotspot sheet's Forget saves nothing to connect with: the type stays as it was.
+        if (details.isValid()) actions.update { com.carlink.app.ui.withWifi(it, method, details, replaces) }
+        if (method == ConnectionMethod.CAR_HOTSPOT) actions.saveCarHotspot(details)
+        onDismiss()
+    }
     when (SheetKey.essential(key)) {
         null -> Unit
-        EssentialSheet.CONNECTION_METHOD -> ChoiceSheet(
+        EssentialSheet.CONNECTION_METHOD -> if (wifiFor == ConnectionMethod.CAR_HOTSPOT) WifiSheet(
+            stringResource(R.string.carlink_settings_hotspot), stringResource(R.string.carlink_settings_hotspot_sheet_body),
+            u.carHotspot, suggestion = null, onSave = { useWifi(ConnectionMethod.CAR_HOTSPOT, it, null) }, onDismiss = onDismiss,
+            readFromCar = actions::readCarHotspot,
+        ) else if (wifiFor == ConnectionMethod.SAME_WIFI) {
+            val known = (ui.joinedWifi ?: u.homeWifi.ssid).ifBlank { null }
+            com.carlink.app.ui.home.WifiPasswordDialog(hotspot = false, known,
+                onSave = { ssid, password -> useWifi(ConnectionMethod.SAME_WIFI, WifiDetails(ssid, password), known) }, onDismiss = onDismiss)
+        } else ChoiceSheet(
             stringResource(R.string.carlink_settings_method), stringResource(R.string.carlink_settings_method_sheet_body), true,
             ConnectionMethod.entries.map { m ->
                 Preset(m, connectionMethodLabel(m), stringResource(when (m) {
@@ -130,7 +146,7 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
                     ConnectionMethod.HEADUNIT_SERVER -> R.string.carlink_settings_method_server_detail
                 }), methodIcon(m))
             },
-            u.connectionMethod, onSelect = { m -> select { it.copy(connectionMethod = m) } }, onDismiss = onDismiss,
+            u.connectionMethod, onSelect = { m -> if (m in ui.missingWifi) wifiFor = m else select { it.copy(connectionMethod = m) } }, onDismiss = onDismiss,
         )
         EssentialSheet.CAR_HOTSPOT -> WifiSheet(
             stringResource(R.string.carlink_settings_hotspot), stringResource(R.string.carlink_settings_hotspot_sheet_body),

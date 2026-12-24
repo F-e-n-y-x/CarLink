@@ -172,8 +172,8 @@ internal enum class PanelKind {
     PHONES,
     /** The attempt's live steps with their timings. */
     STEPS,
-    /** The report QR code, Diagnostics and the failure's other ways out. */
-    REPORT,
+    /** The failure's other things to try, and the report. */
+    FAILURE,
     /** The running session: phone, engine, path, time, and Switch phone. */
     SESSION,
 }
@@ -181,7 +181,7 @@ internal enum class PanelKind {
 internal fun panelFor(mode: HomeMode): PanelKind = when (mode) {
     HomeMode.PERMISSION, HomeMode.BLUETOOTH_OFF, HomeMode.READY_EMPTY, HomeMode.READY_PHONE, HomeMode.CABLE_ONLY -> PanelKind.PHONES
     HomeMode.CONNECTING, HomeMode.NOT_ANSWERING -> PanelKind.STEPS
-    HomeMode.FAILED -> PanelKind.REPORT
+    HomeMode.FAILED -> PanelKind.FAILURE
     HomeMode.CONNECTED -> PanelKind.SESSION
 }
 
@@ -199,20 +199,4 @@ internal fun stepRows(link: LinkState): List<StepRow> {
             else -> NodeState.WAIT
         }, link.stepMillis[step])
     }
-}
-
-/**
- * A failure's actions split between the hero (the filled fix and one quiet alternative, Try again
- * when there is one) and the panel (everything else; Diagnostics always ends up there).
- */
-internal fun splitFailureActions(actions: List<FailureAction>): Pair<List<FailureAction>, List<FailureAction>> {
-    // Back always ends the hero, so no failure is a dead end; it is never in the panel.
-    val back = listOfNotNull(FailureAction.DISMISS.takeIf { it in actions })
-    val fixes = actions - FailureAction.DISMISS
-    val primary = fixes.firstOrNull() ?: return back to listOf(FailureAction.DIAGNOSTICS)
-    val secondary = (if (primary != FailureAction.RETRY && FailureAction.RETRY in fixes) FailureAction.RETRY
-        else fixes.drop(1).firstOrNull { it != FailureAction.DIAGNOSTICS })
-    val hero = listOfNotNull(primary, secondary)
-    val panel = (fixes - hero.toSet()).let { if (FailureAction.DIAGNOSTICS in it) it else it + FailureAction.DIAGNOSTICS }
-    return hero + back to panel
 }
