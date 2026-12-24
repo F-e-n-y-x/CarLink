@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ===== Update dialog (ui/update/UpdateDialog.kt) ===== -->
+    <string name="carlink_update_available_title">Na voljo je posodobitev</string>
+    <!-- The installed version, e.g. "You have 1.0.0". -->
+    <string name="carlink_update_installed">Imate %1$s</string>
+    <string name="carlink_update_whats_new">Novosti</string>
+    <string name="carlink_update_no_notes">Za to različico ni opomb ob izdaji.</string>
+    <string name="carlink_update_ignore">Prezri to različico</string>
+    <!-- Button: ask again another time. -->
+    <string name="carlink_update_later">Pozneje</string>
+    <string name="carlink_update_download">Prenesi in namesti</string>
+
+    <!-- e.g. "Downloading CarLink 1.1.0". -->
+    <string name="carlink_update_downloading_title">Prenašanje CarLink %1$s</string>
+    <!-- Downloaded so far and the total, e.g. "12.4 MB of 48.0 MB". -->
+    <string name="carlink_update_progress">%1$s od %2$s</string>
+    <string name="carlink_update_progress_unknown">Preneseno: %1$s</string>
+    <string name="carlink_update_download_body">CarLink lahko še naprej uporabljate. Nič se ne namesti, dokler prenos ni preverjen.</string>
+    <string name="carlink_update_cancel">Prekliči</string>
+
+    <string name="carlink_update_verifying_title">Preverjanje prenosa</string>
+    <string name="carlink_update_verifying_body">Preverjanje, ali je datoteka cela in podpisana s strani CarLinka.</string>
+
+    <string name="carlink_update_permission_title">Dovolite CarLinku, da namesti posodobitev</string>
+    <string name="carlink_update_permission_body">Android enkrat potrebuje vaše dovoljenje. Na naslednjem zaslonu vklopite „Dovoli iz tega vira“, nato se vrnite v CarLink. Posodobitev se nadaljuje sama.</string>
+    <string name="carlink_update_open_settings">Odpri nastavitve</string>
+
+    <!-- e.g. "Installing CarLink 1.1.0". -->
+    <string name="carlink_update_installing_title">Nameščanje CarLink %1$s</string>
+    <string name="carlink_update_installing_body">Potrdite na Androidovem zaslonu za namestitev. Če se ne odpre, tapnite Ročno namesti. CarLink se med posodabljanjem zapre; ko je končano, ga znova odprite.</string>
+
+    <string name="carlink_update_failed_title">Posodobitev ni nameščena</string>
+    <string name="carlink_update_error_download">Prenos se ni končal. Preverite internetno povezavo in poskusite znova.</string>
+    <string name="carlink_update_error_checksum_missing">Ta izdaja nima datoteke s kontrolno vsoto, zato prenosa ni mogoče preveriti. Poskusite pozneje.</string>
+    <string name="carlink_update_error_checksum">Prenesena datoteka se ne ujema s kontrolno vsoto, zato je morda poškodovana. Izbrisana je bila.</string>
+    <string name="carlink_update_error_unreadable">Prenesena datoteka ni veljavna aplikacija. Izbrisana je bila.</string>
+    <string name="carlink_update_error_package">Prenesena datoteka ni CarLink. Izbrisana je bila.</string>
+    <string name="carlink_update_error_not_newer">Prenesena datoteka ni novejša od vaše različice. Izbrisana je bila.</string>
+    <string name="carlink_update_error_signer">Prenesena datoteka ni podpisana s ključem za izdaje CarLinka, zato ni bila nameščena. Izbrisana je bila.</string>
+    <string name="carlink_update_error_install">Android posodobitve ni namestil. Poskusite znova.</string>
+    <!-- Android's own reason, e.g. "INSTALL_FAILED_INSUFFICIENT_STORAGE". -->
+    <string name="carlink_update_error_install_detail">Android posodobitve ni namestil (%1$s). Poskusite znova.</string>
+    <string name="carlink_update_error_install_cancelled">Namestitev je bila preklicana.</string>
+    <string name="carlink_update_try_again">Poskusi znova</string>
+    <string name="carlink_update_close">Zapri</string>
+    <!-- Opens the checked APK in Android's own installer screen (head units that block the automatic install). -->
+    <string name="carlink_update_install_manually">Ročno namesti</string>
+
+    <!-- ===== About › Updates ===== -->
+    <string name="carlink_about_updates">Posodobitve</string>
+    <string name="carlink_about_check_updates">Preveri posodobitve</string>
+    <!-- e.g. "Version 1.0.0 · last checked 2 hours ago". -->
+    <string name="carlink_about_updates_last_checked">Različica %1$s · nazadnje preverjeno %2$s</string>
+    <string name="carlink_about_updates_never">Različica %1$s · še ni preverjeno</string>
+    <string name="carlink_about_updates_checking">Preverjanje …</string>
+    <string name="carlink_about_updates_just_now">pravkar</string>
+    <string name="carlink_about_updates_up_to_date">Imate najnovejšo različico</string>
+    <!-- e.g. "CarLink 1.1.0 is available". -->
+    <string name="carlink_about_updates_available">Na voljo je CarLink %1$s</string>
+    <string name="carlink_about_updates_failed">GitHuba ni bilo mogoče doseči. Preverite internetno povezavo in poskusite znova.</string>
+    <string name="carlink_about_updates_rate_limited">GitHub je trenutno zaseden. Poskusite čez nekaj časa.</string>
+    <string name="carlink_about_updates_unsupported">Ta različica se ne posodablja sama. Za posodobitve namestite izdajo z GitHuba.</string>
+    <string name="carlink_about_auto_updates">Samodejno preverjaj posodobitve</string>
+    <string name="carlink_about_auto_updates_body">Vsakih 6 ur, ko je CarLink odprt in noben telefon ni povezan. Brez vprašanja se nič ne prenese.</string>
+    <string name="carlink_about_test_versions">Prejemaj preizkusne različice</string>
+    <string name="carlink_about_test_versions_body">Ponudi tudi preizkusne različice, objavljene pred izdajo. Lahko imajo nove težave; prosimo, prijavite jih. Vsaka je preverjena in podpisana kot izdaja.</string>
+</resources>
