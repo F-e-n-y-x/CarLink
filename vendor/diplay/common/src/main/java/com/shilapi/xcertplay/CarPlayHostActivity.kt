@@ -1314,7 +1314,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             openPicturePanel()
         }
         val languagePreference = AppLocale.preference(this)
-        if (Build.VERSION.SDK_INT < 33 && languagePreference != languagePreferenceAtCreate) {
+        // CarLink: a host's language change waits for the next CarPlay screen; recreating this one would interrupt CarPlay.
+        if (Build.VERSION.SDK_INT < 33 && AppLocale.hostLanguage == null && languagePreference != languagePreferenceAtCreate) {
             languagePreferenceAtCreate = languagePreference
             recreate()
             return

@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlink.core.connection.Connection
 import com.carlink.core.entry.UsbWatcher
+import com.carlink.core.settings.AppLanguage
 import com.carlink.app.ui.theme.CarLinkTheme
 import com.carlink.app.ui.theme.SystemBarsFollowTheme
 import com.carlink.app.ui.theme.UiProfileDetector
@@ -26,6 +27,8 @@ import com.carlink.app.update.showsDialog
 /** CarLink's launcher and hub. Hosts every CarLink screen (see ui/CarLinkApp.kt). */
 class HomeActivity : ComponentActivity() {
     private val vm: CarLinkViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

@@ -55,6 +55,7 @@ import com.carlink.core.connection.toLinkState
 import com.carlink.core.core.Engine
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.detect.PhonesRepository
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.UnifiedSettingsStore
 import com.carlink.core.settings.WheelAction
@@ -307,6 +308,7 @@ object SwitcherController {
     }
 
     private fun relayout() {
+        button?.contentDescription = app.getString(R.string.carlink_switcher_bubble)
         val geometry = geometry()
         screenGeometry = geometry
         val spot = restore(geometry)
@@ -652,7 +654,10 @@ object SwitcherController {
             com.carlink.app.ui.theme.RenderingPolicy.lite(app, preferences.renderingMode), content)
     }
 
-    private fun themedContext(): Context = ContextThemeWrapper(windowContext, R.style.Theme_CarLink)
+    /** Built for each window, so the next one speaks a language chosen meanwhile. */
+    private fun themedContext(): Context = ContextThemeWrapper(windowContext, R.style.Theme_CarLink).apply {
+        AppLanguage.overlay(app)?.let(::applyOverrideConfiguration)
+    }
 
     /** The screen, its bars and the button's size, in pixels. */
     private fun geometry(): ButtonGeometry {

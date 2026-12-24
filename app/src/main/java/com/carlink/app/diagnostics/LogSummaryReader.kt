@@ -30,6 +30,7 @@ import com.carlink.core.detect.ExternalBluetoothProbe
 import com.carlink.core.detect.SystemProps
 import com.carlink.core.ev.EvCarModel
 import com.carlink.core.settings.AdvancedSettings
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.CarBrandStore
 import com.carlink.core.settings.CarLinkPreferences
 import com.carlink.core.settings.Control
@@ -102,9 +103,10 @@ internal object LogSummaryReader {
      * names are never values: only whether one is set. [androidAuto] holds the Android Auto process's own
      * settings once they are read; null for the defaults, or when that process did not answer.
      */
-    private fun settingRows(context: Context, androidAuto: EngineAccess?): List<Pair<String, String>> {
+    internal fun settingRows(context: Context, androidAuto: EngineAccess?): List<Pair<String, String>> {
         val stored = context !is DefaultsContext
-        fun s(id: Int) = context.getString(id)
+        val english = AppLanguage.english(context) // the developers read it
+        fun s(id: Int) = english.getString(id)
         fun on(value: Boolean) = if (value) "on" else "off"
         fun db(value: Int) = if (value == 0) s(R.string.carlink_settings_level_normal) else "$value dB"
         val store = UnifiedSettingsStore(context)
@@ -163,11 +165,11 @@ internal object LogSummaryReader {
             // Unless the Essential is Custom, CarLink writes these itself: they are not the driver's.
             if (setting.overrides == Overrides.PICTURE && u.picture != Picture.CUSTOM) continue
             if (setting.overrides == Overrides.INTERFACE_SIZE && u.sizeOf(setting.engine) != InterfaceSize.CUSTOM) continue
-            val name = "${if (setting.engine == Engine.CARPLAY) "CarPlay" else "Android Auto"} ${context.getString(setting.title)}"
+            val name = "${if (setting.engine == Engine.CARPLAY) "CarPlay" else "Android Auto"} ${s(setting.title)}"
             val value = runCatching {
                 when (val control = setting.control) {
                     is Control.Toggle -> on(control.read(access))
-                    is Control.Choice -> control.read(access).let { control.labelOf(it)?.of(context) ?: it }
+                    is Control.Choice -> control.read(access).let { control.labelOf(it)?.of(english) ?: it }
                 }
             }.getOrDefault("unknown")
             // CarLink switches this one on once, before the first CarPlay session (CarPlaySettingsPolicy.apply):

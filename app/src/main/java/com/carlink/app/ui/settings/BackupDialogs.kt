@@ -4,11 +4,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.carlink.app.R
 import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.IonButton
+import com.carlink.core.settings.AppLanguage
 import java.text.DateFormat
 import java.util.Date
 
@@ -34,11 +36,10 @@ internal fun BackupPasswordsDialog(onChoose: (withPasswords: Boolean) -> Unit, o
 @Composable
 internal fun RestoreConfirmDialog(backup: SettingsBackup.Backup, onConfirm: () -> Unit, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
-    val count = pluralStringResource(R.plurals.carlink_restore_count, backup.count, backup.count)
     val body = listOfNotNull(
-        backup.createdMillis?.let { stringResource(R.string.carlink_restore_body_dated, count,
-            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))) }
-            ?: stringResource(R.string.carlink_restore_body, count),
+        backup.createdMillis?.let { pluralStringResource(R.plurals.carlink_restore_body_dated, backup.count, backup.count,
+            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, AppLanguage.formatLocale(LocalContext.current)).format(Date(it))) }
+            ?: pluralStringResource(R.plurals.carlink_restore_body, backup.count, backup.count),
         if (backup.withPasswords) null else stringResource(R.string.carlink_restore_passwords_kept),
     ).joinToString("\n\n")
     AlertDialog(
@@ -51,14 +52,27 @@ internal fun RestoreConfirmDialog(backup: SettingsBackup.Backup, onConfirm: () -
     )
 }
 
+/** The reason in the driver's words; another failure (the file could not be read) is Android's own message. */
+@Composable
+private fun restoreProblem(error: Throwable): String {
+    val backup = error as? SettingsBackup.NotABackup ?: return error.message ?: "?"
+    return when (backup.problem) {
+        SettingsBackup.Problem.NOT_JSON -> stringResource(R.string.carlink_restore_problem_not_json)
+        SettingsBackup.Problem.NOT_CARLINK -> stringResource(R.string.carlink_restore_problem_not_carlink)
+        SettingsBackup.Problem.NEWER -> stringResource(R.string.carlink_restore_problem_newer, backup.detail)
+        SettingsBackup.Problem.BAD_SECTION -> stringResource(R.string.carlink_restore_problem_section, backup.detail)
+        SettingsBackup.Problem.TOO_LARGE -> stringResource(R.string.carlink_restore_problem_large)
+    }
+}
+
 /** A file that is not a backup, or one that was changed: nothing was written. */
 @Composable
-internal fun RestoreErrorDialog(reason: String?, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+internal fun RestoreErrorDialog(error: Throwable, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.carlink_restore_error_title)) },
-        text = { Text(stringResource(R.string.carlink_restore_error_body, reason ?: "?"), color = scheme.onSurfaceVariant) },
+        text = { Text(stringResource(R.string.carlink_restore_error_body, restoreProblem(error)), color = scheme.onSurfaceVariant) },
         confirmButton = { IonButton(stringResource(R.string.carlink_restore_error_ok), onDismiss) },
         containerColor = scheme.surfaceContainerHigh,
     )

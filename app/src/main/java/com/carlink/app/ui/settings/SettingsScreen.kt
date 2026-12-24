@@ -78,6 +78,7 @@ import com.carlink.app.ui.theme.UiProfileMode
 import com.carlink.core.core.Engine
 import com.carlink.core.settings.AdvancedSetting
 import com.carlink.core.settings.AdvancedSettings
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.Control
 import com.carlink.core.settings.EngineAccess
 import com.carlink.core.settings.InterfaceSize
@@ -144,7 +145,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     var askPasswords by remember { mutableStateOf(false) }
     var withPasswords by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<SettingsBackup.Backup?>(null) }
-    var restoreError by remember { mutableStateOf<String?>(null) }
+    var restoreError by remember { mutableStateOf<Throwable?>(null) }
     val toast = { res: Int -> android.widget.Toast.makeText(context, res, android.widget.Toast.LENGTH_SHORT).show() }
     val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -164,7 +165,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         vm.viewModelScope.launch {
             withContext(Dispatchers.IO) { runCatching { SettingsBackup.parse(readSmallText(context, uri)) } }
                 .onSuccess { pendingRestore = it }
-                .onFailure { restoreError = it.message }
+                .onFailure { restoreError = it }
         }
     }
 
@@ -185,6 +186,12 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             override fun openOverlayPermission() = vm.fix(com.carlink.core.core.LinkProblem.OVERLAY)
             override fun resumeAutoConnect() = vm.resumeAutoConnect()
             override fun setThemeMode(mode: ThemeMode) = vm.setThemeMode(mode)
+            override fun setLanguage(tag: String) {
+                if (tag == AppLanguage.current(context)) return
+                AppLanguage.choose(context, tag)
+                // Android 13+ recreates CarLink's screen by itself; the projection keeps running either way.
+                if (Build.VERSION.SDK_INT < 33) context.findActivity()?.recreate()
+            }
             override fun setUiProfileMode(mode: UiProfileMode) = vm.setUiProfileMode(mode)
             override fun setInterfaceScale(scale: Float) = vm.setInterfaceScale(scale)
             override fun setRenderingMode(mode: com.carlink.app.ui.theme.RenderingMode) = vm.setRenderingMode(mode)
@@ -243,8 +250,8 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         // probe call the module a likely false positive.
         stereoBluetoothExternal = stereoBluetooth?.moduleOnly?.blocksWireless == true,
         stereoBluetoothFyt = stereoBluetooth?.classification == com.carlink.core.detect.StereoBluetooth.FYT_MODULE,
-        liveEngine = link.engine?.takeIf { link.stage == com.carlink.core.core.LinkStage.CONNECTED }
-            ?.let { com.carlink.app.ui.components.engineName(it) },
+        liveEngine = link.engine?.takeIf { link.stage == com.carlink.core.core.LinkStage.CONNECTED },
+        language = remember { AppLanguage.current(context) },
         phones = home.phones,
         rootAvailable = rootAvailable,
         // zLink has its own switch (ConnectionPrefs.pauseZLink); the app-info row is for the others.
@@ -284,7 +291,7 @@ private fun readSmallText(context: android.content.Context, uri: android.net.Uri
         val buffer = ByteArray(limit + 1)
         var n = 0
         while (n < buffer.size) { val read = input.read(buffer, n, buffer.size - n); if (read < 0) break; n += read }
-        require(n <= limit) { "file too large" }
+        if (n > limit) throw SettingsBackup.NotABackup(SettingsBackup.Problem.TOO_LARGE)
         buffer.copyOf(n)
     }
     return String(bytes, Charsets.UTF_8)
@@ -344,7 +351,7 @@ fun SettingsContent(
     var sheet by rememberSaveable { mutableStateOf(initialSheet) }
     // The Advanced view open on the selected page, and the engine its tab shows.
     var advanced by rememberSaveable(selected) { mutableStateOf(initialAdvanced != null && selected == startCategory?.onScreen) }
-    var engine by rememberSaveable { mutableStateOf(initialAdvanced ?: liveEngineOf(ui) ?: Engine.CARPLAY) }
+    var engine by rememberSaveable { mutableStateOf(initialAdvanced ?: ui.liveEngine ?: Engine.CARPLAY) }
     LaunchedEffect(advanced) { actions.engineRowsVisible(advanced) }
     BackHandler(enabled = advanced) { advanced = false }
 
@@ -370,12 +377,6 @@ fun SettingsContent(
     SettingsSheetHost(sheet, ui, actions, onDismiss = { sheet = null })
 }
 
-private fun liveEngineOf(ui: SettingsUi): Engine? = when (ui.liveEngine) {
-    null -> null
-    "CarPlay" -> Engine.CARPLAY
-    else -> Engine.ANDROID_AUTO
-}
-
 @Composable
 private fun WideSettings(
     selected: SettingsCategory, ui: SettingsUi, actions: SettingsActions, onSelect: (SettingsCategory) -> Unit, onBack: () -> Unit,
@@ -396,7 +397,7 @@ private fun WideSettings(
         ) {
             RailTile(stringResource(R.string.carlink_settings_title), R.drawable.carlink_ic_arrow_back, false, onBack)
             ui.liveEngine?.let { live ->
-                IonButton(stringResource(R.string.carlink_home_return, live), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                IonButton(stringResource(R.string.carlink_home_return, com.carlink.app.ui.components.engineName(live)), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
             }
             Spacer(Modifier.height(s.gap * 0.5f))
             categoryOrder.forEach { category ->
@@ -433,7 +434,7 @@ private fun NarrowSettings(
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RailTile(stringResource(R.string.carlink_settings_title), R.drawable.carlink_ic_arrow_back, false, onBack)
                 ui.liveEngine?.let { live ->
-                    IonButton(stringResource(R.string.carlink_home_return, live), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                    IonButton(stringResource(R.string.carlink_home_return, com.carlink.app.ui.components.engineName(live)), actions::returnToProjection, Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 }
                 Spacer(Modifier.height(s.gap * 0.5f))
                 categoryOrder.forEach { item ->
@@ -505,4 +506,10 @@ private fun SettingsPane(
         if (advanced) advancedPage(category, engine, ui, actions, openSheet, engineTitle = engines.size < 2)
         else categoryPage(category, ui, actions, openSheet, openAdvanced)
     }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

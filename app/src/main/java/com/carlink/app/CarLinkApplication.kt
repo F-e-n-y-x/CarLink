@@ -1,5 +1,7 @@
 package com.carlink.app
 
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.util.Log
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.HostIntegration
@@ -9,6 +11,8 @@ import com.carlink.app.ui.HomeActivity
 import com.carlink.app.ui.home.CarPlayWaitingContent
 import com.carlink.core.connection.CarLinkConfig
 import com.carlink.core.connection.CarLinkCore
+import com.carlink.core.settings.AppLanguage
+import com.shilapi.xcertplay.AppLocale
 import com.shilapi.xcertplay.CarPlayHostIntegration
 
 /**
@@ -21,6 +25,17 @@ class CarLinkApplication : App() {
     private val isAndroidAutoProcess: Boolean by lazy { CarLinkCore.isAndroidAutoProcess(this) }
 
     override fun initializesAndroidAutoEngine(): Boolean = isAndroidAutoProcess
+
+    /** Before Android 13 the driver's language choice reaches the app's own texts here; with one language nothing changes. */
+    override fun getResources(): Resources {
+        val own = super.getResources()
+        return if (Languages.offered) AppLanguage.resources(baseContext) ?: own else own
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        nameEngineTexts()
+    }
 
     override fun onCreate() {
         // Before App.onCreate: it creates the engine's notification channels from these names.
@@ -63,21 +78,23 @@ class CarLinkApplication : App() {
         val name = getString(R.string.app_name)
         HostIntegration.homeActivity = HomeActivity::class.java
         HostIntegration.appName = name
-        HostIntegration.serviceChannelName = getString(R.string.carlink_notification_channel_android_auto)
+        nameEngineTexts()
+        AppLanguage.onChanged = ::nameEngineTexts
+        AppLocale.hostLanguage = AppLanguage::current
         HostIntegration.mediaSessionTag = "CarLink Android Auto"
         HostIntegration.toastHandler = { context, text, forced ->
             val hint = text.toString() == context.getString(com.andrerinas.openheadunit.R.string.wifi_disconnect_toast)
             val message = if (forced) EngineToastFilter.message(text.toString(), context::getString) else null
             val shown = message == null && EngineToastFilter.shows(forced, hint)
-            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced ${if (message != null) "to Home" else if (shown) "shown" else "dropped"}: $text")
+            Log.i(TOAST_TAG, "Android Auto engine toast forced=$forced ${if (message != null) "to Home" else if (shown) "shown" else "dropped"}: ${EngineToastFilter.english(context, text.toString())}")
             message?.let { com.carlink.core.connection.EngineHints.send(context, it.name) }
             !shown
         }
         com.carlink.app.ui.HomeRequests.wireDiPlay()
         CarPlayHostIntegration.appName = name
         CarPlayHostIntegration.mediaSessionTag = "CarLink CarPlay"
-        CarPlayHostIntegration.toastHandler = { _, text ->
-            Log.i(TOAST_TAG, "CarPlay engine toast: $text")
+        CarPlayHostIntegration.toastHandler = { context, text ->
+            Log.i(TOAST_TAG, "CarPlay engine toast: ${EngineToastFilter.english(context, text.toString())}")
             true
         }
         // The car tile in Android Auto / CarPlay opens CarLink's Settings, as a car shows its own
@@ -91,6 +108,13 @@ class CarLinkApplication : App() {
         com.shilapi.xcertplay.orchestration.CarPlayController.openCarScreen = openCarSettings
         // The projections' own chrome (waiting screens, session menus, panels) in CarLink's look.
         com.carlink.app.engine.EngineChrome.install(this)
+    }
+
+    /** The texts the engines take once from CarLink, in the language of now. */
+    private fun nameEngineTexts() {
+        HostIntegration.serviceChannelName = getString(R.string.carlink_notification_channel_android_auto)
+        // Android Auto's Quick Settings is DiAuto's own settings screen; CarLink Settings owns them.
+        HostIntegration.exitMenuHomeLabel = getString(R.string.carlink_engine_open_carlink)
     }
 
     private companion object {

@@ -55,7 +55,9 @@ object HomeLauncher : CarLinkHost {
         }
     }
 
-    private fun notify(context: Context, intent: Intent, phoneName: String?) {
+    /** [receiver]: often a broadcast's context, which has the system's language; the application has the driver's. */
+    private fun notify(receiver: Context, intent: Intent, phoneName: String?) {
+        val context = receiver.applicationContext
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_channel_launch),
