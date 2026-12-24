@@ -63,6 +63,4 @@
     <string name="carlink_about_updates_unsupported">Ta različica se ne posodablja sama. Za posodobitve namestite izdajo z GitHuba.</string>
     <string name="carlink_about_auto_updates">Samodejno preverjaj posodobitve</string>
     <string name="carlink_about_auto_updates_body">Vsakih 6 ur, ko je CarLink odprt in noben telefon ni povezan. Brez vprašanja se nič ne prenese.</string>
-    <string name="carlink_about_test_versions">Prejemaj preizkusne različice</string>
-    <string name="carlink_about_test_versions_body">Ponudi tudi preizkusne različice, objavljene pred izdajo. Lahko imajo nove težave; prosimo, prijavite jih. Vsaka je preverjena in podpisana kot izdaja.</string>
 </resources>

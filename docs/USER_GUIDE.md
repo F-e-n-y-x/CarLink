@@ -84,7 +84,8 @@ over Bluetooth SDP first; nothing starts until CarLink is sure.
 CarLink updates itself from this repository's Releases:
 
 - It checks GitHub at most **every 6 hours**, only while CarLink's own screen is open and **no
-  phone is connecting or connected**. It never interrupts CarPlay or Android Auto.
+  phone is connecting or connected**. It never interrupts CarPlay or Android Auto. Without
+  internet it tries again a few minutes later.
 - When a newer version exists, a popup shows **Update available — CarLink X.Y.Z** with the release
   notes and three choices: **Ignore this version** (no more popups for it; a later version is
   offered again), **Later** (asks again at the next check) and **Download & install**.
@@ -95,6 +96,9 @@ CarLink updates itself from this repository's Releases:
 - Android asks once to let CarLink install apps, then shows its own install confirmation.
 - **Settings › About › Check for updates** checks now ("You're up to date" or the popup);
   **Automatically check for updates** in the same place turns the automatic checks off.
+- **Versions you get**, also there: **Stable** offers only finished versions, **Beta** also new ones
+  before they are finished. Going back to Stable keeps the installed beta until a newer stable
+  version is out.
 
 Only the official release updates itself. Debug builds (`com.carlink.app.hudtest`) and builds you
 sign yourself never check or install updates. The only data sent is the request to GitHub's

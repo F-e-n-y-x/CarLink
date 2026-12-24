@@ -59,6 +59,7 @@ import com.carlink.app.ui.settings.rowPadding
 import com.carlink.app.ui.theme.CarLinkTheme
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.UiProfile
+import com.carlink.app.ui.settings.SegmentedRow
 import com.carlink.app.ui.settings.SwitchRow
 import com.carlink.app.update.UpdateState
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,7 +81,7 @@ internal data class AboutUpdatesUi(
     val lastCheck: Long,
     /** "Now" for the "last checked" text; fixed in the gallery. */
     val now: Long = System.currentTimeMillis(),
-    /** "Get test versions" (GitHub pre-releases). */
+    /** The Beta channel (GitHub pre-releases). */
     val testVersions: Boolean = false,
 )
 
@@ -134,7 +135,11 @@ fun AboutScreen(onBack: () -> Unit, labUnlocked: Boolean = true, onUnlockLab: ()
         object : AboutUpdateActions {
             override fun checkNow() = updater.checkNow()
             override fun setAutoCheck(enabled: Boolean) = updater.setAutoCheck(enabled)
-            override fun setTestVersions(enabled: Boolean) = updater.setTestVersions(enabled)
+            override fun setTestVersions(enabled: Boolean) {
+                if (enabled == updater.testVersions.value) return
+                updater.setTestVersions(enabled)
+                if (enabled) updater.checkNow() // The driver asked for betas: say at once whether there is one.
+            }
         }
     }
     // Leaving About clears its "You're up to date" / "Couldn't reach GitHub" answer.
@@ -364,8 +369,11 @@ private fun UpdatesCard(facts: AboutFacts, updates: AboutUpdatesUi, actions: Abo
             description = stringResource(R.string.carlink_about_auto_updates_body), icon = R.drawable.carlink_ic_schedule,
             enabled = updates.supported)
         GroupDivider()
-        SwitchRow(stringResource(R.string.carlink_about_test_versions), updates.testVersions && updates.supported, actions::setTestVersions,
-            description = stringResource(R.string.carlink_about_test_versions_body), icon = R.drawable.carlink_ic_bug_report,
+        SegmentedRow(stringResource(R.string.carlink_about_channel),
+            listOf(false to stringResource(R.string.carlink_about_channel_stable), true to stringResource(R.string.carlink_about_channel_beta)),
+            selected = updates.testVersions && updates.supported, onSelect = actions::setTestVersions,
+            description = stringResource(
+                if (updates.testVersions && updates.supported) R.string.carlink_about_channel_beta_body else R.string.carlink_about_channel_stable_body),
             enabled = updates.supported)
     }
 }
