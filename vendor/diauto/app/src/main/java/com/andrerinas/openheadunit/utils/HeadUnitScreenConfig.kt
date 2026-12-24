@@ -43,8 +43,12 @@ object HeadUnitScreenConfig {
     // was not sending (#61). Null between sessions, where the lock alone decides as it always did.
     @Volatile private var announced: SessionShapePolicy.Shape? = null
 
-    // CarLink (#174): the size of the surface this screen draws into now; null until its view has one.
+    // CarLink (#174): the size of the surface this screen draws into; null until its view has one. Only a size
+    // that lasts gets here (SurfaceFollower), never what the keyboard or picture-in-picture leaves.
     private var liveSurface: SessionShapePolicy.Size? = null
+
+    // CarLink (#174): the margins the phone was last told (left, top, right, bottom); null between sessions.
+    private var toldMargins: List<Int>? = null
 
     private lateinit var currentSettings: Settings // Store settings instance
 
@@ -65,6 +69,9 @@ object HeadUnitScreenConfig {
 
     @Synchronized
     fun init(context: Context, displayMetrics: DisplayMetrics, settings: Settings) {
+        // CarLink (#174): picture-in-picture shows the same picture small; its window is not a new screen.
+        if (isInitialized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            (context as? android.app.Activity)?.isInPictureInPictureMode == true) return
         stretchToFill = settings.stretchToFill
         forcedScale = settings.forcedScale && settings.viewMode == Settings.ViewMode.SURFACE
 
@@ -239,6 +246,7 @@ object HeadUnitScreenConfig {
         isResolutionLocked = false
         announced = null
         liveSurface = null // CarLink
+        toldMargins = null // CarLink
     }
 
     @Synchronized
@@ -528,6 +536,12 @@ object HeadUnitScreenConfig {
                     scaleFactor = sWidth / getNegotiatedWidth().toFloat()
                 }
             }
+        } else if (!forcedScale) {
+            // CarLink (#174): a stream smaller than the window (Picture Balanced or Light) is enlarged, so its
+            // margins have to give it the window's shape, as in the branch above. At factor 1 it had none, and
+            // what did not fit the window's shape was drawn outside the window. Never below 1: a stream that
+            // covers the window keeps its margins, and with them Android Auto its layout.
+            scaleFactor = maxOf(1f, screenWidthPx.toFloat() / getNegotiatedWidth(), screenHeightPx.toFloat() / getNegotiatedHeight())
         }
         
         AppLog.i("[UI_DEBUG] CarScreen isSmallScreen: $isSmallScreen, scaleFactor: $scaleFactor, margins: w=${getWidthMargin()}, h=${getHeightMargin()}")
@@ -693,32 +707,52 @@ object HeadUnitScreenConfig {
     }
 
     /**
-     * CarLink (#174): [updateSurfaceDimensions] for the surface this screen draws into now, which is remembered
-     * as [liveSurface]. True when the margins changed.
+     * CarLink (#174): the surface this screen draws into has this size, and it is no passing one
+     * ([SurfaceFollower] sees to that). Remembered as [liveSurface]; true when the usable area changed.
+     *
+     * Unlike [updateSurfaceDimensions] also when one side equals the picture's: that rule is for the fixed-size
+     * surface of forced scale, and a bar can leave exactly 1080 px.
      */
     @Synchronized
-    fun surfaceMeasured(surfaceW: Int, surfaceH: Int): Boolean =
-        surfaceResized(surfaceW, surfaceH) || updateSurfaceDimensions(surfaceW, surfaceH)
+    fun surfaceMeasured(surfaceW: Int, surfaceH: Int): Boolean {
+        if (surfaceW <= 0 || surfaceH <= 0) return false
+        if (forcedScale || turning()) return updateSurfaceDimensions(surfaceW, surfaceH)
+        val (w, h) = orientedAsSet(surfaceW, surfaceH)
+        liveSurface = SessionShapePolicy.Size(w, h)
+        if (!isInitialized || (kotlin.math.abs(w - screenWidthPx) <= SURFACE_MISMATCH_TOLERANCE &&
+                kotlin.math.abs(h - screenHeightPx) <= SURFACE_MISMATCH_TOLERANCE)) return false
+        return adoptWindow(w + systemInsetLeft + systemInsetRight, h + systemInsetTop + systemInsetBottom)
+    }
+
+    /** CarLink (#174): this screen's view has had a surface whose size was taken. */
+    fun hasLiveSurface(): Boolean = liveSurface != null
 
     /**
-     * CarLink (#174): the live surface has another size. A full-screen window that was measured while something
-     * held it smaller and then grew (a bar that went away, a DiLink clamp) is followed; [updateSurfaceDimensions]
-     * ignores exactly that when the new size is also the picture's, and a TextureView reports a resize to nobody.
-     * A smaller surface changes nothing here, as before: it can be the keyboard or picture-in-picture.
+     * CarLink (#174): smaller than the window the session was announced for, where the host claims DiLink's
+     * hidden strip: the container is forced back to the window's height, so this size passes.
      */
     @Synchronized
-    fun surfaceResized(surfaceW: Int, surfaceH: Int): Boolean {
-        if (surfaceW <= 0 || surfaceH <= 0) return false
+    fun isPassingClamp(surfaceW: Int, surfaceH: Int): Boolean {
+        val canvas = announced?.canvas ?: return false
         val (w, h) = orientedAsSet(surfaceW, surfaceH)
-        // Insets beyond the manual ones are the keyboard here: the window did not get smaller.
-        liveSurface = if (!isInitialized) SessionShapePolicy.Size(w, h) else SessionShapePolicy.Size(
-            w + (systemInsetLeft + systemInsetRight - currentSettings.insetLeft - currentSettings.insetRight).coerceAtLeast(0),
-            h + (systemInsetTop + systemInsetBottom - currentSettings.insetTop - currentSettings.insetBottom).coerceAtLeast(0))
-        if (!isInitialized || turning() || !immersive(currentSettings)) return false
-        val grew = w >= screenWidthPx && h >= screenHeightPx &&
-            (w - screenWidthPx > SURFACE_MISMATCH_TOLERANCE || h - screenHeightPx > SURFACE_MISMATCH_TOLERANCE)
-        if (!grew || (w > h) != (screenWidthPx > screenHeightPx)) return false
-        return adoptWindow(w + systemInsetLeft + systemInsetRight, h + systemInsetTop + systemInsetBottom)
+        return com.andrerinas.openheadunit.HostIntegration.claimHiddenBottomStrip &&
+            (w < canvas.width - SURFACE_MISMATCH_TOLERANCE || h < canvas.height - SURFACE_MISMATCH_TOLERANCE)
+    }
+
+    /** CarLink: the projection covers the system bars. */
+    fun isImmersive(): Boolean = this::currentSettings.isInitialized && immersive(currentSettings)
+
+    /** CarLink: left, top, right, bottom. */
+    fun margins(): List<Int> = listOf(getLeftMargin(), getTopMargin(), getRightMargin(), getBottomMargin())
+
+    /** CarLink (#174): the margins as they are now, if the phone was told others for this session; else null. */
+    @Synchronized
+    fun untoldMargins(): List<Int>? = margins().takeIf { toldMargins != null && it != toldMargins }
+
+    /** CarLink (#174): these margins went to the phone. */
+    @Synchronized
+    fun marginsTold(margins: List<Int>) {
+        if (announced != null) toldMargins = margins
     }
 
     /** CarLink (#174): a new projection view is being built and has no surface yet. */
@@ -804,6 +838,7 @@ object HeadUnitScreenConfig {
             SessionShapePolicy.Size(realScreenWidthPx, realScreenHeightPx)
         )
         announced = shape
+        toldMargins = margins() // CarLink: the announcement being built carries these
         AppLog.i("[UI_DEBUG] HeadUnitScreenConfig: Session announced as ${shape.resolution} for a ${shape.canvas} window")
     }
 
@@ -822,8 +857,9 @@ object HeadUnitScreenConfig {
     fun endSession() {
         if (announced == null) return
         announced = null
+        toldMargins = null // CarLink
         if (isInitialized) recalculate()
     }
 
-    private const val SURFACE_MISMATCH_TOLERANCE = 4
+    const val SURFACE_MISMATCH_TOLERANCE = 4 // CarLink: read by SurfaceFollower
 }

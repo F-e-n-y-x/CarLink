@@ -90,6 +90,45 @@ class HeadUnitScreenConfigScaleTest {
         }
     }
 
+    /**
+     * Every Picture choice (Automatic, Best, Balanced, Light) in every window: the picture keeps its shape, fills
+     * the window and takes taps where they are drawn, also when the stream is smaller than the window.
+     */
+    @Test fun everyPictureChoiceKeepsItsShapeInEveryWindow() {
+        val windows = listOf(1200 to 1576, 1200 to 1920, 1080 to 1920, 1000 to 1500, 768 to 1024, 720 to 1280, 800 to 1280,
+            600 to 1024, 1920 to 1080, 1920 to 1200, 1920 to 984, 1920 to 720, 1920 to 480, 1280 to 480, 1280 to 720,
+            1280 to 800, 1024 to 768, 1024 to 600, 1024 to 552, 950 to 1080, 800 to 480, 2000 to 1200, 2560 to 1600)
+        val wrong = mutableListOf<String>()
+        for ((choice, res) in listOf("Automatic" to 0, "Best" to 3, "Balanced" to 2, "Light" to 1)) for ((w, h) in windows) {
+            val c = HeadUnitScreenConfig
+            c.resetForTest()
+            val s = Settings(context).apply { resolutionId = res; fullscreenMode = Settings.FullscreenMode.IMMERSIVE }
+            c.init(context, metrics, s)
+            c.adoptWindow(w, h)
+            val what = "$choice ${w}x$h (${c.negotiatedResolutionType}, margins ${c.getWidthMargin()}x${c.getHeightMargin()})"
+            val x = w.toFloat() / c.getNegotiatedWidth() * c.getScaleX()
+            val y = h.toFloat() / c.getNegotiatedHeight() * c.getScaleY()
+            if (kotlin.math.abs(x / y - 1f) > 0.006f) wrong += "$what: $x across, $y down"
+            else {
+                assertFills(what, w, h)
+                assertTouchHits(what, w, h, stretch = true)
+            }
+        }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    /** Streams at least as large as the window keep the margins they had: nothing changes on those stereos. */
+    @Test fun aLargerStreamKeepsItsMargins() {
+        for ((window, margins) in listOf((1920 to 720) to (0 to 360), (1024 to 600) to (256 to 120),
+            (1280 to 800) to (640 to 280), (800 to 1280) to (280 to 640), (1920 to 1080) to (0 to 0), (1280 to 480) to (0 to 240))) {
+            val c = HeadUnitScreenConfig
+            c.resetForTest()
+            c.init(context, metrics, Settings(context).apply { resolutionId = 0; fullscreenMode = Settings.FullscreenMode.IMMERSIVE })
+            c.adoptWindow(window.first, window.second)
+            assertEquals("$window", margins, c.getWidthMargin() to c.getHeightMargin())
+        }
+    }
+
     @Test fun touchFollowsTheDrawnCanvas() {
         // Scaled view: the canvas fills the view whatever "Stretch to fill" says.
         assertEquals(true, TouchCoordinateMapper.canvasFillsView(forcedScale = false, stretchToFill = true))

@@ -855,6 +855,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                                 videoDecoder.onFirstFrameListener = {
                                     runOnUiThread {
                                         hideReconnectingOverlay()
+                                        startPictureReports() // CarLink: #174
                                     }
                                 }
 
@@ -888,13 +889,14 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                             // If not, onSurfaceChanged() will call startReading() when the surface
                             // becomes available.
                             if (isSurfaceSet) {
-                                commManager.startReading()
+                                startWhenSteady.run() // CarLink: startReading(), see there (#174)
                             }
                         }
                         is CommManager.ConnectionState.TransportStarted -> {
                             watchdogHandler.removeCallbacks(exitRunnable)
                             // A session that started, or came back, in another shape than its window.
                             scheduleShapeCheck()
+                            surfaceFollower.check() // CarLink: #174
                         }
                         else -> {}
                     }
@@ -964,7 +966,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         videoDecoder.onFirstFrameListener = {
             runOnUiThread {
                 hideLoadingOverlay(loadingOverlay)
-                PICTURE_REPORT_DELAYS_MS.forEach { watchdogHandler.postDelayed(pictureReport, it) } // CarLink: #174
+                startPictureReports() // CarLink: #174
 
                 // The wizard changed the renderer: the picture is up, so ask the user to confirm it
                 // (issue #767). If they don't, the auto-offer above still catches a broken renderer.
@@ -1019,6 +1021,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         watchdogHandler.removeCallbacks(exitRunnable)
         watchdogHandler.removeCallbacks(orientationSettledCheck) // CarLink
         watchdogHandler.removeCallbacks(pictureReport) // CarLink
+        surfaceFollower.cancel() // CarLink
         if (isOrientationReceiverRegistered) {
             unregisterReceiver(orientationReceiver)
             isOrientationReceiverRegistered = false
@@ -1049,6 +1052,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         watchdogHandler.postDelayed(reconnectingWatchdog, 5000)
         // Back in front: the window may have changed shape while this was away.
         scheduleShapeCheck()
+        surfaceFollower.check() // CarLink: #174
+        postPictureReport() // CarLink: one that a pause cancelled
 
 
         if (!isKeyEventReceiverRegistered) {
@@ -1636,7 +1641,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         val prevUsableW = HeadUnitScreenConfig.getUsableWidth()
         val prevUsableH = HeadUnitScreenConfig.getUsableHeight()
 
-        if (HeadUnitScreenConfig.surfaceMeasured(width, height)) { // CarLink: also remembers it as the live surface (#174)
+        if (followsSurface()) { // CarLink: the block below only for forced scale and a turning screen (#174)
+            surfaceFollower.report(width, height)
+        } else if (HeadUnitScreenConfig.updateSurfaceDimensions(width, height)) {
             AppLog.i("[UI_DEBUG_FIX] Surface mismatch! Expected: ${prevUsableW}x${prevUsableH}, Actual: ${width}x${height}")
 
             // Cache the real surface size for next session
@@ -1668,7 +1675,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             }
             is CommManager.ConnectionState.HandshakeComplete -> {
                 // Handshake already done before surface was ready — start reading now.
-                lifecycleScope.launch { commManager.startReading() }
+                startWhenSteady.run() // CarLink: startReading(), see there (#174)
             }
             is CommManager.ConnectionState.TransportStarted -> {
                 // Surface recreated while transport was already running; request a keyframe.
@@ -1694,23 +1701,89 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         scheduleShapeCheck()
     }
 
-    // CarLink (#174): twice per picture, what the phone really sent and where it is shown.
+    // CarLink (#174): twice per session, what the phone really sent and where it is shown.
+    private var pictureReportsDue = 0
     private val pictureReport = Runnable {
         (projectionView as? View)?.let {
+            pictureReportsDue--
             com.andrerinas.openheadunit.utils.PictureReport.logWindow(this, it)
             com.andrerinas.openheadunit.utils.PictureReport.logPicture(it)
+            postPictureReport()
         }
     }
 
-    // CarLink (#174): a surface that grew after the session was announced for a smaller one; the phone gets the new margins.
+    /** CarLink: a session's first picture is up. */
+    private fun startPictureReports() {
+        pictureReportsDue = PICTURE_REPORT_DELAYS_MS.size
+        postPictureReport()
+    }
+
+    /** CarLink: the next report still due, if any; also after a pause took it away. */
+    private fun postPictureReport() {
+        watchdogHandler.removeCallbacks(pictureReport)
+        if (pictureReportsDue > 0) {
+            watchdogHandler.postDelayed(pictureReport, PICTURE_REPORT_DELAYS_MS[PICTURE_REPORT_DELAYS_MS.size - pictureReportsDue])
+        }
+    }
+
+    // CarLink (#174): the surface's size through a session, see SurfaceFollower.
+    private val surfaceFollower = com.andrerinas.openheadunit.utils.SurfaceFollower(
+        handler = watchdogHandler,
+        covered = {
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) ||
+                androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)
+                    ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        },
+        inFront = { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) },
+        reshaped = {
+            watchdogHandler.removeCallbacks(shapeCheckRunnable)
+            redrawIfReshaped()
+            redrawingForShape
+        },
+        adopted = { width, height ->
+            rememberSurface(width, height)
+            ProjectionViewScaler.updateScale(projectionView as View, videoDecoder.videoWidth, videoDecoder.videoHeight)
+        },
+        tell = ::tellMargins,
+    )
+
+    /** CarLink: forced scale sizes its surface itself, and a turning screen has its own margins (turnMarginsCheck). */
+    private fun followsSurface() = !HeadUnitScreenConfig.forcedScale && !HeadUnitScreenConfig.turning()
+
+    // CarLink (#174): a TextureView tells a resize only here.
     override fun onSurfaceResized(width: Int, height: Int) {
-        if (!HeadUnitScreenConfig.surfaceResized(width, height)) return
-        rememberSurface(width, height)
-        val margins = listOf(HeadUnitScreenConfig.getLeftMargin(), HeadUnitScreenConfig.getTopMargin(),
-            HeadUnitScreenConfig.getRightMargin(), HeadUnitScreenConfig.getBottomMargin())
-        val running = commManager.connectionState.value is CommManager.ConnectionState.TransportStarted
-        AppLog.i("[UI_DEBUG_FIX] The surface grew to ${width}x$height; margins L/T/R/B=$margins, sent=$running")
-        if (running) commManager.sendUpdateUiConfigRequest(margins[0], margins[1], margins[2], margins[3])
+        if (followsSurface()) surfaceFollower.report(width, height)
+    }
+
+    /** CarLink (#174): new margins for the running session. */
+    private fun tellMargins(margins: List<Int>): Boolean {
+        if (commManager.connectionState.value !is CommManager.ConnectionState.TransportStarted) return false
+        commManager.sendUpdateUiConfigRequest(margins[0], margins[1], margins[2], margins[3])
+        AppLog.i("[UI_DEBUG_FIX] The surface settled at ${HeadUnitScreenConfig.getUsableWidth()}x${HeadUnitScreenConfig.getUsableHeight()}; margins L/T/R/B=$margins sent")
+        // As in turnMarginsCheck: an open app (Maps) keeps its old shape until video focus comes back. The pair the
+        // keyframe recovery uses, so a pause in between completes it (settleFocusCycle).
+        // Not when the window turned: that session is about to be restarted (orientationSettledCheck).
+        val turned = (HeadUnitScreenConfig.getUsableWidth() > HeadUnitScreenConfig.getUsableHeight()) !=
+            (HeadUnitScreenConfig.getNegotiatedWidth() > HeadUnitScreenConfig.getNegotiatedHeight())
+        if (!turned && commManager.releaseVideoFocusForKeyframe()) {
+            focusCycleGainPending = true
+            watchdogHandler.removeCallbacks(focusCycleGainRunnable)
+            watchdogHandler.postDelayed(focusCycleGainRunnable, WarmRelaunchKeyframePolicy.FOCUS_CYCLE_GAP_MS)
+        }
+        return true
+    }
+
+    // CarLink (#174): startReading() makes the phone ask for the announcement. A full-screen surface smaller than its
+    // window waits until it has kept its size for a moment (SurfaceFollower.msUntilSteady); others start at once.
+    private val startWhenSteady = object : Runnable {
+        override fun run() {
+            watchdogHandler.removeCallbacks(this)
+            if (!isSurfaceSet) return // onSurfaceChanged starts it
+            val wait = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !followsSurface() || !HeadUnitScreenConfig.isImmersive()) 0L
+                else windowManager.currentWindowMetrics.bounds.let { surfaceFollower.msUntilSteady(it.width(), it.height()) }
+            if (wait > 0) watchdogHandler.postDelayed(this, wait)
+            else lifecycleScope.launch { commManager.startReading() }
+        }
     }
 
     private fun rememberSurface(width: Int, height: Int) {

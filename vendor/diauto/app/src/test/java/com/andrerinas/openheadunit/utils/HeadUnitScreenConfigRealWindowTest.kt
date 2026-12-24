@@ -154,22 +154,24 @@ class HeadUnitScreenConfigRealWindowTest {
         assertEquals(1920, config.getUsableHeight())
     }
 
-    @Test fun theKeyboardDoesNotBringTheFullScreenBack() {
-        val settings = settings()
+    // "Avoid the notch": the cutout is an inset, and the surface is what cutout and bar leave together.
+    @Test fun aCutoutDoesNotHideTheBar() {
+        val settings = settings().apply { fullscreenMode = Settings.FullscreenMode.IMMERSIVE_WITH_NOTCH }
         config.init(context, metrics, settings)
-        surface(settings, 1200, 1576)
+        config.updateInsets(0, 60, 0, 0)
+        assertTrue(surface(settings, 1200, 1516))
         announce(settings)
 
-        config.updateInsets(0, 0, 0, 256)
-        config.surfaceResized(1200, 1320)
-        config.init(context, metrics, settings) // the scale update an inset change makes
-        assertEquals(501, config.getHeightMargin())
+        assertEquals(1516, config.getUsableHeight())
+        assertEquals(Size(1200, 1516), config.sessionShape()?.canvas)
+    }
 
-        config.updateInsets(0, 0, 0, 0)
-        assertFalse(config.surfaceResized(1200, 1576))
+    // The bar leaves exactly the picture's own height, which used to be taken for a fixed-size surface.
+    @Test fun aSurfaceOfThePicturesOwnWidthIsMeasuredToo() {
+        val settings = settings()
         config.init(context, metrics, settings)
-        assertEquals(1576, config.getUsableHeight())
-        assertEquals(501, config.getHeightMargin())
+        assertTrue(surface(settings, 1080, 1920))
+        assertEquals(1080, config.getUsableWidth())
     }
 
     @Test fun aTurnedWindowDoesNotKeepTheOldShape() {
