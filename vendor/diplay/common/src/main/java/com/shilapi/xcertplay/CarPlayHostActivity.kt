@@ -1280,6 +1280,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        DiPlaySessionService.onScreenShown(this) // CarLink: the microphone type, if it was refused
         WheelKeyServiceReset.cancelPendingRestart()
         WheelKeyService.restoreIfNeeded(this)
         hostAppearanceResumed = true

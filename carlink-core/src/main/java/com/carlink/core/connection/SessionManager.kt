@@ -387,6 +387,8 @@ class SessionManager(
     private var quickRetries = 0
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
     private var wirelessRecoveryCount = 0
+    /** Recoveries of the current request after its engine's process died; a stable picture does not give these back ([MAX_ENGINE_DEATHS]). */
+    private var engineDeaths = 0
     /** The wireless path the last session ran on, its phone and when it ended ([SwitchJoinPolicy]). In memory only: a switch is minutes apart. */
     private var lastPath: WirelessPath? = null
     private var lastPathPhone: String? = null
@@ -731,7 +733,7 @@ class SessionManager(
         val engine = kind.engine ?: return
         if (readingServices(address, linkCameUp = true)) return note("Bluetooth $engine phone: CarLink's own service read brought its link up; not starting")
         val failed = _state.value as? SessionState.Failed
-        if (failed != null && wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES &&
+        if (failed != null && (wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES || engineDeaths >= MAX_ENGINE_DEATHS) &&
             clock() - lastFailedAt < QUIET_AFTER_FAILURE_MILLIS &&
             failed.request.engine == engine && failed.request.transport == Transport.WIRELESS &&
             (failed.request.phoneAddress == null || failed.request.phoneAddress.equals(address, ignoreCase = true))) {
@@ -1168,6 +1170,7 @@ class SessionManager(
         phoneAnswered = false
         answered = null
         quickRetries = 0
+        engineDeaths = 0
         wirelessRecoveryCount = 0
         // Before any engine, warm-up or path: a wireless start cannot work on this stereo.
         if (request.transport == Transport.WIRELESS && !request.selfMode && environment.wirelessUnavailable(request.engine, request.phoneAddress)) {
@@ -1285,6 +1288,7 @@ class SessionManager(
         environment.onEngaged(request.engine)
         main.removeCallbacks(usbGoneCheck)
         var releasedKept = false
+        var askedAgain = false
         lateinit var restart: () -> Unit
         fun startWhenFree() = whenEnginesStopped {
             if (sessionToken != token) return@whenEnginesStopped
@@ -1298,9 +1302,17 @@ class SessionManager(
                 return@whenEnginesStopped Unit.also { restart.invoke() }
             }
             worker.execute {
-                runCatching { applySettings(plan) }.onFailure { Log.w(TAG, "could not apply settings", it) }
+                val refused = runCatching { applySettings(plan) }.onFailure { Log.w(TAG, "could not apply settings", it) }
+                    .exceptionOrNull() as? com.carlink.core.engine.EngineSettingsException
                 main.post {
                     if (sessionToken != token) return@post
+                    // After boot a slow stereo can need longer than the deadline to start ":aa"; a recovery has its own tries.
+                    if (refused != null && !everConnected && !askedAgain) {
+                        askedAgain = true
+                        note("${plan.engine} did not take its settings in time; trying once more")
+                        restart()
+                        return@post
+                    }
                     val now = clock()
                     val previous = lastPath.takeIf { lastPathPhone == request.phoneAddress }
                     val switch = SwitchJoinPolicy.decide(previous, now - lastPathEndedAt, path, 0)
@@ -1313,6 +1325,7 @@ class SessionManager(
                     if (switch.switchedFrom != null) {
                         note("switching from ${switch.switchedFrom}: allowing at least ${SwitchJoinPolicy.FLOOR_MILLIS / 1000} s for the phone to move networks")
                     }
+                    if (refused != null) return@post onEvent(a, AdapterEvent.Failed(FailureReason.ENGINE_STOPPED, refused.message))
                     environment.onStarting(plan.path)
                     adapters.getValue(plan.engine).start(if (switch.switchedFrom != null) plan.copy(joinGraceMillis = switch.deadlineMillis) else plan) { event -> main.post { onEvent(a, event) } }
                     armWatchdog()
@@ -1867,10 +1880,12 @@ class SessionManager(
         recordProjectionLoss()
         if (!recoveringWireless(a) ||
             environment.autoConnectPaused || reason !in RECOVERABLE_WIRELESS_FAILURES ||
-            wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES) return false
+            wirelessRecoveryCount >= MAX_WIRELESS_RECOVERIES ||
+            reason == FailureReason.ENGINE_STOPPED && engineDeaths >= MAX_ENGINE_DEATHS) return false
         val current = _state.value as? SessionState.Active ?: return false
         val delay = WIRELESS_RECOVERY_DELAY_MILLIS
         wirelessRecoveryCount++
+        if (reason == FailureReason.ENGINE_STOPPED) engineDeaths++
         val sessionToken = token
         endAttempt(TryResult.RETRIED, reason, detail)
         // Retain cleanup ownership during the pause: Disconnect must release a kept P2P group
@@ -1880,7 +1895,7 @@ class SessionManager(
         // Give the phone its known network back on the first recovery. A repeated failure
         // gets a fresh group, after the old engine has completely stopped.
         stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 && a.plan.engine == Engine.ANDROID_AUTO &&
-            a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED)
+            a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED && reason != FailureReason.ENGINE_STOPPED)
         val phase = SessionState.Phase.Retrying(wirelessRecoveryCount, reason,
             ProgressStage.WAITING_FOR_PHONE, detail ?: reason.retryText(a.plan.engine))
         _state.value = current.copy(phase = phase, notice = null)
@@ -2051,11 +2066,13 @@ class SessionManager(
         const val RADIOS_OFF_WINDOW_MILLIS = 2_000L
 
         private const val MAX_WIRELESS_RECOVERIES = 4
+        /** Above the four in a row, so a few low-memory kills on a long trip still recover; an engine that dies every minute ends in about 10. */
+        private const val MAX_ENGINE_DEATHS = 6
         private const val WIRELESS_RECOVERY_DELAY_MILLIS = 10_000L
         private val RECOVERABLE_WIRELESS_FAILURES = setOf(
             FailureReason.LINK_TOO_WEAK, FailureReason.PHONE_DID_NOT_ANSWER,
             FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR,
-            FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED,
+            FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED, FailureReason.ENGINE_STOPPED,
         )
 
         /** The phone did not answer over Bluetooth: what a phone of the other kind looks like, too. */
@@ -2114,7 +2131,7 @@ fun FailureReason.retryText(engine: Engine): String {
         FailureReason.AUTHENTICATION -> "authentication failed"
         FailureReason.HEAD_UNIT_SERVER_OFF -> "Android Auto's head unit server is not running"
         FailureReason.HEAD_UNIT_SERVER_STUCK -> "Android Auto's head unit server is stuck"
-        FailureReason.ENGINE -> "the engine restarted"
+        FailureReason.ENGINE_STOPPED, FailureReason.ENGINE -> "the engine restarted"
     }
 }
 

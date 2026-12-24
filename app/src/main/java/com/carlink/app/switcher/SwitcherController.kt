@@ -531,11 +531,10 @@ object SwitcherController {
                 store.save(settings.withSize(engine, InterfaceSize.CUSTOM))
             } else {
                 store.save(settings.withSize(engine, InterfaceSize.CUSTOM).copy(customSizePercent = percent))
-                com.carlink.core.engine.AndroidAutoSettings.write(app, android.os.Bundle().apply { putInt("dpi-pixel-density", 0) })
             }
             panelUi = panelUi?.copy(interfaceSize = InterfaceSize.CUSTOM, sizePercent = percent)
             if (carPlay) applied(CarPlayHostIntegration.setInterfaceSizeLive(widthMm))
-            else AaLiveSize.request(app, percent, ::applied)
+            else AaLiveSize.requestCustom(app, percent, ::applied) // off the main thread
         }
 
         override fun reconnectForSize() {

@@ -65,7 +65,10 @@ class AndroidAutoAdapter internal constructor(
     private val processAlive: () -> Boolean = processAlive ?: ::isEngineProcessAlive
     private val handler = Handler(Looper.getMainLooper())
 
-    private class Session(val plan: SessionPlan, val listener: (AdapterEvent) -> Unit, val tracker: AaSessionTracker, val startedAt: Long)
+    private class Session(val plan: SessionPlan, val listener: (AdapterEvent) -> Unit, val tracker: AaSessionTracker, val startedAt: Long) {
+        /** The ":aa" process that runs this session; 0 until its first report. */
+        var enginePid = 0
+    }
 
     private var session: Session? = null
     private var sessionOpen = false
@@ -94,6 +97,13 @@ class AndroidAutoAdapter internal constructor(
             orphanDecision = null
         }
         val s = session ?: return@receiver
+        // Something (a settings read, a battery reading, Android) started ":aa" again before [tick] missed it.
+        val pid = intent.getIntExtra(AaProtocol.EXTRA_PID, 0)
+        if (s.enginePid != 0 && pid != 0 && pid != s.enginePid) {
+            Log.w(TAG, "the Android Auto process was replaced under the session")
+            return@receiver deliver(s, s.tracker.onProcessDied())
+        }
+        if (pid != 0) s.enginePid = pid
         deliver(s, s.tracker.onState(connection, intent.getStringExtra(AaProtocol.EXTRA_MESSAGE), running,
             intent.getBooleanExtra(AaProtocol.EXTRA_FIRST_FRAME, false), clock()))
     }

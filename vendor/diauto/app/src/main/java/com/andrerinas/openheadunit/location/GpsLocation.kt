@@ -14,10 +14,14 @@ import androidx.core.content.PermissionChecker
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.contract.LocationUpdateIntent
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.utils.Settings // CarLink
 
-class GpsLocation constructor(private val context: Context): LocationListener {
+class GpsLocation constructor(
+    private val context: Context,
+    settingsSource: () -> Settings = { App.provide(context).settings }, // CarLink: for tests
+): LocationListener {
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    private val settings by lazy { App.provide(context).settings }
+    private val settings by lazy(settingsSource) // CarLink
     private var requested: Boolean = false
     private val handler = Handler(Looper.getMainLooper())
 
@@ -128,6 +132,11 @@ class GpsLocation constructor(private val context: Context): LocationListener {
         staleFixReported = false
         LocationHolder.update(location)
         context.sendBroadcast(LocationUpdateIntent(location).setPackage(context.packageName))
+        // CarLink: the phone does not get the car's position, so sunrise/sunset is all it is for: one is enough.
+        if (!settings.useGpsForNavigation) {
+            AppLog.i("GpsLocation: the car's position is not sent to the phone, stopping after one fix")
+            stop()
+        }
     }
 
     override fun onStatusChanged(provider: String, status: Int, extras: Bundle) {

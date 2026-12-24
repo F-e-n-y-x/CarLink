@@ -55,6 +55,8 @@ internal object AaProtocol {
     const val EXTRA_CONNECTION = "connection"
     const val EXTRA_MESSAGE = "message"
     const val EXTRA_SERVICE_RUNNING = "service_running"
+    /** The ":aa" process that sent the report: another one under a session means the first died. */
+    const val EXTRA_PID = "pid"
     /** True once the current session rendered a video frame. */
     const val EXTRA_FIRST_FRAME = "first_frame"
 

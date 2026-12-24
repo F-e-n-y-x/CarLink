@@ -173,5 +173,5 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.BLUETOOTH_UNUSABLE -> LinkProblem.BLUETOOTH_UNUSABLE
     FailureReason.HEAD_UNIT_SERVER_OFF -> LinkProblem.HEAD_UNIT_SERVER_OFF
     FailureReason.HEAD_UNIT_SERVER_STUCK -> LinkProblem.HEAD_UNIT_SERVER_STUCK
-    FailureReason.ENGINE -> LinkProblem.ENGINE
+    FailureReason.ENGINE_STOPPED, FailureReason.ENGINE -> LinkProblem.ENGINE
 }

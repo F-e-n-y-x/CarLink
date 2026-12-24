@@ -215,7 +215,7 @@ internal fun problemName(record: ProblemRecord): String = stringResource(when (r
     FailureReason.BLOCKED.name -> R.string.carlink_diag_problem_blocked
     FailureReason.AUTHENTICATION.name -> R.string.carlink_diag_problem_auth
     FailureReason.WRONG_PHONE_TYPE.name -> R.string.carlink_diag_problem_wrong_type
-    FailureReason.ENGINE.name -> R.string.carlink_diag_problem_engine
+    FailureReason.ENGINE_STOPPED.name, FailureReason.ENGINE.name -> R.string.carlink_diag_problem_engine
     AttemptOutcome.stallKind(ProgressStage.WAITING_FOR_PHONE), AttemptOutcome.stallKind(ProgressStage.PHONE_NOT_ANSWERING) ->
         R.string.carlink_diag_problem_slow_reaching
     AttemptOutcome.stallKind(ProgressStage.HANDSHAKE) -> R.string.carlink_diag_problem_slow_handshake
