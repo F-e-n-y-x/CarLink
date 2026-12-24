@@ -81,6 +81,8 @@ sealed interface SessionState {
         val problems: List<Problem>,
         /** CarLink is switching the car hotspot on itself; the driver only needs its settings if that fails. */
         val turningOnHotspot: Boolean = false,
+        /** The wireless paths this request tried before the one that is blocked. */
+        val tried: List<WirelessPath> = emptyList(),
     ) : SessionState
 
     data class Active(
@@ -110,6 +112,8 @@ sealed interface SessionState {
         val bluetoothFailures: Int = 0,
         /** The joined Wi-Fi's name when the phone did not get onto it and it may be the phone's own hotspot (PhoneHotspot). */
         val ownHotspot: String? = null,
+        /** Every wireless path of this request that was tried, [path] included. */
+        val tried: List<WirelessPath> = emptyList(),
     ) : SessionState
 
     sealed interface Phase {
@@ -971,14 +975,26 @@ class SessionManager(
         note("Wi-Fi Direct for this attempt only")
         sleptAtDirectOnce = elapsed() - clock()
         wifiWasLongOff = false
+        // Wi-Fi may be off already (its hotspot runs, on some stereos): only the time from this choice on counts.
+        if (wifiOffSince != null) wifiOffSince = elapsed()
         environment.autoConnectPaused = false
+        request.phoneAddress?.let { startedAfterRead -= it.uppercase() }
         start(request.copy(directOnce = true))
+    }
+
+    /** The driver saved a Wi-Fi name and password: a wireless request that failed starts again with them (true). A blocked one checks by itself ([onSettingsChanged]). */
+    fun onWifiDetailsSaved(): Boolean {
+        val failed = _state.value as? SessionState.Failed ?: return false
+        if (failed.request.transport != Transport.WIRELESS || failed.request.selfMode) return false
+        retryUsualWay()
+        return true
     }
 
     /** After [connectDirectOnce] failed: the same request with the saved connection type again. */
     fun retryUsualWay() {
         val request = _state.value.takeIf { it is SessionState.Blocked || it is SessionState.Failed }?.request ?: return
         environment.autoConnectPaused = false
+        request.phoneAddress?.let { startedAfterRead -= it.uppercase() }
         start(request.copy(directOnce = false))
     }
 
@@ -1307,21 +1323,22 @@ class SessionManager(
             // A path switch that ended here left the engine engaged; a recovery resume blocked after the
             // not-joined re-check still has running set, and must give the stereo's audio source back (#126).
             environment.onEngaged(null)
-            _state.value = SessionState.Blocked(request, problems)
+            val blocked = SessionState.Blocked(request, problems, tried = paths.take(index).filterNotNull())
+            _state.value = blocked
             // The hotspot was the only thing missing: switch it on and start again (once per start).
             if (problems == listOf(Problem.CAR_HOTSPOT_OFF) && hotspotTriedFor !== request) {
                 hotspotTriedFor = request
                 // Home shows "Turning on the car hotspot…", not the error, while the switch runs.
-                _state.value = SessionState.Blocked(request, problems, turningOnHotspot = true)
+                _state.value = blocked.copy(turningOnHotspot = true)
                 val trying = environment.turnOnCarHotspot { on ->
                     main.post {
                         if (sessionToken != token || _state.value !is SessionState.Blocked) return@post
                         note(if (on) "car hotspot is on; starting again" else "could not switch the car hotspot on")
                         if (on) begin(request, paths, index, sessionToken, phase, notice, warm)
-                        else _state.value = SessionState.Blocked(request, problems)
+                        else _state.value = blocked
                     }
                 }
-                if (trying) note("switching the car hotspot on") else _state.value = SessionState.Blocked(request, problems)
+                if (trying) note("switching the car hotspot on") else _state.value = blocked
             }
             if (problems.all { it in NETWORK_PROBLEMS }) watchForNetwork(request, paths, index, sessionToken) else unwatchNetwork()
             return
@@ -1901,7 +1918,8 @@ class SessionManager(
         running = null
         environment.onEngaged(null)
         stopEngine(a.plan.engine, groupUp = a.plan.path == WirelessPath.WIFI_DIRECT)
-        val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses, ownHotspot)
+        val failed = SessionState.Failed(a.request, a.plan.path, reason, detail, a.stage, likely ?: wrong?.likely, misses, ownHotspot,
+            tried = a.paths.take(a.index + 1).filterNotNull())
         _state.value = failed
         // Its cached services may be old or missing: read them while the failure shows, and decide again.
         if (phone != null && misses > 0 && !everConnected) readServices(phone, failed)
