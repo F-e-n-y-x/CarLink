@@ -323,6 +323,32 @@ class UpdateControllerTest {
         assertTrue(c.maybeAutoCheck(true))
     }
 
+    @Test fun aCheckBeforeTheNetworkIsUpIsRepeatedOnceItIs() {
+        val c = controller()
+        outcome = CheckOutcome.Failed("unknown host")
+        assertTrue(c.maybeAutoCheck(true, online = false))
+        now += 30 * 60_000L
+        assertFalse("still no network", c.maybeAutoCheck(true, online = false))
+        assertTrue("the network is up", c.maybeAutoCheck(true, online = true))
+        assertFalse("that one failed too: five minutes", c.maybeAutoCheck(true, online = true))
+        now += hour
+        outcome = CheckOutcome.UpToDate
+        assertTrue("internet Android knows nothing of", c.maybeAutoCheck(true, online = false))
+        assertEquals(now, prefs.lastUpdateCheckMillis)
+    }
+
+    @Test fun anAnswerThatCameAfterLeavingAboutDoesNotStopTheChecks() {
+        val c = controller()
+        for (late in listOf(CheckOutcome.UpToDate, CheckOutcome.Failed("timeout"))) {
+            outcome = late
+            c.checkNow()
+            now += 7 * hour
+            assertTrue("$late", c.maybeAutoCheck(true))
+            assertEquals(UpdateState.Idle, c.state.value)
+            now += 7 * hour
+        }
+    }
+
     @Test fun aBetaFoundEarlierIsNotOfferedOnStable() {
         val c = controller()
         c.setTestVersions(true)

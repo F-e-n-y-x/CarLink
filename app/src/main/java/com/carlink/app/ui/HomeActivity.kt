@@ -88,7 +88,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     /**
-     * At most every 6 hours, with Home in front, set up done, a network and no session (UpdatePolicy).
+     * At most every 6 hours, with Home in front, set up done and no session (UpdatePolicy).
      * Looks again every minute while CarLink stays open: the internet may come up later than the stereo.
      */
     private val autoUpdateCheck = object : Runnable {
@@ -96,12 +96,12 @@ class HomeActivity : ComponentActivity() {
             window.decorView.postDelayed(this, UPDATE_CHECK_REPEAT_MILLIS)
             if (!UiPreferences(this@HomeActivity).setupDone) return
             val connection = Connection.get(this@HomeActivity)
-            val quiet = UpdatePolicy.sessionQuiet(connection.state.value, connection.pendingSwitch.value) && hasInternet()
-            Updates.get(this@HomeActivity).maybeAutoCheck(quiet)
+            val quiet = UpdatePolicy.sessionQuiet(connection.state.value, connection.pendingSwitch.value)
+            Updates.get(this@HomeActivity).maybeAutoCheck(quiet, online = hasInternet())
         }
     }
 
-    /** A network that offers internet; unreadable counts as yes, the check then finds out. */
+    /** A network that offers internet; unreadable counts as yes. */
     private fun hasInternet(): Boolean = runCatching {
         val connectivity = getSystemService(android.net.ConnectivityManager::class.java)
         connectivity.getNetworkCapabilities(connectivity.activeNetwork)

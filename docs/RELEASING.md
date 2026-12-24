@@ -160,11 +160,12 @@ The updater lives in `app/src/main/java/com/carlink/app/update/` (logic, no UI) 
 - Only the release package `com.carlink.app`, signed with the pinned key, checks for updates.
   Debug builds (`com.carlink.app.hudtest`) and builds signed with any other key never do.
 - `GET https://api.github.com/repos/F-e-n-y-x/CarLink/releases/latest` (on
-  Beta, `releases?per_page=20`, pre-releases included; turning it on makes a check due), at most every 6 hours
+  Beta, `releases?per_page=20`, pre-releases included; choosing it checks at once), at most every 6 hours
   (Home in front, setup finished, "Automatically check for updates" on, and no projection
   session starting, running or asking to switch), or when the driver taps Check for updates.
   GitHub's rate limits (403/429) are handled quietly. Only an answer starts the 6 hours: a check
-  without one is tried again after 5 minutes (an hour when rate-limited). GitHub cannot push to the
+  without one is tried again after 5 minutes, or as soon as Android
+  reports a network if there was none (an hour when rate-limited or still without a network). GitHub cannot push to the
   app: that needs a server and Google services, which many stereos lack.
 - A release is offered when its tag `vX.Y.Z` is newer than the installed version and the driver
   has not chosen "Ignore this version" for that tag.

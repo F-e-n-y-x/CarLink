@@ -20,6 +20,8 @@ object UpdatePolicy {
     const val CHECK_INTERVAL_MILLIS: Long = 6 * 60 * 60 * 1000L
     /** After a check that got no answer: a stereo is often on minutes before it has internet. */
     const val RETRY_MILLIS: Long = 5 * 60 * 1000L
+    /** The same while Android reports no network. */
+    const val OFFLINE_RETRY_MILLIS: Long = 60 * 60 * 1000L
     /** After "too many requests"; GitHub counts per hour and address, and a mobile network shares one. */
     const val RATE_LIMITED_RETRY_MILLIS: Long = 60 * 60 * 1000L
 

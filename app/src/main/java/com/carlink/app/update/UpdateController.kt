@@ -119,6 +119,8 @@ class UpdateController(
     /** When the last check got no answer (0: it did), and how long automatic checks wait after it. */
     private var failedAt = 0L
     private var retryWait = 0L
+    /** That check ran while Android reported no network: the next one need not wait once there is one. */
+    private var failedOffline = false
     private var verifiedFile: File? = null
 
     init {
@@ -138,7 +140,7 @@ class UpdateController(
     /**
      * About › Stable or Beta. What was found on the other channel no longer counts: an answer, a
      * known newer release (a beta must not be offered on Stable) and a check still under way. A
-     * download or install the driver started goes on. Beta makes the next automatic check due at once.
+     * download or install the driver started goes on. The next automatic check is due at once.
      */
     fun setTestVersions(enabled: Boolean) {
         if (enabled == _testVersions.value) return
@@ -151,19 +153,26 @@ class UpdateController(
             else -> Unit
         }
         failedAt = 0L
-        if (enabled) prefs.lastUpdateCheckMillis = 0L
+        failedOffline = false
+        // Both ways: Stable may have a release that the offer just dropped named.
+        prefs.lastUpdateCheckMillis = 0L
     }
 
     /**
      * Home is in front: check if one is due and [sessionQuiet]. Also continues an install that
      * waited for "Install unknown apps". Returns true when a check started.
      */
-    fun maybeAutoCheck(sessionQuiet: Boolean): Boolean {
+    fun maybeAutoCheck(sessionQuiet: Boolean, online: Boolean = true): Boolean {
         resumeAfterPermission()
-        if (!sessionQuiet || job?.isActive == true || _state.value != UpdateState.Idle) return false
+        if (!sessionQuiet || job?.isActive == true) return false
+        // An answer to About's button that came after the driver left About must not stop the checks.
+        val state = _state.value
+        if (state != UpdateState.Idle && state != UpdateState.UpToDate && state !is UpdateState.CheckFailed) return false
         if (!UpdatePolicy.autoCheckDue(clock(), prefs.lastUpdateCheckMillis, prefs.autoCheckUpdates, supported)) return false
-        if (!UpdatePolicy.retryDue(clock(), failedAt, retryWait)) return false
-        check(manual = false)
+        // No network reported: hardly ever worth asking, but some stereos have internet without telling Android.
+        val wait = if (online) retryWait else maxOf(retryWait, UpdatePolicy.OFFLINE_RETRY_MILLIS)
+        if (!(online && failedOffline) && !UpdatePolicy.retryDue(clock(), failedAt, wait)) return false
+        check(manual = false, online = online)
         return true
     }
 
@@ -174,13 +183,14 @@ class UpdateController(
         check(manual = true)
     }
 
-    private fun check(manual: Boolean) {
+    private fun check(manual: Boolean, online: Boolean = true) {
         if (manual) _state.value = UpdateState.Checking
         job = scope.launch {
             val outcome = withContext(io) { source.latest() }
             log("check (${if (manual) "manual" else "automatic"}): $outcome")
             // Only an answer starts the six hours: a check before the internet was up must not.
             val now = clock()
+            failedOffline = !online && outcome is CheckOutcome.Failed
             when (outcome) {
                 is CheckOutcome.Newer, CheckOutcome.UpToDate -> {
                     failedAt = 0L
