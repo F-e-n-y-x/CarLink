@@ -65,6 +65,10 @@ internal fun knobStep(keys: Map<WheelAction, Int>, keyCode: Int): Int {
     }
 }
 
+/** Where one of Home's sheets, asked for by CarPlay's waiting view, takes the back stack: Home, but a setup under way stays (null). */
+internal fun stackForHomeSheet(stack: List<Route>): List<Route>? =
+    if (stack.none { it == Route.SETUP || it == Route.SETUP_PAIR || it == Route.SETUP_FINISH }) listOf(Route.HOME) else null
+
 @Composable
 fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
     // Back stack of routes; Home is always at the bottom. The first-time setup runs over Home at
@@ -89,9 +93,9 @@ fun CarLinkApp(vm: CarLinkViewModel, onExitToCarHome: () -> Unit) {
     val fromCar by vm.settingsFromCar.collectAsStateWithLifecycle()
     val link by vm.link.collectAsStateWithLifecycle()
     LaunchedEffect(fromCar) { if (fromCar && route != Route.SETTINGS) navigate(Route.SETTINGS) }
-    // CarPlay's waiting view asked for one of Home's sheets: show Home, which opens it.
+    // CarPlay's waiting view asked for one of Home's sheets: show Home, which opens it. The setup shows its own steps instead.
     val homeSheet by vm.homeSheet.collectAsStateWithLifecycle()
-    LaunchedEffect(homeSheet) { if (homeSheet != null && route != Route.HOME) navigate(Route.HOME) }
+    LaunchedEffect(homeSheet) { if (homeSheet != null) stackForHomeSheet(stack)?.let { stack = it } ?: run { vm.homeSheet.value = null } }
     val back: () -> Unit = {
         if (route == Route.SETTINGS) vm.settingsFromCar.value = false
         stack = if (stack.size > 1) stack.dropLast(1) else listOf(Route.HOME)
