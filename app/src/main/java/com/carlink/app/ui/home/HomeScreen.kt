@@ -861,8 +861,10 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
     var editName by rememberSaveable { mutableStateOf(knownSsid == null) }
     val showError = password.isNotEmpty() && password.length !in 8..63
     // On a low screen the keyboard leaves room for the field and the buttons only: the words go while one types.
-    var typing by remember { mutableStateOf(false) }
-    val fieldOnly = typingHidesWords(typing, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
+    // isFocused, not hasFocus: a knob on a button (Show sits inside the password field) is not typing.
+    var typingName by remember { mutableStateOf(false) }
+    var typingPassword by remember { mutableStateOf(false) }
+    val fieldOnly = typingHidesWords(typingName || typingPassword, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     @Suppress("DEPRECATION") // shortcut: SecureTextField needs a TextFieldState, these fields are String-based; migrate when they move to TextFieldState.
     val mask = if (reveal) VisualTransformation.None else PasswordVisualTransformation()
     AlertDialog(
@@ -876,13 +878,14 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
         }),
         text = {
             // Scrolls: the keyboard takes half of a 7-inch screen.
-            Column(Modifier.onFocusChanged { typing = it.hasFocus }.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(CarLinkTokens.dimens.targetGap)) {
                 if (!fieldOnly) Text(stringResource(R.string.carlink_home_wifi_dialog_body), color = scheme.onSurfaceVariant)
                 if (editName) {
                     OutlinedTextField(value = ssid, onValueChange = { ssid = it }, singleLine = true,
                         label = { Text(stringResource(R.string.carlink_settings_wifi_name)) },
-                        shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth())
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.onFocusChanged { typingName = it.isFocused }.fillMaxWidth())
                 }
                 OutlinedTextField(
                     value = password, onValueChange = { password = it }, singleLine = true,
@@ -901,7 +904,7 @@ internal fun WifiPasswordDialog(hotspot: Boolean, knownSsid: String?, onSave: (s
                         }
                     },
                     shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.onFocusChanged { typingPassword = it.isFocused }.fillMaxWidth(),
                 )
                 if (!editName) GlassButton(stringResource(R.string.carlink_home_wifi_change_name), { editName = true })
             }
