@@ -31,6 +31,6 @@
 
     <!-- DiAuto: AapService notifications -->
     <string name="notification_service_running">Android Auto está listo</string>
-    <string name="boot_loop_paused_generic">Este equipo se reinició tres veces seguidas poco después de iniciar Android Auto sin cables, así que esta vez se ha dejado sin cables. El USB sigue funcionando. Abre CarLink para volver a activarlo.</string>
-    <string name="boot_loop_paused_native_wifi_direct">Este equipo se reinició tres veces seguidas poco después de iniciar Android Auto sin cables, así que esta vez se ha dejado sin cables. En algunos autorradios, Wi-Fi Direct bloquea todo el sistema cuando se conecta un móvil. Prueba con el Wi-Fi del coche. El USB sigue funcionando.</string>
+    <string name="boot_loop_paused_generic">Este equipo se reinició tres veces seguidas poco después de iniciar Android Auto sin cables, así que esta vez la conexión sin cables se ha dejado desactivada. El USB sigue funcionando. Abre CarLink para volver a activarlo.</string>
+    <string name="boot_loop_paused_native_wifi_direct">Este equipo se reinició tres veces seguidas poco después de iniciar Android Auto sin cables, así que esta vez la conexión sin cables se ha dejado desactivada. En algunos autorradios, Wi-Fi Direct bloquea todo el sistema cuando se conecta un móvil. Prueba con el Wi-Fi del coche. El USB sigue funcionando.</string>
 </resources>

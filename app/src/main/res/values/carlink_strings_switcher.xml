@@ -8,8 +8,8 @@
     <string name="carlink_switcher_disconnect_title">Disconnect %1$s?</string>
     <string name="carlink_switcher_disconnect_body">Directions and music stop. Automatic connection pauses for 10 minutes.</string>
     <plurals name="carlink_switcher_phones">
-        <item quantity="one">%d phone</item>
-        <item quantity="other">%d phones</item>
+        <item quantity="one">%1$d phone</item>
+        <item quantity="other">%1$d phones</item>
     </plurals>
     <string name="carlink_switcher_picture_size">Picture size</string>
     <string name="carlink_switcher_stereo_apps">Stereo apps</string>

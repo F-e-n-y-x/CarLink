@@ -32,8 +32,8 @@
     <!-- Checks -->
     <string name="carlink_diag_checks_all_passed">Everything looks ready</string>
     <plurals name="carlink_diag_checks_problems">
-        <item quantity="one">%d thing needs attention</item>
-        <item quantity="other">%d things need attention</item>
+        <item quantity="one">%1$d thing needs attention</item>
+        <item quantity="other">%1$d things need attention</item>
     </plurals>
     <string name="carlink_diag_checking">Checking…</string>
     <string name="carlink_diag_status_pass">Passed</string>
@@ -90,13 +90,13 @@
     <string name="carlink_diag_bt_perm_body">CarLink needs it to find your phones and start wireless connections.</string>
 
     <plurals name="carlink_diag_phones_count">
-        <item quantity="one">%d paired phone</item>
-        <item quantity="other">%d paired phones</item>
+        <item quantity="one">%1$d paired phone</item>
+        <item quantity="other">%1$d paired phones</item>
     </plurals>
     <string name="carlink_diag_phones_body">CarLink picks CarPlay or Android Auto for each one.</string>
     <plurals name="carlink_diag_phones_unknown">
-        <item quantity="one">The type of %d phone isn’t known yet. Connect it once to identify it.</item>
-        <item quantity="other">The type of %d phones isn’t known yet. Connect each once to identify it.</item>
+        <item quantity="one">The type of %1$d phone isn’t known yet. Connect it once to identify it.</item>
+        <item quantity="other">The type of %1$d phones isn’t known yet. Connect each once to identify it.</item>
     </plurals>
     <string name="carlink_diag_phones_none">No paired phones</string>
     <string name="carlink_diag_phones_none_body">Pair your phone with this device’s Bluetooth first.</string>
@@ -366,8 +366,8 @@
     <string name="carlink_diag_call_test_busy">Not during a session: the phone is using the microphone.</string>
     <!-- Concept E Diagnostics: the passed checks fold into one row. -->
     <plurals name="carlink_diag_checks_passed">
-        <item quantity="one">%d check passed</item>
-        <item quantity="other">%d checks passed</item>
+        <item quantity="one">%1$d check passed</item>
+        <item quantity="other">%1$d checks passed</item>
     </plurals>
     <!-- Button: open the list of passed checks. -->
     <string name="carlink_diag_checks_show">Show</string>

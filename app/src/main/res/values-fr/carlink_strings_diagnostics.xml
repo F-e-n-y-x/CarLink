@@ -32,8 +32,8 @@
     <!-- Checks -->
     <string name="carlink_diag_checks_all_passed">Tout est prêt</string>
     <plurals name="carlink_diag_checks_problems">
-        <item quantity="one">%d point à vérifier</item>
-        <item quantity="other">%d points à vérifier</item>
+        <item quantity="one">%1$d point à vérifier</item>
+        <item quantity="other">%1$d points à vérifier</item>
     </plurals>
     <string name="carlink_diag_checking">Vérification…</string>
     <string name="carlink_diag_status_pass">OK</string>
@@ -90,13 +90,13 @@
     <string name="carlink_diag_bt_perm_body">CarLink en a besoin pour trouver vos téléphones et se connecter sans fil.</string>
 
     <plurals name="carlink_diag_phones_count">
-        <item quantity="one">%d téléphone associé</item>
-        <item quantity="other">%d téléphones associés</item>
+        <item quantity="one">%1$d téléphone associé</item>
+        <item quantity="other">%1$d téléphones associés</item>
     </plurals>
     <string name="carlink_diag_phones_body">CarLink choisit CarPlay ou Android Auto pour chacun.</string>
     <plurals name="carlink_diag_phones_unknown">
-        <item quantity="one">On ne connaît pas encore le type de %d téléphone. Connectez-le une fois.</item>
-        <item quantity="other">On ne connaît pas encore le type de %d téléphones. Connectez-les chacun une fois.</item>
+        <item quantity="one">On ne connaît pas encore le type de %1$d téléphone. Connectez-le une fois.</item>
+        <item quantity="other">On ne connaît pas encore le type de %1$d téléphones. Connectez-les chacun une fois.</item>
     </plurals>
     <string name="carlink_diag_phones_none">Aucun téléphone associé</string>
     <string name="carlink_diag_phones_none_body">Associez d’abord votre téléphone au Bluetooth de cet appareil.</string>
@@ -223,7 +223,7 @@
     <string name="carlink_diag_storage_body">Moins de 100 Mo libres. CarLink risque de ne pas pouvoir enregistrer les paramètres, les journaux ou les fichiers CarPlay.</string>
     <string name="carlink_diag_vpn_ok">Aucun autre VPN</string>
     <string name="carlink_diag_vpn_other">Un autre VPN est activé</string>
-    <string name="carlink_diag_vpn_body">CarPlay par câble utilise la fonction VPN d’Android. Désactivez l’autre VPN (et son mode permanent) pendant que vous roulez.</string>
+    <string name="carlink_diag_vpn_body">CarPlay par câble utilise la fonction VPN d’Android. Avant de rouler, désactivez l’autre VPN ou son mode permanent.</string>
     <string name="carlink_diag_competing_ok">Aucune autre application CarPlay ou Android Auto</string>
     <string name="carlink_diag_competing_found">Une autre application CarPlay ou Android Auto est installée</string>
     <string name="carlink_diag_competing_body">%1$s peut prendre le Bluetooth, l’USB ou le Wi-Fi Direct de votre téléphone avant CarLink. Si CarLink ne se connecte pas, désactivez cette application. Si Désactiver est grisé, appuyez sur Forcer l’arrêt et réessayez. Elle peut redémarrer avec l’autoradio.</string>
@@ -346,8 +346,8 @@
     <string name="carlink_diag_call_test_busy">Impossible pendant une connexion : le téléphone utilise le micro.</string>
     <!-- Concept E Diagnostics: the passed checks fold into one row. -->
     <plurals name="carlink_diag_checks_passed">
-        <item quantity="one">%d vérification réussie</item>
-        <item quantity="other">%d vérifications réussies</item>
+        <item quantity="one">%1$d vérification réussie</item>
+        <item quantity="other">%1$d vérifications réussies</item>
     </plurals>
     <!-- Button: open the list of passed checks. -->
     <string name="carlink_diag_checks_show">Voir</string>

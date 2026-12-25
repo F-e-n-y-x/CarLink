@@ -302,8 +302,8 @@
     <string name="carlink_wheel_keys_detail">Teach CarLink your wheel\'s buttons for voice, calls and music in CarPlay and Android Auto</string>
     <!-- How many buttons are set. -->
     <plurals name="carlink_wheel_keys_value">
-        <item quantity="one">%d set</item>
-        <item quantity="other">%d set</item>
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d set</item>
     </plurals>
     <string name="carlink_wheel_keys_sheet_body">Tap Learn, then press the button on the steering wheel. Buttons the stereo keeps for itself never reach CarLink and cannot be learned.</string>
     <string name="carlink_wheel_action_voice">Voice assistant</string>
@@ -340,8 +340,8 @@
     <!-- %1$s = what the button will do ("Next") -->
     <string name="carlink_wheel_key_waiting_for">For: %1$s</string>
     <plurals name="carlink_wheel_key_seconds">
-        <item quantity="one">Waiting %d second</item>
-        <item quantity="other">Waiting %d seconds</item>
+        <item quantity="one">Waiting %1$d second</item>
+        <item quantity="other">Waiting %1$d seconds</item>
     </plurals>
     <string name="carlink_wheel_key_waiting_note">Volume and Home buttons cannot be used. Back cancels, except when learning Back.</string>
     <string name="carlink_wheel_key_timed_out">No button arrived. The stereo may keep that one for itself.</string>
@@ -412,8 +412,8 @@
     <string name="carlink_settings_levels_detail">Media, directions and calls, louder or quieter</string>
     <!-- How many levels are not Normal. -->
     <plurals name="carlink_settings_levels_changed">
-        <item quantity="one">%d changed</item>
-        <item quantity="other">%d changed</item>
+        <item quantity="one">%1$d changed</item>
+        <item quantity="other">%1$d changed</item>
     </plurals>
     <string name="carlink_settings_level_quieter">Quieter</string>
     <string name="carlink_settings_level_louder">Louder</string>

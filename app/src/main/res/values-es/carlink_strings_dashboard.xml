@@ -114,8 +114,8 @@
     <!-- Also in Home's bottom row and under a stop on its line: at most about 12 letters. -->
     <string name="carlink_home_no_phones">Ninguno</string>
     <plurals name="carlink_home_phone_count">
-        <item quantity="one">%d móvil</item>
-        <item quantity="other">%d móviles</item>
+        <item quantity="one">%1$d móvil</item>
+        <item quantity="other">%1$d móviles</item>
     </plurals>
 
     <string name="carlink_home_phones_title">Móviles</string>
@@ -175,7 +175,7 @@
     <string name="carlink_home_error_not_paired_title">Este móvil no está vinculado</string>
     <string name="carlink_home_error_not_paired_body">En tu móvil, abre Bluetooth y vincúlalo con esta pantalla.</string>
     <!-- %1$s: the phone's Bluetooth name, or carlink_home_error_pairing_lost_phone. -->
-    <string name="carlink_home_error_pairing_lost_title">Hay que volver a vincular %1$s</string>
+    <string name="carlink_home_error_pairing_lost_title">%1$s: hay que volver a vincularlo</string>
     <string name="carlink_home_error_pairing_lost_body">En el móvil, olvida esta pantalla en los ajustes de Bluetooth y vuelve a vincularla.</string>
     <string name="carlink_home_error_pairing_lost_phone">Tu móvil</string>
     <string name="carlink_home_open_bluetooth_settings">Abrir ajustes de Bluetooth</string>
@@ -294,7 +294,7 @@
       words. Each sentence about the phone comes twice: …_iphone for CarPlay, …_phone for Android Auto.
     -->
     <!-- Stands in for a phone without a name. -->
-    <string name="carlink_notice_phone_other">móvil</string>
+    <string name="carlink_notice_phone_other">el móvil</string>
     <string name="carlink_notice_slow_reaching_iphone">Buscar el iPhone está tardando más de lo normal…</string>
     <string name="carlink_notice_slow_reaching_phone">Buscar el móvil está tardando más de lo normal…</string>
     <string name="carlink_notice_slow_handshake_iphone">Está tardando más de lo normal: el iPhone aún está respondiendo…</string>
@@ -384,8 +384,8 @@
     <string name="carlink_home_steps_usually">normalmente %1$s</string>
     <string name="carlink_home_connection_title">Esta conexión</string>
     <plurals name="carlink_home_connection_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="carlink_home_kv_phone">Móvil</string>
     <!-- Label before CarPlay or Android Auto: what is running. -->

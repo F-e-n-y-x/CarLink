@@ -298,8 +298,8 @@
     <string name="carlink_wheel_keys_detail">Enseña a CarLink los botones del volante para voz, llamadas y música en CarPlay y Android Auto</string>
     <!-- How many buttons are set. -->
     <plurals name="carlink_wheel_keys_value">
-        <item quantity="one">%d asignado</item>
-        <item quantity="other">%d asignados</item>
+        <item quantity="one">%1$d asignado</item>
+        <item quantity="other">%1$d asignados</item>
     </plurals>
     <string name="carlink_wheel_keys_sheet_body">Toca Aprender y después pulsa el botón del volante. Algunos botones se los queda el autorradio: CarLink no puede aprenderlos.</string>
     <string name="carlink_wheel_action_voice">Asistente de voz</string>
@@ -335,8 +335,8 @@
     <!-- %1$s = what the button will do ("Next") -->
     <string name="carlink_wheel_key_waiting_for">Para: %1$s</string>
     <plurals name="carlink_wheel_key_seconds">
-        <item quantity="one">Esperando %d segundo</item>
-        <item quantity="other">Esperando %d segundos</item>
+        <item quantity="one">Esperando %1$d segundo</item>
+        <item quantity="other">Esperando %1$d segundos</item>
     </plurals>
     <string name="carlink_wheel_key_waiting_note">Los botones de volumen e inicio no se pueden usar. Atrás cancela, salvo cuando aprendes el botón Atrás.</string>
     <string name="carlink_wheel_key_timed_out">No se ha detectado ningún botón. Puede que el autorradio se quede con ese.</string>
@@ -407,8 +407,8 @@
     <string name="carlink_settings_levels_detail">Música, indicaciones y llamadas, más alto o más bajo</string>
     <!-- How many levels are not Normal. -->
     <plurals name="carlink_settings_levels_changed">
-        <item quantity="one">%d cambiado</item>
-        <item quantity="other">%d cambiados</item>
+        <item quantity="one">%1$d cambiado</item>
+        <item quantity="other">%1$d cambiados</item>
     </plurals>
     <string name="carlink_settings_level_quieter">Más bajo</string>
     <string name="carlink_settings_level_louder">Más alto</string>

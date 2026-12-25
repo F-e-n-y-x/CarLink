@@ -114,8 +114,8 @@
     <!-- Also in Home's bottom row and under a stop on its line: at most about 12 letters. -->
     <string name="carlink_home_no_phones">Aucun</string>
     <plurals name="carlink_home_phone_count">
-        <item quantity="one">%d téléphone</item>
-        <item quantity="other">%d téléphones</item>
+        <item quantity="one">%1$d téléphone</item>
+        <item quantity="other">%1$d téléphones</item>
     </plurals>
 
     <string name="carlink_home_phones_title">Téléphones</string>
@@ -175,7 +175,7 @@
     <string name="carlink_home_error_not_paired_title">Ce téléphone n’est pas associé</string>
     <string name="carlink_home_error_not_paired_body">Sur votre téléphone, ouvrez le Bluetooth et associez-le à cet écran.</string>
     <!-- %1$s: the phone's Bluetooth name, or carlink_home_error_pairing_lost_phone. -->
-    <string name="carlink_home_error_pairing_lost_title">Associez de nouveau %1$s</string>
+    <string name="carlink_home_error_pairing_lost_title">%1$s doit être associé de nouveau</string>
     <string name="carlink_home_error_pairing_lost_body">Sur le téléphone, ouvrez le Bluetooth, supprimez cet écran de la liste, puis associez-le à nouveau.</string>
     <string name="carlink_home_error_pairing_lost_phone">Votre téléphone</string>
     <string name="carlink_home_open_bluetooth_settings">Ouvrir les paramètres Bluetooth</string>
@@ -384,8 +384,8 @@
     <string name="carlink_home_steps_usually">d’habitude %1$s</string>
     <string name="carlink_home_connection_title">Connexion en cours</string>
     <plurals name="carlink_home_connection_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="carlink_home_kv_phone">Téléphone</string>
     <!-- Label before CarPlay or Android Auto: what is running. -->
