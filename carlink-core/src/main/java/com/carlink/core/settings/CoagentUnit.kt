@@ -68,12 +68,19 @@ internal object CoagentUnit {
         HostIntegration.carSignalDayValue = DAY
     }
 
+    /**
+     * Asked for each Next and Previous broadcast: true when the car's FCE key service already brings them
+     * (connection/FceWheelKeys), so one press never reaches Android Auto twice. Set in `:aa`.
+     */
+    @Volatile var mediaKeysHandledElsewhere: () -> Boolean = { false }
+
     private fun fromIntent(intent: Intent): Pair<Int, Boolean>? {
         val code = intent.getStringExtra("Key_code")
         val state = intent.getStringExtra("Key_state")
         val key = parse(code, state)
         // Keys and states nothing maps are logged once, for the diagnostics report.
         if (key == null && seenUnknown.add("$code/$state")) EventLog.add("CarLink", "Coagent KEY_CHANGED not used: Key_code=$code Key_state=$state")
-        return key
+        val media = key?.first == KeyEvent.KEYCODE_MEDIA_NEXT || key?.first == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        return if (media && mediaKeysHandledElsewhere()) null else key
     }
 }
