@@ -39,8 +39,8 @@ published exactly as `scripts/release.sh` produces it.
 
 The GitHub release page is the changelog text, then a line that is exactly `<!-- more -->`,
 then `scripts/release-notes-footer.md` with its placeholders filled in (`{{TAG}}`, `{{APK}}`,
-`{{DOWNLOADS}}` (the table of APKs with sizes and checksums), `{{CERT}}`): screenshots, download
-and install steps, the checksums and signing certificate, the CarPlay notice, and source and license. `scripts/release.sh`
+`{{DOWNLOADS}}` (the table of APKs with sizes), `{{CERT}}`): screenshots, download
+and install steps, how to check a download, the signing certificate, the CarPlay notice, and source and license. `scripts/release.sh`
 refuses to publish a page that still contains a `{{placeholder}}`.
 
 - **The in-app popup shows only the text above `<!-- more -->`** (`ReleaseInfo.MORE_MARKER`), so
@@ -116,10 +116,11 @@ Never commit any of these files. `.gitignore` blocks `*.jks`, `*.keystore`, `*.p
    This repeats every check and the build, then also requires that `main` equals `origin/main`
    (the release's source must be public under the AGPL), that the tag does not exist yet, and
    that `gh` is logged in. It then creates the annotated tag `v1.0.0`, pushes it, and runs
-   `gh release create v1.0.0 <the eight files in dist/> --title
+   `gh release create v1.0.0 <the four APKs and CarLink-1.0.0.apk.sha256> --title
    "CarLink 1.0.0" --notes-file … --latest` (a full release, not a pre-release, marked latest),
    with the notes followed by `<!-- more -->` and the footer (see "The release page").
-   Installed copies see it within six hours.
+   Last, it compares the SHA-256 GitHub gives for each file with the one in `dist/`.
+   Installed copies see the release within six hours.
 
 ## Beta versions (pre-releases)
 
@@ -149,8 +150,8 @@ All checks (branch `main` equal to `origin/main`, the changelog section, tests, 
 A rehearsal on another branch: `CARLINK_RELEASE_ALLOW_BRANCH=1 scripts/release.sh 1.0.0`. It runs
 every check except the branch and refuses `--publish`.
 
-If publishing fails after the tag was pushed, finish the release in GitHub's web page with the eight
-files from `dist/`, or delete the tag (`git push origin :refs/tags/v1.0.0` and `git tag -d v1.0.0`)
+If publishing fails after the tag was pushed, finish the release in GitHub's web page with the four
+APKs and `CarLink-1.0.0.apk.sha256` from `dist/`, or delete the tag (`git push origin :refs/tags/v1.0.0` and `git tag -d v1.0.0`)
 and run the script again. Never replace the assets of a published release: copies that already
 downloaded it would see a checksum mismatch. Publish a new patch version instead.
 

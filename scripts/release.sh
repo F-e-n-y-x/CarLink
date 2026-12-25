@@ -234,3 +234,11 @@ gh release create "$TAG" "${FILES[@]}" \
   --verify-tag --title "$TITLE" --notes-file "$PAGE_FILE" "${KIND[@]}" \
   || die "gh release create failed; the tag $TAG is pushed, finish the release on GitHub or delete the tag"
 echo "published: $(gh release view "$TAG" --json url --jq .url)"
+# The updater trusts GitHub's digest, computed from what arrived: make sure that is what was built.
+UPLOADED="$(gh api "repos/{owner}/{repo}/releases/tags/$TAG" --jq '.assets[] | "\(.digest)  \(.name)"')" \
+  || die "published, but the uploaded files could not be checked; compare their SHA-256 with dist/ by hand"
+for f in "${FILES[@]}"; do
+  grep -qxF "sha256:$(sha256sum "$f" | cut -d' ' -f1)  $(basename "$f")" <<<"$UPLOADED" \
+    || die "published, but GitHub's copy of $(basename "$f") is not the file in dist/ (upload damaged?): take the release back"
+done
+echo "GitHub's copies match dist/"

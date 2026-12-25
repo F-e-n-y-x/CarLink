@@ -559,6 +559,17 @@ class UpdateControllerTest {
         assertEquals(1, installer.installed.size)
     }
 
+    /** The universal APK keeps its `.sha256` for old copies; the digest wins, so that file is not even read. */
+    @Test fun theDigestWinsOverTheChecksumFile() {
+        checksum = "0".repeat(64)
+        release = release.copy(sha256 = JavaSha256.sha256Hex(apkBytes.toByteArray()))
+        outcome = CheckOutcome.Newer(release)
+        val c = controller()
+        c.checkNow()
+        c.download()
+        assertEquals(UpdateState.Installing(release), c.state.value)
+    }
+
     @Test fun wrongDigestDeletesTheFile() {
         useDigest("0".repeat(64))
         assertFailure(UpdateError.CHECKSUM_MISMATCH)
