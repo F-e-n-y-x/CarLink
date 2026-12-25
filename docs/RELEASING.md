@@ -17,14 +17,16 @@ published exactly as `scripts/release.sh` produces it.
   1.2.3 → 10203). Minor and patch must stay below 100; the build fails otherwise.
 - The Git tag and GitHub release are `vX.Y.Z`; the assets are the universal `CarLink-X.Y.Z.apk`
   (all ABIs) and one APK per ABI, `CarLink-X.Y.Z-arm64-v8a.apk`, `-armeabi-v7a.apk` and
-  `-x86.apk`, each with its `.sha256`. The app ignores releases with other tags or asset names and
+  `-x86.apk`, plus `CarLink-X.Y.Z.apk.sha256`. The app ignores releases with other tags or asset names and
   drafts, and offers pre-releases only to copies set to Beta (see "Beta
   versions"). **The universal `CarLink-X.Y.Z.apk` must always be published:** copies up to 1.0.18
-  look for that name only, and newer copies fall back to it.
+  look for that name only, and newer copies fall back to it. **So must its `.sha256`:** copies up to
+  1.1.0 don't update without it (they take the universal APK, as the others have no `.sha256`). Newer
+  copies use the SHA-256 GitHub's API gives for every asset (`digest`), so the per-ABI APKs need no file.
 - All four APKs have the same versionCode (an ABI split changes only the native libraries), so
   any of them updates any older CarLink, and one can replace another of the same version when
   installed by hand. The in-app updater downloads the APK for the device's primary ABI
-  (`Build.SUPPORTED_ABIS[0]`) when it has both an APK and a `.sha256` asset, else the universal
+  (`Build.SUPPORTED_ABIS[0]`) when that asset has a checksum (`digest` or `.sha256`), else the universal
   one (`ReleaseParser`). It never steps down to a later ABI: an x86_64 unit, which may run the
   universal APK as translated arm64, and an arm64 unit missing its asset keep the universal APK.
 - Native libraries are stored compressed (`useLegacyPackaging`), so Android extracts them at
@@ -100,7 +102,7 @@ Never commit any of these files. `.gitignore` blocks `*.jks`, `*.keystore`, `*.p
       versionCode and versionName are right; and it carries native libraries for exactly its
       ABI (the universal one for all three);
    7. it copies the APKs to `dist/` (`CarLink-1.0.0.apk`, `CarLink-1.0.0-arm64-v8a.apk`, …) and
-      writes a `.sha256` next to each.
+      writes a `.sha256` next to each (only the universal one's is uploaded).
 3. Install `dist/CarLink-1.0.0.apk` (and the per-ABI APK for the tablet) on the test tablet and check CarPlay and Android Auto over
    USB and wirelessly (the `carlink-device` skill). The release package `com.carlink.app` installs
    next to the debug build; stop or uninstall one of them for a clean test.
@@ -170,7 +172,7 @@ The updater lives in `app/src/main/java/com/carlink/app/update/` (logic, no UI) 
 - A release is offered when its tag `vX.Y.Z` is newer than the installed version and the driver
   has not chosen "Ignore this version" for that tag.
 - The APK is downloaded into the app's cache. Before installing, all three must pass, or the file
-  is deleted and the popup says why: its SHA-256 equals the `.sha256` asset; PackageManager reads
+  is deleted and the popup says why: its SHA-256 equals GitHub's `digest` of the asset (else the `.sha256` asset); PackageManager reads
   it as `com.carlink.app` with a higher versionCode; its only signer is the pinned certificate.
 - It is installed with a PackageInstaller session. When Android does not yet allow CarLink to
   install apps, the popup explains it and opens "Install unknown apps" for CarLink; the install

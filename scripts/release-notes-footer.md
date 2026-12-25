@@ -10,7 +10,8 @@ More in the [screenshot gallery](https://github.com/F-e-n-y-x/CarLink/tree/{{TAG
 
 **Which APK?** Most car stereos and tablets: the **arm64-v8a** one. Older 32-bit stereos:
 **armeabi-v7a** (take it if the arm64-v8a one says "App not installed"). Intel stereos: **x86**.
-Not sure: **{{APK}}** works on all of them; it is only larger.
+Not sure: **{{APK}}** works on all of them; it is only larger. You need only one file. The small
+`.sha256` file is for older CarLink versions updating themselves; you can ignore it.
 
 {{DOWNLOADS}}
 
@@ -28,11 +29,11 @@ the cable.
 
 ## Verify the download
 
-- SHA-256 of each APK: in the table above, and in the `.sha256` file next to it
+- SHA-256 of each APK: GitHub shows it next to the file, in the assets below
 - Signing certificate SHA-256: `{{CERT}}`
 
 Every CarLink release is signed with this certificate, and the in-app updater installs only APKs
-signed with it. Check with `sha256sum -c <file>.sha256` and `apksigner verify --print-certs <file>`.
+signed with it. Check with `sha256sum <file>` and `apksigner verify --print-certs <file>`.
 
 ## CarPlay notice
 

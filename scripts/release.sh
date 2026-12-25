@@ -182,8 +182,8 @@ done
 # The download table on the release page ({{DOWNLOADS}} in the footer), universal last.
 DOWNLOADS="$(mktemp)"
 {
-  echo "| File | For | Size | SHA-256 |"
-  echo "|---|---|---|---|"
+  echo "| File | For | Size |"
+  echo "|---|---|---|"
   for abi in "${ABIS[@]}"; do
     name="CarLink-$VERSION-$abi.apk"
     case "$abi" in
@@ -191,9 +191,9 @@ DOWNLOADS="$(mktemp)"
       armeabi-v7a) target="older 32-bit ARM car stereos" ;;
       x86) target="Intel car stereos (x86)" ;;
     esac
-    echo "| **$name** | $target | $(size "$name") | \`$(cut -d' ' -f1 "dist/$name.sha256")\` |"
+    echo "| **$name** | $target | $(size "$name") |"
   done
-  echo "| **$APK_NAME** | every device (all of the above in one, larger) | $(size "$APK_NAME") | \`$(cut -d' ' -f1 "dist/$APK_NAME.sha256")\` |"
+  echo "| **$APK_NAME** | every device (all of the above in one, larger) | $(size "$APK_NAME") |"
 } > "$DOWNLOADS"
 
 if [ "$PUBLISH" = 0 ]; then
@@ -226,7 +226,10 @@ else
   KIND=(--latest); TITLE="CarLink $VERSION"
 fi
 FILES=()
-for name in "${ASSET[@]}"; do FILES+=("dist/$name" "dist/$name.sha256"); done
+for name in "${ASSET[@]}"; do FILES+=("dist/$name"); done
+# The one checksum file: copies up to 1.1.0 update only with it (to the universal APK). Newer ones
+# use the SHA-256 GitHub gives for every asset; more files only confuse people choosing a download.
+FILES+=("dist/$APK_NAME.sha256")
 gh release create "$TAG" "${FILES[@]}" \
   --verify-tag --title "$TITLE" --notes-file "$PAGE_FILE" "${KIND[@]}" \
   || die "gh release create failed; the tag $TAG is pushed, finish the release on GitHub or delete the tag"
