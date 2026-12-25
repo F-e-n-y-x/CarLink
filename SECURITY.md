@@ -30,7 +30,7 @@ release.
   identity ([docs/BUILDING.md](docs/BUILDING.md#carplay-authentication-files-not-in-git)).
 - **Updates are verified before they are installed.** The updater only runs in the release
   package `com.carlink.app` signed with CarLink's key, and installs a download only when its
-  SHA-256 matches the release's `.sha256` file, it is `com.carlink.app` with a higher version,
+  SHA-256 matches the one GitHub gives for the file (or the release's `.sha256` file), it is `com.carlink.app` with a higher version,
   and its only signer is the pinned certificate
   ([docs/RELEASING.md › What the app checks](docs/RELEASING.md#what-the-app-checks)). A way
   around any of these checks is a vulnerability.

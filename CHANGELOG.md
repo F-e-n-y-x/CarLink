@@ -8,6 +8,7 @@ is what the in-app update popup shows.
 
 - **Stable or Beta:** choose in Settings › About which versions you get. Beta offers new versions earlier. It replaces "Get test versions".
 - **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
+- **Fewer files to choose from** on the download page.
 - **Slovenian** translation, by @thehijacker.
 
 ## [1.1.0] - 2026-12-24
