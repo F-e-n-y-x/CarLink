@@ -21,6 +21,7 @@ is what the in-app update popup shows.
 - **Language in setup:** choose CarLink's language on the first screen.
 - **CarPlay music after a pause** goes on with a shorter gap (#97).
 - **Android Auto start:** two starts at the same moment no longer disturb each other. By @0nezar0.
+- **Position in CarPlay:** the iPhone gets the car's position also when the stereo's clock is wrong. By @chery-coder.
 
 ## [1.1.0] - 2026-12-24
 
