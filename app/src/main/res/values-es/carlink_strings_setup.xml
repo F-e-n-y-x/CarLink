@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First-time setup (ui/setup): Hello, device, phone, find your phone, pair, connect, done. Copy from design setup-3d/ux-story/flow.md. -->
+<resources>
+    <string name="carlink_setup_title">Configuración</string>
+    <string name="carlink_setup_skip_home">Ir al inicio</string>
+    <string name="carlink_setup_close">Ir al inicio</string>
+    <string name="carlink_setup_back">Atrás</string>
+    <string name="carlink_setup_continue">Continuar</string>
+    <string name="carlink_setup_step_of">Paso %1$d de %2$d</string>
+    <string name="carlink_setup_chapter_device">Tu equipo</string>
+    <string name="carlink_setup_chapter_phone">Tu móvil</string>
+    <!-- Name of a setup step. -->
+    <string name="carlink_setup_chapter_connect">Conectar</string>
+    <string name="carlink_setup_chapter_done">Listo</string>
+
+    <!-- 1 Hello -->
+    <string name="carlink_setup_welcome_title">Tu móvil, en esta pantalla.</string>
+    <string name="carlink_setup_welcome_body">CarLink muestra CarPlay para un iPhone y Android Auto para un móvil Android. La configuración dura unos dos minutos. Puedes parar cuando quieras.</string>
+    <string name="carlink_setup_welcome_start">Empezar</string>
+    <string name="carlink_setup_welcome_time">Unos 2 minutos</string>
+
+    <!-- 2 Device. An eyebrow is the small line above a title: written in capitals, with the number of the step. -->
+    <string name="carlink_setup_device_eyebrow">1 · TU EQUIPO</string>
+    <string name="carlink_setup_device_title">¿Dónde está esta pantalla?</string>
+    <string name="carlink_setup_device_body">Elige una opción. La marca es opcional y solo sirve para dar nombre a la pantalla.</string>
+    <string name="carlink_setup_device_car">Coche</string>
+    <string name="carlink_setup_device_two_wheeler">Moto</string>
+    <string name="carlink_setup_device_tablet">Tableta</string>
+    <string name="carlink_setup_device_mobile">Móvil</string>
+    <!-- Heading, in capitals. -->
+    <string name="carlink_setup_brand_label">MARCA (OPCIONAL)</string>
+    <string name="carlink_setup_brand_detected">Detectada: %1$s</string>
+    <string name="carlink_setup_brand_skip">Saltar la marca</string>
+    <string name="carlink_setup_device_note">Puedes cambiarlo más tarde en Ajustes > Coche.</string>
+    <string name="carlink_setup_device_note_two_wheeler">Configúralo parado. El móvil puede quedarse en el bolsillo.</string>
+
+    <!-- 3 Phone -->
+    <string name="carlink_setup_phone_eyebrow">2 · TU MÓVIL</string>
+    <string name="carlink_setup_phone_title">¿Qué móvil vas a conectar?</string>
+    <string name="carlink_setup_phone_title_mobile">¿Qué móvil vas a conectar a este?</string>
+    <string name="carlink_setup_phone_body">Te mostraremos los pasos correctos. ¿No lo sabes? Conéctalo y lo averiguamos.</string>
+    <string name="carlink_setup_phone_iphone_detail">Abre Apple CarPlay</string>
+    <string name="carlink_setup_phone_android">Móvil Android</string>
+    <string name="carlink_setup_phone_android_detail">Abre Android Auto</string>
+    <string name="carlink_setup_phone_not_sure">No lo sé</string>
+
+    <!-- 4 Find your phone -->
+    <string name="carlink_setup_connect_eyebrow">3 · CONECTAR</string>
+    <string name="carlink_setup_allow_title">Deja que CarLink encuentre tu móvil</string>
+    <string name="carlink_setup_allow_body">Android te pedirá permiso varias veces. Todo es para encontrar y conectar tu móvil.</string>
+    <string name="carlink_setup_allow_note">El micrófono y las notificaciones se piden después de la primera conexión.</string>
+    <string name="carlink_setup_allow">Permitir</string>
+    <string name="carlink_setup_allow_again">Volver a permitir</string>
+    <string name="carlink_setup_cable_instead">Mejor usar un cable</string>
+    <string name="carlink_setup_permission_allowed">Permitido</string>
+    <string name="carlink_setup_permission_allow">Permitir</string>
+    <string name="carlink_setup_perm_bluetooth_detail">Encuentra tu iPhone y lo despierta para conectar sin cables</string>
+    <string name="carlink_setup_perm_bluetooth_detail_phone">Encuentra tu móvil y lo despierta para conectar sin cables</string>
+    <string name="carlink_setup_perm_wifi">Dispositivos Wi-Fi cercanos</string>
+    <string name="carlink_setup_perm_wifi_detail">Crea la conexión Wi-Fi privada</string>
+    <string name="carlink_setup_perm_location">Ubicación</string>
+    <string name="carlink_setup_perm_location_detail">Android la exige para Wi-Fi Direct</string>
+    <string name="carlink_setup_perm_local_network">Red local</string>
+    <string name="carlink_setup_perm_local_network_detail">Permite que CarPlay sin cables llegue a tu iPhone</string>
+    <string name="carlink_setup_perm_local_network_detail_phone">Permite que Android Auto sin cables llegue a tu móvil</string>
+    <string name="carlink_setup_denied_bluetooth">Sin Bluetooth, CarLink no puede ver tu móvil.</string>
+    <string name="carlink_setup_denied_wifi">Sin «Dispositivos Wi-Fi cercanos», CarLink no puede crear la conexión Wi-Fi.</string>
+    <string name="carlink_setup_denied_location">Sin la ubicación, Android no permite Wi-Fi Direct.</string>
+    <string name="carlink_setup_denied_local_network">Sin «Red local», CarLink no puede llegar a tu móvil.</string>
+    <!-- %1$s = a permission: Bluetooth, Location… -->
+    <string name="carlink_setup_blocked_title">CarLink aún no puede usar %1$s</string>
+    <string name="carlink_setup_blocked_body">Android no volverá a preguntar. Abre los ajustes y permítelo, o conecta tu móvil con un cable.</string>
+    <!-- %1$s = the permissions that are off, separated by commas: "Bluetooth" or "Bluetooth, Location". The quantity is how many. -->
+    <plurals name="carlink_setup_blocked_card">
+        <item quantity="one">%1$s está desactivado para CarLink</item>
+        <item quantity="other">%1$s están desactivados para CarLink</item>
+    </plurals>
+    <string name="carlink_setup_blocked_open">Abrir ajustes de Android</string>
+
+    <!-- Later: finish up -->
+    <string name="carlink_setup_perm_microphone">Micrófono</string>
+    <string name="carlink_setup_perm_microphone_detail">Siri, Asistente y llamadas</string>
+    <string name="carlink_setup_perm_notifications">Notificaciones</string>
+    <string name="carlink_setup_perm_notifications_detail">Indica que CarLink está conectado</string>
+    <string name="carlink_setup_perm_battery">Funcionar en segundo plano</string>
+    <string name="carlink_setup_perm_battery_detail">Mantiene la conexión cuando la pantalla se apaga</string>
+    <string name="carlink_setup_perm_overlay">Mostrar sobre otras aplicaciones</string>
+    <string name="carlink_setup_perm_overlay_detail">Muestra el botón flotante sobre CarPlay y Android Auto, y deja que CarLink se abra solo cuando tu móvil se conecta</string>
+    <string name="carlink_setup_perm_vpn">Permitir CarPlay por cable</string>
+    <string name="carlink_setup_perm_vpn_detail">CarPlay funciona por el cable USB mediante una conexión interna de esta pantalla. Nada sale a internet. Android lo pregunta una vez.</string>
+    <string name="carlink_setup_not_now">Ahora no</string>
+    <string name="carlink_setup_vpn_note">Te lo pedimos ahora porque has conectado un iPhone, no antes.</string>
+
+    <!-- 5 Pair -->
+    <string name="carlink_setup_pair_eyebrow">3 · CONECTAR</string>
+    <!-- %1$s = this screen's Bluetooth name; it must be in the text -->
+    <string name="carlink_setup_pair_waiting_title_iphone">En tu iPhone, abre Bluetooth y toca %1$s</string>
+    <string name="carlink_setup_pair_waiting_title">En tu móvil, abre Bluetooth y toca %1$s</string>
+    <string name="carlink_setup_pair_waiting_title_unnamed">En tu móvil, abre Bluetooth y toca el nombre de esta pantalla</string>
+    <string name="carlink_setup_pair_waiting_title_mobile">En tu móvil, abre Bluetooth y toca el nombre de este móvil</string>
+    <string name="carlink_setup_pair_waiting_body">No cierres esta pantalla. Si aparece un código, comprueba que coincide y toca «Vincular».</string>
+    <string name="carlink_setup_pair_waiting_status_iphone">Esperando a tu iPhone</string>
+    <string name="carlink_setup_pair_waiting_status">Esperando a tu móvil</string>
+    <string name="carlink_setup_pair_none_status">Aún no se ha encontrado ningún móvil</string>
+    <string name="carlink_setup_pair_none_body">No cierres esta pantalla. Comprueba que el Bluetooth está activado y el móvil desbloqueado.</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_pair_pairing_title">Vinculando con %1$s…</string>
+    <string name="carlink_setup_pair_pairing_title_unnamed">Vinculando con tu móvil…</string>
+    <string name="carlink_setup_pair_pairing_body">Confirma el código en el móvil y en esta pantalla.</string>
+    <string name="carlink_setup_pair_bt_off_title">Activa el Bluetooth</string>
+    <string name="carlink_setup_pair_bt_off_body">Los móviles encuentran esta pantalla por Bluetooth.</string>
+    <string name="carlink_setup_pair_bt_on">Activar Bluetooth</string>
+    <string name="carlink_setup_pair_cable">Mejor conectar un cable</string>
+    <string name="carlink_setup_pair_skip">Saltar por ahora</string>
+    <string name="carlink_setup_pair_other">Usar otro móvil</string>
+    <string name="carlink_setup_pair_external_bt">La conexión sin cables aún no funciona en este autorradio. Conecta tu móvil con un cable USB.</string>
+    <string name="carlink_setup_pair_wireless">Mejor vincular por Bluetooth</string>
+    <string name="carlink_setup_pair_cable_title">Conecta tu móvil a esta pantalla</string>
+    <string name="carlink_setup_pair_cable_body">Enchufa el cable de carga del móvil al puerto USB de esta pantalla. Desbloquea el móvil: CarLink arranca solo.</string>
+    <string name="carlink_setup_pair_cable_prompts">Al conectar, Android pide una vez permiso para CarLink. Marca «Abrir siempre CarLink». Un iPhone te pide que confíes en esta pantalla.</string>
+    <string name="carlink_setup_pair_cable_waiting">Esperando un móvil en el cable…</string>
+    <string name="carlink_setup_pair_name_label">Nombre Bluetooth de esta pantalla</string>
+    <string name="carlink_setup_pair_name_unknown">Activa el Bluetooth para verlo</string>
+    <string name="carlink_setup_pair_visible">Visible para los móviles</string>
+    <string name="carlink_setup_pair_not_visible">Los móviles nuevos aún no la ven</string>
+    <string name="carlink_setup_pair_make_visible">Hacer visible</string>
+    <string name="carlink_setup_pair_known">Ya vinculados</string>
+    <string name="carlink_setup_pair_connect_known">Conectar %1$s</string>
+    <string name="carlink_setup_pair_found_iphone">iPhone encontrado → CarPlay</string>
+    <string name="carlink_setup_pair_found_android">Móvil Android encontrado → Android Auto</string>
+    <string name="carlink_setup_pair_found">Móvil encontrado</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_pair_kind_title">%1$s está vinculado</string>
+    <string name="carlink_setup_pair_kind_body">¿Es un iPhone o un móvil Android?</string>
+
+    <!-- ZLink (a vendor projection app is on) -->
+    <string name="carlink_setup_other_eyebrow">ANTES DE VINCULAR</string>
+    <!-- %1$s = an app's name -->
+    <string name="carlink_setup_other_app_title">Primero desactiva %1$s</string>
+    <string name="carlink_setup_other_app_body">%1$s está activada y se queda con el móvil antes que CarLink. Toca «Inhabilitar» en la información de la aplicación. Si «Inhabilitar» está en gris, toca «Forzar detención», vuelve y continúa.</string>
+    <string name="carlink_setup_other_app_card">%1$s está activada. Dos aplicaciones de este tipo en un mismo móvil se bloquean entre sí.</string>
+    <string name="carlink_setup_other_app_action">Ajustes de %1$s</string>
+    <string name="carlink_setup_other_app_anyway">Continuar de todos modos</string>
+    <!-- The vendor app is the stereo's zLink: its own pause command (connection/ZLinkPause) instead of its app info. -->
+    <string name="carlink_setup_other_app_zlink_body">%1$s se queda con el puerto USB cuando conectas un móvil. Ponla en pausa aquí; puedes reactivarla en Ajustes › Conexión.</string>
+    <string name="carlink_setup_other_app_pause">Pausar %1$s</string>
+
+    <!-- 6 Connecting -->
+    <string name="carlink_setup_pair_accept_iphone">Acepta «Usar CarPlay» en tu iPhone</string>
+    <string name="carlink_setup_pair_accept_iphone_body">No bloquees %1$s. La primera conexión puede tardar hasta 30 segundos.</string>
+    <string name="carlink_setup_pair_accept_android">Acepta Android Auto en tu móvil</string>
+    <string name="carlink_setup_pair_accept_android_body">No bloquees %1$s. La primera conexión puede tardar hasta 30 segundos.</string>
+    <string name="carlink_setup_row_paired">Vinculado</string>
+    <string name="carlink_setup_row_link">Conexión</string>
+    <string name="carlink_setup_row_link_wireless">Sin cables</string>
+    <string name="carlink_setup_row_link_cable">Cable USB</string>
+    <!-- State of a step: it is running now. -->
+    <string name="carlink_setup_row_now">Ahora</string>
+    <!-- State of a step: it comes after this one. -->
+    <string name="carlink_setup_row_next">Después</string>
+    <string name="carlink_setup_row_picture">Primera imagen</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_row_picture_detail">%1$s arranca solo</string>
+    <string name="carlink_setup_pair_failed_title">No se pudo conectar</string>
+    <string name="carlink_setup_pair_failed_body">El móvil no ha respondido. Desbloquéalo y vuelve a intentarlo.</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_pair_connected_title">%1$s está conectado</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_pair_connected_body">%1$s está en marcha. La próxima vez arranca solo.</string>
+
+    <!-- 7 Done -->
+    <string name="carlink_setup_done_eyebrow">4 · LISTO</string>
+    <!-- %1$s = the phone's name -->
+    <string name="carlink_setup_done_title">%1$s está conectado</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_done_body">%1$s ya está en esta pantalla. La próxima vez, sube al coche y se conecta solo.</string>
+    <string name="carlink_setup_done_label">TERMINA CUANDO QUIERAS</string>
+    <!-- %1$s = CarPlay or Android Auto -->
+    <string name="carlink_setup_done_open">Abrir %1$s</string>
+    <string name="carlink_setup_done_action">Ir al inicio</string>
+    <string name="carlink_setup_size_title">Tamaño</string>
+    <string name="carlink_setup_size_body">Si la imagen se ve muy pequeña o muy grande, cámbialo aquí.</string>
+    <!-- %1$s and %2$s = CarPlay and Android Auto -->
+    <string name="carlink_setup_size_both">Cambia el tamaño de %1$s y de %2$s.</string>
+    <string name="carlink_setup_size_engine_only">Cambia el tamaño de %1$s. %2$s tiene el suyo en Ajustes.</string>
+
+    <!-- Finish setup (opened from Home's card) -->
+    <string name="carlink_setup_finish_eyebrow">TERMINAR LA CONFIGURACIÓN</string>
+    <string name="carlink_setup_finish_title">Terminar la configuración</string>
+    <string name="carlink_setup_finish_body">Pueden esperar, pero cada uno hace que CarLink funcione mejor. Un toque para cada uno.</string>
+    <string name="carlink_setup_finish_card">Terminar la configuración (%1$d)</string>
+    <string name="carlink_setup_finish_card_detail">Permite lo que has saltado</string>
+</resources>
