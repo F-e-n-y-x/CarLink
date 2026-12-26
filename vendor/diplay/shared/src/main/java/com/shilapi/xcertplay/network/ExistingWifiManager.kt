@@ -43,6 +43,7 @@ class ExistingWifiManager(
     private val lock = Any()
     private val invalidated = AtomicBoolean()
     private val lossGracePending = AtomicBoolean() // CarLink: upstream PR #1479
+    @Volatile private var confirmed = false // CarLink: CarPlay's picture is up on this network
     @Volatile private var closed = false
     @Volatile private var selected: Network? = null
     @Volatile private var host: InetAddress? = null
@@ -54,7 +55,8 @@ class ExistingWifiManager(
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onLost(network: Network) {
-            if (network == selected) onSelectedNetworkLost(network) // CarLink: upstream PR #1479
+            if (network != selected) return // CarLink: upstream PR #1479
+            if (confirmed) onSelectedNetworkLost(network) else invalidate("network lost") // CarLink: no wait while connecting
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
@@ -171,7 +173,7 @@ class ExistingWifiManager(
                 // explicit interface that the platform does not expose as a Network there is no
                 // LinkProperties to compare, so only the invalidation flag is checked.
                 val current = if (network == null) null else connectivity.getLinkProperties(network)
-                if ((current != null && !sameLink(current)) || invalidated.get() || lossGracePending.get()) { // CarLink: a loss during startup still fails it at once
+                if ((current != null && !sameLink(current)) || invalidated.get()) {
                     throw IOException("Existing Wi-Fi changed during startup; connect again")
                 }
                 onDiagnostic("Existing Wi-Fi attached iface=$name host=${address.hostAddress} " +
@@ -293,6 +295,9 @@ class ExistingWifiManager(
             onNetworkChanged()
         }
     }
+
+    // CarLink
+    override fun onCarPlayConfirmed() { confirmed = true }
 
     override fun connectionDiagnosticSnapshot(): String =
         "existingWifiLink=${if (closed || invalidated.get()) "lost" else "attached"}"

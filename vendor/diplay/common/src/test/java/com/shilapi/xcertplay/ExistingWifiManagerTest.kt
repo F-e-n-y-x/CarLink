@@ -272,6 +272,7 @@ class ExistingWifiManagerTest {
         `when`(connectivity.getLinkProperties(replacement)).thenAnswer { properties }
         manager().use {
             start(it)
+            it.onCarPlayConfirmed() // CarLink
             `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
             callback.onLost(network)
             awaitRecovery()
@@ -292,6 +293,7 @@ class ExistingWifiManagerTest {
         `when`(connectivity.getLinkProperties(replacement)).thenReturn(otherLink)
         manager().use {
             start(it)
+            it.onCarPlayConfirmed() // CarLink
             `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
             callback.onLost(network)
             awaitChanges(1)
@@ -301,6 +303,7 @@ class ExistingWifiManagerTest {
     @Test fun lossWithoutReplacementRestartsAfterTheGrace() {
         manager().use {
             start(it)
+            it.onCarPlayConfirmed() // CarLink
             `when`(connectivity.allNetworks).thenReturn(emptyArray())
             callback.onLost(network)
             awaitChanges(1)
@@ -308,10 +311,25 @@ class ExistingWifiManagerTest {
         }
     }
 
+    // CarLink: there is no session to save yet, so the attempt must not wait.
+    @Test fun aLossWhileConnectingRestartsAtOnce() {
+        val replacement = mock(Network::class.java)
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity)
+            .getNetworkCapabilities(replacement)
+        `when`(connectivity.getLinkProperties(replacement)).thenAnswer { properties }
+        manager().use {
+            start(it)
+            `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
+            callback.onLost(network)
+            assertEquals(1, changes)
+        }
+    }
+
     // CarLink: Android may still list the network it just reported lost, and no second loss follows.
     @Test fun theLostNetworkStillListedIsNoRecovery() {
         manager().use {
             start(it)
+            it.onCarPlayConfirmed() // CarLink
             callback.onLost(network)
             awaitChanges(1)
             assertTrue(diagnostics.none { line -> line.contains("transient loss recovered") })
@@ -327,6 +345,7 @@ class ExistingWifiManagerTest {
         `when`(connectivity.getLinkProperties(replacement)).thenReturn(properties).thenReturn(null)
         manager().use {
             start(it)
+            it.onCarPlayConfirmed() // CarLink
             `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
             callback.onLost(network)
             awaitChanges(1)
@@ -338,6 +357,7 @@ class ExistingWifiManagerTest {
     @Test fun closingDuringTheWaitRestartsNothing() {
         manager().use {
             start(it)
+            it.onCarPlayConfirmed() // CarLink
             `when`(connectivity.allNetworks).thenReturn(emptyArray())
             callback.onLost(network)
         }
