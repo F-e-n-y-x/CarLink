@@ -285,6 +285,10 @@ object CarPlayHostIntegration {
     @Volatile
     var stereoNight: Boolean? = null
         set(value) { field = value; stereoNightChanged?.invoke() }
+    /** CarLink: false while the driver chose Android's own dark theme ("System"): [stereoNight] is not asked then. */
+    @Volatile
+    var followStereoNight: Boolean = true
+        set(value) { field = value; stereoNightChanged?.invoke() }
     @Volatile
     internal var stereoNightChanged: (() -> Unit)? = null
 

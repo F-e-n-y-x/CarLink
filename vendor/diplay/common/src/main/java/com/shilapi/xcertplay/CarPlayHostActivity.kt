@@ -5957,7 +5957,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     // CarLink: the stereo's day/night (CarPlayHostIntegration.stereoNight) stands in for Android's.
     private fun systemNight(configuration: Configuration = resources.configuration): Boolean? =
-        CarPlayHostIntegration.stereoNight ?: nightModeOrNull(configuration.uiMode)
+        CarPlayHostIntegration.stereoNight?.takeIf { CarPlayHostIntegration.followStereoNight } ?: nightModeOrNull(configuration.uiMode)
 
     private fun refreshConfiguration(
         newConfig: Configuration = resources.configuration,

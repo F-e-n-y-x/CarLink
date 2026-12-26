@@ -3073,6 +3073,7 @@ private class AudioRenderer(
             return
         }
         pausesSeen = pauses
+        startLevelsPcm = null // CarLink: #97 log only: never two plays in one line
         pauseDropPending = false
         if (!dropsMusicOnPause() || track == null) return
         // Playing again before the worker got here: the stopped track keeps its music and plays on (#180 review).
