@@ -44,7 +44,6 @@ class AudioTrackWrapper(
     companion object {
         private const val AUDIO_BUFFER_POOL_LIMIT = 16
         private const val MIN_POOLED_AUDIO_BUFFER_SIZE = 4096
-        private const val SPEECH_PLAY_OUT_MS = 2_000L // CarLink: a direction still queued at the stop
     }
 
     private val audioTrack: AudioTrack?
@@ -64,17 +63,6 @@ class AudioTrackWrapper(
 
     @Volatile
     private var isRunning = true
-
-    /** CarLink: directions and the Assistant, on a track of their own. A stop plays out what is queued. */
-    private val playsOutOnStop = mixer == null &&
-        (channelId == com.andrerinas.openheadunit.aap.protocol.Channel.ID_AU1 ||
-            channelId == com.andrerinas.openheadunit.aap.protocol.Channel.ID_AU2)
-    private val inputDone = java.util.concurrent.CountDownLatch(1) // CarLink: the AAC decoder gave out all speech
-    @Volatile
-    private var stoppedAtNs = 0L // CarLink
-
-    private fun playOutNsLeft(): Long = // CarLink
-        TimeUnit.MILLISECONDS.toNanos(SPEECH_PLAY_OUT_MS) - (System.nanoTime() - stoppedAtNs)
 
     @Volatile
     private var currentGain: Float = gain
@@ -178,7 +166,7 @@ class AudioTrackWrapper(
                         info: MediaCodec.BufferInfo
                     ) {
                         try {
-                            if (!isRunning && !playsOutOnStop) return // CarLink
+                            if (!isRunning) return
                             val outputBuffer = codec.getOutputBuffer(index)
                             if (outputBuffer != null && info.size > 0) {
                                 val chunk = ByteArray(info.size)
@@ -199,7 +187,6 @@ class AudioTrackWrapper(
                                 }
                             }
                             codec.releaseOutputBuffer(index, false)
-                            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) inputDone.countDown() // CarLink
                         } catch (e: Exception) {
                             AppLog.e("Error processing AAC output", e)
                             if (e is InterruptedException) {
@@ -255,7 +242,7 @@ class AudioTrackWrapper(
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
 
         // Drain the queue even after isRunning is set to false
-        while (isRunning || dataQueue.isNotEmpty() && (!playsOutOnStop || playOutNsLeft() > 0)) { // CarLink: time limit
+        while (isRunning || dataQueue.isNotEmpty()) {
             try {
                 // Use poll to avoid blocking indefinitely if isRunning becomes false
                 val chunk = dataQueue.poll(200, TimeUnit.MILLISECONDS)
@@ -506,10 +493,8 @@ class AudioTrackWrapper(
     }
 
     fun stopPlayback() {
-        stoppedAtNs = System.nanoTime() // CarLink
         isRunning = false
-        // CarLink: the interrupt throws away what is queued. Right for music; it cut directions off.
-        if (!playsOutOnStop) this.interrupt()
+        this.interrupt()
     }
 
     private fun cleanup() {
@@ -518,7 +503,6 @@ class AudioTrackWrapper(
         Thread.interrupted()
         drainQueuedAudio()
         audioBufferPool.clear()
-        if (playsOutOnStop && isAac && decoder != null) finishSpeechDecoding() // CarLink
 
         // 1. Stop the decoder to stop producing new output buffers
         try {
@@ -590,17 +574,6 @@ class AudioTrackWrapper(
             codecHandlerThread = null
         } catch (e: Exception) {
             AppLog.e("Error quitting codec thread", e)
-        }
-    }
-
-    /** CarLink: lets the AAC decoder give out the speech it still holds, within the same time limit. */
-    private fun finishSpeechDecoding() {
-        try {
-            val index = freeInputBuffers.poll(playOutNsLeft().coerceAtLeast(0), TimeUnit.NANOSECONDS) ?: return
-            decoder?.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM) ?: return
-            inputDone.await(playOutNsLeft().coerceAtLeast(0), TimeUnit.NANOSECONDS)
-        } catch (e: Exception) {
-            AppLog.e("Error finishing speech decoding", e)
         }
     }
 
