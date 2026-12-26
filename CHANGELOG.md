@@ -17,6 +17,7 @@ is what the in-app update popup shows.
 - **Picture size:** the CarPlay and Android Auto sizes now say that they apply at the next connection, while a phone is connected.
 - **New advanced setting, "Disconnect Bluetooth music":** for wireless CarPlay whose music pauses by itself or plays in the wrong place. It is off by default and doesn't work on every stereo.
 - **Android Auto's head unit server stuck:** the restart steps now say what to do when restarting it isn't enough, with a button to the page that has Force stop (#221). By @Drazozo.
+- **Steering-wheel Back button in CarPlay:** pressed when there is nothing left to go back to, it no longer opens CarLink's Settings. The CarLink icon in CarPlay still does.
 - **Day and night, "System":** Android Auto can follow Android's dark theme, for stereos that switch it with the headlights (#227).
 - **Language in setup:** choose CarLink's language on the first screen.
 - **CarPlay music after a pause** goes on with a shorter gap (#97).

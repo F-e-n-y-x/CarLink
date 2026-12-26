@@ -257,6 +257,7 @@ class CarPlayController(
     }
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val touchExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val backAtTop = BackAtTop() // CarLink
     private val tunnelExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val hostId = UUID.randomUUID().toString().uppercase(Locale.US)
@@ -532,6 +533,10 @@ class CarPlayController(
         // The user tapped the car icon in CarPlay: show the head unit's own menu, like its Home button.
         // The session keeps running in the background, so returning to DiPlay resumes CarPlay.
         override fun onHostUiRequested(session: AirPlaySession) {
+            if (openCarScreen != null && backAtTop.answered()) { // CarLink
+                debugLog("CarPlay had nothing left to go back to; staying in CarPlay") // CarLink
+                return // CarLink
+            }
             debugLog("CarPlay requested the car UI; opening the head-unit home screen")
             runCatching {
                 val carScreen = openCarScreen // CarLink: a host shows its own screen instead
@@ -766,6 +771,7 @@ class CarPlayController(
         return try {
             touchExecutor.execute {
                 if (!closed && activeSession === session && session.mainScreenSessionToken() === token) {
+                    backAtTop.sent(state, momentary) // CarLink
                     session.sendKnob(state, momentary)
                 }
             }
