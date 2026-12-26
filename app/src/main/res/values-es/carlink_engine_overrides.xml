@@ -33,4 +33,19 @@
     <string name="notification_service_running">Android Auto está listo</string>
     <string name="boot_loop_paused_generic">Este equipo se reinició tres veces seguidas poco después de iniciar Android Auto sin cables, así que esta vez la conexión sin cables se ha dejado desactivada. El USB sigue funcionando. Abre CarLink para volver a activarlo.</string>
     <string name="boot_loop_paused_native_wifi_direct">Este equipo se reinició tres veces seguidas poco después de iniciar Android Auto sin cables, así que esta vez la conexión sin cables se ha dejado desactivada. En algunos autorradios, Wi-Fi Direct bloquea todo el sistema cuando se conecta un móvil. Prueba con el Wi-Fi del coche. El USB sigue funcionando.</string>
+
+    <!-- DiAuto: texts shown during a session -->
+    <string name="android_auto_starting">Iniciando Android Auto…</string>
+    <string name="connection_interrupted">Conexión perdida</string>
+    <string name="connection_interrupted_detail">Reintentando…</string>
+    <string name="exit_dialog_pip">Imagen en imagen</string>
+    <string name="shortcut_disconnect_title">Desconectar</string>
+    <string name="renderer_confirm_question">¿Ves la pantalla de Android Auto?</string>
+    <string name="renderer_confirm_yes">Sí</string>
+    <string name="renderer_confirm_switch">Cambiar de modo</string>
+    <string name="renderer_fallback_surface">El vídeo se congelaba una y otra vez, así que esta vez se ha cambiado a SurfaceView. Si va estable, pon «Modo de visualización del vídeo» en SurfaceView en los ajustes de CarLink.</string>
+    <string name="boot_loop_paused_title">Inicio sin cables en pausa</string>
+    <string name="notification_projection_active">Android Auto está en pantalla</string>
+    <string name="exit">Salir</string>
+    <string name="media_session_aa_status_placeholder">Conectado</string>
 </resources>

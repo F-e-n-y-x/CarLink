@@ -68,6 +68,20 @@ string exit_dialog_stop
 string exit_dialog_title
 string gesture_hint
 string side_panel_full_screen
+# DiAuto texts :app lists so that they can be translated (carlink_engine_overrides.xml).
+string android_auto_starting
+string boot_loop_paused_title
+string connection_interrupted
+string connection_interrupted_detail
+string exit
+string exit_dialog_pip
+string media_session_aa_status_placeholder
+string notification_projection_active
+string renderer_confirm_question
+string renderer_confirm_switch
+string renderer_confirm_yes
+string renderer_fallback_surface
+string shortcut_disconnect_title
 
 # DiAuto 0.3.12 copied DiPlay's turn card (e2cdb7937): the drawables are byte-identical and the
 # strings identical, placeholders included (the one exception to "never for format strings";
