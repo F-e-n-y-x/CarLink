@@ -120,26 +120,21 @@ class Iap2LinkChannel private constructor(
             }
         }
 
-        var failure = closeUnderlyingOnce()
-        if (failure != null) {
-            synchronized(lock) {
-                terminalFailure = combineFailures(terminalFailure, failure)
-                lock.notifyAll()
-            }
-        }
+        var closeFailure = closeUnderlyingOnce() // CarLink: upstream PR #1478
         try {
             worker.join(CLOSE_JOIN_MILLIS)
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
-            failure = combineFailures(failure, interrupted)
+            closeFailure = combineFailures(closeFailure, interrupted) // CarLink: upstream PR #1478
         }
         if (worker.isAlive) {
-            failure = combineFailures(failure, IOException("iAP2 link worker did not stop after close"))
+            closeFailure = combineFailures(closeFailure, IOException("iAP2 link worker did not stop after close")) // CarLink: upstream PR #1478
         }
-        synchronized(lock) {
-            failure = combineFailures(failure, terminalFailure)
+        val finalFailure = synchronized(lock) { // CarLink: upstream PR #1478
+            terminalFailure = combineFailures(terminalFailure, closeFailure)
+            terminalFailure
         }
-        if (failure != null) throw failure
+        if (finalFailure != null) throw finalFailure // CarLink: upstream PR #1478
     }
 
     private fun runPump() {
@@ -342,8 +337,27 @@ class Iap2LinkChannel private constructor(
 
     private fun combineFailures(first: Throwable?, second: Throwable?): Throwable? {
         if (first == null) return second
-        if (second != null && second !== first) first.addSuppressed(second)
+        if (second == null || second === first) return first // CarLink: upstream PR #1478
+        if (!hasCycle(first, second)) { // CarLink: upstream PR #1478
+            first.addSuppressed(second)
+        }
         return first
+    }
+
+    /** CarLink: upstream PR #1478. True when one failure already reaches the other through cause or suppressed links. */
+    private fun hasCycle(first: Throwable, second: Throwable): Boolean {
+        if (first === second) return true
+        val seen = HashSet<Throwable>()
+        val queue = ArrayDeque<Throwable>()
+        queue.add(second)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            if (!seen.add(current)) continue
+            if (current === first) return true
+            current.cause?.let(queue::add)
+            runCatching { current.suppressed }.getOrNull()?.forEach(queue::add)
+        }
+        return false
     }
 
     companion object {

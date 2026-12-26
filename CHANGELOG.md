@@ -6,6 +6,14 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+- **Android Auto start:** two starts at the same moment no longer disturb each other. By @0nezar0.
+- **Android Auto and the car's radio:** when the stereo's radio or another app takes over the sound for good and tells Android so, the phone pauses instead of playing on unheard, and Play works again afterwards. An app that takes the sound back every time is left alone. By @jkaberg and @savaha.
+- **Android Auto directions:** the end of a spoken direction is cut off less often. By @kod47 and @jkaberg.
+- **Position in CarPlay:** the iPhone gets the car's position also when the stereo's clock is wrong. By @chery-coder.
+- **CarPlay on Same Wi-Fi:** during a session, a Wi-Fi drop of less than about 3 seconds no longer makes CarLink restart CarPlay when the stereo gets the same address back. By @chery-coder.
+- **CarPlay reconnecting behind another app** starts at the full size, so coming back to CarPlay no longer reconnects it a second time. By @jkaberg.
+- **CarPlay over the car's hotspot** can also start on stereos whose Android has no Wi-Fi service, when Android shows the hotspot as a wireless network connection. Where it reaches Android through a wired one, it still doesn't work. By @jkaberg.
+
 ## [1.1.1] - 2026-12-27
 
 - **New languages:** French and Spanish by @Drazozo, Slovenian by @thehijacker. Choose the language on the first setup screen or in Settings.

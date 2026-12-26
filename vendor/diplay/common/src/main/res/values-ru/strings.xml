@@ -945,6 +945,8 @@
     <string name="connection_help_existing_wifi_needs_password">iPhone запускает беспроводной CarPlay только в сети Wi-Fi с паролем. Введите пароль WPA2 роутера в разделе «Настройка подключения». Если у роутера нет пароля, задайте его и заново подключите к сети автомобиль и iPhone. Затем повторите попытку.</string>
     <string name="hotspot_interface_not_found">Интерфейс точки доступа, сохранённый в DiPlay, отсутствует в этом автомобиле</string>
     <string name="connection_help_hotspot_interface_not_found">В разделе «Настройка подключения» нажмите «Изменить сохранённую точку доступа», очистите поле «Интерфейс точки доступа (необязательно)» и повторите попытку.</string>
+    <string name="settings_hotspot_interface_needed">В Android этого автомобиля нет службы Wi-Fi, и DiPlay не нашёл интерфейс точки доступа</string>
+    <string name="settings_hotspot_interface_needed_help">В разделе «Настройка подключения» нажмите «Изменить сохранённую точку доступа», введите сетевой интерфейс точки доступа автомобиля в поле «Интерфейс точки доступа (необязательно)» и повторите попытку.</string>
     <string name="connection_help_car_hotspot_off">Включите точку доступа автомобиля в настройках автомобиля и повторите попытку.</string>
     <string name="last_connection_attempt">Последняя попытка подключения (%1$s): %2$s</string>
     <string name="last_carplay_connection_problem">Последнее подключение CarPlay (%1$s): %2$s</string>
