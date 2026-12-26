@@ -66,8 +66,9 @@ a uninstall "$PKG" >/dev/null 2>&1 || true
 a install -g "$APK" | tail -1
 a shell am start -W -n "$PKG/com.carlink.app.ui.HomeActivity" >/dev/null
 sleep 4
-# First launch shows the setup over Home: skip it once, like a driver would.
-tap_text "Skip setup" 2>/dev/null && sleep 2 || true
+# First launch shows the setup over Home: keep English, then skip the rest, like a driver would.
+tap_text "Continue" 2>/dev/null && sleep 2 || true
+tap_text "Skip to Home" 2>/dev/null && sleep 2 || true
 if [ -n "${CARLINK_RENDERING:-}" ]; then
   tap_text "Settings"; sleep 2; tap_text "General"; sleep 1.5; tap_text "Visual effects"; sleep 1.5
   tap_text "$CARLINK_RENDERING"; sleep 1; a shell input keyevent KEYCODE_BACK; sleep 1

@@ -34,14 +34,18 @@ private fun MacrobenchmarkScope.tap(label: String): Boolean {
 
 /**
  * Home is ready when its Settings button is on screen. A fresh install first shows the setup over
- * Home; a driver who skips it lands on Home.
+ * Home: a driver who keeps English continues past the language screen, then skips the rest.
  */
 fun MacrobenchmarkScope.waitForHome() {
     val deadline = System.currentTimeMillis() + 15_000
     while (System.currentTimeMillis() < deadline) {
-        (device.findObject(By.desc("Skip setup")) ?: device.findObject(By.text("Skip setup")))?.let { skip ->
+        if (device.findObject(By.text("Language")) != null) device.findObject(By.text("Continue"))?.let { next ->
+            runCatching { next.click() }
+            device.wait(Until.gone(By.text("Language")), WAIT_MS)
+        }
+        (device.findObject(By.desc("Skip to Home")) ?: device.findObject(By.text("Skip to Home")))?.let { skip ->
             runCatching { skip.click() }
-            device.wait(Until.gone(By.desc("Skip setup")), WAIT_MS)
+            device.wait(Until.gone(By.desc("Skip to Home")), WAIT_MS)
         }
         if (device.findObject(By.desc("Settings")) != null || device.findObject(By.text("Settings")) != null) return
         device.waitForIdle(250)
