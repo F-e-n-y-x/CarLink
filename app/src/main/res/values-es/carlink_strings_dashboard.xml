@@ -214,7 +214,11 @@
     <string name="carlink_home_error_not_joined_phone_title">Tu móvil no se conectó al Wi-Fi del coche</string>
     <string name="carlink_home_error_not_joined_body">Recibió los datos del Wi-Fi. Comprueba que el Wi-Fi está activado en los ajustes del móvil.</string>
     <string name="carlink_home_error_car_wifi_title">Esta pantalla no pudo encender su Wi-Fi</string>
+    <string name="carlink_home_error_direct_taken_title">Todavía hay otra conexión Wi-Fi Direct abierta</string>
+    <string name="carlink_home_error_direct_taken_body">Ciérrala para conectar. Si no basta, reinicia el autorradio.</string>
     <string name="carlink_home_error_car_wifi_body">Apaga y enciende el Wi-Fi aquí. CarLink lo vuelve a intentar cuando regreses.</string>
+    <string name="carlink_home_error_mfi_chip_title">El chip MFi de este equipo no responde</string>
+    <string name="carlink_home_error_mfi_chip_body">Tu iPhone está bien. Reinicia este equipo o desactiva «Usar el chip MFi de este equipo» en Ajustes › Conexión › Avanzado.</string>
     <string name="carlink_home_error_auth_failed_title">CarPlay no ha podido conectarse</string>
     <string name="carlink_home_error_auth_failed_body">La comprobación de CarPlay ha fallado en esta pantalla. Prueba otra vez.</string>
     <string name="carlink_home_error_refused_body_direct">En el móvil, apaga y enciende el Wi-Fi y vuelve a intentarlo.</string>
@@ -283,6 +287,7 @@
     <string name="carlink_home_fix_turn_on">Activar</string>
     <string name="carlink_home_fix_allow">Permitir</string>
     <string name="carlink_home_fix_open_settings">Abrir ajustes</string>
+    <string name="carlink_home_fix_free_direct">Cerrar y reintentar</string>
     <string name="carlink_home_fix_open_wifi">Abrir Wi-Fi</string>
     <string name="carlink_home_fix_open_hotspot">Abrir Wi-Fi del coche</string>
 
@@ -441,7 +446,8 @@
     <string name="carlink_home_fix_app_page_sub">Si Android no pide permiso</string>
     <!-- The names in it (Version, Start head unit server, ⋮) are Android Auto's own: write them as Android Auto shows them in your language. Same below. -->
     <string name="carlink_home_server_steps">1. Toca «Abrir ajustes de Android Auto».\n2. Baja hasta «Versión», tócalo 10 veces y acepta los ajustes para desarrolladores.\n3. Abre el menú ⋮ de arriba a la derecha y toca «Iniciar servidor de unidad principal».\n4. Vuelve aquí: CarLink lo intenta solo.</string>
-    <string name="carlink_home_server_steps_stuck">1. Toca «Abrir ajustes de Android Auto».\n2. En el menú ⋮, toca «Detener servidor de unidad principal» y después «Iniciar servidor de unidad principal».\n3. Vuelve aquí: CarLink lo intenta solo.</string>
+    <string name="carlink_home_server_steps_stuck">1. Toca «Abrir ajustes de Android Auto».\n2. En el menú ⋮, toca «Detener servidor de unidad principal» y después «Iniciar servidor de unidad principal».\n3. Vuelve aquí: CarLink lo intenta solo.\n\n¿Sigue sin funcionar? Toca «Abrir información de la aplicación» y después «Forzar detención». Luego vuelve a iniciar el servidor de unidad principal.</string>
+    <string name="carlink_home_server_app_info">Abrir información de la aplicación</string>
     <!-- Under the cable's steps, where wireless is not possible on this stereo. -->
     <string name="carlink_home_cable_why">La conexión sin cables necesita que tu móvil hable con el Bluetooth de esta pantalla. En este autorradio es un módulo aparte que las apps no pueden usar.</string>
     <string name="carlink_home_fix_charging">Cargar menos</string>

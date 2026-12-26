@@ -325,6 +325,7 @@
     <string name="carlink_diag_problem_usb">Falló la conexión USB</string>
     <string name="carlink_diag_problem_blocked">Faltaba un permiso o un interruptor</string>
     <string name="carlink_diag_problem_auth">CarPlay no pudo conectarse</string>
+    <string name="carlink_diag_problem_mfi_chip">El chip MFi de este equipo no respondió</string>
     <string name="carlink_diag_problem_wrong_type">Tipo de móvil equivocado</string>
     <string name="carlink_diag_problem_engine">La aplicación se cerró</string>
     <string name="carlink_diag_problem_slow_reaching">Tardó en responder</string>

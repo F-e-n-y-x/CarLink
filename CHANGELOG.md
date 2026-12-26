@@ -12,6 +12,7 @@ is what the in-app update popup shows.
 - **Fewer files to choose from** on the download page.
 - **Slovenian** translation, by @thehijacker.
 - **French** translation, by @Drazozo.
+- **Spanish** translation, by @Drazozo.
 - **Setup:** Continue and Allow stay in view on small upright screens, and a fade shows when a page goes on below.
 - **Wi-Fi Direct already in use:** when another connection blocks wireless, CarLink says so and can close it for you.
 - **Picture size:** the CarPlay and Android Auto sizes now say that they apply at the next connection, while a phone is connected.
