@@ -2005,6 +2005,9 @@ private class AudioRenderer(
     /** CarLink: #97 digital silence that may still be skipped at the start of what follows the kept music. */
     private var leadSilenceLeftBytes = 0
     private var leadSilenceSkippedBytes = 0L
+    /** CarLink: #97 the same for what is only quiet, as an app fades in; far less of it, it may be a passage. */
+    private var leadQuietLeftBytes = 0
+    private var leadQuietSkippedBytes = 0L
     /** CarLink: #97 a new stream with kept music waits this long for the play report before it takes packets. */
     private var keptWaitUntilNs = 0L
     /** CarLink: #97 what came while the kept music waited and the iPhone was paused (log only, and the lost-report rule). */
@@ -2868,16 +2871,28 @@ private class AudioRenderer(
             return
         }
         // CarLink: #97 after a call the iPhone started the stream with silence: right after the kept music that
-        // was heard as a gap (#190, ADB tablet test). Only digital silence, at most LEAD_SILENCE_MAX_MS of it.
-        if (leadSilenceLeftBytes > 0) {
-            val skip = PcmTail.silentLead(data, offset, length, frameBytes, leadSilenceLeftBytes)
+        // was heard as a gap (#190, ADB tablet test). Digital silence, at most LEAD_SILENCE_MAX_MS of it; then what
+        // is too quiet to hear, at most LEAD_QUIET_MAX_MS (Spotify fades in, tablet test 2026-12-26).
+        if (leadSilenceLeftBytes > 0 || leadQuietLeftBytes > 0) {
+            val silent = PcmTail.silentLead(data, offset, length, frameBytes, leadSilenceLeftBytes)
+            leadSilenceSkippedBytes += silent
+            leadSilenceLeftBytes -= silent
+            var skip = silent
+            if (silent < length) {
+                leadSilenceLeftBytes = 0 // no longer digital silence: from here only the quiet's own limit counts
+                val quiet = PcmTail.silentLead(data, offset + silent, length - silent, frameBytes, leadQuietLeftBytes,
+                    KeptSilence.QUIET_PEAK - 1)
+                leadQuietSkippedBytes += quiet
+                leadQuietLeftBytes -= quiet
+                skip += quiet
+            }
             startLevelsOf(data, offset, skip)
-            leadSilenceSkippedBytes += skip
-            leadSilenceLeftBytes -= skip
-            if (skip == length && leadSilenceLeftBytes > 0) return
+            if (skip == length && (leadSilenceLeftBytes > 0 || leadQuietLeftBytes > 0)) return
             leadSilenceLeftBytes = 0
-            if (leadSilenceSkippedBytes > 0) runCatching { report("Audio: silence after the kept music skipped " +
-                "audioType=${format.audioType} skippedMs=${leadSilenceSkippedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)}") }
+            leadQuietLeftBytes = 0
+            if (leadSilenceSkippedBytes + leadQuietSkippedBytes > 0) runCatching { report("Audio: silence after the kept music skipped " +
+                "audioType=${format.audioType} skippedMs=${leadSilenceSkippedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
+                "quietMs=${leadQuietSkippedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)}") }
             if (skip == length) return
             return writePcm(data, offset + skip, length - skip)
         }
@@ -3074,6 +3089,8 @@ private class AudioRenderer(
         }
         pausesSeen = pauses
         startLevelsPcm = null // CarLink: #97 log only: never two plays in one line
+        leadSilenceLeftBytes = 0 // CarLink: #97 what was left to skip belonged to the last play
+        leadQuietLeftBytes = 0
         pauseDropPending = false
         if (!dropsMusicOnPause() || track == null) return
         // Playing again before the worker got here: the stopped track keeps its music and plays on (#180 review).
@@ -3285,6 +3302,8 @@ private class AudioRenderer(
         startLevelsPcm = java.io.ByteArrayOutputStream()
         leadSilenceLeftBytes = (bytesPerSecond.toLong() * LEAD_SILENCE_MAX_MS / 1000).toInt() / frameBytes * frameBytes
         leadSilenceSkippedBytes = 0L
+        leadQuietLeftBytes = (bytesPerSecond.toLong() * LEAD_QUIET_MAX_MS / 1000).toInt() / frameBytes * frameBytes
+        leadQuietSkippedBytes = 0L
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
             "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
             "silenceCutMs=${shortened.removedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
@@ -3688,6 +3707,8 @@ private class AudioRenderer(
         const val FADE_OUT_MS = 10
         /** CarLink: #97 the most digital silence skipped after kept music. */
         const val LEAD_SILENCE_MAX_MS = 1_500
+        /** CarLink: #97 the most quiet (below KeptSilence.QUIET_PEAK) skipped after that. */
+        const val LEAD_QUIET_MAX_MS = 200
         const val AUDIO_INPUT_WAIT_NS = 100_000_000L
         const val AUDIO_POLL_MILLIS = 10L
         const val BUFFER_TAIL_WAIT_NS = 500_000_000L

@@ -136,10 +136,12 @@
     <string name="carlink_settings_daynight_auto">Automatique</string>
     <!-- Short for Automatic: one of four choices side by side, about 10 letters. -->
     <string name="carlink_settings_daynight_auto_short">Auto</string>
+    <string name="carlink_settings_daynight_system">Système</string>
     <string name="carlink_settings_daynight_day">Jour</string>
     <string name="carlink_settings_daynight_night">Nuit</string>
     <string name="carlink_settings_daynight_schedule">Horaires</string>
     <string name="carlink_settings_daynight_auto_detail">Suit la voiture et le coucher du soleil</string>
+    <string name="carlink_settings_daynight_system_detail">Suit le thème sombre d’Android, que beaucoup d’autoradios activent avec les phares</string>
     <string name="carlink_settings_daynight_day_detail">Toujours en clair</string>
     <string name="carlink_settings_daynight_night_detail">Toujours en sombre</string>
     <string name="carlink_settings_daynight_schedule_detail">Sombre entre deux heures que vous choisissez</string>
@@ -383,11 +385,17 @@
     <!-- Concept E Settings (ui/settings/SettingsPages.kt). -->
     <string name="carlink_settings_applies_now">Pris en compte tout de suite</string>
     <string name="carlink_settings_advanced_intro">Pour les utilisateurs expérimentés. Les changements sont pris en compte à la prochaine connexion, sauf mention « Pris en compte tout de suite ». Modifier ici l’image ou la taille met Qualité d’image, Taille de CarPlay ou Taille d’Android Auto sur Personnalisé.</string>
-    <string name="carlink_settings_advanced_connection">Canal Wi-Fi Direct, recharge de l’iPhone, Wi-Fi de la voiture, mode root</string>
+    <string name="carlink_settings_advanced_connection">Canal Wi-Fi Direct, recharge de l’iPhone, Wi-Fi de la voiture, puce MFi, mode root</string>
     <string name="carlink_settings_advanced_sound">Retard du son, appels, canaux audio, réserve de son, micro</string>
     <string name="carlink_settings_advanced_car">Geste pour ouvrir le menu, molette, boutons de musique, bouton Retour</string>
     <string name="carlink_settings_advanced_general">Journaux techniques et compteur d’images</string>
     <string name="carlink_settings_experimental">Expérimental</string>
+    <string name="carlink_settings_board_mfi">Utiliser la puce MFi de cet appareil</string>
+    <string name="carlink_settings_board_mfi_off">Pour les appareils qui ont la puce d’identification d’Apple sur leur carte, comme certains boîtiers « AI Box ». Désactivé : CarPlay s’identifie avec les fichiers de CarLink.</string>
+    <string name="carlink_settings_board_mfi_searching">Recherche de la puce…</string>
+    <string name="carlink_settings_board_mfi_not_found">Aucune puce n’a répondu sur les bus I2C que CarLink peut ouvrir. CarPlay ne peut donc s’identifier qu’avec les fichiers de CarLink. Désactivez puis réactivez cette option pour chercher de nouveau.</string>
+    <string name="carlink_settings_board_mfi_no_access">CarLink ne peut pas ouvrir les bus I2C de cet appareil (/dev/i2c-N). CarPlay ne peut donc s’identifier qu’avec les fichiers de CarLink. L’application doit avoir le droit d’y lire et d’y écrire.</string>
+    <string name="carlink_settings_board_mfi_found">Puce trouvée sur %1$s. CarPlay s’identifie avec elle.</string>
     <string name="carlink_settings_group_this_stereo">Cet autoradio</string>
     <string name="carlink_settings_picture_more">Résolution, images par seconde et vidéo</string>
     <string name="carlink_settings_picture_more_detail">Netteté, 60 images/s, HEVC et largeur de l’écran, pour CarPlay et Android Auto</string>
