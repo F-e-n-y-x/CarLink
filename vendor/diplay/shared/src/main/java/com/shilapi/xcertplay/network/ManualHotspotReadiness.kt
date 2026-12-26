@@ -89,6 +89,8 @@ internal class ManualHotspotReadiness(
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
     private val log: (String) -> Unit = {},
     private val configuredInterface: String? = null,
+    /** False when Android has no Wi-Fi service (#294), which changes only what a timeout says. */
+    private val wifiServicePresent: Boolean = true, // CarLink: upstream #1400
 ) {
     fun await(timeoutMillis: Long): HotspotSelection {
         val deadline = nowMillis() + timeoutMillis
@@ -97,10 +99,7 @@ internal class ManualHotspotReadiness(
         var last: HotspotNetworkSnapshot? = null
         while (true) {
             if (cancelled()) throw InterruptedIOException("Hotspot readiness cancelled")
-            if (nowMillis() >= deadline) throw WirelessStartupException(
-                WirelessStartupFailure.HOTSPOT_NOT_READY, "Hotspot network is not ready",
-                if (last != null && lacksConfiguredInterface(last)) ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND else null,
-            )
+            if (nowMillis() >= deadline) throw notReady(last) // CarLink: upstream #1400
             last = sample()
             val selected = selectHotspotInterface(last, log)
             if (cancelled()) throw InterruptedIOException("Hotspot readiness cancelled")
@@ -112,6 +111,19 @@ internal class ManualHotspotReadiness(
             }
             pause(minOf(WirelessStartupPolicy.INTERFACE_POLL_MILLIS, (deadline - nowMillis()).coerceAtLeast(1)))
         }
+    }
+
+    private fun notReady(last: HotspotNetworkSnapshot?): WirelessStartupException { // CarLink: upstream #1400
+        // Without a Wi-Fi service Android names no hotspot interface, and the search by interface kind found
+        // none either. Only the driver can name it, so the failure says where.
+        if (!wifiServicePresent && configuredInterface.isNullOrBlank()) return WirelessStartupException(
+            WirelessStartupFailure.HOTSPOT_NOT_READY, ManualHotspotLines.interfaceRequired(),
+            ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED,
+        )
+        return WirelessStartupException(
+            WirelessStartupFailure.HOTSPOT_NOT_READY, "Hotspot network is not ready",
+            if (last != null && lacksConfiguredInterface(last)) ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND else null,
+        )
     }
 
     private fun lacksConfiguredInterface(snapshot: HotspotNetworkSnapshot): Boolean {

@@ -271,6 +271,9 @@ class CarPlayEventMappingTest {
         val noInterface = classify(ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND, WirelessStartupFailure.HOTSPOT_NOT_READY)
         assertEquals(FailureReason.WIFI_SETUP_FAILED, noInterface.reason)
         assertTrue(noInterface.hard)
+        val noWifiService = classify(ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED, WirelessStartupFailure.HOTSPOT_NOT_READY)
+        assertEquals(FailureReason.WIFI_SETUP_FAILED, noWifiService.reason)
+        assertTrue(noWifiService.hard)
         assertFalse(classify(ConnectionFailureCause.CAR_HOTSPOT_START_TIMED_OUT, WirelessStartupFailure.HOTSPOT_NOT_READY).hard)
     }
 

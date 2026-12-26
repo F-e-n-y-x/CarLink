@@ -26,6 +26,7 @@ is what the in-app update popup shows.
 - **Android Auto and the car's radio:** when the radio takes over the sound, the phone pauses instead of playing on unheard, and Play works again afterwards. By @jkaberg.
 - **Android Auto directions:** the end of a spoken direction is no longer cut off. By @kod47 and @jkaberg.
 - **CarPlay reconnecting behind another app** starts at the full size, so coming back to CarPlay no longer reconnects it a second time. By @jkaberg.
+- **CarPlay over the car's hotspot** also starts on stereos whose Android has no Wi-Fi of its own. By @jkaberg.
 
 ## [1.1.0] - 2026-12-24
 

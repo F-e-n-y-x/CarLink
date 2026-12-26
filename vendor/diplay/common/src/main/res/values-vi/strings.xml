@@ -1027,6 +1027,8 @@
     <string name="connection_help_car_hotspot_details_differ">Trong Thiết lập kết nối, nhấn Sửa điểm phát sóng đã lưu và sao chép tên cùng mật khẩu từ cài đặt điểm phát sóng của xe, rồi thử lại.</string>
     <string name="hotspot_interface_not_found">Giao diện mạng điểm phát sóng đã lưu trong DiPlay không tồn tại trên xe này</string>
     <string name="connection_help_hotspot_interface_not_found">Trong Thiết lập kết nối, nhấn Sửa điểm phát sóng đã lưu, xóa Giao diện mạng điểm phát sóng (tùy chọn), rồi thử lại.</string>
+    <string name="settings_hotspot_interface_needed">Android trên xe này không có dịch vụ Wi-Fi và DiPlay không tìm thấy giao diện mạng điểm phát sóng nào</string>
+    <string name="settings_hotspot_interface_needed_help">Trong Thiết lập kết nối, nhấn Sửa điểm phát sóng đã lưu, nhập giao diện mạng của điểm phát sóng trên xe vào Giao diện mạng điểm phát sóng (tùy chọn), rồi thử lại.</string>
     <string name="connection_help_car_hotspot_off">Bật điểm phát sóng của xe trong cài đặt xe, rồi thử lại.</string>
     <string name="last_connection_attempt">Lần thử kết nối gần nhất (%1$s): %2$s</string>
     <string name="connection_help_hotspot">Kiểm tra điểm phát sóng của xe đã bật và tên cùng mật khẩu khớp với cài đặt DiPlay. Nếu có, hãy dùng 5 GHz, rồi thử lại.</string>

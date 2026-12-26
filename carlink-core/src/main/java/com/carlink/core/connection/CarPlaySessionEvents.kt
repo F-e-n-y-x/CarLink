@@ -153,6 +153,7 @@ object CarPlayEventMapping {
             ConnectionFailureCause.IPHONE_NOT_CHOSEN -> return result(FailureReason.NOT_PAIRED, hard = true)
             ConnectionFailureCause.CAR_HOTSPOT_OFF, ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER,
             ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND,
+            ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED, // no Wi-Fi service in Android, and no hotspot interface found
             // DiPlay 76562fe2f: an open shared Wi-Fi (iPhones never use one) and a screen without Wi-Fi Direct.
             ConnectionFailureCause.EXISTING_WIFI_NEEDS_PASSWORD, ConnectionFailureCause.WIFI_DIRECT_UNSUPPORTED,
             -> return result(FailureReason.WIFI_SETUP_FAILED, hard = true)

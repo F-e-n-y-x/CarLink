@@ -8,6 +8,7 @@ import com.shilapi.xcertplay.hud.NavigationOutputLog
 import com.shilapi.xcertplay.media.MediaAudioLines
 import com.shilapi.xcertplay.media.MediaClockTrimLines
 import com.shilapi.xcertplay.media.MusicVolume
+import com.shilapi.xcertplay.network.ManualHotspotLines
 import com.shilapi.xcertplay.network.WifiStationLines
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.orchestration.VideoInCarDiagnostics
@@ -19,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The lines added for #1222, #1196, #1180, #1233, #1177 and #1229 reach a saved report unchanged: the redactor drops a
+ * The lines added for #1222, #1196, #1180, #1233, #1177, #1229 and #294 reach a saved report unchanged: the redactor drops a
  * whole line that contains "ssid", "token", "payload=" or a field ending in "name", so each line is built
  * by the code that writes it and checked here.
  */
@@ -81,6 +82,9 @@ class ReportEvidenceRedactionTest {
             add(started(MusicVolume(3, 39, muted = false, fixed = true), 2, 14))
             add(started(null, null, 0))
         }
+        // #294: Android without a Wi-Fi service, as the controller writes the saved hotspot's lines
+        for (entered in listOf(true, false)) add("generation=2 ${ManualHotspotLines.noWifiService(entered)}")
+        add("Could not establish MANUAL hotspot: ${ManualHotspotLines.interfaceRequired()}")
     }
 
     @Test fun everyNewLineSurvivesTheRedactorUnchanged() {
