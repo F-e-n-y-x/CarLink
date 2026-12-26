@@ -45,6 +45,10 @@ class AndroidCarPlayLocationClockTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
+    /** Straight to the provider's listener: the simulated Android drops a fix whose own time has not moved on. */
+    private fun deliver(location: Location) =
+        shadowOf(manager).getLocationUpdateListeners(LocationManager.GPS_PROVIDER).single().onLocationChanged(location)
+
     @Test fun aLivePositionIsSentWhenTheClockIsAhead() = running { provider ->
         receive(location(System.currentTimeMillis() - Duration.ofDays(400).toMillis()))
         assertNotNull(provider.latestNmea())
@@ -66,11 +70,11 @@ class AndroidCarPlayLocationClockTest {
     @Test fun aFixTheDriverKeepsRepeatingGrowsOld() = running { provider ->
         val stuck = location(System.currentTimeMillis())
         repeat(4) {
-            receive(stuck)
+            deliver(stuck)
             assertNotNull(provider.latestNmea())
             ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
         }
-        receive(stuck)
+        deliver(stuck)
         assertNull(provider.latestNmea())
         receive(location(System.currentTimeMillis()))
         assertNotNull(provider.latestNmea())
