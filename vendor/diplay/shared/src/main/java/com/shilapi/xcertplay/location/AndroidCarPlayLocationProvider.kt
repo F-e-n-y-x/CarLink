@@ -194,5 +194,13 @@ internal fun freshestLocationFix(
     maxAgeMillis: Long,
 ): Location? = fixes
     .filter { isLocationFixFresh(it.liveUpdate, it.receivedAtNanos, it.location.time, nowNanos, nowMillis, maxAgeMillis) }
+    .filterNot { it.liveUpdate && isRepeatedOldFix(it.location.elapsedRealtimeNanos, nowNanos, maxAgeMillis) }
     .maxWithOrNull(compareBy<RecordedLocationFix>({ it.liveUpdate }, { if (it.liveUpdate) it.receivedAtNanos else it.location.time }))
     ?.location
+
+/**
+ * CarLink: a GPS driver that repeats its last fix makes it arrive anew each second. The fix's own time on the same
+ * clock tells its real age; a missing one (0) or one in the future says nothing, and the arrival decides alone.
+ */
+internal fun isRepeatedOldFix(fixElapsedNanos: Long, nowNanos: Long, maxAgeMillis: Long): Boolean =
+    fixElapsedNanos in 1..nowNanos && (nowNanos - fixElapsedNanos) / 1_000_000L > maxAgeMillis

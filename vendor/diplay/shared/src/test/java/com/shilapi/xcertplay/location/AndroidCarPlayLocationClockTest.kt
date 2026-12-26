@@ -8,8 +8,10 @@ import android.os.Looper
 import android.os.SystemClock
 import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -61,6 +63,27 @@ class AndroidCarPlayLocationClockTest {
         receive(location(System.currentTimeMillis()))
         ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(10))
         assertNull(provider.latestNmea())
+    }
+
+    @Test fun aFixTheDriverKeepsRepeatingGrowsOld() = running { provider ->
+        val stuck = location(System.currentTimeMillis())
+        repeat(4) {
+            receive(stuck)
+            assertNotNull(provider.latestNmea())
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+        }
+        receive(stuck)
+        assertNull(provider.latestNmea())
+        receive(location(System.currentTimeMillis()))
+        assertNotNull(provider.latestNmea())
+    }
+
+    @Test fun aFixWithoutAUsableTimeOfItsOwnIsJudgedByItsArrival() {
+        val now = 100_000_000_000L
+        assertFalse(isRepeatedOldFix(0, now, 30_000))
+        assertFalse(isRepeatedOldFix(now + 1, now, 30_000))
+        assertFalse(isRepeatedOldFix(now - 30_000_000_000L, now, 30_000))
+        assertTrue(isRepeatedOldFix(now - 31_000_000_000L, now, 30_000))
     }
 
     @Test fun seededPositionsAreComparedByTheirOwnTimeAndGiveWayToALiveOne() {
