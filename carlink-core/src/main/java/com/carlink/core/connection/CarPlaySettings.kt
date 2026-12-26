@@ -230,7 +230,7 @@ object CarPlaySettingsPolicy {
             directVideoOutput = if (settings.picture == Picture.AUTOMATIC) picture.carPlayDirectVideo else null,
             widthPhysicalMm = widthMm,
             nightModeKey = when (settings.dayNight) {
-                DayNight.AUTOMATIC -> "system"
+                DayNight.AUTOMATIC, DayNight.SYSTEM -> "system"
                 DayNight.DAY -> "day"
                 DayNight.NIGHT -> "night"
                 DayNight.SCHEDULE -> "schedule"

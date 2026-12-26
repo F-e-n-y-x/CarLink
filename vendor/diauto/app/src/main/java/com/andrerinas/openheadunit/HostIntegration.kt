@@ -42,6 +42,9 @@ object HostIntegration {
     @Volatile var carSignalKey: String = "car_mode" // CarLink
     @Volatile var carSignalDayValue: Int = 0 // CarLink
 
+    /** CarLink: Android's dark theme as night (true) or day while the host follows it; null: the setting decides. */
+    @Volatile var systemNight: (() -> Boolean?)? = null // CarLink
+
     /** CarLink: a key the host keeps (its own controls button); true consumes it, so the phone never gets it. */
     @Volatile var hostKey: ((android.view.KeyEvent) -> Boolean)? = null // CarLink
 

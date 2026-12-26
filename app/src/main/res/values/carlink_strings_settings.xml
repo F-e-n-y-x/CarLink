@@ -137,10 +137,13 @@
     <string name="carlink_settings_daynight_auto">Automatic</string>
     <!-- Short for Automatic: one of four choices side by side, about 10 letters. -->
     <string name="carlink_settings_daynight_auto_short">Auto</string>
+    <!-- One of five short choices side by side: Android's own theme. -->
+    <string name="carlink_settings_daynight_system">System</string>
     <string name="carlink_settings_daynight_day">Day</string>
     <string name="carlink_settings_daynight_night">Night</string>
     <string name="carlink_settings_daynight_schedule">Schedule</string>
     <string name="carlink_settings_daynight_auto_detail">Follows the car and sunset</string>
+    <string name="carlink_settings_daynight_system_detail">Follows Android’s dark theme, which many stereos switch with the headlights</string>
     <string name="carlink_settings_daynight_day_detail">Always light</string>
     <string name="carlink_settings_daynight_night_detail">Always dark</string>
     <string name="carlink_settings_daynight_schedule_detail">Dark between two times you choose</string>

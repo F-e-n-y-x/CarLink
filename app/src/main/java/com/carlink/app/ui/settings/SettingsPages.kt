@@ -629,6 +629,7 @@ internal fun methodIcon(method: ConnectionMethod): Int = when (method) {
 
 internal fun dayNightIcon(mode: DayNight): Int = when (mode) {
     DayNight.AUTOMATIC -> R.drawable.carlink_ic_brightness_auto
+    DayNight.SYSTEM -> R.drawable.carlink_ic_android
     DayNight.DAY -> R.drawable.carlink_ic_light_mode
     DayNight.NIGHT -> R.drawable.carlink_ic_dark_mode
     DayNight.SCHEDULE -> R.drawable.carlink_ic_schedule

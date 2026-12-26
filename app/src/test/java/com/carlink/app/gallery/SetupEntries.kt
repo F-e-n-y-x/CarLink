@@ -37,7 +37,7 @@ internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
     val connecting = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 3, 4, notice = LinkNotice(LinkNoticeKind.SLOW))
     val pairedIphone = PairingSession.State.Paired(iphone.address, iphone.name, PhoneKind.IPHONE)
     listOf(
-        entry("hello") { ui(SetupStep.HELLO) },
+        entry("hello") { ui(SetupStep.HELLO).copy(languages = listOf("en", "sl")) },
         entry("device-car") { ui(SetupStep.DEVICE, brand = CarBrand.HYUNDAI) },
         entry("device-byd-detected") { ui(SetupStep.DEVICE, detected = CarBrand.BYD) },
         entry("device-two-wheeler") { ui(SetupStep.DEVICE, device = DeviceType.TWO_WHEELER, brand = CarBrand.TVS) },

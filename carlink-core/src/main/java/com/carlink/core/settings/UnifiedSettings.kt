@@ -117,7 +117,8 @@ enum class Picture { AUTOMATIC, BEST, BALANCED, LIGHT, CUSTOM }
 /** [EXTRA_LARGE] for screens read from further away (GitHub #83); [CUSTOM] when Advanced set exact per-engine values. */
 enum class InterfaceSize { SMALL, MEDIUM, LARGE, EXTRA_LARGE, CUSTOM }
 
-enum class DayNight { AUTOMATIC, DAY, NIGHT, SCHEDULE }
+/** [SYSTEM]: Android's dark theme, which many stereos switch with the headlights; CarPlay follows it under [AUTOMATIC] too. */
+enum class DayNight { AUTOMATIC, SYSTEM, DAY, NIGHT, SCHEDULE }
 
 /** CarPlay's music buffer: lower keeps sound in step with the picture, higher rides out Wi-Fi gaps. */
 enum class AudioDelay { LOW, NORMAL, HIGH, VERY_HIGH }
