@@ -35,4 +35,20 @@
     <string name="notification_service_running">Android Auto is ready</string>
     <string name="boot_loop_paused_generic">This device restarted three times in a row shortly after CarLink started wireless Android Auto, so wireless was left off this time. USB still works. Open CarLink to turn it back on.</string>
     <string name="boot_loop_paused_native_wifi_direct">This device restarted three times in a row shortly after CarLink started wireless Android Auto, so wireless was left off this time. On some head units the Wi-Fi chipset takes the whole system down when a phone joins a Wi-Fi Direct network. Try the car hotspot as the wireless method. USB still works.</string>
+
+    <!-- DiAuto: texts it shows during a session and has no French for. As in the engine, except
+         renderer_fallback_surface, which named a setting CarLink doesn't have. -->
+    <string name="android_auto_starting">Android Auto is starting…</string>
+    <string name="connection_interrupted">Connection lost</string>
+    <string name="connection_interrupted_detail">Retrying…</string>
+    <string name="exit_dialog_pip">Picture-in-Picture</string>
+    <string name="shortcut_disconnect_title">Disconnect</string>
+    <string name="renderer_confirm_question">Do you see the Android Auto screen?</string>
+    <string name="renderer_confirm_yes">Yes</string>
+    <string name="renderer_confirm_switch">Switch renderer</string>
+    <string name="renderer_fallback_surface">The video kept freezing, so the display was switched to SurfaceView for this session.</string>
+    <string name="boot_loop_paused_title">Wireless start-up paused</string>
+    <string name="notification_projection_active">Android Auto is projected</string>
+    <string name="exit">Exit</string>
+    <string name="media_session_aa_status_placeholder">Connected</string>
 </resources>

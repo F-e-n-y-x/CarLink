@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="carlink_core_usb_always_hint">En el mensaje USB, marca «Siempre» para CarLink: así el iPhone se conecta sin preguntar.</string>
+    <string name="carlink_core_ipad_no_carplay">Los iPad y iPod no pueden usar CarPlay. Conecta un iPhone.</string>
+    <string name="carlink_core_wifi_direct_restarted">El autorradio se reinició durante Wi-Fi Direct. Si vuelve a pasar, usa el Wi-Fi del coche.</string>
+    <!-- Stands in for a phone's name while CarLink does not know it. On screens only. -->
+    <string name="carlink_core_phone_android">Móvil Android</string>
+    <!-- The same, when the maker is known. %1$s = Samsung, Xiaomi -->
+    <string name="carlink_core_phone_of_maker">Móvil %1$s</string>
+    <!-- After a phone's model in the list: the phone that connected last. -->
+    <string name="carlink_core_last_used">último usado</string>
+</resources>

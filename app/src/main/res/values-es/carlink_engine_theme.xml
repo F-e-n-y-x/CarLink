@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CarLink's entry in Android Auto's exit menu, in place of DiAuto's Quick Settings. -->
+    <string name="carlink_engine_open_carlink">Abrir CarLink</string>
+</resources>

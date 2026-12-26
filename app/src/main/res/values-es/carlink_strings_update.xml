@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ===== Update dialog (ui/update/UpdateDialog.kt) ===== -->
+    <string name="carlink_update_available_title">Hay una actualización</string>
+    <!-- The new version, e.g. "CarLink 1.1.0". -->
+    <!-- The installed version, e.g. "You have 1.0.0". -->
+    <string name="carlink_update_installed">Tienes la versión %1$s</string>
+    <string name="carlink_update_whats_new">Novedades</string>
+    <string name="carlink_update_no_notes">No hay detalles de esta versión.</string>
+    <string name="carlink_update_ignore">Saltar esta versión</string>
+    <!-- Button: ask again another time. -->
+    <string name="carlink_update_later">Más tarde</string>
+    <string name="carlink_update_download">Descargar e instalar</string>
+
+    <!-- e.g. "Downloading CarLink 1.1.0". -->
+    <string name="carlink_update_downloading_title">Descargando CarLink %1$s</string>
+    <!-- Downloaded so far and the total, e.g. "12.4 MB of 48.0 MB". -->
+    <string name="carlink_update_progress">%1$s de %2$s</string>
+    <string name="carlink_update_progress_unknown">%1$s descargados</string>
+    <string name="carlink_update_download_body">Puedes seguir usando CarLink. No se instala nada hasta comprobar el archivo.</string>
+    <string name="carlink_update_cancel">Cancelar</string>
+
+    <string name="carlink_update_verifying_title">Comprobando el archivo</string>
+    <string name="carlink_update_verifying_body">CarLink comprueba que el archivo está completo y viene de sus autores.</string>
+
+    <string name="carlink_update_permission_title">Deja que CarLink instale la actualización</string>
+    <string name="carlink_update_permission_body">Android necesita tu permiso una vez. En la siguiente pantalla, activa «Permitir de esta fuente» y vuelve a CarLink. La actualización sigue sola.</string>
+    <string name="carlink_update_open_settings">Abrir ajustes</string>
+
+    <!-- e.g. "Installing CarLink 1.1.0". -->
+    <string name="carlink_update_installing_title">Instalando CarLink %1$s</string>
+    <string name="carlink_update_installing_body">Confirma en la pantalla de instalación de Android. Si no se abre, toca «Instalar manualmente». CarLink se cierra mientras se actualiza; ábrelo después.</string>
+
+    <string name="carlink_update_failed_title">Actualización no instalada</string>
+    <string name="carlink_update_error_download">La descarga no ha terminado. Comprueba la conexión a internet y vuelve a intentarlo.</string>
+    <string name="carlink_update_error_checksum_missing">No se puede comprobar el archivo de esta versión. Inténtalo más tarde.</string>
+    <string name="carlink_update_error_checksum">El archivo descargado está dañado. Se ha borrado.</string>
+    <string name="carlink_update_error_unreadable">El archivo descargado no es una app válida. Se ha borrado.</string>
+    <string name="carlink_update_error_package">El archivo descargado no es CarLink. Se ha borrado.</string>
+    <string name="carlink_update_error_not_newer">El archivo descargado no es más nuevo que tu versión. Se ha borrado.</string>
+    <string name="carlink_update_error_signer">El archivo descargado no viene de los autores de CarLink: no se ha instalado y se ha borrado.</string>
+    <string name="carlink_update_error_install">Android no instaló la actualización. Inténtalo de nuevo.</string>
+    <!-- Android's own reason, e.g. "INSTALL_FAILED_INSUFFICIENT_STORAGE". -->
+    <string name="carlink_update_error_install_detail">Android no instaló la actualización (%1$s). Inténtalo de nuevo.</string>
+    <string name="carlink_update_error_install_cancelled">Se canceló la instalación.</string>
+    <string name="carlink_update_try_again">Reintentar</string>
+    <string name="carlink_update_close">Cerrar</string>
+    <!-- Opens the checked APK in Android's own installer screen (head units that block the automatic install). -->
+    <string name="carlink_update_install_manually">Instalar manualmente</string>
+
+    <!-- ===== About › Updates ===== -->
+    <string name="carlink_about_updates">Actualizaciones</string>
+    <string name="carlink_about_check_updates">Buscar actualizaciones</string>
+    <!-- e.g. "Version 1.0.0 · last checked 2 hours ago". -->
+    <string name="carlink_about_updates_last_checked">Versión %1$s · comprobado %2$s</string>
+    <string name="carlink_about_updates_never">Versión %1$s · sin comprobar aún</string>
+    <string name="carlink_about_updates_checking">Comprobando…</string>
+    <string name="carlink_about_updates_just_now">ahora mismo</string>
+    <string name="carlink_about_updates_up_to_date">Tienes la última versión</string>
+    <!-- e.g. "CarLink 1.1.0 is available". -->
+    <string name="carlink_about_updates_available">CarLink %1$s está disponible</string>
+    <string name="carlink_about_updates_failed">No se pudo conectar con GitHub. Comprueba la conexión a internet y vuelve a intentarlo.</string>
+    <string name="carlink_about_updates_rate_limited">GitHub está saturado. Inténtalo dentro de un rato.</string>
+    <string name="carlink_about_updates_unsupported">Esta versión no se actualiza sola. Instala la versión oficial de GitHub para recibir actualizaciones.</string>
+    <string name="carlink_about_auto_updates">Buscar actualizaciones automáticamente</string>
+    <string name="carlink_about_auto_updates_body">Cada 6 horas, con CarLink abierto y sin móvil conectado. No se descarga nada sin preguntarte.</string>
+    <!-- Which versions the driver is offered: a choice of two buttons, Stable or Beta. -->
+    <string name="carlink_about_channel">Versiones que recibes</string>
+    <string name="carlink_about_channel_stable">Estable</string>
+    <string name="carlink_about_channel_beta">Beta</string>
+    <!-- Shown while Stable is chosen. -->
+    <string name="carlink_about_channel_stable_body">Solo versiones terminadas. Si tienes una beta instalada, la conservas hasta que salga una versión estable más nueva.</string>
+    <!-- Shown while Beta is chosen. -->
+    <string name="carlink_about_channel_beta_body">Recibes antes las versiones nuevas. Pueden tener fallos nuevos: avisa si los ves. No puedes volver a una versión anterior sin reinstalar CarLink.</string>
+</resources>
