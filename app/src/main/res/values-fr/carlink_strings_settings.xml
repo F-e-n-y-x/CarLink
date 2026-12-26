@@ -298,8 +298,8 @@
     <string name="carlink_wheel_keys_detail">Apprenez à CarLink vos boutons au volant pour la voix, les appels et la musique dans CarPlay et Android Auto</string>
     <!-- How many buttons are set. -->
     <plurals name="carlink_wheel_keys_value">
-        <item quantity="one">%d configuré</item>
-        <item quantity="other">%d configurés</item>
+        <item quantity="one">%1$d configuré</item>
+        <item quantity="other">%1$d configurés</item>
     </plurals>
     <string name="carlink_wheel_keys_sheet_body">Appuyez sur Apprendre, puis sur le bouton du volant. Certains boutons sont réservés à l’autoradio : CarLink ne peut pas les apprendre.</string>
     <string name="carlink_wheel_action_voice">Assistant vocal</string>
@@ -335,8 +335,8 @@
     <!-- %1$s = what the button will do ("Next") -->
     <string name="carlink_wheel_key_waiting_for">Pour : %1$s</string>
     <plurals name="carlink_wheel_key_seconds">
-        <item quantity="one">Attente : %d seconde</item>
-        <item quantity="other">Attente : %d secondes</item>
+        <item quantity="one">Attente : %1$d seconde</item>
+        <item quantity="other">Attente : %1$d secondes</item>
     </plurals>
     <string name="carlink_wheel_key_waiting_note">Les boutons de volume et Accueil ne sont pas utilisables. Retour annule, sauf quand vous apprenez le bouton Retour.</string>
     <string name="carlink_wheel_key_timed_out">Aucun bouton détecté. L’autoradio garde peut-être celui-ci pour lui.</string>
@@ -407,8 +407,8 @@
     <string name="carlink_settings_levels_detail">Musique, guidage et appels, plus fort ou moins fort</string>
     <!-- How many levels are not Normal. -->
     <plurals name="carlink_settings_levels_changed">
-        <item quantity="one">%d modifié</item>
-        <item quantity="other">%d modifiés</item>
+        <item quantity="one">%1$d modifié</item>
+        <item quantity="other">%1$d modifiés</item>
     </plurals>
     <string name="carlink_settings_level_quieter">Moins fort</string>
     <string name="carlink_settings_level_louder">Plus fort</string>

@@ -11,6 +11,7 @@ is what the in-app update popup shows.
 - **CarPlay with the device's own MFi chip,** for some AI boxes and stereos: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. If the chip stops answering, CarLink signs with its own files where it has them (#39). By @burakCokyildirim.
 - **Fewer files to choose from** on the download page.
 - **Slovenian** translation, by @thehijacker.
+- **French** translation, by @Drazozo.
 - **Setup:** Continue and Allow stay in view on small upright screens, and a fade shows when a page goes on below.
 - **Wi-Fi Direct already in use:** when another connection blocks wireless, CarLink says so and can close it for you.
 - **Picture size:** the CarPlay and Android Auto sizes now say that they apply at the next connection, while a phone is connected.

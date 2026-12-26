@@ -117,8 +117,8 @@
     <!-- Also in Home's bottom row and under a stop on its line: at most about 12 letters. -->
     <string name="carlink_home_no_phones">No phone yet</string>
     <plurals name="carlink_home_phone_count">
-        <item quantity="one">%d phone</item>
-        <item quantity="other">%d phones</item>
+        <item quantity="one">%1$d phone</item>
+        <item quantity="other">%1$d phones</item>
     </plurals>
 
     <string name="carlink_home_phones_title">Phones</string>
@@ -399,8 +399,8 @@
     <string name="carlink_home_steps_usually">usually %1$s</string>
     <string name="carlink_home_connection_title">This connection</string>
     <plurals name="carlink_home_connection_minutes">
-        <item quantity="one">%d min</item>
-        <item quantity="other">%d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="carlink_home_kv_phone">Phone</string>
     <!-- Label before CarPlay or Android Auto: what is running. -->

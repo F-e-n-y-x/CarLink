@@ -8,8 +8,8 @@
     <string name="carlink_switcher_disconnect_title">Déconnecter %1$s ?</string>
     <string name="carlink_switcher_disconnect_body">Le guidage et la musique s’arrêtent. La connexion automatique est suspendue pendant 10 minutes.</string>
     <plurals name="carlink_switcher_phones">
-        <item quantity="one">%d téléphone</item>
-        <item quantity="other">%d téléphones</item>
+        <item quantity="one">%1$d téléphone</item>
+        <item quantity="other">%1$d téléphones</item>
     </plurals>
     <string name="carlink_switcher_picture_size">Taille de l’image</string>
     <string name="carlink_switcher_stereo_apps">Applications de l’autoradio</string>
