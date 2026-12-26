@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -92,6 +93,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.carlink.app.Languages
 import com.carlink.app.R
 import com.carlink.app.diagnostics.SystemScreens
 import com.carlink.app.ui.CarLinkViewModel
@@ -165,6 +167,8 @@ import kotlinx.coroutines.withContext
  * consent asked there, only when missing) and the first picture with an optional finish-up. Anything
  * skipped or refused becomes Home's "Finish setup" card ([SetupStep.DONE] as [start] opens just that list).
  *
+ * The very first run asks the driver's language before all of this ([SetupFlow.firstStep]).
+ *
  * Runs at launch until finished or skipped once ([CarLinkViewModel.setupNeeded]); Settings › General ›
  * Set up again re-runs it, and Home's "Pair a phone" opens it at [SetupStep.PAIR].
  */
@@ -173,7 +177,12 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
     val context = LocalContext.current
     val pairOnly = start == SetupStep.PAIR
     val finishOnly = start == SetupStep.DONE
-    var step by rememberSaveable { mutableStateOf(start) }
+    val opening = rememberSaveable { SetupFlow.firstStep(start, vm.setupDone(), Languages.offered) }
+    var step by rememberSaveable { mutableStateOf(opening) }
+    // Lit on the language screen: the choice already stored, else English.
+    var pickedLanguage by rememberSaveable {
+        mutableStateOf(AppLanguage.current(context).takeIf { it != AppLanguage.SYSTEM } ?: "en")
+    }
     var cable by rememberSaveable { mutableStateOf(false) }
     var found by rememberSaveable(stateSaver = phoneSaver) { mutableStateOf<PairedPhone?>(null) }
     var connectedFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -302,13 +311,17 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             // Pairing from Home returns to Home; first-time setup walks on.
             if (pairOnly) return exit()
             if (step == SetupStep.DEVICE) vm.setDeviceType(deviceType)
+            val picked = pickedLanguage.takeIf { step == SetupStep.LANGUAGE }
             step = SetupFlow.next(step)
+            // After the step moved: applying a language restarts the screen, which comes back on the next one.
+            picked?.let { setLanguage(it) }
         }
+        override fun pickLanguage(tag: String) { pickedLanguage = tag }
         override fun back() {
             // Back out of the first step only leaves: a stray (wheel) Back must not end first-time setup for
             // good, so it runs again at the next launch. Close and Done still mark it finished.
             if (step == SetupStep.CONNECT) return otherPhone()
-            step = SetupFlow.back(step, start) ?: return onExit()
+            step = SetupFlow.back(step, opening) ?: return onExit()
         }
         override fun exit() = exit()
         override fun allowFind() {
@@ -425,6 +438,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         network = network,
         languages = com.carlink.app.Languages.available,
         language = remember { AppLanguage.current(context) },
+        pickedLanguage = pickedLanguage,
     )
 
     // The screens hand over by themselves: a phone found, the connection up, a phone dropped; and Allow done.
@@ -562,12 +576,14 @@ private fun SetupTopBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
     val c = flowColors
     val wide = CarLinkTokens.layout.width != WidthClass.COMPACT
     val chapter = ui.step.chapter
+    val asksLanguage = ui.step == SetupStep.LANGUAGE
     Column(Modifier.fillMaxWidth().padding(horizontal = margin)) {
         Row(Modifier.fillMaxWidth().heightIn(min = dimens.topBar + if (isCar) 8.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
             CarLinkMark(Modifier.size(if (isCar) 34.dp else 24.dp))
             Spacer(Modifier.width(if (isCar) 16.dp else 12.dp))
             if (CarLinkTokens.layout.widthDp >= (if (isCar) 560.dp else 360.dp)) {
-                Text(stringResource(if (ui.pairOnly) R.string.carlink_home_pair_action else R.string.carlink_setup_title),
+                Text(if (asksLanguage) preview(ui, R.string.carlink_setup_title)
+                    else stringResource(if (ui.pairOnly) R.string.carlink_home_pair_action else R.string.carlink_setup_title),
                     Modifier.semantics { heading() }, style = flowText(flowSizes.label, androidx.compose.ui.text.font.FontWeight.Medium),
                     color = c.fg, maxLines = 1)
                 if (chapter != null && !ui.pairOnly && wide) {
@@ -584,10 +600,13 @@ private fun SetupTopBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
                     else stringResource(ui.deviceType.label), style = flowText(flowSizes.label), color = c.dim, maxLines = 1)
                 Spacer(Modifier.width(dimens.gutter))
             }
-            if (wide) {
-                GlassButton(stringResource(R.string.carlink_setup_skip_home), actions::exit, icon = R.drawable.carlink_ic_close)
-            } else {
-                com.carlink.app.ui.premium.RoundGlassIconButton(R.drawable.carlink_ic_close, stringResource(R.string.carlink_setup_close), actions::exit)
+            // The language screen has one question and one button: nothing to skip yet.
+            if (!asksLanguage) {
+                if (wide) {
+                    GlassButton(stringResource(R.string.carlink_setup_skip_home), actions::exit, icon = R.drawable.carlink_ic_close)
+                } else {
+                    com.carlink.app.ui.premium.RoundGlassIconButton(R.drawable.carlink_ic_close, stringResource(R.string.carlink_setup_close), actions::exit)
+                }
             }
         }
         if (chapter != null && !ui.pairOnly && !ui.finishOnly) ChapterBar(chapter)
@@ -647,6 +666,8 @@ private fun copyOf(ui: SetupUi): Copy {
     if (ui.finishOnly) return Copy(stringResource(R.string.carlink_setup_finish_eyebrow), c.accText,
         plain(stringResource(R.string.carlink_setup_finish_title)), stringResource(R.string.carlink_setup_finish_body))
     return when (ui.step) {
+        SetupStep.LANGUAGE -> Copy(stringResource(R.string.carlink_setup_welcome_eyebrow), c.accText,
+            plain(preview(ui, R.string.carlink_settings_language)), preview(ui, R.string.carlink_settings_language_detail))
         SetupStep.HELLO -> Copy(stringResource(R.string.carlink_setup_welcome_eyebrow), c.accText,
             plain(stringResource(R.string.carlink_setup_welcome_title)), stringResource(R.string.carlink_setup_welcome_body))
         SetupStep.DEVICE -> Copy(stringResource(R.string.carlink_setup_device_eyebrow), c.accText,
@@ -762,6 +783,7 @@ private fun StepControls(ui: SetupUi, actions: SetupActions) {
             return@Column
         }
         when (ui.step) {
+            SetupStep.LANGUAGE -> LanguageControls(ui, actions, first)
             SetupStep.HELLO -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dimens.gutter)) {
                 IonButton(stringResource(R.string.carlink_setup_welcome_start), actions::next, first, icon = R.drawable.carlink_ic_arrow_forward)
                 Text(stringResource(R.string.carlink_setup_welcome_time), style = flowText(flowSizes.label), color = flowColors.dim)
@@ -773,11 +795,29 @@ private fun StepControls(ui: SetupUi, actions: SetupActions) {
             SetupStep.CONNECT -> ConnectControls(ui, actions, first)
             SetupStep.DONE -> DoneControls(ui, actions, first)
         }
-        // Back scrolls with the controls, so it never covers them; Hello, Done and Home's one-screen pairing have none.
-        if (ui.step != SetupStep.HELLO && ui.step != SetupStep.DONE && !ui.pairOnly) {
+        // Back scrolls with the controls, so it never covers them; Language, Hello, Done and Home's one-screen pairing have none.
+        if (ui.step != SetupStep.LANGUAGE && ui.step != SetupStep.HELLO && ui.step != SetupStep.DONE && !ui.pairOnly) {
             GlassButton(stringResource(R.string.carlink_setup_back), actions::back, icon = R.drawable.carlink_ic_arrow_back)
         }
     }
+}
+
+// ---- Language -----------------------------------------------------------------------------------
+
+/** [id] in the language lit on the language screen, before it is stored. */
+@Composable
+private fun preview(ui: SetupUi, @StringRes id: Int): String {
+    val context = LocalContext.current
+    return remember(context, ui.pickedLanguage) { AppLanguage.preview(context, ui.pickedLanguage) }.getString(id)
+}
+
+/** The first setup's question: CarLink's languages, each named in itself; English is lit until another is picked. */
+@Composable
+private fun LanguageControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
+        ui.languages.forEach { tag -> ChoiceChip(AppLanguage.nameOf(tag), tag == ui.pickedLanguage) { actions.pickLanguage(tag) } }
+    }
+    IonButton(preview(ui, R.string.carlink_setup_continue), actions::next, first, icon = R.drawable.carlink_ic_arrow_forward)
 }
 
 /** Hello's language button, named by the language CarLink speaks now, so it is found without reading the rest. */
@@ -837,20 +877,26 @@ private fun PinnedActions(ui: SetupUi, actions: SetupActions, modifier: Modifier
 /** The brand as plain name chips (never a logo); the chosen one, or BYD when detected, is lit. */
 @Composable
 private fun BrandChips(ui: SetupUi, actions: SetupActions) {
-    val c = flowColors
     val current = ui.carBrand ?: ui.detectedBrand
-    val shape = RoundedCornerShape(50)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.selectableGroup()) {
         SetupFlow.brandsFor(ui.deviceType).forEach { brand ->
             val on = brand == current && (ui.carBrand != null || ui.detectedBrand != null)
-            Box(Modifier.heightIn(min = CarLinkTokens.dimens.minTouch).flowFocus(shape).clip(shape)
-                .background(if (on) c.acc.copy(alpha = 0.22f) else Color.Transparent)
-                .border(1.dp, if (on) c.acc else c.line, shape)
-                .selectable(on, role = Role.RadioButton) { actions.setCarBrand(brand) }
-                .padding(horizontal = if (isCar) 22.dp else 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                Text(carBrandLabel(brand), style = flowText(flowSizes.body), color = if (on) c.fg else c.dim, maxLines = 1)
-            }
+            ChoiceChip(carBrandLabel(brand), on) { actions.setCarBrand(brand) }
         }
+    }
+}
+
+/** One pill of a set to pick one from; the chosen one is lit. */
+@Composable
+private fun ChoiceChip(label: String, on: Boolean, onClick: () -> Unit) {
+    val c = flowColors
+    val shape = RoundedCornerShape(50)
+    Box(Modifier.heightIn(min = CarLinkTokens.dimens.minTouch).flowFocus(shape).clip(shape)
+        .background(if (on) c.acc.copy(alpha = 0.22f) else Color.Transparent)
+        .border(1.dp, if (on) c.acc else c.line, shape)
+        .selectable(on, role = Role.RadioButton, onClick = onClick)
+        .padding(horizontal = if (isCar) 22.dp else 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Text(label, style = flowText(flowSizes.body), color = if (on) c.fg else c.dim, maxLines = 1)
     }
 }
 

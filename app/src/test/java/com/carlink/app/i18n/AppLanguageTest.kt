@@ -137,6 +137,13 @@ class AppLanguageTest {
         assertEquals("Cancel", cancel(AppLanguage.english(app)))
     }
 
+    /** The first setup's language screen is written in the language being picked before anything is stored. */
+    @Test fun aLanguageCanBePreviewedWithoutBeingChosen() {
+        assertEquals("Annuler", AppLanguage.preview(app, "fr").getString(android.R.string.cancel))
+        assertEquals("Cancel", AppLanguage.preview(app, "en").getString(android.R.string.cancel))
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.current(app))
+    }
+
     @Test fun aTagFindsTheClosestLanguage() {
         val languages = listOf("en", "fr", "pt-BR")
         assertEquals("fr", AppLanguage.match(languages, "fr-CA"))

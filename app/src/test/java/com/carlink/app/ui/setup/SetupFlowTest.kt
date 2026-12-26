@@ -22,9 +22,9 @@ class SetupFlowTest {
     private fun host(kind: HostKind, c: Confidence) = HostFacts(kind, c, emptyList())
     private fun phone(kind: PhoneKind, source: FactSource) = PhoneFacts(kind = Fact(kind, source))
 
-    @Test fun sevenScreensInFourChapters() {
-        assertEquals(listOf("HELLO", "DEVICE", "PHONE", "ALLOW", "PAIR", "CONNECT", "DONE"), SetupStep.entries.map { it.name })
-        assertEquals(listOf(null, 0, 1, 2, 2, 2, 3), SetupStep.entries.map { SetupFlow.chapterIndex(it) })
+    @Test fun eightScreensInFourChapters() {
+        assertEquals(listOf("LANGUAGE", "HELLO", "DEVICE", "PHONE", "ALLOW", "PAIR", "CONNECT", "DONE"), SetupStep.entries.map { it.name })
+        assertEquals(listOf(null, null, 0, 1, 2, 2, 2, 3), SetupStep.entries.map { SetupFlow.chapterIndex(it) })
         assertEquals(4, Chapter.entries.size)
     }
 
@@ -36,6 +36,19 @@ class SetupFlowTest {
         // Opened at Pair (Home's "Pair a phone"), or at the finish-up list: Back leaves.
         assertNull(SetupFlow.back(SetupStep.PAIR, SetupStep.PAIR))
         assertNull(SetupFlow.back(SetupStep.DONE, SetupStep.DONE))
+    }
+
+    @Test fun theFirstSetupAsksTheLanguageBeforeItsWelcome() {
+        assertEquals(SetupStep.LANGUAGE, SetupFlow.firstStep(SetupStep.HELLO, setupDone = false, languages = true))
+        // Set up again, an English-only app, Pair a phone and Finish setup open where they did.
+        assertEquals(SetupStep.HELLO, SetupFlow.firstStep(SetupStep.HELLO, setupDone = true, languages = true))
+        assertEquals(SetupStep.HELLO, SetupFlow.firstStep(SetupStep.HELLO, setupDone = false, languages = false))
+        assertEquals(SetupStep.PAIR, SetupFlow.firstStep(SetupStep.PAIR, setupDone = false, languages = true))
+        assertEquals(SetupStep.DONE, SetupFlow.firstStep(SetupStep.DONE, setupDone = false, languages = true))
+        assertEquals(SetupStep.HELLO, SetupFlow.next(SetupStep.LANGUAGE))
+        // Back from the welcome returns to the language only when the run began there.
+        assertEquals(SetupStep.LANGUAGE, SetupFlow.back(SetupStep.HELLO, SetupStep.LANGUAGE))
+        assertNull(SetupFlow.back(SetupStep.LANGUAGE, SetupStep.LANGUAGE))
     }
 
     @Test fun pairingHandsOverByItself() {

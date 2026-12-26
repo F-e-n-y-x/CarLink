@@ -26,6 +26,9 @@ key is not CarLink's release: Android refuses to install it over the release, an
 Setup takes about two minutes, and **Skip to Home** works on every step. (Version 1.0.18 and older
 ask the same things in another order.)
 
+The first time CarLink opens, it asks which language to use, with English preselected. Change it
+later in **Settings › General › Language**.
+
 1. **Your device.** Say what the screen is in: Car, Two-wheeler, Tablet or Mobile. The brand is
    optional (see [Car brand](#car-brand)).
 2. **Your phone.** iPhone (CarPlay) or Android (Android Auto).

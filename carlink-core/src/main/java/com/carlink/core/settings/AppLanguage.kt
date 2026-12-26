@@ -114,6 +114,9 @@ object AppLanguage {
         return base.createConfigurationContext(only(Locale.forLanguageTag(tag))).resources.also { chosen = tag to it }
     }
 
+    /** CarLink's texts in [tag] while it is only being picked: nothing is stored and no screen restarts. */
+    fun preview(context: Context, tag: String): Resources = context.createConfigurationContext(only(Locale.forLanguageTag(tag))).resources
+
     /**
      * [context] with English texts, whatever language CarLink runs in: for logs, the log summary and
      * issue reports, which the developers read.

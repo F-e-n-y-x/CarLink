@@ -289,6 +289,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** The setup was finished or skipped; it is not shown at launch again (Settings can re-run it). */
     fun finishSetup() { uiPreferences.setupDone = true }
 
+    /** Whether [finishSetup] ran, or the device knew a phone before the setup existed. */
+    fun setupDone(): Boolean = uiPreferences.setupDone
+
     /** The wizard ended (not Home's "Pair a phone"): what it skipped becomes Home's "Finish setup" card. */
     fun endSetupWizard() { uiPreferences.finishCard = true; refreshHomeCards() }
 

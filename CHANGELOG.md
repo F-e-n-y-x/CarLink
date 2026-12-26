@@ -19,6 +19,7 @@ is what the in-app update popup shows.
 - **Android Auto's head unit server stuck:** the restart steps now say what to do when restarting it isn't enough, with a button to the page that has Force stop (#221). By @Drazozo.
 - **Day and night, "System":** Android Auto can follow Android's dark theme, for stereos that switch it with the headlights (#227).
 - **Language in setup:** choose CarLink's language on the first screen.
+- **Language at first start:** the first time CarLink opens, a screen asks which language to use, before the welcome. English is preselected.
 - **CarPlay music after a pause** goes on with a shorter gap (#97).
 
 ## [1.1.0] - 2026-12-24

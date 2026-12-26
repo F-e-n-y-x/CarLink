@@ -26,15 +26,15 @@ import com.carlink.core.settings.CarBrand
 import com.carlink.core.settings.InterfaceSize
 import com.carlink.core.settings.WirelessPath
 
-/** The four chapters the header shows; Hello sits before them. */
+/** The four chapters the header shows; Language and Hello sit before them. */
 enum class Chapter(@param:StringRes val label: Int) {
     DEVICE(R.string.carlink_setup_chapter_device), PHONE(R.string.carlink_setup_chapter_phone),
     CONNECT(R.string.carlink_setup_chapter_connect), DONE(R.string.carlink_setup_chapter_done),
 }
 
-/** The setup's seven screens, in order, each in a [Chapter] (Hello has none). */
+/** The setup's screens, in order, each in a [Chapter] (Language and Hello have none). Only the first setup opens at Language. */
 enum class SetupStep(val chapter: Chapter?) {
-    HELLO(null), DEVICE(Chapter.DEVICE), PHONE(Chapter.PHONE), ALLOW(Chapter.CONNECT), PAIR(Chapter.CONNECT),
+    LANGUAGE(null), HELLO(null), DEVICE(Chapter.DEVICE), PHONE(Chapter.PHONE), ALLOW(Chapter.CONNECT), PAIR(Chapter.CONNECT),
     CONNECT(Chapter.CONNECT), DONE(Chapter.DONE),
 }
 
@@ -48,7 +48,7 @@ enum class DeviceType(@param:StringRes val label: Int) {
 
 /** The setup's rules as pure functions: the walk between screens, and what is answered from facts already known. */
 object SetupFlow {
-    /** Header position of [step]: 0 to 3, or null on Hello. */
+    /** Header position of [step]: 0 to 3, or null on Language and Hello. */
     fun chapterIndex(step: SetupStep): Int? = step.chapter?.ordinal
 
     /**
@@ -66,9 +66,16 @@ object SetupFlow {
 
     fun next(step: SetupStep): SetupStep = SetupStep.entries.getOrElse(step.ordinal + 1) { SetupStep.DONE }
 
-    /** Back from the first screen (or the one the setup opened at) only leaves; null means leave. */
+    /** Back from the first screen (the one the setup opened at) only leaves; null means leave. */
     fun back(step: SetupStep, start: SetupStep): SetupStep? =
-        if (step == start || step == SetupStep.HELLO) null else SetupStep.entries[step.ordinal - 1]
+        if (step == start) null else SetupStep.entries.getOrNull(step.ordinal - 1)
+
+    /**
+     * Where a setup asked to open at [start] really opens: the very first one asks the driver's language
+     * before its welcome, when the app has more than one. Set up again does not: its welcome has the button.
+     */
+    fun firstStep(start: SetupStep, setupDone: Boolean, languages: Boolean): SetupStep =
+        if (start == SetupStep.HELLO && !setupDone && languages) SetupStep.LANGUAGE else start
 
     /** The brand chips for [type]: its own makes then Other; none for Tablet and Mobile. */
     fun brandsFor(type: DeviceType): List<CarBrand> = when (type) {
@@ -284,10 +291,12 @@ data class SetupUi(
     val otherAppPausesZLink: Boolean = false,
     /** The Wi-Fi the first connection would use, for the "Add password" fix. */
     val network: com.carlink.app.ui.NetworkPreview? = null,
-    /** CarLink's languages, for the choice on [SetupStep.HELLO]; shown when there are several. */
+    /** CarLink's languages, for the choice on [SetupStep.LANGUAGE] and [SetupStep.HELLO]; shown when there are several. */
     val languages: List<String> = emptyList(),
     /** The driver's choice as a BCP 47 tag, empty for the system's. */
     val language: String = com.carlink.core.settings.AppLanguage.SYSTEM,
+    /** The language lit on [SetupStep.LANGUAGE], which that screen is written in; stored by its Continue. */
+    val pickedLanguage: String = "en",
 ) {
     /** The kind the pairing and connecting words use: what the phone is, else what the driver chose. */
     val kind: PhoneKind get() = phone?.kind?.takeIf { it != PhoneKind.UNKNOWN } ?: phoneKind ?: PhoneKind.UNKNOWN
@@ -315,6 +324,8 @@ interface SetupActions {
     fun decline(item: SetupItem) {}
     /** CarLink's language (a BCP 47 tag, or empty for the system's). */
     fun setLanguage(tag: String) {}
+    /** Lights a language on [SetupStep.LANGUAGE]; [next] stores it. */
+    fun pickLanguage(tag: String) {}
     fun chooseDevice(type: DeviceType) {}
     fun setCarBrand(brand: CarBrand) {}
     fun choosePhone(kind: PhoneKind) {}

@@ -1,5 +1,6 @@
 package com.carlink.app.gallery
 
+import com.carlink.app.Languages
 import com.carlink.app.ui.setup.DeviceType
 import com.carlink.app.ui.setup.SetupActions
 import com.carlink.app.ui.setup.SetupContent
@@ -37,6 +38,7 @@ internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
     val connecting = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 3, 4, notice = LinkNotice(LinkNoticeKind.SLOW))
     val pairedIphone = PairingSession.State.Paired(iphone.address, iphone.name, PhoneKind.IPHONE)
     listOf(
+        entry("language") { ui(SetupStep.LANGUAGE).copy(languages = Languages.available) },
         entry("hello") { ui(SetupStep.HELLO).copy(languages = listOf("en", "sl")) },
         entry("device-car") { ui(SetupStep.DEVICE, brand = CarBrand.HYUNDAI) },
         entry("device-byd-detected") { ui(SetupStep.DEVICE, detected = CarBrand.BYD) },

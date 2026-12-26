@@ -41,7 +41,7 @@ private fun deviceArt(type: DeviceType) = when (type) {
 
 /** The art a step shows: this screen until the phone questions, then a phone of the chosen kind. */
 private fun artFor(step: SetupStep, device: DeviceType, phone: PhoneKind) = when (step) {
-    SetupStep.HELLO, SetupStep.DEVICE, SetupStep.ALLOW, SetupStep.DONE -> deviceArt(device)
+    SetupStep.LANGUAGE, SetupStep.HELLO, SetupStep.DEVICE, SetupStep.ALLOW, SetupStep.DONE -> deviceArt(device)
     SetupStep.PHONE, SetupStep.PAIR, SetupStep.CONNECT -> when (phone) {
         PhoneKind.IPHONE -> HeroArt.IPHONE
         PhoneKind.ANDROID -> HeroArt.ANDROID
