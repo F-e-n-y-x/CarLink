@@ -922,6 +922,112 @@ class CarPlayHostDisplaySizeTest {
         assertFalse(getField("handshakeResetInProgress") as Boolean)
     }
 
+    // #1219, DiLink 2.0 on the car's hotspot: another app covered DiPlay and the system bars came back
+    // (1920x1080 -> 1920x952). The iPhone dropped then, and the wireless reconnect negotiated 1920x952; back in
+    // DiPlay at 1920x1080 it reconnected a second time only to change size. A start while DiPlay is not in
+    // front takes the window DiPlay last had in front.
+    @Test @Config(sdk = [30]) fun aReconnectWhileAnotherAppCoversDiPlayStartsAtItsFullWindow() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        assertSessionSize(1920, 1080)
+
+        setField("hostAppearanceResumed", false) // another app opens over DiPlay
+        applySize(1920, 952)
+        assertEquals(1, keepLogs())
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 1080)
+        assertEquals(size(1920, 952), getField("activeDisplaySize"))
+        assertEquals(1, logsContaining("starting at its full window 1920x1080, not the covered 1920x952"))
+
+        setField("hostAppearanceResumed", true) // the driver comes back
+        applySize(1920, 1080)
+
+        assertSessionSize(1920, 1080)
+        assertEquals(1, getField("restartGeneration"))
+        assertFalse(getField("handshakeResetInProgress") as Boolean)
+        assertEquals(2, keepLogs())
+    }
+
+    // A size applied while DiPlay is covered is not its full window: a second reconnect, still covered, keeps it.
+    @Test @Config(sdk = [30]) fun aShrinkWhileCoveredIsNotTakenAsTheFullWindow() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        setField("hostAppearanceResumed", false)
+        applySize(1920, 952)
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+        applySize(1920, 900) // the bars change again while DiPlay is still covered
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 1080)
+        assertEquals(2, getField("restartGeneration"))
+    }
+
+    // Nothing waits in front: a reconnect there starts at once at the window DiPlay has.
+    @Test @Config(sdk = [30]) fun aReconnectInFrontStartsAtOnceAtTheWindowItHas() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        applySize(1920, 952)
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 952)
+        assertEquals(0, logsContaining("starting at its full window"))
+    }
+
+    // A split-screen window is really that small, also while the other half has the focus (Android 9 pauses
+    // DiPlay then): with "Adapt multi-window resolution" it reconnects at its own size, as before.
+    @Test @Config(sdk = [30]) fun aPausedSplitScreenWindowReconnectsAtItsOwnSize() {
+        AirPlayPersistence.saveAdaptPipResolution(activity, true)
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+
+        shadowOf(activity).setInMultiWindowMode(true)
+        setField("hostAppearanceResumed", false)
+        applySize(960, 1080)
+        assertEquals(1, getField("restartGeneration"))
+        finishTeardown()
+
+        assertSessionSize(960, 1080)
+        assertEquals(0, logsContaining("starting at its full window"))
+    }
+
+    // Without a window seen in front there is nothing to take: the start uses the window DiPlay has.
+    @Test @Config(sdk = [30]) fun aWindowFirstMeasuredWhileCoveredStartsAtThatWindow() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        applySize(1920, 952)
+
+        assertSessionSize(1920, 952)
+        assertEquals(0, logsContaining("starting at its full window"))
+    }
+
+    // The screen-shape fit is measured on the window as it is on screen, so it keeps the covered window.
+    @Test @Config(sdk = [30]) fun theScreenShapeFitKeepsTheCoveredWindow() {
+        AirPlayPersistence.saveFitScreenShape(activity, true)
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        setField("hostAppearanceResumed", false)
+        applySize(1920, 952)
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 952)
+    }
+
     @Test fun initialSizeDetectionKeepsTheNormalStartupPath() {
         setField("activeDisplaySize", null)
         applySize(1920, 990)
@@ -1089,6 +1195,14 @@ class CarPlayHostDisplaySizeTest {
 
     private fun keepLogs(): Int = ShadowLog.getLogsForTag("xcertplay-usb").count {
         it.msg.contains("keeping CarPlay session")
+    }
+
+    private fun logsContaining(text: String): Int =
+        ShadowLog.getLogsForTag("xcertplay-usb").count { it.msg.contains(text) }
+
+    private fun restart(reason: String) {
+        activity.javaClass.getDeclaredMethod("restartCarPlay", String::class.java)
+            .apply { isAccessible = true }.invoke(activity, reason)
     }
 
     private fun restartLog(): String = ShadowLog.getLogsForTag("xcertplay-usb")

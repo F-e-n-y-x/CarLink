@@ -25,6 +25,7 @@ is what the in-app update popup shows.
 - **CarPlay on Same Wi-Fi:** a Wi-Fi drop of less than about 3 seconds no longer restarts CarPlay when the stereo gets the same address back. By @chery-coder.
 - **Android Auto and the car's radio:** when the radio takes over the sound, the phone pauses instead of playing on unheard, and Play works again afterwards. By @jkaberg.
 - **Android Auto directions:** the end of a spoken direction is no longer cut off. By @kod47 and @jkaberg.
+- **CarPlay reconnecting behind another app** starts at the full size, so coming back to CarPlay no longer reconnects it a second time. By @jkaberg.
 
 ## [1.1.0] - 2026-12-24
 
