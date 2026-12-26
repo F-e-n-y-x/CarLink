@@ -79,7 +79,7 @@ class ReleaseParserTest {
         // No matching ABI, no ABI list (the default), or a release from before per-ABI APKs.
         for (release in listOf(picked(all, "armeabi", "mips"), picked(all), picked(fixture("release_ok.json"), "arm64-v8a"))) {
             assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0.apk"))
-            assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
+            assertTrue(release.checksumUrl!!.endsWith("/CarLink-1.1.0.apk.sha256"))
             assertEquals(48_234_567L, release.apkSize)
         }
     }
@@ -90,7 +90,7 @@ class ReleaseParserTest {
         val json = withAbiAssets(apks = listOf("armeabi-v7a"), apkOnly = listOf("arm64-v8a"))
         val release = picked(json, "arm64-v8a", "armeabi-v7a")
         assertTrue(release.apkUrl.endsWith("/CarLink-1.1.0.apk"))
-        assertTrue(release.checksumUrl.endsWith("/CarLink-1.1.0.apk.sha256"))
+        assertTrue(release.checksumUrl!!.endsWith("/CarLink-1.1.0.apk.sha256"))
     }
 
     @Test fun testVersionsPickTheAbiApkToo() {
@@ -101,6 +101,30 @@ class ReleaseParserTest {
         assertTrue(release.apkUrl.endsWith("/CarLink-1.2.0-arm64-v8a.apk"))
         val source = GitHubReleaseSource(FakeHttp(HttpText(200, withAbiAssets(listOf("x86")))), AppVersion(1, 0, 0), listOf("x86"))
         assertTrue((source.latest() as CheckOutcome.Newer).release.apkUrl.endsWith("/CarLink-1.1.0-x86.apk"))
+    }
+
+    /** What releases after 1.1.0 look like: a digest on every asset, one `.sha256`, for the universal APK. */
+    private fun withDigests(digest: String = "sha256:" + "AB".repeat(32)): String =
+        withAbiAssets(emptyList(), apkOnly = listOf("arm64-v8a", "x86"))
+            .replace("\"size\":", "\"digest\": \"$digest\", \"size\":")
+
+    @Test fun gitHubsDigestReplacesTheChecksumFile() {
+        val arm64 = picked(withDigests(), "arm64-v8a", "armeabi-v7a")
+        assertTrue(arm64.apkUrl.endsWith("/CarLink-1.1.0-arm64-v8a.apk"))
+        assertEquals("ab".repeat(32), arm64.sha256)
+        assertNull(arm64.checksumUrl)
+        // No checksum file at all is fine too, once GitHub gives the digest.
+        val noFile = fixture("release_no_sha.json").replace("\"size\":", "\"digest\": \"sha256:${"cd".repeat(32)}\", \"size\":")
+        assertEquals("cd".repeat(32), picked(noFile).sha256)
+    }
+
+    @Test fun anUnusableDigestCountsAsNone() {
+        for (digest in listOf("", "null", "sha512:" + "ab".repeat(64), "sha256:abc", "ab".repeat(32))) {
+            val release = picked(withDigests(digest), "arm64-v8a")
+            assertTrue(digest, release.apkUrl.endsWith("/CarLink-1.1.0.apk"))
+            assertNull(digest, release.sha256)
+            assertTrue(digest, release.checksumUrl!!.endsWith("/CarLink-1.1.0.apk.sha256"))
+        }
     }
 
     @Test fun parsesChecksumFiles() {

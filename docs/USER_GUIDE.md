@@ -12,7 +12,7 @@ on your phone. The steps, and how to check the download, are in the
 SDK's build-tools:
 
 ```sh
-sha256sum -c CarLink-X.Y.Z-arm64-v8a.apk.sha256    # prints "CarLink-X.Y.Z-arm64-v8a.apk: OK"
+sha256sum CarLink-X.Y.Z-arm64-v8a.apk    # must be the SHA-256 GitHub shows next to the file
 apksigner verify --print-certs CarLink-X.Y.Z-arm64-v8a.apk
 ```
 
@@ -84,17 +84,21 @@ over Bluetooth SDP first; nothing starts until CarLink is sure.
 CarLink updates itself from this repository's Releases:
 
 - It checks GitHub at most **every 6 hours**, only while CarLink's own screen is open and **no
-  phone is connecting or connected**. It never interrupts CarPlay or Android Auto.
+  phone is connecting or connected**. It never interrupts CarPlay or Android Auto. Without
+  internet it tries again a few minutes later.
 - When a newer version exists, a popup shows **Update available — CarLink X.Y.Z** with the release
   notes and three choices: **Ignore this version** (no more popups for it; a later version is
   offered again), **Later** (asks again at the next check) and **Download & install**.
 - The download goes to CarLink's private storage with a progress bar and **Cancel**. Before
-  anything is installed, CarLink checks that the file matches the release's `.sha256` file, that
+  anything is installed, CarLink checks that the file matches the SHA-256 GitHub gives for it, that
   it is CarLink (`com.carlink.app`) with a higher version, and that it is signed with CarLink's
   release key. If any check fails, it says why and deletes the file.
 - Android asks once to let CarLink install apps, then shows its own install confirmation.
 - **Settings › About › Check for updates** checks now ("You're up to date" or the popup);
   **Automatically check for updates** in the same place turns the automatic checks off.
+- **Versions you get**, also there: **Stable** offers only finished versions, **Beta** also new ones
+  before they are finished. Going back to Stable keeps the installed beta until a newer stable
+  version is out.
 
 Only the official release updates itself. Debug builds (`com.carlink.app.hudtest`) and builds you
 sign yourself never check or install updates. The only data sent is the request to GitHub's

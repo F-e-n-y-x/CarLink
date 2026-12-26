@@ -7,6 +7,11 @@ is what the in-app update popup shows.
 ## [Unreleased]
 - New: on devices with Apple's MFi chip on their own board (some AI boxes and stereos), CarPlay can sign with that chip: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. CarLink finds the chip by itself, says so when there is none, and goes back to its own files if the chip stops answering; where it has none, Home names the chip (#39).
 
+- **Stable or Beta:** choose in Settings › About which versions you get. Beta offers new versions earlier. It replaces "Get test versions".
+- **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
+- **Fewer files to choose from** on the download page.
+- **Slovenian** translation, by @thehijacker.
+
 ## [1.1.0] - 2026-12-24
 
 **CarLink has a new look, helps you when a connection fails, and works with more stereos.** It is the biggest update so far.

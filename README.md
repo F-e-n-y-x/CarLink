@@ -130,11 +130,10 @@ as described below if you want to be sure, then tap **More details › Install a
 
 <br>
 
-Every APK has a `.sha256` file with the same name next to it in the release. With both files in one
-folder, this prints `OK`:
+GitHub shows the SHA-256 of every file next to it in the release. This must print the same one:
 
 ```sh
-sha256sum -c CarLink-X.Y.Z.apk.sha256
+sha256sum CarLink-X.Y.Z.apk
 ```
 
 The package is `com.carlink.app`, signed with CarLink's own release key. The certificate's SHA-256:

@@ -153,7 +153,7 @@ internal object LogSummaryReader {
             s(R.string.carlink_settings_ev_model) to (if (u.evModel == EvCarModel.AUTOMATIC) s(R.string.carlink_settings_ev_model_automatic) else u.evModel.label),
             s(R.string.carlink_settings_charging_plugs) to s(chargingPlugsLabelRes(u.chargingPlugs)),
             s(R.string.carlink_about_auto_updates) to on(ui.autoCheckUpdates),
-            s(R.string.carlink_about_test_versions) to on(ui.testVersions),
+            s(R.string.carlink_about_channel) to s(if (ui.testVersions) R.string.carlink_about_channel_beta else R.string.carlink_about_channel_stable),
             s(R.string.carlink_settings_floating_switcher) to on(ui.floatingSwitcher),
             s(R.string.carlink_settings_layout) to s(layoutLabelRes(ui.uiProfileMode)),
             s(R.string.carlink_settings_carlink_size) to s(carLinkScaleLabelRes(ui.interfaceScale)),

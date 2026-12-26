@@ -7,7 +7,7 @@
 #   scripts/release.sh 1.0.0 --publish               ... then tag v1.0.0, push the tag and create the
 #                                                    GitHub release (notes from CHANGELOG.md)
 #   scripts/release.sh 1.0.0 --notes-file F --publish   ... with the release notes in F
-#   scripts/release.sh 1.0.0 --prerelease --publish  ... as a GitHub pre-release ("Get test versions" only)
+#   scripts/release.sh 1.0.0 --prerelease --publish  ... as a GitHub pre-release (a beta: only copies set to Beta in Settings > About)
 #
 # Every check stops the script with "release: ERROR: ...". Never run it in CI.
 # Rehearsal on another branch (never publishes): CARLINK_RELEASE_ALLOW_BRANCH=1 scripts/release.sh 1.0.0
@@ -182,8 +182,8 @@ done
 # The download table on the release page ({{DOWNLOADS}} in the footer), universal last.
 DOWNLOADS="$(mktemp)"
 {
-  echo "| File | For | Size | SHA-256 |"
-  echo "|---|---|---|---|"
+  echo "| File | For | Size |"
+  echo "|---|---|---|"
   for abi in "${ABIS[@]}"; do
     name="CarLink-$VERSION-$abi.apk"
     case "$abi" in
@@ -191,9 +191,9 @@ DOWNLOADS="$(mktemp)"
       armeabi-v7a) target="older 32-bit ARM car stereos" ;;
       x86) target="Intel car stereos (x86)" ;;
     esac
-    echo "| **$name** | $target | $(size "$name") | \`$(cut -d' ' -f1 "dist/$name.sha256")\` |"
+    echo "| **$name** | $target | $(size "$name") |"
   done
-  echo "| **$APK_NAME** | every device (all of the above in one, larger) | $(size "$APK_NAME") | \`$(cut -d' ' -f1 "dist/$APK_NAME.sha256")\` |"
+  echo "| **$APK_NAME** | every device (all of the above in one, larger) | $(size "$APK_NAME") |"
 } > "$DOWNLOADS"
 
 if [ "$PUBLISH" = 0 ]; then
@@ -218,16 +218,27 @@ PAGE_FILE="$(mktemp)"
   fi
 } > "$PAGE_FILE"
 grep -q '{{' "$PAGE_FILE" && die "release page still has an unfilled {{placeholder}}"
-# A pre-release reaches only copies with "Get test versions" on (releases/latest skips it);
+# A pre-release reaches only copies set to Beta in Settings > About (releases/latest skips it);
 # promote it later with: gh release edit "$TAG" --prerelease=false --latest
 if [ "$PRERELEASE" = 1 ]; then
-  KIND=(--prerelease --latest=false); TITLE="CarLink $VERSION (test version)"
+  KIND=(--prerelease --latest=false); TITLE="CarLink $VERSION (beta)"
 else
   KIND=(--latest); TITLE="CarLink $VERSION"
 fi
 FILES=()
-for name in "${ASSET[@]}"; do FILES+=("dist/$name" "dist/$name.sha256"); done
+for name in "${ASSET[@]}"; do FILES+=("dist/$name"); done
+# The one checksum file: copies up to 1.1.0 update only with it (to the universal APK). Newer ones
+# use the SHA-256 GitHub gives for every asset; more files only confuse people choosing a download.
+FILES+=("dist/$APK_NAME.sha256")
 gh release create "$TAG" "${FILES[@]}" \
   --verify-tag --title "$TITLE" --notes-file "$PAGE_FILE" "${KIND[@]}" \
   || die "gh release create failed; the tag $TAG is pushed, finish the release on GitHub or delete the tag"
 echo "published: $(gh release view "$TAG" --json url --jq .url)"
+# The updater trusts GitHub's digest, computed from what arrived: make sure that is what was built.
+UPLOADED="$(gh api "repos/{owner}/{repo}/releases/tags/$TAG" --jq '.assets[] | "\(.digest)  \(.name)"')" \
+  || die "published, but the uploaded files could not be checked; compare their SHA-256 with dist/ by hand"
+for f in "${FILES[@]}"; do
+  grep -qxF "sha256:$(sha256sum "$f" | cut -d' ' -f1)  $(basename "$f")" <<<"$UPLOADED" \
+    || die "published, but GitHub's copy of $(basename "$f") is not the file in dist/ (upload damaged?): take the release back"
+done
+echo "GitHub's copies match dist/"
