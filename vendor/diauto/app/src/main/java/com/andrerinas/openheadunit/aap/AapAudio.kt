@@ -20,7 +20,9 @@ internal class AapAudio(
         private val audioDecoder: AudioDecoder,
         private val audioManager: AudioManager,
         private val settings: Settings,
-        private val context: Context) {
+        private val context: Context,
+        /** CarLink: open-headunit #1488. Another app (the car radio) took the sound for good. */
+        private val onSystemAudioFocusLost: () -> Unit = {}) {
 
     private val staticAudioFocus = settings.staticAudioFocus
     private val separateAudioStreams = settings.separateAudioStreams
@@ -63,8 +65,28 @@ internal class AapAudio(
     // phone's Bluetooth A2DP sink, the focus grab makes the sink service AVRCP-pause that same
     // phone, silencing the stream we are playing.
     private val activeAudioChannels = mutableSetOf<Int>()
-    private val playbackFocusListener = AudioManager.OnAudioFocusChangeListener {
-        AppLog.i("AapAudio: playback audio focus changed: $it")
+    // CarLink: open-headunit #1488
+    private val focusLoss = FocusLossWatch(::onExternalFocusLoss)
+    @Volatile
+    private var protocolFocusCallback: AudioManager.OnAudioFocusChangeListener? = null
+    private val protocolFocusListener = focusLoss.Listener { protocolFocusCallback?.onAudioFocusChange(it) }
+    private val playbackFocusListener = focusLoss.Listener { AppLog.i("AapAudio: playback audio focus changed: $it") }
+
+    /**
+     * CarLink: open-headunit #1488. Our focus is gone for good, so forget it and tell the phone, which otherwise plays on
+     * unheard and ignores Play. The channels are forgotten too: the next media start asks for focus again.
+     */
+    private fun onExternalFocusLoss() {
+        if (staticAudioFocus || !enableAudioSink) return
+        AppLog.i("AapAudio: another app took audio focus for good - telling the phone")
+        synchronized(activeAudioChannels) { activeAudioChannels.clear() }
+        holdingPlaybackFocus = false
+        focusAcquiredAtMs = 0L
+        audioFocusRequest = null
+        legacyFocusListener = null
+        playbackFocusRequest = null
+        legacyPlaybackFocusListener = null
+        onSystemAudioFocusLost()
     }
 
     @Volatile
@@ -151,7 +173,14 @@ internal class AapAudio(
 
     fun requestFocusChange(stream: Int, focusRequest: Int, callback: AudioManager.OnAudioFocusChangeListener): Int {
         AppLog.i("Audio Focus Request: stream=$stream, type=$focusRequest")
-        
+        // CarLink: open-headunit #1488
+        protocolFocusCallback = callback
+        if (focusRequest != Control.AudioFocusRequestNotification.AudioFocusRequestType.RELEASE_VALUE) {
+            protocolFocusListener.arm(permanent = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE)
+        }
+        @Suppress("NAME_SHADOWING")
+        val callback = protocolFocusListener
+
         var result = AudioManager.AUDIOFOCUS_REQUEST_FAILED
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { // API 26+
@@ -210,6 +239,7 @@ internal class AapAudio(
     }
 
     private fun requestPlaybackFocus() {
+        playbackFocusListener.arm(permanent = false) // CarLink: open-headunit #1488
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val audioAttributes = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -253,6 +283,7 @@ internal class AapAudio(
 
     fun releaseAllFocus() {
         AppLog.i("AapAudio: Releasing all audio focus.")
+        focusLoss.close() // CarLink: open-headunit #1488
         synchronized(activeAudioChannels) { activeAudioChannels.clear() }
         // The latch is a property of one connection, not of the head unit: re-arm it so a session
         // that reconnects with Bluetooth off gets the car-radio behaviour back.

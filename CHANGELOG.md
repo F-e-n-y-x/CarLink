@@ -23,6 +23,7 @@ is what the in-app update popup shows.
 - **Android Auto start:** two starts at the same moment no longer disturb each other. By @0nezar0.
 - **Position in CarPlay:** the iPhone gets the car's position also when the stereo's clock is wrong. By @chery-coder.
 - **CarPlay on Same Wi-Fi:** a Wi-Fi drop of less than about 3 seconds no longer restarts CarPlay when the stereo gets the same address back. By @chery-coder.
+- **Android Auto and the car's radio:** when the radio takes over the sound, the phone pauses instead of playing on unheard, and Play works again afterwards. By @jkaberg.
 
 ## [1.1.0] - 2026-12-24
 
