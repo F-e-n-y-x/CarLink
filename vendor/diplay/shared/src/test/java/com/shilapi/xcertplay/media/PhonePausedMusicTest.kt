@@ -668,12 +668,52 @@ class PhonePausedMusicTest {
             renderer.call("playKeptMusic")
             FlushTrack.written.reset()
             renderer.write(ByteArray(48_000 * 4 / 2)) // 0.5 s of digital silence
-            val quiet = ByteArray(48_000 * 4 / 10) { if (it % 2 == 0) 40 else 0 } // quiet music, not silence
-            renderer.write(quiet)
-            assertEquals("the silence skipped, the quiet music kept", quiet.size, FlushTrack.written.size())
-            assertTrue(reports.toString(), reports.any { "Audio: silence after the kept music skipped audioType=media skippedMs=500" in it })
+            val music = music(100)
+            renderer.write(music)
+            assertEquals("the silence skipped, the music kept", music.size, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "Audio: silence after the kept music skipped audioType=media skippedMs=500 quietMs=0" in it })
             renderer.write(ByteArray(4_800))
-            assertEquals("only at the start", quiet.size + 4_800, FlushTrack.written.size())
+            assertEquals("only at the start", music.size + 4_800, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
+    /** [millis] of music too quiet to hear, but not digital silence. */
+    private fun quiet(millis: Int) = ByteArray(48_000 * 4 * millis / 1000) { if (it % 2 == 0) 40 else 0 }
+
+    @Test fun aQuietFadeInAfterTheKeptMusicIsSkipped() { // Spotify (tablet test 2026-12-26)
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            renderer.call("playKeptMusic")
+            FlushTrack.written.reset()
+            renderer.write(ByteArray(48_000 * 4 / 10)) // digital silence, then quiet in two chunks, then music in the second
+            renderer.write(quiet(100))
+            assertEquals(0, FlushTrack.written.size())
+            val music = music(100)
+            renderer.write(quiet(50) + music)
+            assertEquals("the music from its first loud frame", music.size, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "skippedMs=100 quietMs=150" in it })
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aQuietPassageAfterTheKeptMusicLosesAtMostTheCap() { // the pause between two sentences stays
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            renderer.call("playKeptMusic")
+            FlushTrack.written.reset()
+            repeat(10) { renderer.write(quiet(100)) }
+            assertEquals("200 ms of 1 s", quiet(800).size, FlushTrack.written.size())
+            renderer.write(ByteArray(4_800))
+            assertEquals("silence later on is played", quiet(800).size + 4_800, FlushTrack.written.size())
         } finally {
             track.release()
         }
