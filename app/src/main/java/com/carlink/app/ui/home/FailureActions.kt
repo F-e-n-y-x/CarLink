@@ -113,6 +113,8 @@ internal fun failureActions(f: FailureFacts): List<FailureAction> {
         // Nothing here brings the files: Diagnostics names them, and an Android phone needs none.
         LinkProblem.CARPLAY_AUTH_MISSING -> of(FailureAction.DIAGNOSTICS, FailureAction.OTHER_PHONE)
         LinkProblem.CARPLAY_AUTH_FAILED -> retry + of(wireless, cable)
+        // Every way to an iPhone needs the chip; an Android phone does not.
+        LinkProblem.MFI_CHIP_SILENT -> retry + of(FailureAction.OTHER_PHONE, FailureAction.DIAGNOSTICS)
         LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED -> of(FailureAction.PAIR) + retry + of(cable)
         LinkProblem.PAIRING_LOST -> of(FailureAction.BLUETOOTH_SETTINGS, repair) + retry + of(cable)
         LinkProblem.BLUETOOTH_OFF, LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF -> of(fix, cable) + retry

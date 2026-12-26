@@ -169,6 +169,7 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.USB -> LinkProblem.USB
     FailureReason.BLOCKED -> LinkProblem.PERMISSIONS
     FailureReason.AUTHENTICATION -> LinkProblem.CARPLAY_AUTH_FAILED
+    FailureReason.MFI_CHIP -> LinkProblem.MFI_CHIP_SILENT
     FailureReason.NOT_PAIRED -> LinkProblem.PHONE_NOT_PAIRED
     FailureReason.VPN_CONSENT_DENIED -> LinkProblem.VPN_CONSENT
     FailureReason.LOCATION_OFF -> LinkProblem.LOCATION_OFF

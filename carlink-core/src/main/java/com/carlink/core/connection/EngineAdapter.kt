@@ -218,6 +218,8 @@ enum class FailureReason(val pathRelated: Boolean) {
     BLOCKED(false),
     /** CarPlay authentication (MFi) failed. */
     AUTHENTICATION(false),
+    /** CarPlay: this device's own MFi chip, which the driver chose to sign with ([BoardMfi]), does not answer. */
+    MFI_CHIP(false),
     /**
      * CarPlay: this screen's video decoder failed again and again and no picture came (#126: a
      * Picture size the decoder cannot open). Not the link: another path has the same decoder.

@@ -224,6 +224,8 @@
     <string name="carlink_home_error_direct_taken_title">Another Wi-Fi Direct link is still open</string>
     <string name="carlink_home_error_direct_taken_body">Close it to connect. If that doesn’t help, restart the stereo.</string>
     <string name="carlink_home_error_car_wifi_body">Turn Wi-Fi off and on here. CarLink tries again when you come back.</string>
+    <string name="carlink_home_error_mfi_chip_title">This device’s MFi chip doesn’t answer</string>
+    <string name="carlink_home_error_mfi_chip_body">Your iPhone is fine. Restart this device, or turn off “Use this device’s MFi chip” in Settings › Connection › Show advanced.</string>
     <string name="carlink_home_error_auth_failed_title">CarPlay couldn’t sign in</string>
     <string name="carlink_home_error_auth_failed_body">The sign-in check failed on this screen. Try it once more.</string>
     <string name="carlink_home_error_refused_body_direct">On the phone, turn Wi-Fi off and on, then try again.</string>

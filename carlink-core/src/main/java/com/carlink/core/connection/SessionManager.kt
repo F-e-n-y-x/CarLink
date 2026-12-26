@@ -2211,6 +2211,7 @@ fun FailureReason.retryText(engine: Engine): String {
         FailureReason.USB -> "the USB link restarted"
         FailureReason.BLOCKED -> "a permission or switch is missing"
         FailureReason.AUTHENTICATION -> "authentication failed"
+        FailureReason.MFI_CHIP -> "this device's MFi chip does not answer"
         FailureReason.HEAD_UNIT_SERVER_OFF -> "Android Auto's head unit server is not running"
         FailureReason.HEAD_UNIT_SERVER_STUCK -> "Android Auto's head unit server is stuck"
         FailureReason.ENGINE_STOPPED, FailureReason.ENGINE -> "the engine restarted"

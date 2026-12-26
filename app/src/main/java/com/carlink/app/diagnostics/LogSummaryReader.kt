@@ -129,6 +129,7 @@ internal object LogSummaryReader {
             s(R.string.carlink_settings_external_bt) to on(c.wirelessOnExternalBluetooth),
             s(R.string.carlink_settings_auto_hotspot) to on(c.autoCarHotspot),
             s(R.string.carlink_settings_root) to on(c.rootMode),
+            s(R.string.carlink_settings_board_mfi) to on(u.useBoardMfi) + if (u.boardMfiPath.isEmpty()) "" else ", chip on ${u.boardMfiPath}",
             s(R.string.carlink_settings_aa_on_screen) to on(c.androidAutoOnScreen),
             s(R.string.carlink_settings_picture) to s(pictureLabelRes(u.picture)),
             s(R.string.carlink_settings_carplay_size) to s(interfaceSizeLabelRes(u.interfaceSize)),

@@ -728,6 +728,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _unified.value = next
         // Against the copy shown: it may predate the stereo's reported driving side (not a choice of the old one).
         unifiedStore.save(next, shown = before)
+        if (before.useBoardMfi != next.useBoardMfi) com.carlink.core.connection.BoardMfi.onSwitch(app, next.useBoardMfi)
         // One switch for both engines (#115): DiPlay's battery setting follows it before the next CarPlay start.
         if (_vehicle.value.profile == com.carlink.core.settings.VehicleProfile.BYD_DILINK && (before.shareBattery != next.shareBattery || before.chargingPlugs != next.chargingPlugs)) {
             // Off the main thread: DiPlay's setters commit() to disk.

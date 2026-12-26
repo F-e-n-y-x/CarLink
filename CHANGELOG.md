@@ -8,6 +8,7 @@ is what the in-app update popup shows.
 
 - **Stable or Beta:** choose in Settings › About which versions you get. Beta offers new versions earlier. It replaces "Get test versions".
 - **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
+- **CarPlay with the device's own MFi chip,** for some AI boxes and stereos: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. If the chip stops answering, CarLink signs with its own files where it has them (#39). By @burakCokyildirim.
 - **Fewer files to choose from** on the download page.
 - **Slovenian** translation, by @thehijacker.
 - **Setup:** Continue and Allow stay in view on small upright screens, and a fade shows when a page goes on below.

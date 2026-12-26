@@ -73,6 +73,7 @@ internal object FailureCases {
         case("Picture is Light already", LinkProblem.PICTURE_DECODER, ui = { copy(lightPicture = true) }),
         case("", LinkProblem.CARPLAY_AUTH_MISSING),
         case("", LinkProblem.CARPLAY_AUTH_FAILED),
+        case("", LinkProblem.MFI_CHIP_SILENT),
         case("", LinkProblem.EXTERNAL_BLUETOOTH, ui = { copy(stereo = StereoBluetooth.FYT_MODULE, stereoCarPlay = StereoBluetooth.FYT_MODULE) }),
         case("FYT stereo with its Car Link app", LinkProblem.EXTERNAL_MODULE, ui = { copy(carLinkApp = true) }),
         case("other stereos", LinkProblem.EXTERNAL_MODULE),

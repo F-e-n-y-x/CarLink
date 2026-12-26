@@ -104,6 +104,15 @@ class CarPlaySettingsTest {
         assertFalse(CarPlaySettingsPolicy.resumeMusic)
     }
 
+    /** The board chip is DiPlay's I2C target only once its path is known; off goes back to the offline identity. */
+    @Test fun boardMfiSelectsTheI2cTargetOnceFound() {
+        CarPlaySettingsPolicy.apply(app, map(UnifiedSettings(useBoardMfi = true, boardMfiPath = "/dev/i2c-3")))
+        assertEquals(com.shilapi.xcertplay.orchestration.MfiTarget.I2C, AirPlayPersistence.loadMfiTarget(app))
+        assertEquals("/dev/i2c-3", AirPlayPersistence.loadMfiI2cPath(app))
+        CarPlaySettingsPolicy.apply(app, map())
+        assertEquals(com.shilapi.xcertplay.orchestration.MfiTarget.LOCAL, AirPlayPersistence.loadMfiTarget(app))
+    }
+
     /** The live size areas: every preset, the saved width and its neighbours 5 and 10 % either way. */
     @Test fun liveSizeAreasIncludeTheSavedWidth() {
         AirPlayPersistence.saveWidthPhysicalMm(app, 165)

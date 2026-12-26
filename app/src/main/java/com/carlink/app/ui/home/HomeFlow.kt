@@ -79,7 +79,8 @@ enum class HomeSheet(val page: String) {
 /** The line stop a failure breaks at. */
 internal enum class LineNode { BLUETOOTH, NETWORK, PHONE, PICTURE }
 
-internal fun failedNode(link: LinkState): LineNode = when (link.problem) {
+/** Null when none of the four did: this device's own MFi chip is silent, and the phone was never asked. */
+internal fun failedNode(link: LinkState): LineNode? = when (link.problem) {
     LinkProblem.BLUETOOTH_OFF, LinkProblem.PERMISSIONS, LinkProblem.BLUETOOTH, LinkProblem.BLUETOOTH_UNUSABLE, LinkProblem.USB,
     LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> LineNode.BLUETOOTH
     LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.CAR_HOTSPOT_OFF, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING,
@@ -89,6 +90,7 @@ internal fun failedNode(link: LinkState): LineNode = when (link.problem) {
     LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED,
     LinkProblem.PAIRING_LOST, LinkProblem.WRONG_PHONE_TYPE -> LineNode.PHONE
     LinkProblem.LINK_TOO_WEAK, LinkProblem.PICTURE_DECODER -> LineNode.PICTURE
+    LinkProblem.MFI_CHIP_SILENT -> null
     // No step of its own: the one the attempt stopped on (1-3 is still about the phone).
     LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.CARPLAY_AUTH_FAILED, LinkProblem.OVERLAY, LinkProblem.VPN_CONSENT, LinkProblem.ENGINE, null ->
         if (link.step in 1..3) LineNode.PHONE else LineNode.PICTURE

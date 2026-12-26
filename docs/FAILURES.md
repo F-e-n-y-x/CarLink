@@ -54,6 +54,7 @@ current one to `app/build/failures-table.md`.
 | PICTURE_DECODER: Picture is Light already | This screen couldn’t show the picture | The phone connected, but the video chip couldn’t play the picture. Other picture settings may work. | **Picture settings** | Try again |
 | CARPLAY_AUTH_MISSING | CarPlay can’t sign in | This build of CarLink lacks the files CarPlay needs, so no iPhone can connect. Diagnostics has the details. | **Diagnostics** | Another phone |
 | CARPLAY_AUTH_FAILED | CarPlay couldn’t sign in | The sign-in check failed on this screen. Try it once more. | **Try again** | Use a USB cable |
+| MFI_CHIP_SILENT | This device’s MFi chip doesn’t answer | Your iPhone is fine. Restart this device, or turn off “Use this device’s MFi chip” in Settings › Connection › Show advanced. | **Try again** | Another phone; Diagnostics |
 | EXTERNAL_BLUETOOTH | Wireless isn’t available on this stereo yet | Its Bluetooth is a separate module that phones can’t use for this. Try a USB cable. | **Use a USB cable** | Use this screen’s Bluetooth |
 | EXTERNAL_MODULE: FYT stereo with its Car Link app | The stereo’s Bluetooth is busy or blocked | Its own “Car Link” app may be using it. Disable that app, then come back here. | **Open the Car Link app’s page** | Use a USB cable; Try again; Use this screen’s Bluetooth |
 | EXTERNAL_MODULE: other stereos | Couldn’t reach the stereo’s Bluetooth module | Wireless through this module is experimental and didn’t work here. Try a USB cable. | **Use a USB cable** | Try again; Use this screen’s Bluetooth |
