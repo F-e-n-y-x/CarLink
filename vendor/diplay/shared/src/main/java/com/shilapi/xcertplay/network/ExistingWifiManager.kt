@@ -27,24 +27,34 @@ class ExistingWifiManager(
     private val onDiagnostic: (String) -> Unit = {},
     private val onNetworkChanged: () -> Unit = {},
     private val preferredInterface: String? = null,
+    private val lostGraceMillis: Long = LOST_GRACE_MILLIS, // CarLink: upstream PR #1479
+    private val lostPollMillis: Long = LOST_POLL_MILLIS, // CarLink: upstream PR #1479
 ) : WirelessHotspotManager {
+    companion object { // CarLink: upstream PR #1479
+        /** How long a lost network may come back on the same link before the session restarts. */
+        const val LOST_GRACE_MILLIS = 3_000L
+        /** Poll interval while waiting for the lost network to come back. */
+        const val LOST_POLL_MILLIS = 200L
+    }
     private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
         ?: throw IllegalStateException("ConnectivityManager is unavailable")
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
         ?: throw IllegalStateException("WifiManager is unavailable")
     private val lock = Any()
     private val invalidated = AtomicBoolean()
+    private val lossGracePending = AtomicBoolean() // CarLink: upstream PR #1479
     @Volatile private var closed = false
     @Volatile private var selected: Network? = null
     @Volatile private var host: InetAddress? = null
     @Volatile private var hosts: List<InetAddress> = emptyList()
     private var interfaceIndex = 0
     @Volatile private var interfaceName: String? = null
+    @Volatile private var matchByInterfaceOnly = false // CarLink: upstream PR #1479
     private var callbackRegistered = false
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onLost(network: Network) {
-            if (network == selected) invalidate("network lost")
+            if (network == selected) onSelectedNetworkLost(network) // CarLink: upstream PR #1479
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
@@ -148,6 +158,7 @@ class ExistingWifiManager(
                     hosts = addresses
                     interfaceIndex = iface.index
                     interfaceName = name
+                    matchByInterfaceOnly = configured != null // CarLink: upstream PR #1479
                     // With an explicit interface the network may lack the Wi-Fi transport (or not be
                     // visible at all), so the request drops the transport and matches by name.
                     val request = requestWithoutDefaultCapabilities()
@@ -160,7 +171,7 @@ class ExistingWifiManager(
                 // explicit interface that the platform does not expose as a Network there is no
                 // LinkProperties to compare, so only the invalidation flag is checked.
                 val current = if (network == null) null else connectivity.getLinkProperties(network)
-                if ((current != null && !sameLink(current)) || invalidated.get()) {
+                if ((current != null && !sameLink(current)) || invalidated.get() || lossGracePending.get()) { // CarLink: a loss during startup still fails it at once
                     throw IOException("Existing Wi-Fi changed during startup; connect again")
                 }
                 onDiagnostic("Existing Wi-Fi attached iface=$name host=${address.hostAddress} " +
@@ -221,6 +232,60 @@ class ExistingWifiManager(
             text.equals("02:00:00:00:00:00", ignoreCase = true)) return null
         return bytes
     }
+
+    /**
+     * CarLink: upstream PR #1479, with two changes marked below. A lost network is not always a dead LAN. A portable
+     * hotspot, USB-shared or wired network can drop and recreate its [Network] object transiently while
+     * the iPhone never leaves the LAN and the head unit keeps the same address,
+     * so restarting the session on the first loss turns a sub-second blip into
+     * a visible CarPlay drop and a reconnect loop. Wait out a short grace period
+     * and re-check: when the same link (interface, host address and address set)
+     * is back, adopt the replacement network and keep the session; only a loss
+     * that outlasts the grace restarts it.
+     */
+    private fun onSelectedNetworkLost(lost: Network) {
+        if (closed || invalidated.get() || !lossGracePending.compareAndSet(false, true)) return
+        Thread({
+            val replacement = awaitEquivalentLink(lost)
+            // CarLink: cleared before the replacement is adopted, so its own loss starts a new wait.
+            lossGracePending.set(false)
+            if (replacement == null) {
+                invalidate("network lost")
+                return@Thread
+            }
+            selected = replacement
+            // CarLink: lost again before it was adopted, so onLost did not know it yet.
+            if (!isEquivalentLink(replacement)) {
+                onSelectedNetworkLost(replacement)
+                return@Thread
+            }
+            onDiagnostic("Existing Wi-Fi transient loss recovered iface=$interfaceName; same link returned, session kept")
+        }, "diplay-existing-wifi-loss-grace").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * CarLink: the network that replaces [lost] on the same link, or null after the grace. [lost] itself never counts:
+     * Android can still list it right after onLost, and no second loss would follow. A network that comes back
+     * is always a new one.
+     */
+    private fun awaitEquivalentLink(lost: Network): Network? {
+        val deadlineNs = System.nanoTime() + lostGraceMillis * 1_000_000L
+        while (!closed && !invalidated.get()) {
+            val networks = runCatching { connectivity.allNetworks }.getOrNull().orEmpty()
+            networks.firstOrNull { it != lost && isEquivalentLink(it) }?.let { return it }
+            if (System.nanoTime() >= deadlineNs) return null
+            Thread.sleep(lostPollMillis)
+        }
+        return null
+    }
+
+    /** CarLink: upstream PR #1479: a live network on the same transport whose link matches the attached one. */
+    private fun isEquivalentLink(network: Network): Boolean = runCatching {
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return false
+        if (!matchByInterfaceOnly && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return false
+        connectivity.getLinkProperties(network)?.let(::sameLink) == true
+    }.getOrDefault(false)
 
     private fun invalidate(reason: String) {
         if (!closed && invalidated.compareAndSet(false, true)) {
