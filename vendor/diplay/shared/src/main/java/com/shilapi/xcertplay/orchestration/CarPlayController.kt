@@ -274,6 +274,8 @@ class CarPlayController(
     private val pendingUsbAdbGrants = mutableSetOf<String>()
     private var lastReportedStatus: CarPlayStatus? = null
     private var mfiResetLogged = false
+    /** CarLink (#39): opens the board's I2C bus; tests have none. */
+    internal var openBoardBus: (String) -> LinuxI2cTransport = LinuxI2cTransport::open
 
     @Volatile private var closed = false
     @Volatile private var phase = Phase.IDLE
@@ -1290,7 +1292,7 @@ class CarPlayController(
     private fun openLinuxMfi() {
         executor.execute {
             try {
-                val transport = LinuxI2cTransport.open(config.linuxI2cPath!!)
+                val transport = openBoardBus(config.linuxI2cPath!!) // CarLink
                 try {
                     val client = BoardMfiScan.find(transport, BOARD_MFI_SCAN_MILLIS) // CarLink
                         ?: throw MfiCoprocessorNotFoundException() // CarLink
