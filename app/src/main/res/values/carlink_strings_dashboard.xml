@@ -456,7 +456,7 @@
     <string name="carlink_home_fix_app_page_sub">If Android doesn’t ask</string>
     <!-- The names in it (Version, Start head unit server, ⋮) are Android Auto's own: write them as Android Auto shows them in your language. Same below. -->
     <string name="carlink_home_server_steps">1. Tap Open Android Auto settings.\n2. Scroll to Version and tap it 10 times, then allow developer settings.\n3. Open the ⋮ menu at the top right and tap Start head unit server.\n4. Come back here: CarLink tries again by itself.</string>
-    <string name="carlink_home_server_steps_stuck">1. Tap Open Android Auto settings.\n2. In the ⋮ menu, tap Stop head unit server, then Start head unit server.\n3. Come back here: CarLink tries again by itself.</string>
+    <string name="carlink_home_server_steps_stuck">1. Tap Open Android Auto settings.\n2. In the ⋮ menu, tap Stop head unit server, then Start head unit server.\n3. Come back here: CarLink tries again by itself.\n\nStill stuck? In Android Settings › Apps › Android Auto, tap Force stop. Then start the head unit server again.</string>
     <!-- Under the cable's steps, where wireless is not possible on this stereo. -->
     <string name="carlink_home_cable_why">Wireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use.</string>
     <string name="carlink_home_fix_charging">Choose less charging</string>
