@@ -66,27 +66,35 @@ internal class AapAudio(
     // phone, silencing the stream we are playing.
     private val activeAudioChannels = mutableSetOf<Int>()
     // CarLink: open-headunit #1488
-    private val focusLoss = FocusLossWatch(::onExternalFocusLoss)
-    @Volatile
-    private var protocolFocusCallback: AudioManager.OnAudioFocusChangeListener? = null
-    private val protocolFocusListener = focusLoss.Listener { protocolFocusCallback?.onAudioFocusChange(it) }
-    private val playbackFocusListener = focusLoss.Listener { AppLog.i("AapAudio: playback audio focus changed: $it") }
+    private val focusLoss = FocusLossWatch(SystemClock::elapsedRealtime, ::onExternalFocusLoss) {
+        AppLog.i("AapAudio: another app took audio focus for good - telling the phone")
+        onSystemAudioFocusLost()
+    }
+    private var protocolGrab: FocusLossWatch.Grab? = null
+    private var playbackGrab: FocusLossWatch.Grab? = null
 
     /**
-     * CarLink: open-headunit #1488. Our focus is gone for good, so forget it and tell the phone, which otherwise plays on
-     * unheard and ignores Play. The channels are forgotten too: the next media start asks for focus again.
+     * CarLink: open-headunit #1488. Our focus is gone for good, so forget it and tell the phone (true), which otherwise
+     * plays on unheard and ignores Play. The channels are forgotten too: the next media start asks for focus again.
+     *
+     * An app that takes the focus back each time we ask would then pause the phone at every Play. Such quick losses
+     * count toward the same latch as quick stops; once latched the phone is not told any more and plays on.
      */
-    private fun onExternalFocusLoss() {
-        if (staticAudioFocus || !enableAudioSink) return
-        AppLog.i("AapAudio: another app took audio focus for good - telling the phone")
+    private fun onExternalFocusLoss(sinceRequestMs: Long): Boolean {
+        if (staticAudioFocus || !enableAudioSink) return false
         synchronized(activeAudioChannels) { activeAudioChannels.clear() }
         holdingPlaybackFocus = false
         focusAcquiredAtMs = 0L
-        audioFocusRequest = null
-        legacyFocusListener = null
-        playbackFocusRequest = null
-        legacyPlaybackFocusListener = null
-        onSystemAudioFocusLost()
+        if (selfDefeatingLatched) return false
+        if (!PlaybackFocusPolicy.countsAsSelfDefeating(isMediaChannel = true, sinceRequestMs)) {
+            selfDefeatingStops = 0
+            return true
+        }
+        selfDefeatingStops++
+        if (selfDefeatingStops < PlaybackFocusPolicy.SELF_DEFEATING_LIMIT) return true
+        selfDefeatingLatched = true
+        AppLog.w("AapAudio: another app takes audio focus back each time - leaving it alone and not telling the phone this session")
+        return false
     }
 
     @Volatile
@@ -173,13 +181,15 @@ internal class AapAudio(
 
     fun requestFocusChange(stream: Int, focusRequest: Int, callback: AudioManager.OnAudioFocusChangeListener): Int {
         AppLog.i("Audio Focus Request: stream=$stream, type=$focusRequest")
-        // CarLink: open-headunit #1488
-        protocolFocusCallback = callback
-        if (focusRequest != Control.AudioFocusRequestNotification.AudioFocusRequestType.RELEASE_VALUE) {
-            protocolFocusListener.arm(permanent = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE)
-        }
+        // CarLink: open-headunit #1488: a listener of its own for each request, see FocusLossWatch
+        val isRelease = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.RELEASE_VALUE
+        val previousGrab = protocolGrab
+        val previousRequest = audioFocusRequest
+        val grab = focusLoss.Grab(callback::onAudioFocusChange)
+        if (isRelease) focusLoss.drop(previousGrab)
+        else focusLoss.take(grab, permanent = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE, replaced = previousGrab)
         @Suppress("NAME_SHADOWING")
-        val callback = protocolFocusListener
+        val callback = grab
 
         var result = AudioManager.AUDIOFOCUS_REQUEST_FAILED
 
@@ -201,13 +211,15 @@ internal class AapAudio(
                         .setContentType(if (usage == AudioAttributes.USAGE_MEDIA) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
 
-                audioFocusRequest = AudioFocusRequest.Builder(focusRequest)
+                val request = AudioFocusRequest.Builder(focusRequest) // CarLink: a local, the field can change on another thread
                         .setAudioAttributes(audioAttributes)
                         .setWillPauseWhenDucked(false)
                         .setOnAudioFocusChangeListener(callback)
                         .build()
                 
-                result = audioManager.requestAudioFocus(audioFocusRequest!!)
+                result = audioManager.requestAudioFocus(request) // CarLink
+                audioFocusRequest = request // CarLink
+                previousRequest?.let { audioManager.abandonAudioFocusRequest(it) } // CarLink: it has a listener of its own
                 AppLog.i("Audio focus request result: ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED ($result)"}")
             }
         } else { // API < 26
@@ -233,13 +245,23 @@ internal class AapAudio(
                 }
                 else -> AudioManager.AUDIOFOCUS_REQUEST_FAILED
             }
+            if (!isRelease) previousGrab?.let { audioManager.abandonAudioFocus(it) } // CarLink: it has a listener of its own
             AppLog.i("Audio focus request result (legacy): ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED"}")
         }
+        // CarLink: open-headunit #1488
+        protocolGrab = grab.takeUnless { isRelease }
+        if (!isRelease && result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.drop(grab)
         return result
     }
 
     private fun requestPlaybackFocus() {
-        playbackFocusListener.arm(permanent = false) // CarLink: open-headunit #1488
+        // CarLink: open-headunit #1488
+        val playbackFocusListener = focusLoss.Grab { AppLog.i("AapAudio: playback audio focus changed: $it") }
+        synchronized(focusLoss) {
+            focusLoss.take(playbackFocusListener, permanent = false, replaced = playbackGrab)
+            playbackGrab = playbackFocusListener
+            holdingPlaybackFocus = true // again: a loss just before this may have cleared it
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val audioAttributes = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -254,17 +276,20 @@ internal class AapAudio(
             playbackFocusRequest = request
             
             val result = audioManager.requestAudioFocus(request)
+            if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.drop(playbackFocusListener) // CarLink
             AppLog.i("AapAudio: Playback transient focus request result: ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED ($result)"}")
         } else {
             @Suppress("DEPRECATION")
             legacyPlaybackFocusListener = playbackFocusListener
             @Suppress("DEPRECATION")
             val result = audioManager.requestAudioFocus(playbackFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.drop(playbackFocusListener) // CarLink
             AppLog.i("AapAudio: Playback transient focus request result (legacy): ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED"}")
         }
     }
 
     private fun releasePlaybackFocus() {
+        focusLoss.drop(playbackGrab) // CarLink: open-headunit #1488
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             playbackFocusRequest?.let { 
                 AppLog.i("AapAudio: Releasing playback transient audio focus")

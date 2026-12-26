@@ -6,9 +6,10 @@ import android.media.AudioManager
 import com.andrerinas.openheadunit.aap.protocol.proto.Control
 import com.andrerinas.openheadunit.decoder.AudioDecoder
 import com.andrerinas.openheadunit.utils.Settings
+import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,6 +17,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadows.ShadowSystemClock
 
 /** CarLink: open-headunit #1488, that [AapAudio] itself reports the loss, with the listener Android really holds. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,20 +43,58 @@ class AapAudioFocusLossTest {
         return request.listener
     }
 
+    /** The phone asks, and another app takes the focus for good [afterMs] later. */
+    private fun AapAudio.askThenLose(afterMs: Long) {
+        phoneAsksForFocus()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(afterMs))
+        held().onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+    }
+
     @Test fun theRadioTakingTheSoundIsReportedOnceAndAgainAfterTheNextRequest() {
         settings.staticAudioFocus = false
         val audio = audio()
-        audio.phoneAsksForFocus()
-        val first = held()
-        first.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-        first.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        audio.askThenLose(60_000)
+        held().onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
         assertEquals(1, lost)
         assertEquals("the phone's own listener still hears it", 2, heard.size)
+        repeat(3) { audio.askThenLose(60_000) }
+        assertEquals(4, lost)
+    }
 
+    @Test fun anAppThatTakesTheSoundBackAtOnceEachTimeStopsPausingThePhone() {
+        settings.staticAudioFocus = false
+        val audio = audio()
+        repeat(4) { audio.askThenLose(100) }
+        assertEquals("told once, then left alone", 1, lost)
+        assertFalse("and focus is not asked for again", audio.shouldHonourProtocolFocusRequest(isRelease = false))
+        audio.askThenLose(60_000)
+        assertEquals(1, lost)
+
+        audio.releaseAllFocus()
+        audio.askThenLose(60_000)
+        assertEquals("a new session starts afresh", 2, lost)
+    }
+
+    @Test fun aLossLongAfterTheRequestStartsTheCountAgain() {
+        settings.staticAudioFocus = false
+        val audio = audio()
+        audio.askThenLose(100)
+        audio.askThenLose(60_000)
+        audio.askThenLose(100)
+        assertEquals(3, lost)
+    }
+
+    @Test fun aLateLossOfAnOlderRequestDoesNotTouchTheNewerOne() {
+        settings.staticAudioFocus = false
+        val audio = audio()
         audio.phoneAsksForFocus()
-        assertSame("one listener for the whole session", first, held())
+        val old = held()
+        audio.phoneAsksForFocus()
+        old.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertEquals(0, lost)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(1))
         held().onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-        assertEquals(2, lost)
+        assertEquals(1, lost)
     }
 
     @Test fun aPassingLossIsNotReported() {
