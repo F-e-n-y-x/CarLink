@@ -21,6 +21,13 @@ internal class BackAtTop(private val now: () -> Long = SystemClock::elapsedRealt
         held = state.back && !momentary
     }
 
+    /** A finger on the screen: what comes next is its answer. Also forgets a press whose release never came. */
+    @Synchronized
+    fun touched() {
+        backAt = null
+        held = false
+    }
+
     /** Whether a `requestUI` that arrives now is the iPhone's answer to Back. */
     @Synchronized
     fun answered(): Boolean = backAt?.let { now() - it <= ANSWER_MILLIS } == true

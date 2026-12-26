@@ -715,6 +715,7 @@ class CarPlayController(
         val session = activeSession ?: return false
         return try {
             synchronized(touchLock) {
+                if (openCarScreen != null && contacts.any { it.down }) touchExecutor.execute { backAtTop.touched() } // CarLink
                 val isMove = contacts.isNotEmpty() && contacts.all { it.down } &&
                     lastTouch?.filter { it.down }?.map { it.id }?.toSet() == contacts.map { it.id }.toSet()
                 lastTouch = contacts

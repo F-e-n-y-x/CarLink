@@ -126,8 +126,8 @@
     <string name="carlink_diag_privacy_ok">Acceso a micrófono y cámara activado</string>
     <string name="carlink_diag_privacy_off">El micrófono o la cámara están bloqueados</string>
     <string name="carlink_diag_privacy_body">Android bloquea los móviles por USB mientras estos botones de los ajustes rápidos están apagados. Actívalos y vuelve a enchufar.</string>
-    <string name="carlink_diag_overlay_ok">Mostrar sobre otras apps: permitido</string>
-    <string name="carlink_diag_overlay_missing">Mostrar sobre otras apps: sin permiso</string>
+    <string name="carlink_diag_overlay_ok">Mostrar sobre otras aplicaciones: permitido</string>
+    <string name="carlink_diag_overlay_missing">Mostrar sobre otras aplicaciones: sin permiso</string>
     <string name="carlink_diag_overlay_body">Muestra el botón flotante y deja que CarLink abra CarPlay o Android Auto cuando un móvil se conecta en segundo plano.</string>
 
     <string name="carlink_diag_battery_ok">Sin ahorro de batería para CarLink</string>

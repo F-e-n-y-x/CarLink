@@ -43,7 +43,7 @@
     <string name="renderer_confirm_question">¿Ves la pantalla de Android Auto?</string>
     <string name="renderer_confirm_yes">Sí</string>
     <string name="renderer_confirm_switch">Cambiar de modo</string>
-    <string name="renderer_fallback_surface">El vídeo se congelaba una y otra vez, así que esta vez se ha cambiado a SurfaceView. Si va estable, pon «Modo de visualización del vídeo» en SurfaceView en los ajustes de CarLink.</string>
+    <string name="renderer_fallback_surface">El vídeo se congelaba una y otra vez, así que esta vez se ha cambiado a SurfaceView.</string>
     <string name="boot_loop_paused_title">Inicio sin cables en pausa</string>
     <string name="notification_projection_active">Android Auto está en pantalla</string>
     <string name="exit">Salir</string>

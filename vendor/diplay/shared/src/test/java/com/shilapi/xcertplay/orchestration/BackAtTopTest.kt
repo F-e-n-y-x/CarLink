@@ -58,6 +58,14 @@ class BackAtTopTest {
         assertFalse(rule.answered())
     }
 
+    @Test fun aTouchAfterBackEndsTheWait() {
+        rule.sent(back, momentary = false)
+        rule.touched() // also when the release never came
+        assertFalse("the driver tapped the car's icon", rule.answered())
+        rule.sent(AirPlayKnobState(select = true), momentary = false)
+        assertFalse(rule.answered())
+    }
+
     // The controller, with the request arriving as AirPlaySession reports it.
 
     private var opened = 0
@@ -108,5 +116,11 @@ class BackAtTopTest {
         press(AirPlayKnobState(select = true))
         phone.onHostUiRequested(session)
         assertEquals("the car's icon, selected with the knob", 2, opened)
+
+        press(back)
+        assertTrue(controller.sendTouch(listOf(AirPlayContact(0, 0.5, 0.5, true))))
+        (field(controller, "touchExecutor").get(controller) as ExecutorService).submit {}.get(5, TimeUnit.SECONDS)
+        phone.onHostUiRequested(session)
+        assertEquals("the car's icon, tapped right after Back", 3, opened)
     }
 }

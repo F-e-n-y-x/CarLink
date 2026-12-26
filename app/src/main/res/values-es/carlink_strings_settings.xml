@@ -77,7 +77,7 @@
     <string name="carlink_settings_hotspot_unreadable">Este autorradio no deja que CarLink lea su Wi-Fi. Escribe el nombre y la contraseña tal como aparecen en los ajustes del coche.</string>
     <string name="carlink_settings_hotspot_applied">El Wi-Fi del coche ya usa este nombre y contraseña</string>
     <string name="carlink_settings_hotspot_not_applied">Guardado en CarLink. Este autorradio no deja cambiar su Wi-Fi: pon el mismo nombre y contraseña en los ajustes del coche.</string>
-    <string name="carlink_settings_same_wifi">Red Wi-Fi compartida</string>
+    <string name="carlink_settings_same_wifi">Misma red Wi-Fi</string>
     <string name="carlink_settings_same_wifi_detail">El router al que se conectan el coche y el móvil</string>
     <string name="carlink_settings_same_wifi_wired">Por cable de red (Ethernet)</string>
     <string name="carlink_settings_same_wifi_wired_detail">Solo CarPlay. La pantalla está conectada al router con un cable de red (adaptador USB); el iPhone sigue usando el Wi-Fi de arriba.</string>
@@ -174,7 +174,7 @@
     <string name="carlink_settings_level_navigation_detail">Indicaciones del GPS y asistente de voz</string>
     <string name="carlink_settings_level_calls">Llamadas</string>
     <string name="carlink_settings_level_calls_detail">Llamadas de CarPlay. Las de Android Auto van por el manos libres Bluetooth del coche.</string>
-    <string name="carlink_settings_level_sheet_body">Más alto o más bajo de como lo envía el móvil, en CarPlay y Android Auto. Por encima de Normal, los sonidos más fuertes se suavizan para que no chirríen.</string>
+    <string name="carlink_settings_level_sheet_body">Más alto o más bajo de como lo envía el móvil, en CarPlay y Android Auto. Por encima de Normal, los sonidos más fuertes se suavizan para que no crujan.</string>
     <!-- The volume as the phone sends it. -->
     <string name="carlink_settings_level_normal">Normal</string>
     <string name="carlink_settings_call_stream">Sonido de las llamadas</string>
@@ -274,7 +274,7 @@
     <string name="carlink_settings_lab_detail">Opciones de prueba. Si una conexión deja de funcionar, desactívalas primero.</string>
     <string name="carlink_settings_floating_switcher">Botón flotante</string>
     <string name="carlink_settings_floating_switcher_detail">Botón pequeño sobre CarPlay y Android Auto para cambiar de móvil, abrir CarLink o desconectar</string>
-    <string name="carlink_settings_floating_switcher_permission">Permitir mostrar sobre otras apps</string>
+    <string name="carlink_settings_floating_switcher_permission">Permitir mostrar sobre otras aplicaciones</string>
     <string name="carlink_settings_floating_switcher_permission_detail">Sin este permiso, el botón no puede aparecer</string>
     <!-- Settings › Car › Car brand (core settings/CarBrand), also the setup's car step. Brand names come from CarBrand.displayName. -->
     <string name="carlink_settings_car_brand">Marca del coche</string>

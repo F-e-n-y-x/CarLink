@@ -702,6 +702,23 @@ class PhonePausedMusicTest {
         }
     }
 
+    @Test fun aNewPauseEndsTheSkipping() { // else the next kept music would lose its own quiet start
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            renderer.call("playKeptMusic")
+            renderer.write(ByteArray(4_800)) // still silent when the driver pauses again
+            PhonePausedMusic.paused("Song", 61_000)
+            renderer.dropMusicOnPause()
+            assertEquals(0, renderer.get("leadSilenceLeftBytes"))
+            assertEquals(0, renderer.get("leadQuietLeftBytes"))
+        } finally {
+            track.release()
+        }
+    }
+
     @Test fun aQuietPassageAfterTheKeptMusicLosesAtMostTheCap() { // the pause between two sentences stays
         val (renderer, track) = playedSome(music(500))
         try {

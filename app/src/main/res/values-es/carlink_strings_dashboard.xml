@@ -104,7 +104,7 @@
     <string name="carlink_home_error_own_hotspot_body">Un móvil no puede conectarse a su propio punto de acceso. Conecta esta pantalla a otra red Wi-Fi.</string>
     <!-- After a failure; %1$s is the Wi-Fi network's name. -->
     <string name="carlink_home_error_maybe_own_hotspot_body">Si «%1$s» es el punto de acceso de tu móvil, el móvil no puede conectarse a él. Si no, comprueba la contraseña y vuelve a intentarlo.</string>
-    <string name="carlink_home_net_same_wifi">Misma Wi-Fi · más rápido</string>
+    <string name="carlink_home_net_same_wifi">Mismo Wi-Fi · más rápido</string>
     <!-- %1$s = the Wi-Fi network's name; "fastest" says why this way is good. One short line: at most about 8 letters after the dot. -->
     <string name="carlink_home_net_same_wifi_named">%1$s · más rápido</string>
     <string name="carlink_home_net_hotspot">Wi-Fi del coche</string>
@@ -375,7 +375,7 @@
     <string name="carlink_home_line_location_off">GPS apagado</string>
     <string name="carlink_home_line_not_joined">Sin conectar</string>
     <!-- The screen is on the phone's own hotspot. At most 12 letters. -->
-    <string name="carlink_home_line_phone_hotspot">Wi-Fi móvil</string>
+    <string name="carlink_home_line_phone_hotspot">Wi-Fi del móvil</string>
     <!-- A failed attempt where the part itself is on (never a red "On"). Short: the line gives each about 14 letters. -->
     <string name="carlink_home_line_no_link">Sin conexión</string>
     <string name="carlink_home_line_phone_not_joined">No se unió</string>
