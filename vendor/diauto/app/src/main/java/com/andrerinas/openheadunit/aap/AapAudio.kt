@@ -187,7 +187,7 @@ internal class AapAudio(
         val previousRequest = audioFocusRequest
         val grab = focusLoss.Grab(callback::onAudioFocusChange)
         if (isRelease) focusLoss.drop(previousGrab)
-        else focusLoss.take(grab, permanent = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE, replaced = previousGrab)
+        val before = if (isRelease) null else focusLoss.take(grab, permanent = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE, replaced = previousGrab)
         @Suppress("NAME_SHADOWING")
         val callback = grab
 
@@ -218,8 +218,11 @@ internal class AapAudio(
                         .build()
                 
                 result = audioManager.requestAudioFocus(request) // CarLink
-                audioFocusRequest = request // CarLink
-                previousRequest?.let { audioManager.abandonAudioFocusRequest(it) } // CarLink: it has a listener of its own
+                // CarLink: the old one has a listener of its own, so give it back; refused (a call), we still hold it
+                if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    audioFocusRequest = request
+                    previousRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                }
                 AppLog.i("Audio focus request result: ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED ($result)"}")
             }
         } else { // API < 26
@@ -232,25 +235,26 @@ internal class AapAudio(
                     AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                 }
                 Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE -> {
-                    legacyFocusListener = callback
                     audioManager.requestAudioFocus(callback, stream, AudioManager.AUDIOFOCUS_GAIN)
                 }
                 Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_TRANSIENT_VALUE -> {
-                    legacyFocusListener = callback
                     audioManager.requestAudioFocus(callback, stream, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 }
                 Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_TRANSIENT_MAY_DUCK_VALUE -> {
-                    legacyFocusListener = callback
                     audioManager.requestAudioFocus(callback, stream, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 }
                 else -> AudioManager.AUDIOFOCUS_REQUEST_FAILED
             }
-            if (!isRelease) previousGrab?.let { audioManager.abandonAudioFocus(it) } // CarLink: it has a listener of its own
+            // CarLink: as above
+            if (!isRelease && result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                legacyFocusListener = callback
+                previousGrab?.let { audioManager.abandonAudioFocus(it) }
+            }
             AppLog.i("Audio focus request result (legacy): ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED"}")
         }
         // CarLink: open-headunit #1488
-        protocolGrab = grab.takeUnless { isRelease }
-        if (!isRelease && result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.drop(grab)
+        if (before != null && result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.refused(grab, before)
+        else protocolGrab = grab.takeUnless { isRelease }
         return result
     }
 

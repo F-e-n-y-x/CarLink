@@ -61,6 +61,47 @@ class FocusLossWatchTest {
         assertEquals(1, told)
     }
 
+    @Test fun `a refused request leaves what was held before watched`() {
+        val phoneAsked = grab().also { watch.take(it, permanent = true) }
+        val playback = grab().also { watch.take(it, permanent = false) }
+        now = 60_000
+        val refused = grab()
+        watch.refused(refused, watch.take(refused, permanent = true, replaced = phoneAsked))
+        playback.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        assertEquals(0, told)
+        phoneAsked.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        assertEquals(1, told)
+        assertEquals("counted from the request that was granted", listOf(60_000L), losses)
+    }
+
+    @Test fun `a loss while a request is being refused is told, one given back is not`() {
+        val old = grab().also { watch.take(it, permanent = true) }
+        val refused = grab()
+        val before = watch.take(refused, permanent = true, replaced = old)
+        old.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        assertEquals(0, told)
+        watch.refused(refused, before)
+        assertEquals(1, told)
+
+        val playback = grab().also { watch.take(it, permanent = false) }
+        val again = grab()
+        val beforeAgain = watch.take(again, permanent = true)
+        watch.drop(playback)
+        watch.refused(again, beforeAgain)
+        playback.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        assertEquals(1, told)
+    }
+
+    @Test fun `a refusal after the session ended brings nothing back`() {
+        val old = grab().also { watch.take(it, permanent = true) }
+        val refused = grab()
+        val before = watch.take(refused, permanent = true, replaced = old)
+        watch.close()
+        watch.refused(refused, before)
+        old.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        assertEquals(0, told)
+    }
+
     @Test fun `a request refused, given back or from an ended session is ignored`() {
         val refused = grab().also { watch.take(it, permanent = false) }
         watch.drop(refused)

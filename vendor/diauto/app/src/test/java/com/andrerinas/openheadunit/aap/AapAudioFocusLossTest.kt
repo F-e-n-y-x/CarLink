@@ -10,6 +10,9 @@ import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,6 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadows.ShadowAudioManager
 import org.robolectric.shadows.ShadowSystemClock
 
 /** CarLink: open-headunit #1488, that [AapAudio] itself reports the loss, with the listener Android really holds. */
@@ -95,6 +99,34 @@ class AapAudioFocusLossTest {
         ShadowSystemClock.advanceBy(Duration.ofMinutes(1))
         held().onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
         assertEquals(1, lost)
+    }
+
+    @Test fun aRefusedRequestKeepsTheOneWeHold() =
+        refusedDuringACall({ it.audioFocusRequest }) { shadowOf(audioManager).lastAbandonedAudioFocusRequest }
+
+    @Test @Config(sdk = [25]) fun aRefusedRequestKeepsTheOneWeHoldBeforeAndroid8() =
+        refusedDuringACall({ it.listener }) { shadowOf(audioManager).lastAbandonedAudioFocusListener }
+
+    /** Android refuses focus during a call; what we held stays ours, watched, and is given back later. */
+    private fun refusedDuringACall(asked: (ShadowAudioManager.AudioFocusRequest) -> Any?, givenBack: () -> Any?) {
+        settings.staticAudioFocus = false
+        val audio = audio()
+        audio.phoneAsksForFocus()
+        val kept = held()
+        val keptRequest = asked(shadowOf(audioManager).lastAudioFocusRequest)
+        assertNotNull(keptRequest)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(1))
+
+        shadowOf(audioManager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_FAILED, audio.phoneAsksForFocus())
+        assertNotSame(kept, held())
+        assertNull("the old one is not given back", givenBack())
+        kept.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertEquals("and its loss still counts", 1, lost)
+
+        shadowOf(audioManager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        audio.phoneAsksForFocus()
+        assertSame("a granted one replaces it", keptRequest, givenBack())
     }
 
     @Test fun aPassingLossIsNotReported() {
