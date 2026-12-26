@@ -241,6 +241,7 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     },
     // The iPhone took the Wi-Fi details but never joined: no claim that its Wi-Fi was off.
     home("failed-iphone-not-joined") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_JOIN)), actions) },
+    home("failed-direct-taken") { HomeContent(ui(link = failed(LinkProblem.WIFI_DIRECT_TAKEN)), actions) },
     home("failed-car-wifi-setup") { HomeContent(ui(link = failed(LinkProblem.CAR_WIFI_SETUP_FAILED)), actions) },
     home("failed-carplay-auth-failed") { HomeContent(ui(link = failed(LinkProblem.CARPLAY_AUTH_FAILED)), actions) },
     home("failed-no-answer-usb") {

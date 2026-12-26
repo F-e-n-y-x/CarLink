@@ -504,6 +504,26 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** After that failed: the saved connection type again. */
     fun retryUsualWay() = again { session.retryUsualWay() }
 
+    private var freeingWifiDirect = false
+
+    /**
+     * Closes the Wi-Fi Direct connection something else left open on this screen, then connects again (#97).
+     * On the driver's tap only: it may be another app's. Nothing is closed once a session runs.
+     */
+    fun freeWifiDirect() {
+        if (freeingWifiDirect || link.value.isActive) return
+        freeingWifiDirect = true
+        viewModelScope.launch {
+            try {
+                val gone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { com.carlink.core.engine.WifiDirectReset.removeGroup(app) }.getOrDefault(false)
+                }
+                com.carlink.core.diagnostics.EventLog.add("CarLink", "the driver closed the other Wi-Fi Direct connection: ${if (gone) "gone" else "still there"}")
+                if (link.value.stage == LinkStage.FAILED) retry()
+            } finally { freeingWifiDirect = false }
+        }
+    }
+
     /** "Keep using it": Wi-Fi Direct becomes the saved connection type, and Home says so. */
     fun keepWifiDirect() {
         updateSettings { it.copy(connectionMethod = ConnectionMethod.WIFI_DIRECT) }

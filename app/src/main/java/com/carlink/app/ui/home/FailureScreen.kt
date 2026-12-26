@@ -139,6 +139,7 @@ internal fun failureFix(action: FailureAction, ui: HomeUi, actions: HomeActions,
             FailureFix(stringResource(R.string.carlink_home_use_wifi_instead, isolate(joined)), null, R.drawable.carlink_ic_wifi, local.wifiPassword) }
         // Coming back from any of these screens tries again by itself (rememberProblemFix).
         FailureAction.WIFI_SETTINGS -> fix(R.string.carlink_home_fix_open_wifi, R.drawable.carlink_ic_wifi) { actions.fix(LinkProblem.CAR_WIFI_SETUP_FAILED) }
+        FailureAction.FREE_WIFI_DIRECT -> fix(R.string.carlink_home_fix_free_direct, R.drawable.carlink_ic_p2p, onClick = actions::freeWifiDirect)
         FailureAction.CAR_LINK_APP -> fix(R.string.carlink_home_fix_car_link, R.drawable.carlink_ic_apps) { actions.fix(LinkProblem.EXTERNAL_MODULE) }
         FailureAction.AA_SETTINGS -> fix(R.string.carlink_home_open_aa_settings, R.drawable.carlink_ic_settings) { problem?.let(actions::fix) }
         FailureAction.APP_PAGE -> fix(R.string.carlink_home_fix_app_page, R.drawable.carlink_ic_settings, R.string.carlink_home_fix_app_page_sub,

@@ -238,10 +238,12 @@ private fun LazyListScope.displayPage(ui: SettingsUi, actions: SettingsActions, 
     item("size") {
         SettingsGroup(stringResource(R.string.carlink_settings_group_size)) {
             ChoiceRow(stringResource(R.string.carlink_settings_carplay_size), interfaceSizeLabel(u.interfaceSize),
-                { openSheet(SheetKey.of(EssentialSheet.INTERFACE_SIZE)) }, description = stringResource(R.string.carlink_settings_carplay_size_detail))
+                { openSheet(SheetKey.of(EssentialSheet.INTERFACE_SIZE)) }, description = stringResource(R.string.carlink_settings_carplay_size_detail),
+                tags = nextConnection(ui))
             GroupDivider()
             ChoiceRow(stringResource(R.string.carlink_settings_android_auto_size), interfaceSizeLabel(u.androidAutoSize),
-                { openSheet(SheetKey.of(EssentialSheet.ANDROID_AUTO_SIZE)) }, description = stringResource(R.string.carlink_settings_android_auto_size_detail))
+                { openSheet(SheetKey.of(EssentialSheet.ANDROID_AUTO_SIZE)) }, description = stringResource(R.string.carlink_settings_android_auto_size_detail),
+                tags = nextConnection(ui))
             GroupDivider()
             SegmentedRow(stringResource(R.string.carlink_settings_carlink_size), carLinkScales.map { it to carLinkScaleLabel(it) },
                 nearestScale(d.interfaceScale), actions::setInterfaceScale, description = stringResource(R.string.carlink_settings_carlink_size_detail))

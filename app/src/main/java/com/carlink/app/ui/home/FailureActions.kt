@@ -21,6 +21,8 @@ internal enum class FailureAction {
     /** Same Wi-Fi for the network this screen is on now. */
     USE_CURRENT_WIFI,
     WIFI_SETTINGS,
+    /** Closes the Wi-Fi Direct connection something else left open, then connects. It may be in use, so only on a tap. */
+    FREE_WIFI_DIRECT,
     PAIR,
     BLUETOOTH_SETTINGS,
     /** This screen's own Bluetooth instead of the stereo's module (#129, #183). */
@@ -131,6 +133,7 @@ internal fun failureActions(f: FailureFacts): List<FailureAction> {
             else of(direct) + retry + of(password, cable)
         }
         LinkProblem.CAR_WIFI_SETUP_FAILED -> of(direct, FailureAction.WIFI_SETTINGS) + retry + of(cable)
+        LinkProblem.WIFI_DIRECT_TAKEN -> of(FailureAction.FREE_WIFI_DIRECT, FailureAction.WIFI_SETTINGS) + retry + of(cable)
         LinkProblem.LINK_TOO_WEAK -> of(FailureAction.LESS_CHARGING.takeIf { f.lessCharging }) + retry + of(wireless, direct, cable)
         LinkProblem.USB -> of(FailureAction.LESS_CHARGING.takeIf { f.lessCharging }) + retry + of(wireless, cable)
         LinkProblem.PICTURE_DECODER -> of(FailureAction.LIGHT_PICTURE.takeIf { !f.lightPicture }, FailureAction.PICTURE_SETTINGS) + retry

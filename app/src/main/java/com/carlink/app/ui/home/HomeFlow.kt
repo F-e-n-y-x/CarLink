@@ -84,7 +84,7 @@ internal fun failedNode(link: LinkState): LineNode = when (link.problem) {
     LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE, LinkProblem.MIC_PRIVACY, LinkProblem.CAMERA_PRIVACY -> LineNode.BLUETOOTH
     LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.CAR_HOTSPOT_OFF, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING,
     LinkProblem.SAME_WIFI_DETAILS_MISSING, LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.SAME_WIFI_PHONE_HOTSPOT, LinkProblem.PHONE_REFUSED_WIFI,
-    LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN, LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.HEAD_UNIT_SERVER_OFF,
+    LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN, LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.WIFI_DIRECT_TAKEN, LinkProblem.HEAD_UNIT_SERVER_OFF,
     LinkProblem.HEAD_UNIT_SERVER_STUCK -> LineNode.NETWORK
     LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED,
     LinkProblem.PAIRING_LOST, LinkProblem.WRONG_PHONE_TYPE -> LineNode.PHONE
@@ -141,7 +141,7 @@ internal fun connectionLine(
             LinkProblem.SAME_WIFI_NOT_JOINED -> LineValue.NOT_JOINED
             LinkProblem.SAME_WIFI_PHONE_HOTSPOT -> LineValue.PHONE_HOTSPOT
             LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN -> LineValue.PHONE_NOT_JOINED
-            LinkProblem.CAR_WIFI_SETUP_FAILED -> LineValue.NO_START
+            LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.WIFI_DIRECT_TAKEN -> LineValue.NO_START
             LinkProblem.HEAD_UNIT_SERVER_OFF, LinkProblem.HEAD_UNIT_SERVER_STUCK -> LineValue.NO_LINK
             else -> LineValue.PATH
         }, path = path)

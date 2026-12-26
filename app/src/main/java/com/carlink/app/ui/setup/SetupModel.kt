@@ -323,6 +323,8 @@ interface SetupActions {
     fun otherPhone() {}
     /** The one-tap fix for the first connection's problem, as Home offers it (home/rememberProblemFix). */
     fun fix(problem: com.carlink.core.core.LinkProblem) {}
+    /** Closes the Wi-Fi Direct connection something else left open, then connects, as on Home. */
+    fun freeWifiDirect() {}
     /** Saves the missing Wi-Fi or car [hotspot] name and password; the blocked connection then goes on by itself. */
     fun saveWifi(hotspot: Boolean, ssid: String, password: String, replaces: String?) {}
     /** Pauses the stereo's zLink ([SetupUi.otherAppPausesZLink]), else Android's app info of the first of [SetupUi.otherApps]. */

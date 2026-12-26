@@ -76,8 +76,10 @@ enum class LinkProblem {
     PHONE_NEVER_REACHED_CAR,
     /** The iPhone took the Wi-Fi details but never joined the car's Wi-Fi; the cause is not known. */
     PHONE_DID_NOT_JOIN,
-    /** This screen could not bring its own Wi-Fi link up (Wi-Fi Direct group, hotspot, stale group). */
+    /** This screen could not bring its own Wi-Fi link up (Wi-Fi Direct group, hotspot). */
     CAR_WIFI_SETUP_FAILED,
+    /** Another Wi-Fi Direct connection is still open on this screen (another app's, or an older CarLink's). */
+    WIFI_DIRECT_TAKEN,
     /** CarPlay's sign-in (MFi authentication) failed while running; not the pre-flight missing-files check. */
     CARPLAY_AUTH_FAILED,
     LINK_TOO_WEAK,

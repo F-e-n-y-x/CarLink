@@ -207,7 +207,7 @@ class CarPlayEventMappingTest {
         tracker.started()
         tracker.onStatus(CarPlayStatus.StartingHotspot)
         val reset = CarPlayStatus.Failed("Wi-Fi Direct needs a reset", wifiResetRequired = true)
-        assertEquals(listOf(AdapterEvent.Failed(FailureReason.WIFI_SETUP_FAILED, reset.message)), tracker.onStatus(reset))
+        assertEquals(listOf(AdapterEvent.Failed(FailureReason.WIFI_DIRECT_TAKEN, reset.message)), tracker.onStatus(reset))
         assertTrue(tracker.lastFailure!!.wifiResetRequired)
     }
 

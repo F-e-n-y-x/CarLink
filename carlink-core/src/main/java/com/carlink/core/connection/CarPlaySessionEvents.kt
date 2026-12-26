@@ -134,7 +134,7 @@ object CarPlayEventMapping {
             reason, hard, message, failure.startupFailure, failure.wifiResetRequired, stageName, failure.knownCause,
         )
         // A stale P2P group: DiPlay shows "Reset CarPlay Wi-Fi" and does not retry (§2.3).
-        if (failure.wifiResetRequired) return result(FailureReason.WIFI_SETUP_FAILED, hard = true)
+        if (failure.wifiResetRequired) return result(FailureReason.WIFI_DIRECT_TAKEN, hard = true)
         // DiPlay's named causes (#1058, #1062): pairing and hotspot settings no retry can change.
         when (failure.knownCause) {
             ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED, ConnectionFailureCause.NO_PAIRED_IPHONE,

@@ -58,6 +58,20 @@ internal object KeptSilence {
         return Result(out.toByteArray(), pcm.size - out.size())
     }
 
+    /**
+     * The level at the end of [pcm], for the log: the peak of each of its last [END_STEPS] steps of [END_STEP_MS] ms in
+     * percent of full scale, oldest first. A fall to 0 shows an app that fades out when paused.
+     */
+    fun endLevels(pcm: ByteArray, sampleRate: Int, frameBytes: Int): String {
+        val step = sampleRate * END_STEP_MS / 1000 * frameBytes
+        if (step <= 0) return ""
+        val steps = minOf(END_STEPS, pcm.size / step)
+        return (steps downTo 1).joinToString(",") { "${peak(pcm, pcm.size - it * step, step) * 100 / Short.MAX_VALUE}" }
+    }
+
+    private const val END_STEPS = 15
+    private const val END_STEP_MS = 100
+
     private fun peak(pcm: ByteArray, offset: Int, length: Int): Int {
         var peak = 0
         var i = offset

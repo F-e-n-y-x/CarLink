@@ -38,6 +38,7 @@ current one to `app/build/failures-table.md`.
 | PHONE_DID_NOT_JOIN: car hotspot | Your iPhone didn’t join the car’s Wi-Fi | It got the Wi-Fi details but stayed off that Wi-Fi. Wi-Fi Direct is another link to try. | **Use Wi-Fi Direct once** | Try again; Check the Wi-Fi password; Use a USB cable |
 | CAR_WIFI_SETUP_FAILED: Wi-Fi Direct | This screen couldn’t start its Wi-Fi link | Turn Wi-Fi off and on here. CarLink tries again when you come back. | **Open Wi-Fi** | Try again; Use a USB cable |
 | CAR_WIFI_SETUP_FAILED: car hotspot | This screen couldn’t start its Wi-Fi link | Its hotspot didn’t start. Wi-Fi Direct works without the hotspot. | **Use Wi-Fi Direct once** | Open Wi-Fi; Try again; Use a USB cable |
+| WIFI_DIRECT_TAKEN | Another Wi-Fi Direct link is still open | Close it to connect. If that doesn’t help, restart the stereo. | **Close it and try again** | Open Wi-Fi; Try again; Use a USB cable |
 | WIFI_OFF | Wi-Fi is off | The picture travels over Wi-Fi. This screen doesn’t need to be on a network. | **Turn on** | Use a USB cable; Try again |
 | LOCATION_OFF | Location is off | While Location is off, Android hides nearby phones and Wi-Fi networks. | **Open settings** | Use a USB cable; Try again |
 | PERMISSIONS | Permissions needed | CarLink needs Nearby devices and Location to connect your phone. | **Allow** | Open CarLink’s app page; Use a USB cable; Try again |

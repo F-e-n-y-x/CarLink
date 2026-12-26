@@ -3282,7 +3282,8 @@ private class AudioRenderer(
         runCatching { report("Audio: phone playing on, music kept at the pause played audioType=${format.audioType} " +
             "keptMs=${kept.pcm.size * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
             "silenceCutMs=${shortened.removedBytes * 1000L / bytesPerSecond.coerceAtLeast(1)} " +
-            "limitCutMs=${limitCut * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()}") }
+            "limitCutMs=${limitCut * 1000L / bytesPerSecond.coerceAtLeast(1)} $positions ${waitedFor()} " +
+            "endLevels=${KeptSilence.endLevels(kept.pcm, format.sampleRate, frameBytes)}") }
         writeHeld() // what came just before the play report follows the kept music
     }
 

@@ -159,6 +159,7 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.LINK_TOO_WEAK -> LinkProblem.LINK_TOO_WEAK
     FailureReason.PICTURE_DECODER -> LinkProblem.PICTURE_DECODER
     FailureReason.WIFI_SETUP_FAILED -> LinkProblem.CAR_WIFI_SETUP_FAILED
+    FailureReason.WIFI_DIRECT_TAKEN -> LinkProblem.WIFI_DIRECT_TAKEN
     FailureReason.BLUETOOTH -> LinkProblem.BLUETOOTH
     FailureReason.WRONG_PHONE_TYPE -> LinkProblem.WRONG_PHONE_TYPE
     FailureReason.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH

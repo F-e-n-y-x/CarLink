@@ -1969,7 +1969,8 @@ class SessionManager(
         // Give the phone its known network back on the first recovery. A repeated failure
         // gets a fresh group, after the old engine has completely stopped.
         stopEngine(a.plan.engine, keepWirelessNetwork = wirelessRecoveryCount == 1 && a.plan.engine == Engine.ANDROID_AUTO &&
-            a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED && reason != FailureReason.ENGINE_STOPPED)
+            a.plan.path == WirelessPath.WIFI_DIRECT && reason != FailureReason.WIFI_SETUP_FAILED &&
+            reason != FailureReason.WIFI_DIRECT_TAKEN && reason != FailureReason.ENGINE_STOPPED)
         val phase = SessionState.Phase.Retrying(wirelessRecoveryCount, reason,
             ProgressStage.WAITING_FOR_PHONE, detail ?: reason.retryText(a.plan.engine))
         _state.value = current.copy(phase = phase, notice = null)
@@ -2152,7 +2153,7 @@ class SessionManager(
         private val RECOVERABLE_WIRELESS_FAILURES = setOf(
             FailureReason.LINK_TOO_WEAK, FailureReason.PHONE_DID_NOT_ANSWER,
             FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR,
-            FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED, FailureReason.ENGINE_STOPPED,
+            FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED, FailureReason.WIFI_DIRECT_TAKEN, FailureReason.ENGINE_STOPPED,
         )
 
         /** The phone did not answer over Bluetooth: what a phone of the other kind looks like, too. */
@@ -2201,6 +2202,7 @@ fun FailureReason.retryText(engine: Engine): String {
         FailureReason.LINK_TOO_WEAK -> "the connection dropped"
         FailureReason.PICTURE_DECODER -> "this screen's video decoder could not show the picture"
         FailureReason.WIFI_SETUP_FAILED -> "the car's Wi-Fi link could not be set up"
+        FailureReason.WIFI_DIRECT_TAKEN -> "another Wi-Fi Direct connection is still open here"
         FailureReason.BLUETOOTH -> "the $phone did not answer over Bluetooth"
         FailureReason.WRONG_PHONE_TYPE -> "it looks like ${if (engine == Engine.CARPLAY) "an Android phone" else "an iPhone"}"
         FailureReason.EXTERNAL_BLUETOOTH -> "this stereo's Bluetooth cannot be used for wireless"

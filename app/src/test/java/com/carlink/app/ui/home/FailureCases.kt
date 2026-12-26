@@ -57,6 +57,7 @@ internal object FailureCases {
         case("car hotspot", LinkProblem.PHONE_DID_NOT_JOIN, hotspot),
         case("Wi-Fi Direct", LinkProblem.CAR_WIFI_SETUP_FAILED, direct),
         case("car hotspot", LinkProblem.CAR_WIFI_SETUP_FAILED, hotspot),
+        case("", LinkProblem.WIFI_DIRECT_TAKEN, direct),
         case("", LinkProblem.WIFI_OFF),
         case("", LinkProblem.LOCATION_OFF),
         case("", LinkProblem.PERMISSIONS),

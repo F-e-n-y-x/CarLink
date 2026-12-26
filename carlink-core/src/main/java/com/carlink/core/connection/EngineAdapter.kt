@@ -173,8 +173,10 @@ enum class FailureReason(val pathRelated: Boolean) {
     PHONE_NEVER_REACHED_CAR(true),
     /** Video stalled or never arrived on an established link. */
     LINK_TOO_WEAK(true),
-    /** The Wi-Fi Direct group or hotspot could not be created or is owned by another app. */
+    /** The Wi-Fi Direct group or hotspot could not be created. */
     WIFI_SETUP_FAILED(true),
+    /** A Wi-Fi Direct group CarLink did not make is still up here and blocks its own (#97); removing it is the driver's choice. */
+    WIFI_DIRECT_TAKEN(true),
     /** Bluetooth: phone not reachable / not paired / RFCOMM failed. */
     BLUETOOTH(false),
     /** The phone's own signals say it is the other kind (detect/KindEvidence.wrongType): this engine can never reach it. */

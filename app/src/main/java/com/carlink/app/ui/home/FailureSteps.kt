@@ -53,7 +53,7 @@ internal fun failedStep(link: LinkState): Int? {
         LinkProblem.BLUETOOTH, LinkProblem.BLUETOOTH_UNUSABLE, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.EXTERNAL_BLUETOOTH, LinkProblem.EXTERNAL_MODULE,
         LinkProblem.WRONG_PHONE_TYPE, LinkProblem.USB -> 0
         LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_NEVER_REACHED_CAR, LinkProblem.PHONE_DID_NOT_JOIN,
-        LinkProblem.CAR_WIFI_SETUP_FAILED -> 2
+        LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.WIFI_DIRECT_TAKEN -> 2
         LinkProblem.LINK_TOO_WEAK, LinkProblem.PICTURE_DECODER -> 3
         LinkProblem.CARPLAY_AUTH_MISSING, LinkProblem.CARPLAY_AUTH_FAILED, LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF, LinkProblem.SAME_WIFI_DETAILS_MISSING,
         LinkProblem.SAME_WIFI_NOT_JOINED, LinkProblem.SAME_WIFI_PHONE_HOTSPOT, LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, LinkProblem.CAR_HOTSPOT_OFF,
