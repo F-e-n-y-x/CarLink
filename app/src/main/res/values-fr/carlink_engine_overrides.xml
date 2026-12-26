@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Engine strings the driver can see during a session (CarPlay picture, notifications, cluster,
+  system settings), reworded for CarLink. App resources override library resources of the same
+  name; each name is listed in scripts/resource_collisions_allowlist.txt. Keep every format
+  placeholder of the engine's original. Strings only on DiPlay's/DiAuto's own screens (never shown
+  in CarLink) are left alone.
+  Translations: a text missing in values-<language>/carlink_engine_overrides.xml shows this English
+  one, not the engine's own translation (CarLinkLanguageResources in app/build.gradle.kts).
+-->
+<resources>
+    <!-- DiPlay: CarPlayHostActivity -->
+    <string name="back_to_diplay">Retour à CarLink</string>
+    <string name="could_not_start_carplay_return_to_diplay_and_check_app_per">Impossible de démarrer CarPlay. Revenez dans CarLink et vérifiez les autorisations.</string>
+    <string name="allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per">Dans les autorisations de l’autoradio, autorisez CarLink à accéder aux appareils à proximité.</string>
+    <string name="allow_precise_location_for_diplay_in_the_head_unit_s_app_p">Dans les autorisations de l’autoradio, autorisez CarLink à accéder à la position précise.</string>
+    <string name="existing_wifi_instructions">Connectez la voiture et l’iPhone au même réseau Wi-Fi dans leurs paramètres. Saisissez ci-dessous le nom exact du réseau et son mot de passe WPA2. Laissez le mot de passe vide seulement si le réseau est ouvert. Sur le routeur, choisissez WPA2 ou WPA2/WPA3 et désactivez l’isolation des clients. CarLink garde ce Wi-Fi et ne crée pas de point d’accès.</string>
+    <string name="open_diplay_settings_hint">Pendant CarPlay, glissez %1$d doigts vers le bas pour ouvrir le menu.</string>
+    <string name="carplay_settings">Menu CarPlay</string>
+    <string name="side_panel_full_screen">Plein écran</string>
+    <string name="setup_error_auth">Il manque des fichiers CarPlay dans cette version. Le Diagnostic de CarLink (dans Paramètres, en bas de la barre) explique quoi faire.</string>
+    <!-- DiPlay: dashboard map and the accessibility service shown in system settings -->
+    <string name="cluster_waiting_for_map">CarLink · en attente de la carte CarPlay</string>
+    <string name="wheel_key_service_label">Boutons au volant CarLink</string>
+    <string name="wheel_key_service_description">Permet à CarLink d’utiliser les boutons au volant que vous avez choisis pour zoomer la carte CarPlay sur le compteur et se déplacer dans CarPlay. Il ne reçoit que les appuis sur ces boutons et ne lit pas l’écran.</string>
+
+    <!-- DiAuto: AapProjectionActivity's exit menu (two-finger swipe from the edge) and its one-time hint -->
+    <string name="exit_dialog_stop">Déconnecter</string>
+    <string name="exit_dialog_background">Mettre en arrière-plan</string>
+    <string name="gesture_hint">Astuce : glissez deux doigts depuis le bord gauche pour ouvrir le menu Android Auto.</string>
+
+    <!-- DiAuto: AapService notifications -->
+    <string name="notification_service_running">Android Auto est prêt</string>
+    <string name="boot_loop_paused_generic">Cet appareil a redémarré trois fois de suite après le lancement d’Android Auto sans fil : le sans-fil est désactivé pour cette fois. L’USB marche toujours. Ouvrez CarLink pour le réactiver.</string>
+    <string name="boot_loop_paused_native_wifi_direct">Cet appareil a redémarré trois fois de suite après le lancement d’Android Auto sans fil : le sans-fil est désactivé pour cette fois. Sur certains autoradios, le Wi-Fi Direct fait planter tout l’appareil. Utilisez plutôt le Wi-Fi de la voiture. L’USB marche toujours.</string>
+</resources>
