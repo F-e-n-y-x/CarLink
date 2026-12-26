@@ -63,6 +63,9 @@ class AaSessionSettingsTest {
         assertEquals("DiAuto's CAR_SIGNAL", 6, night(com.carlink.core.settings.DayNight.AUTOMATIC, lights = true))
         assertEquals("a fixed choice wins", 1, night(com.carlink.core.settings.DayNight.DAY, lights = true))
         assertEquals(3, night(com.carlink.core.settings.DayNight.SCHEDULE, lights = true))
+        for (choice in com.carlink.core.settings.DayNight.entries) assertEquals("$choice", choice == com.carlink.core.settings.DayNight.SYSTEM,
+            AaSessionSettings.values(base.copy(dayNight = choice), Transport.USB, null, VehicleProfile.GENERIC, "My Car", 320)
+                .values[AaSessionSettings.NIGHT_SYSTEM_KEY])
         assertEquals(com.andrerinas.openheadunit.utils.Settings.NightMode.CAR_SIGNAL.value, 6)
     }
 

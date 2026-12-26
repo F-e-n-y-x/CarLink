@@ -74,6 +74,10 @@ data class SettingsUi(
     val phones: List<com.carlink.core.detect.PairedPhone> = emptyList(),
     /** An `su` binary exists on disk (checked by file, never by running it): Root mode is offered. */
     val rootAvailable: Boolean = false,
+    /** CarLink may open an I2C bus of this device, so its own MFi chip can be offered (#39). */
+    val i2cBusOpen: Boolean = false,
+    /** What the search for that chip came to. */
+    val boardMfi: com.carlink.core.connection.BoardMfi.Search = com.carlink.core.connection.BoardMfi.Search.NotDone,
     /** Enabled vendor projection apps that take the phone first (ZLink, FYT's Car Link), by name. */
     val otherProjectionApps: List<String> = emptyList(),
 )
@@ -319,6 +323,7 @@ internal fun audioDelayDetailRes(delay: AudioDelay): Int = when (delay) {
 @StringRes
 internal fun dayNightDetailRes(mode: DayNight): Int = when (mode) {
     DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto_detail
+    DayNight.SYSTEM -> R.string.carlink_settings_daynight_system_detail
     DayNight.DAY -> R.string.carlink_settings_daynight_day_detail
     DayNight.NIGHT -> R.string.carlink_settings_daynight_night_detail
     DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule_detail
@@ -334,6 +339,7 @@ internal fun layoutDetailRes(mode: UiProfileMode): Int = when (mode) {
 @StringRes
 internal fun dayNightLabelRes(mode: DayNight): Int = when (mode) {
     DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto
+    DayNight.SYSTEM -> R.string.carlink_settings_daynight_system
     DayNight.DAY -> R.string.carlink_settings_daynight_day
     DayNight.NIGHT -> R.string.carlink_settings_daynight_night
     DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule

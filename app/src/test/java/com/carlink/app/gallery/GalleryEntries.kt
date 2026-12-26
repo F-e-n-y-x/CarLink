@@ -241,6 +241,7 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     },
     // The iPhone took the Wi-Fi details but never joined: no claim that its Wi-Fi was off.
     home("failed-iphone-not-joined") { HomeContent(ui(link = failed(LinkProblem.PHONE_DID_NOT_JOIN)), actions) },
+    home("failed-direct-taken") { HomeContent(ui(link = failed(LinkProblem.WIFI_DIRECT_TAKEN)), actions) },
     home("failed-car-wifi-setup") { HomeContent(ui(link = failed(LinkProblem.CAR_WIFI_SETUP_FAILED)), actions) },
     home("failed-carplay-auth-failed") { HomeContent(ui(link = failed(LinkProblem.CARPLAY_AUTH_FAILED)), actions) },
     home("failed-no-answer-usb") {
@@ -283,6 +284,9 @@ private fun homeEntries(): List<GalleryEntry> = with(HomeFakes) { listOf(
     // Android Auto's head unit server took the connection and went silent: restart it (#84).
     home("failed-head-unit-server-stuck") {
         HomeContent(ui(link = failed(LinkProblem.HEAD_UNIT_SERVER_STUCK, engine = Engine.ANDROID_AUTO), phones = listOf(pixel)), actions)
+    },
+    home("dialog-server-stuck", opensWindow = true) {
+        com.carlink.app.ui.home.ServerStepsDialog(stuck = true, onAppInfo = {}) {}
     },
     home("failed-engine") {
         HomeContent(ui(link = failed(LinkProblem.ENGINE, engine = Engine.ANDROID_AUTO), phones = listOf(pixel, iphone)), actions)

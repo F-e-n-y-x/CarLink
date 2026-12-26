@@ -63,4 +63,12 @@
     <string name="carlink_about_updates_unsupported">Ta različica se ne posodablja sama. Za posodobitve namestite izdajo z GitHuba.</string>
     <string name="carlink_about_auto_updates">Samodejno preverjaj posodobitve</string>
     <string name="carlink_about_auto_updates_body">Vsakih 6 ur, ko je CarLink odprt in noben telefon ni povezan. Brez vprašanja se nič ne prenese.</string>
+    <!-- Which versions the driver is offered: a choice of two buttons, Stable or Beta. -->
+    <string name="carlink_about_channel">Različice, ki jih prejemate</string>
+    <string name="carlink_about_channel_stable">Stabilne</string>
+    <string name="carlink_about_channel_beta">Beta</string>
+    <!-- Shown while Stable is chosen. -->
+    <string name="carlink_about_channel_stable_body">Samo dokončane različice. Če je nameščena beta, jo obdržite, dokler ne izide novejša stabilna različica.</string>
+    <!-- Shown while Beta is chosen. -->
+    <string name="carlink_about_channel_beta_body">Nove različice prej. Lahko imajo nove težave; prosimo, prijavite jih. Na starejšo različico se ne morete vrniti brez ponovne namestitve CarLinka.</string>
 </resources>

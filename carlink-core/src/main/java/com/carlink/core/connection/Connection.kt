@@ -377,8 +377,10 @@ object Connection {
     }
 
     /** Each engine's own checks, in [Problem] terms. */
-    private fun enginePreflight(app: Context, settings: UnifiedSettings, request: SessionRequest, path: WirelessPath?): List<Problem> {
+    internal fun enginePreflight(app: Context, settings: UnifiedSettings, request: SessionRequest, path: WirelessPath?): List<Problem> {
         if (request.engine != Engine.CARPLAY) return emptyList()
+        // Before the authentication check, which reads the chosen target: writeSession only runs once it passed.
+        BoardMfi.select(app, settings.useBoardMfi, settings.boardMfiPath)
         val plan = SessionPlan(request.engine, request.transport, path, request.phoneAddress, request.phoneName, request.usbAttach)
         return CarPlayPreflight.check(app, plan, settings).map { problem ->
             when (problem) {

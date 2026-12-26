@@ -69,6 +69,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -121,12 +125,15 @@ import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.GlassCard
 import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.premium.TellTale
+import com.carlink.app.ui.settings.ChoiceSheet
 import com.carlink.app.ui.settings.GlassGroup
 import com.carlink.app.ui.settings.GroupDivider
+import com.carlink.app.ui.settings.Preset
 import com.carlink.app.ui.settings.SettingsRow
 import com.carlink.app.ui.settings.carBrandLabel
 import com.carlink.app.ui.settings.interfaceSizeLabel
 import com.carlink.app.ui.settings.isCar
+import com.carlink.app.ui.settings.languageLabel
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.CarMotion
 import com.carlink.app.ui.theme.LocalLiteRendering
@@ -144,6 +151,7 @@ import com.carlink.core.detect.HostFacts
 import com.carlink.core.detect.KnownPhones
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.detect.PhonesRepository
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.CarBrand
 import com.carlink.core.settings.InterfaceSize
 import kotlinx.coroutines.Dispatchers
@@ -325,6 +333,12 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             }
         }
         override fun decline(item: SetupItem) { declined = declined + item.name }
+        override fun setLanguage(tag: String) {
+            if (tag == AppLanguage.current(context)) return
+            AppLanguage.choose(context, tag)
+            // Android 13+ recreates the screen by itself, as in Settings; the setup stays on this step.
+            if (android.os.Build.VERSION.SDK_INT < 33) context.findActivity()?.recreate()
+        }
         override fun chooseDevice(type: DeviceType) { deviceType = type.name }
         override fun setCarBrand(brand: CarBrand) = vm.setCarBrand(brand)
         override fun choosePhone(kind: PhoneKind) {
@@ -358,6 +372,7 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             cable = false
         }
         override fun fix(problem: LinkProblem) = fixProblem(problem)
+        override fun freeWifiDirect() = vm.freeWifiDirect()
         override fun saveWifi(hotspot: Boolean, ssid: String, password: String, replaces: String?) =
             if (hotspot) vm.saveCarHotspot(ssid, password) else vm.saveSameWifi(ssid, password, replaces)
         override fun openOtherApp() {
@@ -408,6 +423,8 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         noPhoneYet = noPhoneYet,
         otherAppPausesZLink = otherApps?.fix == com.carlink.app.diagnostics.CheckFix.PauseZLink,
         network = network,
+        languages = com.carlink.app.Languages.available,
+        language = remember { AppLanguage.current(context) },
     )
 
     // The screens hand over by themselves: a phone found, the connection up, a phone dropped; and Allow done.
@@ -491,12 +508,12 @@ internal fun SetupContent(ui: SetupUi, actions: SetupActions) = FlowMaterial {
                     val shown = ui.copy(step = step)
                     if (landscape) {
                         Row(Modifier.fillMaxSize().padding(horizontal = margin)) {
-                            ScrollPane(Modifier.weight(0.55f), viewport) { StepCopy(shown, actions) }
+                            SetupPane(Modifier.weight(0.55f), shown, actions) { StepCopy(shown, actions) }
                             Spacer(Modifier.width(dimens.gutter))
                             SetupHero(step, ui.deviceType, ui.kind, Modifier.weight(0.45f).fillMaxHeight())
                         }
                     } else {
-                        ScrollPane(Modifier.fillMaxWidth().padding(horizontal = margin), viewport, center = false) {
+                        SetupPane(Modifier.fillMaxWidth().padding(horizontal = margin), shown, actions, center = false) {
                             SetupHero(step, ui.deviceType, ui.kind, Modifier.fillMaxWidth().height((viewport * 0.34f).coerceIn(140.dp, 300.dp)))
                             StepCopy(shown, actions)
                         }
@@ -507,16 +524,37 @@ internal fun SetupContent(ui: SetupUi, actions: SetupActions) = FlowMaterial {
     }
 }
 
-/** A column that centres its content in [viewport] and scrolls when it is taller. */
+/**
+ * A step's column: centred, scrolling when it is taller than the space, with a fade at the bottom while more follows.
+ * The brand list and the permission list are taller than a small upright screen, so their buttons stay below the scroll (#97).
+ */
 @Composable
-private fun ScrollPane(modifier: Modifier, viewport: Dp, center: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxHeight().verticalScroll(rememberScrollState()).heightIn(min = viewport)
-            .padding(vertical = CarLinkTokens.dimens.gutter),
-        verticalArrangement = if (center) Arrangement.Center else Arrangement.Top,
-        content = content,
-    )
+private fun SetupPane(modifier: Modifier, ui: SetupUi, actions: SetupActions, center: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val gutter = CarLinkTokens.dimens.gutter
+    val scroll = rememberScrollState()
+    val bg = flowColors.bg
+    Column(modifier.fillMaxHeight()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).drawWithContent {
+            drawContent()
+            if (scroll.canScrollForward) {
+                val fade = 32.dp.toPx().coerceAtMost(size.height)
+                drawRect(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg), startY = size.height - fade, endY = size.height),
+                    topLeft = Offset(0f, size.height - fade), size = Size(size.width, fade))
+            }
+        }) {
+            val viewport = maxHeight
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).heightIn(min = viewport).padding(vertical = gutter),
+                verticalArrangement = if (center) Arrangement.Center else Arrangement.Top,
+                content = content,
+            )
+        }
+        if (pinsActions(ui)) PinnedActions(ui, actions, Modifier.padding(top = CarLinkTokens.dimens.targetGap, bottom = gutter))
+    }
 }
+
+/** The steps whose main buttons stay in view below the scrolling part. */
+private fun pinsActions(ui: SetupUi) = !ui.finishOnly && (ui.step == SetupStep.DEVICE || (ui.step == SetupStep.ALLOW && !ui.blocked))
 
 @Composable
 private fun SetupTopBar(ui: SetupUi, actions: SetupActions, margin: Dp) {
@@ -701,17 +739,22 @@ private fun pairCopy(ui: SetupUi): Copy {
 /** The session's problem when it says more than "the engine failed" (Home has words and a fix for it), else null. */
 private fun knownProblem(session: LinkState): LinkProblem? = session.problem?.takeIf { it != LinkProblem.ENGINE }
 
+/** Wheel and D-pad start each step on its next action; touch never shows a ring. */
+@Composable
+private fun rememberStepFocus(step: SetupStep): FocusRequester {
+    val primary = remember { FocusRequester() }
+    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
+    LaunchedEffect(step, inputMode) {
+        if (inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { primary.requestFocus() }
+    }
+    return primary
+}
+
 /** What sits under a step's words: its controls and, where it has them, its list. */
 @Composable
 private fun StepControls(ui: SetupUi, actions: SetupActions) {
     val dimens = CarLinkTokens.dimens
-    // Wheel and D-pad start each step on its next action; touch never shows a ring.
-    val primary = remember { FocusRequester() }
-    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
-    LaunchedEffect(ui.step, inputMode) {
-        if (inputMode == androidx.compose.ui.input.InputMode.Keyboard) runCatching { primary.requestFocus() }
-    }
-    val first = Modifier.focusRequester(primary)
+    val first = if (pinsActions(ui)) Modifier else Modifier.focusRequester(rememberStepFocus(ui.step))
     Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(dimens.gutter)) {
         if (ui.finishOnly) {
             FinishRows(ui, actions, ui.permissions.filter { it.item in SetupPermissions.deferred(ui.permissions) })
@@ -722,8 +765,8 @@ private fun StepControls(ui: SetupUi, actions: SetupActions) {
             SetupStep.HELLO -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dimens.gutter)) {
                 IonButton(stringResource(R.string.carlink_setup_welcome_start), actions::next, first, icon = R.drawable.carlink_ic_arrow_forward)
                 Text(stringResource(R.string.carlink_setup_welcome_time), style = flowText(flowSizes.label), color = flowColors.dim)
-            }
-            SetupStep.DEVICE -> DeviceControls(ui, actions, first)
+            }.also { LanguageChoice(ui, actions) }
+            SetupStep.DEVICE -> DeviceControls(ui, actions)
             SetupStep.PHONE -> PhoneControls(ui, actions, first)
             SetupStep.ALLOW -> AllowControls(ui, actions, first)
             SetupStep.PAIR -> if (showOtherAppWarning(ui)) OtherAppControls(ui, actions, first) else PairControls(ui, actions, first)
@@ -737,10 +780,24 @@ private fun StepControls(ui: SetupUi, actions: SetupActions) {
     }
 }
 
+/** Hello's language button, named by the language CarLink speaks now, so it is found without reading the rest. */
+@Composable
+private fun LanguageChoice(ui: SetupUi, actions: SetupActions) {
+    if (ui.languages.size < 2) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.carlink_settings_language)
+    val now = AppLanguage.nameOf(AppLanguage.match(ui.languages, ui.language) ?: com.carlink.app.Languages.ofTexts(LocalContext.current).toLanguageTag())
+    GlassButton(now, { open = true }, Modifier.semantics { contentDescription = "$title: $now" }, icon = R.drawable.carlink_ic_translate)
+    if (open) ChoiceSheet(title, null, false,
+        (listOf(null) + ui.languages).map { Preset(it ?: AppLanguage.SYSTEM, languageLabel(it)) },
+        AppLanguage.match(ui.languages, ui.language) ?: AppLanguage.SYSTEM,
+        onSelect = { tag -> open = false; actions.setLanguage(tag) }, onDismiss = { open = false })
+}
+
 // ---- Device and phone ---------------------------------------------------------------------------
 
 @Composable
-private fun DeviceControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
+private fun DeviceControls(ui: SetupUi, actions: SetupActions) {
     val c = flowColors
     val dimens = CarLinkTokens.dimens
     FlowSegmented(DeviceType.entries.map { it to stringResource(it.label) }, ui.deviceType, actions::chooseDevice, Modifier.widthIn(max = 640.dp))
@@ -755,12 +812,26 @@ private fun DeviceControls(ui: SetupUi, actions: SetupActions, first: Modifier) 
             }
         }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+    Text(stringResource(if (ui.deviceType == DeviceType.TWO_WHEELER) R.string.carlink_setup_device_note_two_wheeler
+        else R.string.carlink_setup_device_note), style = flowText(flowSizes.label), color = c.dim)
+}
+
+/** The buttons of a step that [pinsActions], below its scrolling part ([SetupPane]). */
+@Composable
+private fun PinnedActions(ui: SetupUi, actions: SetupActions, modifier: Modifier) {
+    val dimens = CarLinkTokens.dimens
+    FlowRow(modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
+        val first = Modifier.focusRequester(rememberStepFocus(ui.step))
+        if (ui.step == SetupStep.ALLOW) {
+            if (ui.findMissing == 0) IonButton(stringResource(R.string.carlink_setup_continue), actions::next, first)
+            else IonButton(stringResource(if (ui.refused.isEmpty()) R.string.carlink_setup_allow else R.string.carlink_setup_allow_again),
+                actions::allowFind, first)
+            GlassButton(stringResource(R.string.carlink_setup_cable_instead), { actions.useCable(true) })
+            return@FlowRow
+        }
         IonButton(stringResource(R.string.carlink_setup_continue), actions::next, first)
         if (ui.deviceType.hasBrand) GlassButton(stringResource(R.string.carlink_setup_brand_skip), actions::next)
     }
-    Text(stringResource(if (ui.deviceType == DeviceType.TWO_WHEELER) R.string.carlink_setup_device_note_two_wheeler
-        else R.string.carlink_setup_device_note), style = flowText(flowSizes.label), color = c.dim)
 }
 
 /** The brand as plain name chips (never a logo); the chosen one, or BYD when detected, is lit. */
@@ -834,12 +905,6 @@ private fun AllowControls(ui: SetupUi, actions: SetupActions, first: Modifier) {
         return
     }
     PermissionRows(ui, actions, ui.findItems, showRefused = true)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(dimens.targetGap), verticalArrangement = Arrangement.spacedBy(dimens.targetGap)) {
-        if (ui.findMissing == 0) IonButton(stringResource(R.string.carlink_setup_continue), actions::next, first)
-        else IonButton(stringResource(if (ui.refused.isEmpty()) R.string.carlink_setup_allow else R.string.carlink_setup_allow_again),
-            actions::allowFind, first)
-        GlassButton(stringResource(R.string.carlink_setup_cable_instead), { actions.useCable(true) })
-    }
     Text(stringResource(R.string.carlink_setup_allow_note), style = flowText(flowSizes.label), color = c.dim)
 }
 
@@ -1047,6 +1112,8 @@ private fun ConnectControls(ui: SetupUi, actions: SetupActions, first: Modifier)
             // As on Home: trying again cannot help before the name and password are there.
             wifiDetails ->
                 IonButton(stringResource(R.string.carlink_home_same_wifi_enter), { wifiPassword = true }, first, icon = R.drawable.carlink_ic_wifi)
+            problem == LinkProblem.WIFI_DIRECT_TAKEN ->
+                IonButton(stringResource(R.string.carlink_home_fix_free_direct), actions::freeWifiDirect, first, icon = R.drawable.carlink_ic_p2p)
             wrongType -> IonButton(useEngineLabel(other!!), { actions.setKind(other) }, first, icon = R.drawable.carlink_ic_smartphone)
             session?.stage == LinkStage.FAILED ->
                 IonButton(stringResource(R.string.carlink_home_try_again), actions::retry, first, icon = R.drawable.carlink_ic_refresh)

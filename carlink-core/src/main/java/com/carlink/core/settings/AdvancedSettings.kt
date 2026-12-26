@@ -245,6 +245,10 @@ object AdvancedSettings {
         AdvancedSetting("cp_clear_prompts", Engine.CARPLAY, SettingsCategory.SOUND, Tier.ADVANCED,
             R.string.carlink_engine_cp_clear_prompts, R.string.carlink_engine_cp_clear_prompts_detail,
             Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadSpeechWithout8And16Khz, AirPlayPersistence::saveSpeechWithout8And16Khz)),
+        // #202: the iPhone is also paired with the car's own Bluetooth and plays there, or on this screen's. DiPlay's own opt-in.
+        AdvancedSetting("cp_music_link_drop", Engine.CARPLAY, SettingsCategory.SOUND, Tier.ADVANCED,
+            R.string.carlink_engine_cp_music_link_drop, R.string.carlink_engine_cp_music_link_drop_detail,
+            Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadCarMusicLinkDrop, AirPlayPersistence::saveCarMusicLinkDrop)),
         AdvancedSetting("cp_echo", Engine.CARPLAY, SettingsCategory.SOUND, Tier.ADVANCED,
             R.string.carlink_engine_cp_echo, R.string.carlink_engine_cp_echo_detail,
             Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadCallEchoCancellation, AirPlayPersistence::saveCallEchoCancellation)),

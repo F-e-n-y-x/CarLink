@@ -38,6 +38,7 @@ current one to `app/build/failures-table.md`.
 | PHONE_DID_NOT_JOIN: car hotspot | Your iPhone didn’t join the car’s Wi-Fi | It got the Wi-Fi details but stayed off that Wi-Fi. Wi-Fi Direct is another link to try. | **Use Wi-Fi Direct once** | Try again; Check the Wi-Fi password; Use a USB cable |
 | CAR_WIFI_SETUP_FAILED: Wi-Fi Direct | This screen couldn’t start its Wi-Fi link | Turn Wi-Fi off and on here. CarLink tries again when you come back. | **Open Wi-Fi** | Try again; Use a USB cable |
 | CAR_WIFI_SETUP_FAILED: car hotspot | This screen couldn’t start its Wi-Fi link | Its hotspot didn’t start. Wi-Fi Direct works without the hotspot. | **Use Wi-Fi Direct once** | Open Wi-Fi; Try again; Use a USB cable |
+| WIFI_DIRECT_TAKEN | Another Wi-Fi Direct link is still open | Close it to connect. If that doesn’t help, restart the stereo. | **Close it and try again** | Open Wi-Fi; Try again; Use a USB cable |
 | WIFI_OFF | Wi-Fi is off | The picture travels over Wi-Fi. This screen doesn’t need to be on a network. | **Turn on** | Use a USB cable; Try again |
 | LOCATION_OFF | Location is off | While Location is off, Android hides nearby phones and Wi-Fi networks. | **Open settings** | Use a USB cable; Try again |
 | PERMISSIONS | Permissions needed | CarLink needs Nearby devices and Location to connect your phone. | **Allow** | Open CarLink’s app page; Use a USB cable; Try again |
@@ -53,6 +54,7 @@ current one to `app/build/failures-table.md`.
 | PICTURE_DECODER: Picture is Light already | This screen couldn’t show the picture | The phone connected, but the video chip couldn’t play the picture. Other picture settings may work. | **Picture settings** | Try again |
 | CARPLAY_AUTH_MISSING | CarPlay can’t sign in | This build of CarLink lacks the files CarPlay needs, so no iPhone can connect. Diagnostics has the details. | **Diagnostics** | Another phone |
 | CARPLAY_AUTH_FAILED | CarPlay couldn’t sign in | The sign-in check failed on this screen. Try it once more. | **Try again** | Use a USB cable |
+| MFI_CHIP_SILENT | This device’s MFi chip doesn’t answer | Your iPhone is fine. Restart this device, or turn off “Use this device’s MFi chip” in Settings › Connection › Show advanced. | **Try again** | Another phone; Diagnostics |
 | EXTERNAL_BLUETOOTH | Wireless isn’t available on this stereo yet | Its Bluetooth is a separate module that phones can’t use for this. Try a USB cable. | **Use a USB cable** | Use this screen’s Bluetooth |
 | EXTERNAL_MODULE: FYT stereo with its Car Link app | The stereo’s Bluetooth is busy or blocked | Its own “Car Link” app may be using it. Disable that app, then come back here. | **Open the Car Link app’s page** | Use a USB cable; Try again; Use this screen’s Bluetooth |
 | EXTERNAL_MODULE: other stereos | Couldn’t reach the stereo’s Bluetooth module | Wireless through this module is experimental and didn’t work here. Try a USB cable. | **Use a USB cable** | Try again; Use this screen’s Bluetooth |

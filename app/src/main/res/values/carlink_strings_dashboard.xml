@@ -220,7 +220,12 @@
     <string name="carlink_home_error_not_joined_phone_title">Your phone didn’t join the car’s Wi-Fi</string>
     <string name="carlink_home_error_not_joined_body">It got the Wi-Fi details. Check that Wi-Fi is on in the phone’s settings.</string>
     <string name="carlink_home_error_car_wifi_title">This screen couldn’t start its Wi-Fi link</string>
+    <!-- Something else on this screen holds Wi-Fi Direct: another app, or a CarLink installed before. -->
+    <string name="carlink_home_error_direct_taken_title">Another Wi-Fi Direct link is still open</string>
+    <string name="carlink_home_error_direct_taken_body">Close it to connect. If that doesn’t help, restart the stereo.</string>
     <string name="carlink_home_error_car_wifi_body">Turn Wi-Fi off and on here. CarLink tries again when you come back.</string>
+    <string name="carlink_home_error_mfi_chip_title">This device’s MFi chip doesn’t answer</string>
+    <string name="carlink_home_error_mfi_chip_body">Your iPhone is fine. Restart this device, or turn off “Use this device’s MFi chip” in Settings › Connection › Show advanced.</string>
     <string name="carlink_home_error_auth_failed_title">CarPlay couldn’t sign in</string>
     <string name="carlink_home_error_auth_failed_body">The sign-in check failed on this screen. Try it once more.</string>
     <string name="carlink_home_error_refused_body_direct">On the phone, turn Wi-Fi off and on, then try again.</string>
@@ -289,6 +294,8 @@
     <string name="carlink_home_fix_turn_on">Turn on</string>
     <string name="carlink_home_fix_allow">Allow</string>
     <string name="carlink_home_fix_open_settings">Open settings</string>
+    <!-- Button: closes the other Wi-Fi Direct link and connects. -->
+    <string name="carlink_home_fix_free_direct">Close it and try again</string>
     <string name="carlink_home_fix_open_wifi">Open Wi-Fi</string>
     <string name="carlink_home_fix_open_hotspot">Open hotspot settings</string>
 
@@ -449,7 +456,9 @@
     <string name="carlink_home_fix_app_page_sub">If Android doesn’t ask</string>
     <!-- The names in it (Version, Start head unit server, ⋮) are Android Auto's own: write them as Android Auto shows them in your language. Same below. -->
     <string name="carlink_home_server_steps">1. Tap Open Android Auto settings.\n2. Scroll to Version and tap it 10 times, then allow developer settings.\n3. Open the ⋮ menu at the top right and tap Start head unit server.\n4. Come back here: CarLink tries again by itself.</string>
-    <string name="carlink_home_server_steps_stuck">1. Tap Open Android Auto settings.\n2. In the ⋮ menu, tap Stop head unit server, then Start head unit server.\n3. Come back here: CarLink tries again by itself.</string>
+    <string name="carlink_home_server_steps_stuck">1. Tap Open Android Auto settings.\n2. In the ⋮ menu, tap Stop head unit server, then Start head unit server.\n3. Come back here: CarLink tries again by itself.\n\nStill stuck? Tap Open app info, then Force stop. Then start the head unit server again.</string>
+    <!-- Opens Android's own page about the Android Auto app, which has Force stop. The steps above name this button. -->
+    <string name="carlink_home_server_app_info">Open app info</string>
     <!-- Under the cable's steps, where wireless is not possible on this stereo. -->
     <string name="carlink_home_cable_why">Wireless needs your phone to talk to this screen’s own Bluetooth. On this stereo that is a separate module apps can’t use.</string>
     <string name="carlink_home_fix_charging">Choose less charging</string>

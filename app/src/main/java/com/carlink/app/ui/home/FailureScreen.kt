@@ -54,6 +54,7 @@ import com.carlink.app.ui.flow.flowFocus
 import com.carlink.app.ui.flow.flowSizes
 import com.carlink.app.ui.flow.flowText
 import com.carlink.app.ui.flow.flowTitle
+import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.settings.ChoiceSheet
 import com.carlink.app.ui.settings.Preset
@@ -139,6 +140,7 @@ internal fun failureFix(action: FailureAction, ui: HomeUi, actions: HomeActions,
             FailureFix(stringResource(R.string.carlink_home_use_wifi_instead, isolate(joined)), null, R.drawable.carlink_ic_wifi, local.wifiPassword) }
         // Coming back from any of these screens tries again by itself (rememberProblemFix).
         FailureAction.WIFI_SETTINGS -> fix(R.string.carlink_home_fix_open_wifi, R.drawable.carlink_ic_wifi) { actions.fix(LinkProblem.CAR_WIFI_SETUP_FAILED) }
+        FailureAction.FREE_WIFI_DIRECT -> fix(R.string.carlink_home_fix_free_direct, R.drawable.carlink_ic_p2p, onClick = actions::freeWifiDirect)
         FailureAction.CAR_LINK_APP -> fix(R.string.carlink_home_fix_car_link, R.drawable.carlink_ic_apps) { actions.fix(LinkProblem.EXTERNAL_MODULE) }
         FailureAction.AA_SETTINGS -> fix(R.string.carlink_home_open_aa_settings, R.drawable.carlink_ic_settings) { problem?.let(actions::fix) }
         FailureAction.APP_PAGE -> fix(R.string.carlink_home_fix_app_page, R.drawable.carlink_ic_settings, R.string.carlink_home_fix_app_page_sub,
@@ -244,9 +246,9 @@ internal fun ChargingSheet(onPick: (UsbChargingCurrent) -> Unit, onDismiss: () -
     )
 }
 
-/** How to start (or restart) Android Auto's head unit server. */
+/** How to start (or restart) Android Auto's head unit server. Stuck, [onAppInfo] opens Android Auto's page with Force stop (#221). */
 @Composable
-internal fun ServerStepsDialog(stuck: Boolean, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+internal fun ServerStepsDialog(stuck: Boolean, onAppInfo: () -> Unit, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (stuck) R.string.carlink_home_error_hu_server_stuck_title else R.string.carlink_home_error_hu_server_title)) },
@@ -255,6 +257,7 @@ internal fun ServerStepsDialog(stuck: Boolean, onDismiss: () -> Unit) = com.carl
                 Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyLarge)
         },
         confirmButton = { IonButton(stringResource(R.string.carlink_home_cable_ok), onDismiss) },
+        dismissButton = if (stuck) ({ GlassButton(stringResource(R.string.carlink_home_server_app_info), onAppInfo) }) else null,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
 }

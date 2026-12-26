@@ -67,6 +67,7 @@ class FailureActionsTest {
         assertEquals(FailureAction.USE_CURRENT_WIFI, first(LinkProblem.SAME_WIFI_NOT_JOINED) { copy(otherWifiKnown = true) })
         assertEquals(FailureAction.CAR_LINK_APP, first(LinkProblem.EXTERNAL_MODULE) { copy(carLinkApp = true) })
         assertEquals(FailureAction.CABLE_HELP, first(LinkProblem.EXTERNAL_MODULE))
+        assertEquals(FailureAction.FREE_WIFI_DIRECT, first(LinkProblem.WIFI_DIRECT_TAKEN, WirelessPath.WIFI_DIRECT))
         assertEquals(FailureAction.LIGHT_PICTURE, first(LinkProblem.PICTURE_DECODER))
         assertEquals(FailureAction.PICTURE_SETTINGS, first(LinkProblem.PICTURE_DECODER) { copy(lightPicture = true) })
         assertEquals(FailureAction.LESS_CHARGING, first(LinkProblem.USB, null) { copy(transport = Transport.USB, lessCharging = true) })
