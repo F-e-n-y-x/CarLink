@@ -20,6 +20,7 @@ is what the in-app update popup shows.
 - **Day and night, "System":** Android Auto can follow Android's dark theme, for stereos that switch it with the headlights (#227).
 - **Language in setup:** choose CarLink's language on the first screen.
 - **CarPlay music after a pause** goes on with a shorter gap (#97).
+- **Android Auto start:** two starts at the same moment no longer disturb each other. By @0nezar0.
 
 ## [1.1.0] - 2026-12-24
 
