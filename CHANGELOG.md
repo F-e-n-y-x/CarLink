@@ -6,25 +6,22 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
-- **Android Auto messages** such as “Android Auto is starting…” now show in French and Spanish.
+## [1.1.1] - 2026-12-27
+
+- **New languages:** French and Spanish by @Drazozo, Slovenian by @thehijacker. Choose the language on the first setup screen or in Settings.
 - **Stable or Beta:** choose in Settings › About which versions you get. Beta offers new versions earlier. It replaces "Get test versions".
-- **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
-- **CarPlay with the device's own MFi chip,** for some AI boxes and stereos: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. If the chip stops answering, CarLink signs with its own files where it has them (#39). By @burakCokyildirim.
-- **Fewer files to choose from** on the download page.
-- **"CarPlay navigation" widget** on the stereo's home screen: it now says CarLink instead of DiPlay while CarPlay is not connected.
-- **Slovenian** translation, by @thehijacker.
-- **French** translation, by @Drazozo.
-- **Spanish** translation, by @Drazozo.
-- **Setup:** Continue and Allow stay in view on small upright screens, and a fade shows when a page goes on below.
-- **Wi-Fi Direct already in use:** when another connection blocks wireless, CarLink says so and can close it for you.
-- **Picture size:** the CarPlay and Android Auto sizes now say that they apply at the next connection, while a phone is connected.
+- **Day and night, "System":** Android Auto can follow Android's dark theme, for stereos that switch it with the headlights (#227).
+- **CarPlay music after a pause** goes on with a shorter gap (#97).
+- **Steering-wheel Back button in CarPlay:** pressed when there is nothing left to go back to, it no longer opens CarLink's Settings. The CarLink icon in CarPlay still does.
 - **Very wide stereo screens** (such as 1920x720) are no longer taken for a tablet when the stereo has auto-rotate on. CarPlay gets a picture in the shape of the screen, not a much larger square one that a slow stereo can't keep up with. Android Auto may look larger there; its size setting changes that.
 - **New advanced setting, "Disconnect Bluetooth music":** for wireless CarPlay whose music pauses by itself or plays in the wrong place. It is off by default and doesn't work on every stereo.
+- **Wi-Fi Direct already in use:** when another connection blocks wireless, CarLink says so and can close it for you.
 - **Android Auto's head unit server stuck:** the restart steps now say what to do when restarting it isn't enough, with a button to the page that has Force stop (#221). By @Drazozo.
-- **Steering-wheel Back button in CarPlay:** pressed when there is nothing left to go back to, it no longer opens CarLink's Settings. The CarLink icon in CarPlay still does.
-- **Day and night, "System":** Android Auto can follow Android's dark theme, for stereos that switch it with the headlights (#227).
-- **Language in setup:** choose CarLink's language on the first screen.
-- **CarPlay music after a pause** goes on with a shorter gap (#97).
+- **CarPlay with the device's own MFi chip,** for some AI boxes and stereos: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. If the chip stops answering, CarLink signs with its own files where it has them (#39). By @burakCokyildirim.
+- **"CarPlay navigation" widget** on the stereo's home screen: it now says CarLink instead of DiPlay while CarPlay is not connected.
+- **Picture size:** the CarPlay and Android Auto sizes now say that they apply at the next connection, while a phone is connected.
+- **Setup:** Continue and Allow stay in view on small upright screens, and a fade shows when a page goes on below.
+- **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
 
 ## [1.1.0] - 2026-12-24
 
