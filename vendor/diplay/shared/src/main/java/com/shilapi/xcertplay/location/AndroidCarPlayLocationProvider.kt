@@ -199,9 +199,11 @@ internal fun freshestLocationFix(
 
 /**
  * CarLink: when a live fix arrived. A GPS driver that repeats its last fix delivers it anew each second; one with the
- * same elapsed time as the [previous] fix of its provider keeps that one's arrival, so it grows old. The two times are
+ * same elapsed time and place as the [previous] fix of its provider keeps that one's arrival, so it grows old. The two times are
  * only compared for equality, never with our clock: a GPS clock that stops in deep sleep lags behind it for good.
  */
 internal fun liveFixArrival(previous: RecordedLocationFix?, location: Location, nowNanos: Long): Long =
-    previous?.takeIf { location.elapsedRealtimeNanos > 0 && it.location.elapsedRealtimeNanos == location.elapsedRealtimeNanos }
-        ?.receivedAtNanos ?: nowNanos
+    previous?.takeIf {
+        location.elapsedRealtimeNanos > 0 && it.location.elapsedRealtimeNanos == location.elapsedRealtimeNanos &&
+            it.location.latitude == location.latitude && it.location.longitude == location.longitude
+    }?.receivedAtNanos ?: nowNanos

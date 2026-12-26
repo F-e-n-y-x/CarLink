@@ -98,6 +98,9 @@ class AndroidCarPlayLocationClockTest {
         assertEquals(9, arrival(3, 4))
         assertEquals("a missing time says nothing", 9, arrival(0, 0))
         assertEquals(9, liveFixArrival(null, fix(3), nowNanos = 9))
+        val moved = fix(3).apply { latitude = 48.001 }
+        assertEquals("a driver whose time never changes, while the car moves", 9,
+            liveFixArrival(RecordedLocationFix(fix(3), receivedAtNanos = 5, liveUpdate = true), moved, nowNanos = 9))
     }
 
     @Test fun seededPositionsAreComparedByTheirOwnTimeAndGiveWayToALiveOne() {
