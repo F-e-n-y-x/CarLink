@@ -8,10 +8,8 @@ import android.os.Looper
 import android.os.SystemClock
 import java.time.Duration
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -78,12 +76,24 @@ class AndroidCarPlayLocationClockTest {
         assertNotNull(provider.latestNmea())
     }
 
-    @Test fun aFixWithoutAUsableTimeOfItsOwnIsJudgedByItsArrival() {
-        val now = 100_000_000_000L
-        assertFalse(isRepeatedOldFix(0, now, 30_000))
-        assertFalse(isRepeatedOldFix(now + 1, now, 30_000))
-        assertFalse(isRepeatedOldFix(now - 30_000_000_000L, now, 30_000))
-        assertTrue(isRepeatedOldFix(now - 31_000_000_000L, now, 30_000))
+    @Test fun aGpsClockThatStoppedInDeepSleepStillSendsThePosition() = running { provider ->
+        val lag = Duration.ofMinutes(10)
+        ShadowSystemClock.advanceBy(lag)
+        repeat(5) {
+            receive(location(System.currentTimeMillis()).apply { elapsedRealtimeNanos -= lag.toNanos() })
+            assertNotNull(provider.latestNmea())
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(20))
+        }
+    }
+
+    @Test fun onlyAFixWithTheSameUsableTimeKeepsTheEarlierArrival() {
+        fun fix(elapsed: Long) = location(0).apply { elapsedRealtimeNanos = elapsed }
+        fun arrival(before: Long, next: Long) =
+            liveFixArrival(RecordedLocationFix(fix(before), receivedAtNanos = 5, liveUpdate = true), fix(next), nowNanos = 9)
+        assertEquals(5, arrival(3, 3))
+        assertEquals(9, arrival(3, 4))
+        assertEquals("a missing time says nothing", 9, arrival(0, 0))
+        assertEquals(9, liveFixArrival(null, fix(3), nowNanos = 9))
     }
 
     @Test fun seededPositionsAreComparedByTheirOwnTimeAndGiveWayToALiveOne() {

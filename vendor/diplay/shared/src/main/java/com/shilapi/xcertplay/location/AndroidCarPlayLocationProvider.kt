@@ -41,7 +41,7 @@ class AndroidCarPlayLocationProvider(
             if (provider in preferredProviders) {
                 latestFixes[provider] = RecordedLocationFix( // CarLink: upstream PR #1480
                     location = location,
-                    receivedAtNanos = SystemClock.elapsedRealtimeNanos(),
+                    receivedAtNanos = liveFixArrival(latestFixes[provider], location, SystemClock.elapsedRealtimeNanos()), // CarLink
                     liveUpdate = true,
                 )
             }
@@ -194,13 +194,14 @@ internal fun freshestLocationFix(
     maxAgeMillis: Long,
 ): Location? = fixes
     .filter { isLocationFixFresh(it.liveUpdate, it.receivedAtNanos, it.location.time, nowNanos, nowMillis, maxAgeMillis) }
-    .filterNot { it.liveUpdate && isRepeatedOldFix(it.location.elapsedRealtimeNanos, nowNanos, maxAgeMillis) }
     .maxWithOrNull(compareBy<RecordedLocationFix>({ it.liveUpdate }, { if (it.liveUpdate) it.receivedAtNanos else it.location.time }))
     ?.location
 
 /**
- * CarLink: a GPS driver that repeats its last fix makes it arrive anew each second. The fix's own time on the same
- * clock tells its real age; a missing one (0) or one in the future says nothing, and the arrival decides alone.
+ * CarLink: when a live fix arrived. A GPS driver that repeats its last fix delivers it anew each second; one with the
+ * same elapsed time as the [previous] fix of its provider keeps that one's arrival, so it grows old. The two times are
+ * only compared for equality, never with our clock: a GPS clock that stops in deep sleep lags behind it for good.
  */
-internal fun isRepeatedOldFix(fixElapsedNanos: Long, nowNanos: Long, maxAgeMillis: Long): Boolean =
-    fixElapsedNanos in 1..nowNanos && (nowNanos - fixElapsedNanos) / 1_000_000L > maxAgeMillis
+internal fun liveFixArrival(previous: RecordedLocationFix?, location: Location, nowNanos: Long): Long =
+    previous?.takeIf { location.elapsedRealtimeNanos > 0 && it.location.elapsedRealtimeNanos == location.elapsedRealtimeNanos }
+        ?.receivedAtNanos ?: nowNanos
