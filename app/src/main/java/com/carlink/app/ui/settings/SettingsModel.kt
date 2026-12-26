@@ -323,6 +323,7 @@ internal fun audioDelayDetailRes(delay: AudioDelay): Int = when (delay) {
 @StringRes
 internal fun dayNightDetailRes(mode: DayNight): Int = when (mode) {
     DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto_detail
+    DayNight.SYSTEM -> R.string.carlink_settings_daynight_system_detail
     DayNight.DAY -> R.string.carlink_settings_daynight_day_detail
     DayNight.NIGHT -> R.string.carlink_settings_daynight_night_detail
     DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule_detail
@@ -338,6 +339,7 @@ internal fun layoutDetailRes(mode: UiProfileMode): Int = when (mode) {
 @StringRes
 internal fun dayNightLabelRes(mode: DayNight): Int = when (mode) {
     DayNight.AUTOMATIC -> R.string.carlink_settings_daynight_auto
+    DayNight.SYSTEM -> R.string.carlink_settings_daynight_system
     DayNight.DAY -> R.string.carlink_settings_daynight_day
     DayNight.NIGHT -> R.string.carlink_settings_daynight_night
     DayNight.SCHEDULE -> R.string.carlink_settings_daynight_schedule

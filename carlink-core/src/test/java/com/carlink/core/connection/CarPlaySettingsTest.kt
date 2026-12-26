@@ -58,6 +58,9 @@ class CarPlaySettingsTest {
         assertNull(custom.displayScalePercent); assertNull(custom.fps); assertNull(custom.widthPhysicalMm)
         assertEquals(75, map(UnifiedSettings(picture = Picture.LIGHT)).displayScalePercent)
         assertEquals("system", map().nightModeKey)
+        assertEquals("system", map(UnifiedSettings(dayNight = DayNight.SYSTEM)).nightModeKey)
+        assertEquals("Automatic asks the stereo's lights first", true, map().followStereoNight)
+        assertEquals("System is Android's theme alone", false, map(UnifiedSettings(dayNight = DayNight.SYSTEM)).followStereoNight)
     }
 
     /** Every preset width is one the Advanced list offers, so choosing Advanced never shows an unknown value (#83). */

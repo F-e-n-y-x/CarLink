@@ -11,10 +11,15 @@ is what the in-app update popup shows.
 - **CarPlay with the device's own MFi chip,** for some AI boxes and stereos: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. If the chip stops answering, CarLink signs with its own files where it has them (#39). By @burakCokyildirim.
 - **Fewer files to choose from** on the download page.
 - **Slovenian** translation, by @thehijacker.
+- **French** translation, by @Drazozo.
 - **Setup:** Continue and Allow stay in view on small upright screens, and a fade shows when a page goes on below.
 - **Wi-Fi Direct already in use:** when another connection blocks wireless, CarLink says so and can close it for you.
 - **Picture size:** the CarPlay and Android Auto sizes now say that they apply at the next connection, while a phone is connected.
 - **New advanced setting, "Disconnect Bluetooth music":** for wireless CarPlay whose music pauses by itself or plays in the wrong place. It is off by default and doesn't work on every stereo.
+- **Android Auto's head unit server stuck:** the restart steps now say what to do when restarting it isn't enough, with a button to the page that has Force stop (#221). By @Drazozo.
+- **Day and night, "System":** Android Auto can follow Android's dark theme, for stereos that switch it with the headlights (#227).
+- **Language in setup:** choose CarLink's language on the first screen.
+- **CarPlay music after a pause** goes on with a shorter gap (#97).
 
 ## [1.1.0] - 2026-12-24
 

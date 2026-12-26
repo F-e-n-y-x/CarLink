@@ -396,6 +396,12 @@
     <string name="carlink_settings_advanced_car">Kretnja za meni seje, vrtljivi upravljalnik, predstavnostne tipke, gumb Nazaj</string>
     <string name="carlink_settings_advanced_general">Dnevniki za odpravljanje napak in števec sličic</string>
     <string name="carlink_settings_experimental">Preizkusno</string>
+    <string name="carlink_settings_board_mfi">Uporabi čip MFi te naprave</string>
+    <string name="carlink_settings_board_mfi_off">Za naprave z Applovim čipom za preverjanje pristnosti na plošči, na primer nekatere naprave AI Box. Izklopljeno: CarPlay se podpisuje z lastnimi datotekami CarLinka.</string>
+    <string name="carlink_settings_board_mfi_searching">Iskanje čipa …</string>
+    <string name="carlink_settings_board_mfi_not_found">Na vodilih I2C, ki jih CarLink sme odpreti, se ni odzval noben čip, zato se CarPlay lahko podpisuje samo z lastnimi datotekami CarLinka. Izklopite in znova vklopite to možnost, da ga znova poišče.</string>
+    <string name="carlink_settings_board_mfi_no_access">CarLink ne more odpreti vodil I2C te naprave (/dev/i2c-N), zato se CarPlay lahko podpisuje samo z lastnimi datotekami CarLinka. Aplikacija potrebuje dostop za branje in pisanje do njih.</string>
+    <string name="carlink_settings_board_mfi_found">Čip je najden na %1$s. CarPlay se podpisuje z njim.</string>
     <string name="carlink_settings_group_this_stereo">Ta avtoradio</string>
     <string name="carlink_settings_picture_more">Ločljivost, hitrost sličic in video</string>
     <string name="carlink_settings_picture_more_detail">Ostrina, 60 sličic/s, HEVC in širina vmesnika za CarPlay in Android Auto</string>

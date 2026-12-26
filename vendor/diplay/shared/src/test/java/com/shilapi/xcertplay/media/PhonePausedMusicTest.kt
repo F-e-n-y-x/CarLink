@@ -278,6 +278,27 @@ class PhonePausedMusicTest {
         return renderer to track
     }
 
+    @Test fun theQuietEndOfKeptMusicIsCutAndTheStreamsStartIsLogged() {
+        val unheard = music(1000) + ByteArray(48_000 * 4 * 300 / 1000)
+        val (renderer, track) = playedSome(unheard)
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Book", 60_000)
+            renderer.call("playKeptMusic")
+            assertEquals("50 ms of the quiet stays", 48_000 * 4 * 1050 / 1000, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "keptMs=1300 silenceCutMs=0 endCutMs=250 " in it })
+            // The stream goes on: 200 ms of silence, then music. The worker looks for a pause between packets.
+            renderer.write(ByteArray(48_000 * 4 * 200 / 1000))
+            renderer.dropMusicOnPause()
+            renderer.write(music(1_400))
+            assertTrue(reports.toString(), reports.any { "stream after the kept music audioType=media startLevels=0,0,8" in it })
+            assertEquals("once", 1, reports.count { "startLevels=" in it })
+        } finally {
+            track.release()
+        }
+    }
+
     @Test fun aPauseKeepsTheMusicNotHeardYetAndPlaysItWhenThePhonePlaysOn() {
         val unheard = music(1000)
         val (renderer, track) = playedSome(unheard)
@@ -293,7 +314,7 @@ class PhonePausedMusicTest {
             assertEquals(unheard.size, played.size)
             // The first few ms fade in; the rest is the music as it was.
             assertTrue(unheard.copyOfRange(9_600, unheard.size).contentEquals(played.copyOfRange(9_600, played.size)))
-            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 silenceCutMs=0 limitCutMs=0 pauseMs=60000 playMs=58000" in it })
+            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 silenceCutMs=0 endCutMs=0 limitCutMs=0 pauseMs=60000 playMs=58000" in it })
             renderer.call("playKeptMusic")
             assertEquals("played once", unheard.size, FlushTrack.written.size())
         } finally {

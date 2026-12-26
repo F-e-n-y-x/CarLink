@@ -125,12 +125,15 @@ import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.GlassCard
 import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.premium.TellTale
+import com.carlink.app.ui.settings.ChoiceSheet
 import com.carlink.app.ui.settings.GlassGroup
 import com.carlink.app.ui.settings.GroupDivider
+import com.carlink.app.ui.settings.Preset
 import com.carlink.app.ui.settings.SettingsRow
 import com.carlink.app.ui.settings.carBrandLabel
 import com.carlink.app.ui.settings.interfaceSizeLabel
 import com.carlink.app.ui.settings.isCar
+import com.carlink.app.ui.settings.languageLabel
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.CarMotion
 import com.carlink.app.ui.theme.LocalLiteRendering
@@ -148,6 +151,7 @@ import com.carlink.core.detect.HostFacts
 import com.carlink.core.detect.KnownPhones
 import com.carlink.core.detect.PairedPhone
 import com.carlink.core.detect.PhonesRepository
+import com.carlink.core.settings.AppLanguage
 import com.carlink.core.settings.CarBrand
 import com.carlink.core.settings.InterfaceSize
 import kotlinx.coroutines.Dispatchers
@@ -329,6 +333,12 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
             }
         }
         override fun decline(item: SetupItem) { declined = declined + item.name }
+        override fun setLanguage(tag: String) {
+            if (tag == AppLanguage.current(context)) return
+            AppLanguage.choose(context, tag)
+            // Android 13+ recreates the screen by itself, as in Settings; the setup stays on this step.
+            if (android.os.Build.VERSION.SDK_INT < 33) context.findActivity()?.recreate()
+        }
         override fun chooseDevice(type: DeviceType) { deviceType = type.name }
         override fun setCarBrand(brand: CarBrand) = vm.setCarBrand(brand)
         override fun choosePhone(kind: PhoneKind) {
@@ -413,6 +423,8 @@ fun SetupScreen(vm: CarLinkViewModel, start: SetupStep, onExit: () -> Unit) {
         noPhoneYet = noPhoneYet,
         otherAppPausesZLink = otherApps?.fix == com.carlink.app.diagnostics.CheckFix.PauseZLink,
         network = network,
+        languages = com.carlink.app.Languages.available,
+        language = remember { AppLanguage.current(context) },
     )
 
     // The screens hand over by themselves: a phone found, the connection up, a phone dropped; and Allow done.
@@ -753,7 +765,7 @@ private fun StepControls(ui: SetupUi, actions: SetupActions) {
             SetupStep.HELLO -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dimens.gutter)) {
                 IonButton(stringResource(R.string.carlink_setup_welcome_start), actions::next, first, icon = R.drawable.carlink_ic_arrow_forward)
                 Text(stringResource(R.string.carlink_setup_welcome_time), style = flowText(flowSizes.label), color = flowColors.dim)
-            }
+            }.also { LanguageChoice(ui, actions) }
             SetupStep.DEVICE -> DeviceControls(ui, actions)
             SetupStep.PHONE -> PhoneControls(ui, actions, first)
             SetupStep.ALLOW -> AllowControls(ui, actions, first)
@@ -766,6 +778,20 @@ private fun StepControls(ui: SetupUi, actions: SetupActions) {
             GlassButton(stringResource(R.string.carlink_setup_back), actions::back, icon = R.drawable.carlink_ic_arrow_back)
         }
     }
+}
+
+/** Hello's language button, named by the language CarLink speaks now, so it is found without reading the rest. */
+@Composable
+private fun LanguageChoice(ui: SetupUi, actions: SetupActions) {
+    if (ui.languages.size < 2) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.carlink_settings_language)
+    val now = AppLanguage.nameOf(AppLanguage.match(ui.languages, ui.language) ?: com.carlink.app.Languages.ofTexts(LocalContext.current).toLanguageTag())
+    GlassButton(now, { open = true }, Modifier.semantics { contentDescription = "$title: $now" }, icon = R.drawable.carlink_ic_translate)
+    if (open) ChoiceSheet(title, null, false,
+        (listOf(null) + ui.languages).map { Preset(it ?: AppLanguage.SYSTEM, languageLabel(it)) },
+        AppLanguage.match(ui.languages, ui.language) ?: AppLanguage.SYSTEM,
+        onSelect = { tag -> open = false; actions.setLanguage(tag) }, onDismiss = { open = false })
 }
 
 // ---- Device and phone ---------------------------------------------------------------------------

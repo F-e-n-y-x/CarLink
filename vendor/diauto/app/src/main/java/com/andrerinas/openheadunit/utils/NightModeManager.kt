@@ -245,6 +245,8 @@ class NightModeManager(
             }
         }
 
+        com.andrerinas.openheadunit.HostIntegration.systemNight?.invoke()?.let { isNight = it } // CarLink
+
         // Apply
         if (debounce) {
             if (pendingValue != isNight) {

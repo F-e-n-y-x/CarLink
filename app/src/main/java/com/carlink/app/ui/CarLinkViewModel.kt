@@ -980,6 +980,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     /** Android's info screen of another app (disable or force-stop a vendor projection app). */
     fun openAppDetails(packageName: String) = start(detailsIntent(packageName))
+    fun openAndroidAutoInfo() = openAppDetails(ANDROID_AUTO_PACKAGE)
 
     private fun detailsIntent(packageName: String) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         android.net.Uri.fromParts("package", packageName, null))

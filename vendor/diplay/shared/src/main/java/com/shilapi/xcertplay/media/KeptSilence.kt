@@ -59,6 +59,35 @@ internal object KeptSilence {
     }
 
     /**
+     * [pcm] without the quiet at its very end, which was heard as a gap before the stream's own music (#97, car test
+     * 2026-12-26: 0.1-0.4 s). [KEEP_END_MS] of it stays, and at most [MAX_END_CUT_MS] goes, so a quiet passage or the
+     * pause between two sentences is never removed whole. Only what is quieter than [QUIET_PEAK].
+     */
+    fun trimEnd(pcm: ByteArray, sampleRate: Int, frameBytes: Int): Result {
+        if (sampleRate <= 0 || frameBytes <= 0) return Result(pcm, 0)
+        val block = (sampleRate * BLOCK_MS / 1000).coerceAtLeast(1) * frameBytes
+        val whole = pcm.size / frameBytes * frameBytes
+        var quiet = 0
+        while (quiet + block <= whole && peak(pcm, whole - quiet - block, block) < QUIET_PEAK) quiet += block
+        if (quiet + block > whole) return Result(pcm, 0) // all of it is quiet: a passage, not an ending
+        val cut = (quiet - KEEP_END_MS / BLOCK_MS * block).coerceIn(0, MAX_END_CUT_MS / BLOCK_MS * block)
+        return if (cut == 0) Result(pcm, 0) else Result(pcm.copyOf(whole - cut), pcm.size - (whole - cut))
+    }
+
+    const val KEEP_END_MS = 50
+    const val MAX_END_CUT_MS = 400
+
+    /** The level at the start of [pcm], for the log: as [endLevels], its first steps. Shows an app that fades in. */
+    fun startLevels(pcm: ByteArray, sampleRate: Int, frameBytes: Int): String {
+        val step = sampleRate * END_STEP_MS / 1000 * frameBytes
+        if (step <= 0) return ""
+        return (0 until minOf(END_STEPS, pcm.size / step)).joinToString(",") { "${peak(pcm, it * step, step) * 100 / Short.MAX_VALUE}" }
+    }
+
+    /** How much of the stream [startLevels] needs. */
+    fun startBytes(sampleRate: Int, frameBytes: Int): Int = sampleRate * END_STEP_MS / 1000 * frameBytes * END_STEPS
+
+    /**
      * The level at the end of [pcm], for the log: the peak of each of its last [END_STEPS] steps of [END_STEP_MS] ms in
      * percent of full scale, oldest first. A fall to 0 shows an app that fades out when paused.
      */

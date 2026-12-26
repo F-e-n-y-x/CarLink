@@ -42,6 +42,8 @@ data class CarPlayEngineSettings(
     val widthPhysicalMm: Int?,
     /** DiPlay's night-mode key: system, day, night or schedule. */
     val nightModeKey: String,
+    /** Under "system": the stereo's headlight signal first (Automatic), or only Android's dark theme (System). */
+    val followStereoNight: Boolean = true,
     val nightStartMinute: Int,
     val nightEndMinute: Int,
     /** DiPlay's `app_appearance` key (dark, light or auto): its own screens follow CarLink's theme. */
@@ -229,8 +231,9 @@ object CarPlaySettingsPolicy {
             },
             directVideoOutput = if (settings.picture == Picture.AUTOMATIC) picture.carPlayDirectVideo else null,
             widthPhysicalMm = widthMm,
+            followStereoNight = settings.dayNight != DayNight.SYSTEM,
             nightModeKey = when (settings.dayNight) {
-                DayNight.AUTOMATIC -> "system"
+                DayNight.AUTOMATIC, DayNight.SYSTEM -> "system"
                 DayNight.DAY -> "day"
                 DayNight.NIGHT -> "night"
                 DayNight.SCHEDULE -> "schedule"
@@ -337,6 +340,7 @@ object CarPlaySettingsPolicy {
             CarPlayHostIntegration.offersHevc(context, values.sessionPicture?.hevc)
         }
         values.widthPhysicalMm?.let { AirPlayPersistence.saveWidthPhysicalMm(context, it) }
+        CarPlayHostIntegration.followStereoNight = values.followStereoNight
         AirPlayPersistence.saveCarPlayNightMode(context, CarPlayNightMode.fromKey(values.nightModeKey))
         AirPlayPersistence.saveAppAppearance(context, AppAppearance.fromKey(values.appearanceKey))
         runCatching {

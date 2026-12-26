@@ -216,7 +216,12 @@
     <string name="carlink_home_error_not_joined_phone_title">Telefon se ni povezal z omrežjem Wi-Fi avtomobila</string>
     <string name="carlink_home_error_not_joined_body">Podatke za Wi-Fi je dobil. Preverite, ali je Wi-Fi v nastavitvah telefona vklopljen.</string>
     <string name="carlink_home_error_car_wifi_title">Ta zaslon ni mogel zagnati povezave Wi-Fi</string>
+    <!-- Something else on this screen holds Wi-Fi Direct: another app, or a CarLink installed before. -->
+    <string name="carlink_home_error_direct_taken_title">Druga povezava Wi-Fi Direct je še odprta</string>
+    <string name="carlink_home_error_direct_taken_body">Zaprite jo, da se povežete. Če to ne pomaga, znova zaženite avtoradio.</string>
     <string name="carlink_home_error_car_wifi_body">Tukaj izklopite in znova vklopite Wi-Fi. CarLink poskusi znova, ko se vrnete.</string>
+    <string name="carlink_home_error_mfi_chip_title">Čip MFi te naprave se ne odziva</string>
+    <string name="carlink_home_error_mfi_chip_body">Z vašim iPhonom je vse v redu. Znova zaženite to napravo ali izklopite „Uporabi čip MFi te naprave“ v Nastavitve › Povezava › Napredno.</string>
     <string name="carlink_home_error_auth_failed_title">CarPlay se ni mogel prijaviti</string>
     <string name="carlink_home_error_auth_failed_body">Preverjanje prijave na tem zaslonu ni uspelo. Poskusite še enkrat.</string>
     <string name="carlink_home_error_refused_body_direct">Na telefonu izklopite in znova vklopite Wi-Fi, nato poskusite znova.</string>
@@ -285,6 +290,8 @@
     <string name="carlink_home_fix_turn_on">Vklopi</string>
     <string name="carlink_home_fix_allow">Dovoli</string>
     <string name="carlink_home_fix_open_settings">Odpri nastavitve</string>
+    <!-- Button: closes the other Wi-Fi Direct link and connects. -->
+    <string name="carlink_home_fix_free_direct">Zapri jo in poskusi znova</string>
     <string name="carlink_home_fix_open_wifi">Odpri Wi-Fi</string>
     <string name="carlink_home_fix_open_hotspot">Odpri dostopno točko</string>
 

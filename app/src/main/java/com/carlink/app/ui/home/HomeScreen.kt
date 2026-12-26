@@ -235,6 +235,8 @@ internal interface HomeActions {
     fun openPictureSettings() = openHome()
     /** Android's page of CarLink, with its permissions. */
     fun openAppPage() = openHome()
+    /** Android's page of the Android Auto app: Force stop for its stuck head unit server (#221). */
+    fun openAndroidAutoInfo() = openHome()
     /** How fast an iPhone charges on the cable; then it connects again. */
     fun setUsbCharging(current: com.shilapi.xcertplay.UsbChargingCurrent) = openHome()
     /** The notice box's close button. */
@@ -325,6 +327,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
             override fun useWifi(method: ConnectionMethod, ssid: String, password: String, replaces: String?) = vm.useWifi(method, ssid, password, replaces)
             override fun useLightPicture() = vm.useLightPicture()
             override fun openPictureSettings() = openSettings(com.carlink.core.settings.SettingsCategory.DISPLAY)
+            override fun openAndroidAutoInfo() = vm.openAndroidAutoInfo()
             override fun openAppPage() { runCatching { appPage.launch(vm.appPageIntent()) }.onFailure { vm.openAppSettings() } }
             override fun setUsbCharging(current: com.shilapi.xcertplay.UsbChargingCurrent) = vm.setUsbCharging(current)
         }
@@ -608,7 +611,8 @@ internal fun HomeContent(ui: HomeUi, actions: HomeActions, ownSheets: Boolean = 
     }
     if (cableHelp) CableHelpDialog(ui.cableOnly || ui.home.link.problem == LinkProblem.EXTERNAL_BLUETOOTH ||
         ui.home.link.problem == LinkProblem.EXTERNAL_MODULE) { cableHelp = false }
-    if (serverSteps) ServerStepsDialog(ui.home.link.problem == LinkProblem.HEAD_UNIT_SERVER_STUCK) { serverSteps = false }
+    if (serverSteps) ServerStepsDialog(ui.home.link.problem == LinkProblem.HEAD_UNIT_SERVER_STUCK,
+        onAppInfo = { serverSteps = false; actions.openAndroidAutoInfo() }) { serverSteps = false }
     if (charging) ChargingSheet(onPick = { charging = false; actions.setUsbCharging(it) }, onDismiss = { charging = false })
     val report = ui.report
     // Also while it is still being built, so the tap is answered at once.

@@ -54,6 +54,7 @@ import com.carlink.app.ui.flow.flowFocus
 import com.carlink.app.ui.flow.flowSizes
 import com.carlink.app.ui.flow.flowText
 import com.carlink.app.ui.flow.flowTitle
+import com.carlink.app.ui.premium.GlassButton
 import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.settings.ChoiceSheet
 import com.carlink.app.ui.settings.Preset
@@ -245,9 +246,9 @@ internal fun ChargingSheet(onPick: (UsbChargingCurrent) -> Unit, onDismiss: () -
     )
 }
 
-/** How to start (or restart) Android Auto's head unit server. */
+/** How to start (or restart) Android Auto's head unit server. Stuck, [onAppInfo] opens Android Auto's page with Force stop (#221). */
 @Composable
-internal fun ServerStepsDialog(stuck: Boolean, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
+internal fun ServerStepsDialog(stuck: Boolean, onAppInfo: () -> Unit, onDismiss: () -> Unit) = com.carlink.app.ui.flow.FlowMaterial {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (stuck) R.string.carlink_home_error_hu_server_stuck_title else R.string.carlink_home_error_hu_server_title)) },
@@ -256,6 +257,7 @@ internal fun ServerStepsDialog(stuck: Boolean, onDismiss: () -> Unit) = com.carl
                 Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyLarge)
         },
         confirmButton = { IonButton(stringResource(R.string.carlink_home_cable_ok), onDismiss) },
+        dismissButton = if (stuck) ({ GlassButton(stringResource(R.string.carlink_home_server_app_info), onAppInfo) }) else null,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
 }
