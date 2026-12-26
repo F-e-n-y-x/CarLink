@@ -212,10 +212,11 @@ internal fun problemName(record: ProblemRecord): String = stringResource(when (r
     FailureReason.VPN_CONSENT_DENIED.name, FailureReason.LOCATION_OFF.name, FailureReason.BLUETOOTH_OFF.name, FailureReason.WIFI_OFF.name -> R.string.carlink_diag_problem_blocked
     FailureReason.LINK_TOO_WEAK.name -> R.string.carlink_diag_problem_dropped
     FailureReason.PICTURE_DECODER.name -> R.string.carlink_diag_problem_decoder
-    FailureReason.WIFI_SETUP_FAILED.name -> R.string.carlink_diag_problem_wifi_setup
+    FailureReason.WIFI_SETUP_FAILED.name, FailureReason.WIFI_DIRECT_TAKEN.name -> R.string.carlink_diag_problem_wifi_setup
     FailureReason.USB.name -> R.string.carlink_diag_problem_usb
     FailureReason.BLOCKED.name -> R.string.carlink_diag_problem_blocked
     FailureReason.AUTHENTICATION.name -> R.string.carlink_diag_problem_auth
+    FailureReason.MFI_CHIP.name -> R.string.carlink_diag_problem_mfi_chip
     FailureReason.WRONG_PHONE_TYPE.name -> R.string.carlink_diag_problem_wrong_type
     FailureReason.ENGINE_STOPPED.name, FailureReason.ENGINE.name -> R.string.carlink_diag_problem_engine
     AttemptOutcome.stallKind(ProgressStage.WAITING_FOR_PHONE), AttemptOutcome.stallKind(ProgressStage.PHONE_NOT_ANSWERING) ->

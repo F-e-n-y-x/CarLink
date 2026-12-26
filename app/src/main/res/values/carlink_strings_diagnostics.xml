@@ -345,6 +345,7 @@
     <string name="carlink_diag_problem_usb">USB link failed</string>
     <string name="carlink_diag_problem_blocked">A permission or switch was missing</string>
     <string name="carlink_diag_problem_auth">CarPlay authentication failed</string>
+    <string name="carlink_diag_problem_mfi_chip">This device’s MFi chip didn’t answer</string>
     <string name="carlink_diag_problem_wrong_type">Wrong phone type</string>
     <string name="carlink_diag_problem_engine">The engine stopped</string>
     <string name="carlink_diag_problem_slow_reaching">Slow to answer</string>

@@ -24,6 +24,7 @@ import com.carlink.app.ui.premium.IonButton
 import com.carlink.app.ui.theme.RenderingMode
 import com.carlink.app.ui.theme.ThemeMode
 import com.carlink.app.ui.theme.UiProfileMode
+import com.carlink.core.connection.BoardMfi
 import com.carlink.core.core.Engine
 import com.carlink.core.settings.AdvancedSetting
 import com.carlink.core.settings.AppLanguage
@@ -238,10 +239,12 @@ private fun LazyListScope.displayPage(ui: SettingsUi, actions: SettingsActions, 
     item("size") {
         SettingsGroup(stringResource(R.string.carlink_settings_group_size)) {
             ChoiceRow(stringResource(R.string.carlink_settings_carplay_size), interfaceSizeLabel(u.interfaceSize),
-                { openSheet(SheetKey.of(EssentialSheet.INTERFACE_SIZE)) }, description = stringResource(R.string.carlink_settings_carplay_size_detail))
+                { openSheet(SheetKey.of(EssentialSheet.INTERFACE_SIZE)) }, description = stringResource(R.string.carlink_settings_carplay_size_detail),
+                tags = nextConnection(ui))
             GroupDivider()
             ChoiceRow(stringResource(R.string.carlink_settings_android_auto_size), interfaceSizeLabel(u.androidAutoSize),
-                { openSheet(SheetKey.of(EssentialSheet.ANDROID_AUTO_SIZE)) }, description = stringResource(R.string.carlink_settings_android_auto_size_detail))
+                { openSheet(SheetKey.of(EssentialSheet.ANDROID_AUTO_SIZE)) }, description = stringResource(R.string.carlink_settings_android_auto_size_detail),
+                tags = nextConnection(ui))
             GroupDivider()
             SegmentedRow(stringResource(R.string.carlink_settings_carlink_size), carLinkScales.map { it to carLinkScaleLabel(it) },
                 nearestScale(d.interfaceScale), actions::setInterfaceScale, description = stringResource(R.string.carlink_settings_carlink_size_detail))
@@ -322,6 +325,19 @@ private fun LazyListScope.carPage(ui: SettingsUi, actions: SettingsActions, open
         }
     }
     if (ui.isByd) item("battery") { BatteryGroup(ui, actions, openSheet) }
+}
+
+@Composable
+private fun boardMfiDetail(u: com.carlink.core.settings.UnifiedSettings, search: BoardMfi.Search): String {
+    val path = (search as? BoardMfi.Search.Found)?.path ?: u.boardMfiPath
+    return when {
+        !u.useBoardMfi -> stringResource(R.string.carlink_settings_board_mfi_off)
+        // Before the saved path: a chip that stopped answering was looked for again.
+        search == BoardMfi.Search.NotFound -> stringResource(R.string.carlink_settings_board_mfi_not_found)
+        search == BoardMfi.Search.NoAccess -> stringResource(R.string.carlink_settings_board_mfi_no_access)
+        path.isNotBlank() -> stringResource(R.string.carlink_settings_board_mfi_found, path)
+        else -> stringResource(R.string.carlink_settings_board_mfi_searching)
+    }
 }
 
 /** Share battery (issue #115): CarPlay's battery and Android Auto's EV routing in Google Maps, BYD only. */
@@ -457,7 +473,8 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
         val hotspotShown = SettingsVisibility.carHotspotSwitch(method)
         val aaShown = SettingsVisibility.androidAutoOnScreen(c.androidAutoInstalled, c.androidAutoCanRunCar)
         val wiredShown = method == ConnectionMethod.SAME_WIFI
-        if (rootShown || hotspotShown || aaShown || wiredShown || ui.stereoBluetoothExternal) item("advanced-carlink") {
+        val mfiShown = SettingsVisibility.boardMfi(u.useBoardMfi, ui.i2cBusOpen)
+        if (rootShown || hotspotShown || aaShown || wiredShown || mfiShown || ui.stereoBluetoothExternal) item("advanced-carlink") {
             val rows = buildList<@Composable () -> Unit> {
                 // #87: Automatic never picks Same Wi-Fi, so only the explicit choice shows the cable option.
                 if (wiredShown) add {
@@ -487,6 +504,11 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
                 if (aaShown) add {
                     SwitchRow(stringResource(R.string.carlink_settings_aa_on_screen), c.androidAutoOnScreen, actions::setAndroidAutoOnScreen,
                         description = stringResource(R.string.carlink_settings_aa_on_screen_detail))
+                }
+                if (mfiShown) add {
+                    SwitchRow(stringResource(R.string.carlink_settings_board_mfi), u.useBoardMfi,
+                        { on -> actions.update { it.copy(useBoardMfi = on, boardMfiPath = if (on) it.boardMfiPath else "") } },
+                        description = boardMfiDetail(u, ui.boardMfi))
                 }
             }
             SettingsGroup(stringResource(R.string.carlink_settings_group_this_stereo)) { Rows(rows) }
@@ -587,6 +609,9 @@ internal object SettingsVisibility {
 
     /** Root mode: where an `su` binary exists, or while it is on (so it can be turned off). */
     fun rootMode(on: Boolean, suPresent: Boolean) = on || suPresent
+
+    /** This device's MFi chip (#39): where CarLink may open an I2C bus, or while it is on (so it can be turned off). */
+    fun boardMfi(on: Boolean, busOpen: Boolean) = on || busOpen
 
     /** Android Auto on this screen: only where Android Auto is installed and can run its car mode here. */
     fun androidAutoOnScreen(installed: Boolean, canRunCar: Boolean) = installed && canRunCar

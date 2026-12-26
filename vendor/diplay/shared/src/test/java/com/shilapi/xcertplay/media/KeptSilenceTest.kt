@@ -64,4 +64,18 @@ class KeptSilenceTest {
         val kept = pcm(300 to true, 200 to false, 300 to true, 240 to false, 300 to true)
         assertEquals(0, KeptSilence.shorten(kept, rate, frame, bytes(1_000)).removedBytes)
     }
+
+    @Test fun theEndLevelsShowAFadeOut() {
+        val rate = 1000 // 100 ms = 100 mono frames
+        val pcm = ByteArray(3 * 100 * 2)
+        listOf(Short.MAX_VALUE.toInt(), 16_384, 0).forEachIndexed { step, level ->
+            for (n in 0 until 100) {
+                val at = (step * 100 + n) * 2
+                pcm[at] = level.toByte()
+                pcm[at + 1] = (level shr 8).toByte()
+            }
+        }
+        assertEquals("100,50,0", KeptSilence.endLevels(pcm, rate, 2))
+        assertEquals("", KeptSilence.endLevels(ByteArray(0), rate, 2))
+    }
 }

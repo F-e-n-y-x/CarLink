@@ -100,8 +100,11 @@ val galleryConfigs = listOf(
         themes = listOf(ThemeMode.DARK, ThemeMode.LIGHT), entries = lowEndEntries),
     GalleryConfig("headunit-1024x600-large-text", UiProfile.CAR, "w1024dp-h600dp-land-mdpi", entries = phoneTypeEntries, fontScale = 1.3f),
     // The smallest common head unit: 800×480px at 160dpi.
-    GalleryConfig("headunit-800x480", UiProfile.CAR, "w800dp-h480dp-land-mdpi", entries = setOf("home/connecting-notice-usb-dropping",
+    GalleryConfig("headunit-800x480", UiProfile.CAR, "w800dp-h480dp-land-mdpi", entries = setOf("setup/device-car", "setup/allow", "home/connecting-notice-usb-dropping",
         "home/failed-usb-dropped")),
+    // An upright 768×1024px stereo (#97): the setup's Continue must stay in view below the brand list.
+    GalleryConfig("headunit-768x1024", UiProfile.CAR, "w768dp-h1024dp-port-mdpi", entries = setOf("setup/hello", "setup/device-car", "setup/device-tablet",
+        "setup/phone", "setup/allow", "setup/pair-iphone", "setup/connect-failed-direct-taken", "home/failed-direct-taken")),
     // An ultrawide 1920×720px head unit: a 2160×810dp car canvas.
     GalleryConfig("headunit-ultrawide", UiProfile.CAR, "w1920dp-h720dp-land-mdpi", entries = setOf("home/ready-phone",
         "home/connecting-steps", "home/failed-car-hotspot-off", "home/connected-carplay")),
