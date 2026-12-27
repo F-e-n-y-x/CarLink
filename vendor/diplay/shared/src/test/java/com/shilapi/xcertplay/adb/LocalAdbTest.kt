@@ -52,6 +52,21 @@ class LocalAdbTest {
         assertEquals(65537, blob.int)
     }
 
+    // CarLink
+    @Test
+    fun followsThePortAdbdWasToldToUse() {
+        fun port(vararg set: Pair<String, String>) = LocalAdb.devicePort(mapOf(*set)::get)
+        assertEquals("nothing set or readable", 5555, port())
+        assertEquals("unset properties read as empty", 5555, port("service.adb.tcp.port" to "", "persist.adb.tcp.port" to ""))
+        assertEquals(5678, port("service.adb.tcp.port" to "5678"))
+        assertEquals(7575, port("service.adb.tcp.port" to "", "persist.adb.tcp.port" to "7575"))
+        assertEquals("the service's own setting goes first", 5678, port("service.adb.tcp.port" to "5678", "persist.adb.tcp.port" to "7575"))
+        for (off in listOf("0", "-1", "70000", "usb")) assertEquals(off, 5555, port("service.adb.tcp.port" to off, "persist.adb.tcp.port" to "7575"))
+
+        val adbd = FakeAdbd(key, knowsKey = true, output = "uid=2000(shell)")
+        LocalAdb(key, port = port("service.adb.tcp.port" to "${adbd.port}")).use { assertEquals("uid=2000(shell)", it.shell("id")) }
+    }
+
     @Test
     fun knownKeyRunsShellCommands() {
         val adbd = FakeAdbd(key, knowsKey = true, output = "Result: Parcel(00000000 00000002   '........')")

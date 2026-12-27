@@ -73,6 +73,25 @@ class FytHeadUnitTest {
         assertEquals(listOf(9, 13), bt.unregistered)
     }
 
+    /** #126: "disconnect" starts a service of the stereo's Car Link app, which would wake a force-stopped one. */
+    @Test fun aForceStoppedCarLinkAppIsNotWoken() {
+        fun disconnects(flags: Int): Int {
+            shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply {
+                packageName = "com.syu.carlink"
+                applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = "com.syu.carlink"; enabled = true; this.flags = flags }
+            })
+            val fyt = FytHeadUnit(app)
+            fyt.engaged(Engine.CARPLAY)
+            main.idle()
+            val sent = generateSequence { shadowOf(app).nextStartedService }.count { it.action == "com.syu.carlink.disconnect" }
+            fyt.engaged(null)
+            main.idle()
+            return sent
+        }
+        assertEquals(1, disconnects(flags = 0))
+        assertEquals(0, disconnects(flags = android.content.pm.ApplicationInfo.FLAG_STOPPED))
+    }
+
     @Test fun anEndBeforeTheBindingConnectedRegistersNothing() {
         val fyt = FytHeadUnit(app)
         fyt.engaged(Engine.CARPLAY)

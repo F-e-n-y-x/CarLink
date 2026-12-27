@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
+import com.carlink.core.diagnostics.EventLog
 import com.shilapi.xcertplay.AirPlayPersistence
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import java.lang.ref.WeakReference
@@ -29,6 +30,20 @@ object CarPlayScreenStart {
 
     fun intent(app: Application): Intent = CarPlayHostIntegration.screenIntent(app)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+    /**
+     * Opens [screen] through [start], for the iPhone of [usbAttach] where there is one. An FYT stereo refused every
+     * start with the USB attach action (START_CANCELED, #126) and opened the same screen without it: a refused
+     * wired start is tried once more with CarPlay's own action, which means the same to the screen.
+     */
+    internal fun openFor(screen: Intent, usbAttach: Intent?, start: (Intent) -> Unit) {
+        if (usbAttach == null) return start(screen)
+        val wired = Intent(screen).setAction(usbAttach.action).apply { usbAttach.extras?.let(::putExtras) }
+        runCatching { start(wired) }.onFailure { refused ->
+            EventLog.add("CarLink", "CarPlay screen refused for the USB attach (${refused.javaClass.simpleName}); trying without it")
+            start(Intent(screen).setAction(CarPlayHostIntegration.ACTION_WIRED_IPHONE))
+        }
+    }
 
     /**
      * Main thread. Throws what Android throws, as [Application.startActivity]. [from]: the CarLink screen that

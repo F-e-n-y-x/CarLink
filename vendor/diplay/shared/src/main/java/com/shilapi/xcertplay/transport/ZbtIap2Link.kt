@@ -30,12 +30,12 @@ object ModuleIap2Route {
     @Volatile
     var kind: Kind = Kind.ZBT_DAEMON
 
-    /** Set by the host when the module must not be opened this session (another app holds it); [open] fails with it. */
+    /** Set by the host: why the module must not be opened now (another app holds it), or null. Asked at each [open], which fails with it. */
     @Volatile
-    var refusal: String? = null
+    var refusal: (() -> String?)? = null
 
     internal fun open(): ModuleIap2Link {
-        refusal?.let { throw IOException(it) }
+        refusal?.invoke()?.let { throw IOException(it) }
         return when (kind) {
             Kind.ZBT_DAEMON -> ZbtIap2Link.open()
             Kind.FYT_RF_SERIAL -> FytRfSerialIap2Link.open()

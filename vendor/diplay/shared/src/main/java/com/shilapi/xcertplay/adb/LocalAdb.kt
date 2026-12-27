@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LocalAdb(
     private val key: KeyPair,
     private val host: String = "127.0.0.1",
-    private val port: Int = 5555,
+    private val port: Int = devicePort(), // CarLink: was 5555
 ) : Closeable {
     enum class Access { READY, NOT_APPROVED, UNREACHABLE, UNSUPPORTED }
 
@@ -260,6 +260,17 @@ class LocalAdb(
     }
 
     internal companion object {
+        // CarLink: some stereos' adbd listens on another port (5678 on an MT8788 unit, 7575 in CarLink #125).
+        private const val DEFAULT_PORT = 5555
+        /** CarLink: the port this device's adbd was told to listen on, read as adbd reads it (adb/daemon/main.cpp). */
+        fun devicePort(property: (String) -> String? = ::systemProperty): Int {
+            val set = property("service.adb.tcp.port")?.ifBlank { null } ?: property("persist.adb.tcp.port")
+            return set?.trim()?.toIntOrNull()?.takeIf { it in 1..65_535 } ?: DEFAULT_PORT
+        }
+        private fun systemProperty(name: String): String? = runCatching { // CarLink
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, name) as? String
+        }.getOrNull()
+
         const val CONNECT_TIMEOUT_MS = 2_000
         const val READ_TIMEOUT_MS = 5_000
         /** How long an asking connect waits for the driver to approve DiPlay on the car's screen. */

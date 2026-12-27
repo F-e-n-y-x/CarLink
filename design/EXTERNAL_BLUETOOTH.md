@@ -37,7 +37,7 @@ open-headunit 3.5.0-beta4 ([releases](https://github.com/andreknieriem/open-head
   [#1031](https://github.com/andreknieriem/open-headunit/pull/1031),
   [#1051](https://github.com/andreknieriem/open-headunit/pull/1051).
 - **BLINK** (FYT's DUDUAUTO module): talks to the module over `/dev/auto_serial`, signalled by
-  `sys.fyt.bluetooth_type` > 0. The stock FYT app `com.syu.carlink` must be disabled, because it
+  `sys.fyt.bluetooth_type` > 0. The stock FYT app `com.syu.carlink` must be disabled or force-stopped, because it
   owns the same serial port. PR [#1027](https://github.com/andreknieriem/open-headunit/pull/1027).
 
 Background and reports: issue [#1005](https://github.com/andreknieriem/open-headunit/issues/1005).
@@ -99,7 +99,7 @@ launcher apps).
 | `NONE` | no signal | normal | nothing |
 | `LIKELY_FALSE_POSITIVE` | a signal, but a known phone is bonded to Android's adapter and that adapter has a real address; a phone that last connected through the module does not count | not blocked; Diagnostics warns "may" | none needed if wireless works; else treat as below |
 | `ZLINK_DAEMON` | 127.0.0.1:3152 accepts a connection | blocked | **ZBT** |
-| `FYT_MODULE` | `sys.fyt.bluetooth_type` > 0 or `/dev/auto_serial` | blocked | **BLINK** (and disable `com.syu.carlink`) |
+| `FYT_MODULE` | `sys.fyt.bluetooth_type` > 0 or `/dev/auto_serial` | blocked | **BLINK** (and disable or force-stop `com.syu.carlink`) |
 | `EXTERNAL_UNKNOWN` | ZLink markers, no daemon | blocked | unknown: the log decides (a daemon on another port, or a new route) |
 
 Android 6+ gives apps the placeholder address, so `LIKELY_FALSE_POSITIVE` mostly fires on firmware
@@ -286,7 +286,10 @@ FYT's own Wi-Fi is a hostapd SoftAP (5 GHz channel 36 or 2.4 GHz channel 1); Car
 own paths. Open on a unit: whether an ordinary app may open `/dev/rf_serial` (FYT's app runs with
 the platform signature; `/dev/auto_serial` needs root on some units), whether `QI` replays a phone
 that is already connected, and what the module sends when `SP` fails. `com.syu.carlink` must be
-disabled first (CarLink refuses the route while it is enabled).
+disabled or force-stopped first (CarLink refuses the route while it may run). Android keeps a force-stopped
+app from running until something opens it, and FYT's own `com.syu.ms` does: the version read (static) keeps
+`com.syu.carlink` bound and binds it again 0.5 to 1.5 s after it dies. So Force stop is only worth a try, and
+Disable is the reliable way. Not checked on a unit: the log's `stereo's Car Link:` line shows it (#126).
 
 ### CarPlay through a ZJ socket (`/dev/socket/zj_bt_socket`, verified on one stereo, 2026-12-11)
 
@@ -321,7 +324,7 @@ did not cover. CarPlay audio delay High (1 s) played without a gap.
 1. Install CarLink, open Diagnostics and check **Car stereo Bluetooth**: it should name the module
    (the full probe block is in **Share log**, right after the header).
 2. On an FYT stereo (probe `FYT_MODULE`): Android Settings › Apps › Car Link (`com.syu.carlink`) ›
-   **Disable**, or CarLink's own switch for it (Settings › Connection, `connection/StereoCarLink`: adb
+   **Disable** (or **Force stop** where Disable is missing), or CarLink's own switch for it (Settings › Connection, `connection/StereoCarLink`: adb
    on the stereo's own address, else `su`; only on the driver's tap). Calls keep going through the module.
 3. Pair the phone with the stereo as usual (the stereo's own Bluetooth screen, i.e. the module).
 4. CarLink › Settings › Connection › **Show advanced** › turn on **Wireless through the stereo's
