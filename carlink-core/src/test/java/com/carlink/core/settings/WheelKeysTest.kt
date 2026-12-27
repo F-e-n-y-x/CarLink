@@ -103,4 +103,20 @@ class WheelKeysTest {
         assertEquals(0, AaSessionSettings.values(UnifiedSettings(), Transport.USB, null, VehicleProfile.GENERIC, "Car", 160)
             .values[AaSessionSettings.CONTROLS_KEY])
     }
+
+    /** #245: a button the car acts on by itself must do nothing in CarPlay and Android Auto. */
+    @Test fun anIgnoredButtonHasNoActionAndAnActionEndsIgnoring() {
+        var s = UnifiedSettings(wheelKeys = mapOf(WheelAction.NEXT to 87, WheelAction.VOICE to 84))
+        s = WheelKeys.ignore(WheelKeys.ignore(s, 87), 88)
+        assertEquals(mapOf(WheelAction.VOICE to 84), s.wheelKeys)
+        assertEquals(setOf(87, 88), s.ignoredWheelKeys)
+        assertEquals("87,88", AaSessionSettings.values(s, Transport.USB, null, VehicleProfile.GENERIC, "Car", 160)
+            .values[AaSessionSettings.IGNORED_KEYS])
+        s = WheelKeys.learned(s, WheelKeys.assign(s.wheelKeys, WheelAction.PREVIOUS, 88))
+        assertEquals(setOf(87), s.ignoredWheelKeys)
+        assertEquals(setOf(87, 88), WheelKeys.decodeIgnored(WheelKeys.encodeIgnored(setOf(88, 87))))
+        // Volume, Back and rubbish in the file are never swallowed.
+        assertEquals(setOf(87), WheelKeys.decodeIgnored("87,x,,${KeyEvent.KEYCODE_VOLUME_UP},${KeyEvent.KEYCODE_BACK}"))
+        assertEquals(emptySet<Int>(), WheelKeys.decodeIgnored(null))
+    }
 }

@@ -36,6 +36,8 @@ data class UnifiedSettings(
     val labUnlocked: Boolean = false,
     /** Learned steering-wheel buttons ([WheelKeys]); applies from the next connection. */
     val wheelKeys: Map<WheelAction, Int> = emptyMap(),
+    /** Buttons that do nothing in CarPlay and Android Auto ([WheelKeys.ignore]). */
+    val ignoredWheelKeys: Set<Int> = emptySet(),
     /** Sound levels in dB against the engines' own ([AudioLevels.PLAYBACK_DB]); from the next connection. */
     val mediaLevelDb: Int = 0,
     val navigationLevelDb: Int = 0,
@@ -159,6 +161,7 @@ class UnifiedSettingsStore(context: Context) {
         showAdvanced = prefs.getBoolean("show_advanced", false),
         labUnlocked = prefs.getBoolean("lab_unlocked", false),
         wheelKeys = WheelKeys.decode(prefs.getString("wheel_keys", null)),
+        ignoredWheelKeys = WheelKeys.decodeIgnored(prefs.getString("wheel_keys_ignored", null)),
         mediaLevelDb = prefs.getInt("media_level_db", 0),
         navigationLevelDb = prefs.getInt("navigation_level_db", 0),
         callLevelDb = prefs.getInt("call_level_db", 0),
@@ -208,6 +211,7 @@ class UnifiedSettingsStore(context: Context) {
             .putBoolean("show_advanced", settings.showAdvanced)
             .putBoolean("lab_unlocked", settings.labUnlocked)
             .putString("wheel_keys", WheelKeys.encode(settings.wheelKeys))
+            .putString("wheel_keys_ignored", WheelKeys.encodeIgnored(settings.ignoredWheelKeys))
             .putInt("media_level_db", settings.mediaLevelDb)
             .putInt("navigation_level_db", settings.navigationLevelDb)
             .putInt("call_level_db", settings.callLevelDb)

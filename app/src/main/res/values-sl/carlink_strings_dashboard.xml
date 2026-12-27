@@ -466,4 +466,5 @@
     <string name="carlink_message_direct_keep">Uporabljaj ga še naprej</string>
     <string name="carlink_message_direct_kept">Vrsta povezave je zdaj Wi-Fi Direct. Spremenite jo v Nastavitve › Povezava.</string>
     <string name="carlink_message_light_picture">Slika je zdaj nastavljena na Lahka. Spremenite jo v Nastavitve › Zaslon.</string>
+    <string name="carlink_message_stereo_car_link">Car Link 2.0 avtoradia je znova vklopljen, zato CarLink ne more uporabljati modula Bluetooth avtoradia. Izklopite ga v Nastavitve › Povezava.</string>
 </resources>

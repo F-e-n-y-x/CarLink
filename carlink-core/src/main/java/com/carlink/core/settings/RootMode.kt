@@ -61,6 +61,9 @@ object RootMode {
         else "ip -6 route del $route 2>/dev/null; true"
     }
 
+    /** One command of CarLink's own as root; false without root, on refusal or a non-zero exit. May show the root manager's prompt. */
+    internal fun shell(command: String): Boolean = run(command) != null
+
     internal fun grantCommands(pkg: String, runtimePermissions: List<String>): List<String> = listOf(
         "appops set $pkg ACTIVATE_VPN allow",
         "appops set $pkg SYSTEM_ALERT_WINDOW allow",

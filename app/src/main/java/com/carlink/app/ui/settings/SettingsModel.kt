@@ -138,6 +138,8 @@ interface SettingsActions {
     fun setPauseZLink(on: Boolean) {}
     /** "Act as zLink for the stereo" (FYT units, connection/FytZLinkBridge). */
     fun setActAsZLink(on: Boolean) {}
+    /** "Turn off the stereo's Car Link 2.0" (connection/StereoCarLink): the car may ask to allow debugging. */
+    fun setStereoCarLinkOff(off: Boolean) {}
     /** An Advanced view is open (true) or closed: the engines' values are read only while one is. */
     fun engineRowsVisible(visible: Boolean) {}
 }

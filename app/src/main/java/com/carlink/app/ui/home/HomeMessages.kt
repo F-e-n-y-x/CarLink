@@ -30,6 +30,8 @@ enum class HomeMessage(@StringRes val text: Int, val untilConnected: Boolean) {
     DIRECT_KEPT(R.string.carlink_message_direct_kept, false),
     /** "Use Light picture" after a failure changed the Picture setting. */
     LIGHT_PICTURE(R.string.carlink_message_light_picture, false),
+    /** The driver switched the stereo's own Car Link 2.0 off and something switched it on again (StereoCarLink.cameBack). */
+    STEREO_CAR_LINK_BACK(R.string.carlink_message_stereo_car_link, false),
 }
 
 /** The one message waiting on Home; a newer one takes its place. Main process, kept only in memory. */

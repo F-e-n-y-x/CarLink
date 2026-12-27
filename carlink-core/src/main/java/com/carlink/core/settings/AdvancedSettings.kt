@@ -200,6 +200,10 @@ object AdvancedSettings {
         AdvancedSetting("cp_adapt_pip", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,
             R.string.carlink_engine_cp_adapt_pip, R.string.carlink_engine_cp_adapt_pip_detail,
             Applies.NOW, carPlayToggle(AirPlayPersistence::loadAdaptPipResolution, AirPlayPersistence::saveAdaptPipResolution)),
+        // #244: DiPlay's own switch (#463), for launchers that show an app in a card on a display of their own (connection/CarPlayScreenStart).
+        AdvancedSetting("cp_launcher_card", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,
+            R.string.carlink_engine_cp_launcher_card, R.string.carlink_engine_cp_launcher_card_detail,
+            Applies.NEXT_CONNECTION, carPlayToggle(AirPlayPersistence::loadCarPlaySameTask, AirPlayPersistence::saveCarPlaySameTask)),
         // iOS 27 black screen with sound (DiPlay #249, #975); less GPU work per frame. DiPlay reads it
         // each time its host opens. Automatic picture turns it on on slow hardware, so an edit makes Picture Custom.
         AdvancedSetting("cp_direct_output", Engine.CARPLAY, SettingsCategory.DISPLAY, Tier.ADVANCED,

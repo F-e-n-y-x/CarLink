@@ -111,6 +111,12 @@ object CarPlayHostIntegration {
         Intent(context, if (page == "wireless-recovery") homeRequestActivity ?: homeActivity else homeActivity) // CarLink
             .apply { page?.let { putExtra("page", it) } }
 
+    /** CarLink (#244): the CarPlay screen to open, in the app's own task with "Keep CarPlay in the launcher card" on. */
+    fun screenIntent(context: Context): Intent = CarPlayScreen.intent(context)
+
+    /** CarLink (#244): opens [intent] from [activity], so it stays on that activity's display (a launcher card is one of its own). */
+    fun openScreen(activity: android.app.Activity, intent: Intent): Boolean = OwnScreenStart.start(activity, intent)
+
     /** The iPhone wireless CarPlay connects to (DiPlay's "Choose iPhone"). */
     fun selectPhone(context: Context, address: String, name: String) = DiPlayPreferences.savePhone(context, address, name)
 

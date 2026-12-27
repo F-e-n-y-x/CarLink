@@ -321,7 +321,8 @@ did not cover. CarPlay audio delay High (1 s) played without a gap.
 1. Install CarLink, open Diagnostics and check **Car stereo Bluetooth**: it should name the module
    (the full probe block is in **Share log**, right after the header).
 2. On an FYT stereo (probe `FYT_MODULE`): Android Settings › Apps › Car Link (`com.syu.carlink`) ›
-   **Disable**. CarLink never disables it itself. Calls keep going through the module.
+   **Disable**, or CarLink's own switch for it (Settings › Connection, `connection/StereoCarLink`: adb
+   on the stereo's own address, else `su`; only on the driver's tap). Calls keep going through the module.
 3. Pair the phone with the stereo as usual (the stereo's own Bluetooth screen, i.e. the module).
 4. CarLink › Settings › Connection › **Show advanced** › turn on **Wireless through the stereo's
    Bluetooth module (experimental)**.

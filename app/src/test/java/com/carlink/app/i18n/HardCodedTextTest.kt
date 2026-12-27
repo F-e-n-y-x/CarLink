@@ -29,6 +29,8 @@ class HardCodedTextTest {
         "detect/PhoneFacts.kt" to setOf("setup choice", "name guess", "Bluetooth services", "phone's own report", "you chose", "android phone", "iOS \$it"),
         // Goes to the session log.
         "ui/HomeActivity.kt" to setOf("new intent"),
+        // Commands to type on a computer, the same in every language.
+        "ui/settings/StereoCarLinkDialog.kt" to setOf("adb shell pm enable com.syu.carlink", "adb shell pm disable-user --user 0 com.syu.carlink"),
         // Notice.detail, for the log; Home words the notice itself (Notices.kt).
         "connection/SessionManager.kt" to setOf("The phone has not answered for \${waited / 1000} s"),
     )

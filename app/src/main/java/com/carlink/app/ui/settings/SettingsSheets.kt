@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.carlink.core.settings.WheelKeys
 import com.carlink.core.settings.AppLanguage
 import kotlinx.coroutines.launch
 import com.carlink.app.R
@@ -229,8 +230,9 @@ internal fun SettingsSheetHost(key: String?, ui: SettingsUi, actions: SettingsAc
             AppLanguage.match(ui.languages, ui.language) ?: AppLanguage.SYSTEM,
             onSelect = { tag -> onDismiss(); actions.setLanguage(tag) }, onDismiss = onDismiss,
         )
-        EssentialSheet.WHEEL_KEYS -> WheelKeysSheet(u.wheelKeys, onChange = { keys -> actions.update { it.copy(wheelKeys = keys) } },
-            onDismiss = onDismiss)
+        EssentialSheet.WHEEL_KEYS -> WheelKeysSheet(u.wheelKeys, onChange = { keys -> actions.update { WheelKeys.learned(it, keys) } },
+            onDismiss = onDismiss, ignored = u.ignoredWheelKeys, onIgnore = { code -> actions.update { WheelKeys.ignore(it, code) } },
+            onReset = { actions.update { it.copy(wheelKeys = emptyMap(), ignoredWheelKeys = emptySet()) } })
     }
 }
 

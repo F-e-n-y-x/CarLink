@@ -547,13 +547,13 @@ private fun Panel(mode: HomeMode, ui: HomeUi, actions: HomeActions, local: HomeL
             .focusGroup().then(if (scroll && mode != HomeMode.FAILED) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(start = s.gap * 1.2f, end = s.gap * 1.2f, top = s.gap * 1.3f, bottom = s.gap),
     ) {
+        if (ui.overlayAsk && OverlayAsk.showsIn(mode)) {
+            OverlayAskCard(actions)
+            Spacer(Modifier.height(flowSizes.gap))
+        }
         if (ui.finishCount > 0 && OverlayAsk.showsIn(mode)) {
             PanelRow(R.drawable.carlink_ic_check_circle, stringResource(R.string.carlink_setup_finish_card, ui.finishCount),
                 stringResource(R.string.carlink_setup_finish_card_detail), { actions.navigate(Route.SETUP_FINISH) }, first = true)
-            Spacer(Modifier.height(flowSizes.gap))
-        }
-        if (ui.overlayAsk && OverlayAsk.showsIn(mode)) {
-            OverlayAskCard(actions)
             Spacer(Modifier.height(flowSizes.gap))
         }
         when (panelFor(mode)) {

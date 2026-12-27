@@ -470,4 +470,5 @@
     <string name="carlink_message_direct_keep">Keep using it</string>
     <string name="carlink_message_direct_kept">The connection type is now Wi-Fi Direct. Change it in Settings › Connection.</string>
     <string name="carlink_message_light_picture">Picture is now set to Light. Change it in Settings › Display.</string>
+    <string name="carlink_message_stereo_car_link">The stereo’s Car Link 2.0 is on again, so CarLink can’t use the stereo’s Bluetooth module. Turn it off in Settings › Connection.</string>
 </resources>

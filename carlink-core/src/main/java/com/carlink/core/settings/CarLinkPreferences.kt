@@ -54,6 +54,11 @@ class CarLinkPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_PAUSE_ZLINK, false)
         set(value) = prefs.edit().putBoolean(KEY_PAUSE_ZLINK, value).apply()
 
+    /** The driver switched the stereo's own Car Link 2.0 off here (connection/StereoCarLink): its coming back is worth telling. */
+    var stereoCarLinkOff: Boolean
+        get() = prefs.getBoolean(KEY_STEREO_CAR_LINK_OFF, false)
+        set(value) = prefs.edit().putBoolean(KEY_STEREO_CAR_LINK_OFF, value).apply()
+
     /** Settings › Connection › "Act as zLink for the stereo" (FYT units only, connection/FytZLinkBridge). */
     var actAsZLink: Boolean
         get() = prefs.getBoolean(KEY_ACT_AS_ZLINK, true)
@@ -116,6 +121,7 @@ class CarLinkPreferences(context: Context) {
         private const val KEY_AUTO_CAR_HOTSPOT = "auto_car_hotspot"
         private const val KEY_AA_ON_SCREEN = "android_auto_on_screen"
         private const val KEY_PAUSE_ZLINK = "pause_zlink"
+        private const val KEY_STEREO_CAR_LINK_OFF = "stereo_car_link_off"
         private const val KEY_ACT_AS_ZLINK = "act_as_zlink"
         private const val KEY_FYT_LINK_CUT = "fyt_phone_link_cut"
         private const val KEY_PAUSED_AT = "auto_connect_paused_at"

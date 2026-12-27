@@ -49,6 +49,7 @@
 
         <activity
             android:name=".ui.HomeActivity"
+            android:allowEmbedded="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:exported="true"
             android:launchMode="singleTask"

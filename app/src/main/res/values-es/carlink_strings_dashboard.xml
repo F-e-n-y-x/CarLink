@@ -459,4 +459,5 @@
     <string name="carlink_message_direct_keep">Seguir usándolo</string>
     <string name="carlink_message_direct_kept">El tipo de conexión ahora es Wi-Fi Direct. Puedes cambiarlo en Ajustes › Conexión.</string>
     <string name="carlink_message_light_picture">La imagen está ahora en «Ligera». Puedes cambiarlo en Ajustes › Pantalla.</string>
+    <string name="carlink_message_stereo_car_link">El Car Link 2.0 del autorradio vuelve a estar activado y CarLink no puede usar el módulo Bluetooth del autorradio. Desactívalo en Ajustes › Conexión.</string>
 </resources>

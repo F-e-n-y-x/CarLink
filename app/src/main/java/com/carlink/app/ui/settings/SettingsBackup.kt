@@ -87,6 +87,7 @@ object SettingsBackup {
         Field(UNIFIED, "show_advanced", Type.BOOL),
         Field(UNIFIED, "lab_unlocked", Type.BOOL),
         Field(UNIFIED, "wheel_keys", Type.STRING),
+        Field(UNIFIED, "wheel_keys_ignored", Type.STRING),
         Field(UNIFIED, "android_auto_back", Type.BOOL),
         Field(UNIFIED, "share_battery", Type.BOOL),
         Field(UNIFIED, "ev_model", Type.STRING),

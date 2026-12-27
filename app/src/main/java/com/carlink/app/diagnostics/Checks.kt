@@ -210,12 +210,13 @@ object Checks {
      * Vendor projection apps grab the phone before CarLink: ZLink takes the iPhone's CarPlay
      * Bluetooth link (DiPlay #630), Autokit or Car Link claim the USB phone. Enabled ones only; a
      * zLink the driver paused no longer counts, and an unpaused one is offered the pause first.
+     * [except]: packages the caller offers a switch of their own for.
      */
-    fun competingApps(app: Context): CheckResult {
+    fun competingApps(app: Context, except: Set<String> = emptySet()): CheckResult {
         val pm = app.packageManager
         val zLinkPaused = ZLinkPause.paused(app)
         val found = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
-            .filter { it.enabled && it.packageName != app.packageName && isCompeting(it.packageName) }
+            .filter { it.enabled && it.packageName != app.packageName && it.packageName !in except && isCompeting(it.packageName) }
             .filterNot { zLinkPaused && it.packageName == ZLinkPause.PACKAGE }
             // zLink first: its pause is the fix offered, so the setup's warning names it.
             .sortedByDescending { it.packageName == ZLinkPause.PACKAGE }
