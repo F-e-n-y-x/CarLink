@@ -241,7 +241,9 @@ class CarPlayAdapter internal constructor(
             else -> Unit
         }
         if (state is HostState.Retrying && plan?.transport == Transport.WIRELESS)
-            com.carlink.core.diagnostics.EventLog.add("CarLink", "$ENGINE_RETRY_PREFIX${state.reason ?: "no reason given"}")
+            com.carlink.core.diagnostics.EventLog.add("CarLink", ENGINE_RETRY_PREFIX +
+                // The engine's own log masks this text; here it can reach a public report.
+                (com.carlink.core.diagnostics.LogcatRedaction.redact(state.reason) ?: "(reason hidden: it may name a network or a phone)"))
         val events = tracker.onHostState(state)
         if (state is HostState.Retrying) {
             if (wiredUp && tracker.lastFailure?.reason == FailureReason.USB && !chargingLow()) lostAt = SystemClock.elapsedRealtime()

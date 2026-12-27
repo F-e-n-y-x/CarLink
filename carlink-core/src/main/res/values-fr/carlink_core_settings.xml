@@ -43,8 +43,6 @@
     <string name="carlink_engine_cp_clear_prompts_detail">L’iPhone envoie le guidage et les réponses de Siri en meilleure qualité qu’un appel. Désactivez si le GPS devient muet.</string>
     <string name="carlink_engine_cp_music_link_drop">Déconnecter la musique Bluetooth</string>
     <string name="carlink_engine_cp_music_link_drop_detail">À utiliser si, en CarPlay sans fil, la musique se met en pause toute seule ou sort au mauvais endroit. CarLink déconnecte la musique Bluetooth entre cet écran et l’iPhone, puis la reconnecte. Certains autoradios ne savent pas le faire, ou restent déconnectés jusqu’à ce que vous les reconnectiez. Les appels restent connectés.</string>
-    <string name="carlink_engine_cp_music_link_keep_off">Garder la musique Bluetooth déconnectée</string>
-    <string name="carlink_engine_cp_music_link_keep_off_detail">Fonctionne avec « Déconnecter la musique Bluetooth ». CarLink ne la reconnecte pas après CarPlay, donc la musique ne passe pas sur le Bluetooth de cet écran. Pour la réutiliser, désactivez cette option et reconnectez-la dans les réglages Bluetooth de l’autoradio ou de l’iPhone.</string>
     <string name="carlink_engine_cp_echo">Annulation d’écho des appels</string>
     <string name="carlink_engine_cp_echo_detail">Votre correspondant entend moins d’écho.</string>
     <string name="carlink_engine_cp_voice">Voix plus claire en appel</string>

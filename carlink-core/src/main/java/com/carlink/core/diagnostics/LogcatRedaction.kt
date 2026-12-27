@@ -45,7 +45,8 @@ object LogcatRedaction {
      */
     fun detail(text: String, names: LogMasking.Names): String = numbers(LogMasking.mask(names.hide(text)))
 
-    private fun numbers(text: String) = text.replace(identifier, "[identifier]").replace(ipv4, "[ip]").replace(ipv6, "[ip]")
+    /** IP addresses and long identifiers masked, nothing else. */
+    fun numbers(text: String) = text.replace(identifier, "[identifier]").replace(ipv4, "[ip]").replace(ipv6, "[ip]")
 
     /**
      * [line] made safe to share, or null when it must not be shared at all. [names] are phone names

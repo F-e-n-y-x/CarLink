@@ -405,6 +405,19 @@ class CarPlayEventMappingTest {
         assertTrue(tracker.finished)
     }
 
+    @Test fun dialsRefusedAtOnceEndWithTheSameAdvice() {
+        val miss = CarPlayStatus.Failed("read failed, socket might closed or timeout, read ret: -1")
+        val tracker = CarPlaySessionTracker(Transport.WIRELESS, clock = { 0L })
+        tracker.started()
+        var last: AdapterEvent? = null
+        for (i in 1..20) {
+            tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
+            last = tracker.onHostState(HostState.Retrying(i, null, 1_500L, miss, miss.message)).singleOrNull() ?: break
+            if (tracker.finished) break
+        }
+        assertEquals(CarPlaySessionTracker.NOT_REACHABLE_OVER_BLUETOOTH, (last as AdapterEvent.Failed).detail)
+    }
+
     @Test fun anAnsweredDialResetsTheMissCount() {
         val miss = CarPlayStatus.Failed("read failed, socket might closed or timeout, read ret: -1")
         val tracker = CarPlaySessionTracker(Transport.WIRELESS)

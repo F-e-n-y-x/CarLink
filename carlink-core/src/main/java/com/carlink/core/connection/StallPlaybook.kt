@@ -40,7 +40,8 @@ object AdaptiveDeadlines {
             ProgressStage.STARTING_PROJECTION -> Bounds(20_000, 15_000, 30_000)
             // A backstop for engines that loop between phases (each change restarts the phase
             // clocks); never earlier than the phase playbooks below can end on their own.
-            null -> if (wireless) Bounds(90_000, 60_000, 120_000) else Bounds(75_000, 60_000, 120_000)
+            // Waiting for an Android phone alone can take 54 s (SessionManager.WAKE_MILLIS), and it may answer at the end.
+            null -> if (wireless) Bounds(90_000, 90_000, 120_000) else Bounds(75_000, 60_000, 120_000)
         }
     }
 

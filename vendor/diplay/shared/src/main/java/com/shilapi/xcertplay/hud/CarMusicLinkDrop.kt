@@ -304,6 +304,11 @@ object CarMusicLinkDrop {
             closeProxyIfIdle()
             return
         }
+        if (keepOff(appContext)) { // CarLink: #202 turned on during the wait
+            CarMusicLinkGuard(journal(appContext)).keepOff()?.let(log)
+            closeProxyIfIdle()
+            return
+        }
         withProxy { open ->
             if (owner == null) CarMusicLinkGuard(journal(appContext)).restore(ProxyLink(open))?.let(log)
             closeProxyIfIdle()

@@ -397,6 +397,8 @@ class SessionManager(
     }
     /** [AdapterEvent.Stalled] restarts used by the current request ([MAX_QUICK_RETRIES]). */
     private var quickRetries = 0
+    /** Why the last quick retry was made; only means something while [quickRetries] is above 0. */
+    private var quickRetryReason: FailureReason? = null
     /** Automatic restarts of a wireless Android Auto link that had worked ([MAX_WIRELESS_RECOVERIES]). */
     private var wirelessRecoveryCount = 0
     /** Recoveries of the current request after its engine's process died; a stable picture does not give these back ([MAX_ENGINE_DEATHS]). */
@@ -1501,12 +1503,13 @@ class SessionManager(
                 noPicture(a)
                 // A restart would drop the head unit server's only connection (it stays deaf after).
                 if (plan.path == WirelessPath.HEADUNIT_SERVER) return
-                if (event.reason == FailureReason.PHONE_DID_NOT_JOIN && quickRetries > 0) {
+                if (event.reason == FailureReason.PHONE_DID_NOT_JOIN && quickRetries > 0 && quickRetryReason == event.reason) {
                     // Refused twice: its Wi-Fi is off or it won't take this network, which only the driver can change.
                     return failSession(a, event.reason, event.detail)
                 }
                 if (quickRetries < MAX_QUICK_RETRIES) {
                     quickRetries++
+                    quickRetryReason = event.reason
                     profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
                     replaceAttempt(a, a.index, SessionState.Phase.Retrying(a.index + 1, event.reason, a.stage, event.detail), notice = null)
                 } else {

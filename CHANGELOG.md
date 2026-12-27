@@ -17,10 +17,10 @@ is what the in-app update popup shows.
 - **New advanced setting, "Keep CarPlay in the launcher card" (experimental):** for stereo home screens that show apps in small cards (#244).
 - **Floating button:** after the first drive, Home says clearly when the button needs "Display over other apps" (#97).
 - **CarPlay over the car's hotspot** can also start on stereos whose Android has no Wi-Fi service, when Android shows the hotspot as a wireless network connection. Where it reaches Android through a wired one, it still doesn't work. By @jkaberg.
-- **60 fps in CarPlay:** CarLink no longer lowers a chosen 60 to 30 only because the stereo's video chip doesn't list it (#174, and probably #202).
-- **Android Auto in the background:** a wireless session no longer ends after 15 seconds when the phone has nothing to send, for example with the picture hidden and no music (#174, #100). By @0nezar0.
-- **Wireless connections get a fair chance:** CarLink lets a wake call to an Android phone finish before it gives up (#68, #137), tries once more when an iPhone doesn't join the Wi-Fi (#97), and doesn't give up on an iPhone after two very quick Bluetooth errors (#156, #165).
-- **Problem reports** keep the full reason of a failure.
+- **60 fps in CarPlay:** with **Custom**, and with **Best** on screens smaller than 1080p, CarLink no longer lowers 60 to 30 only because the stereo's video chip doesn't list it (#174, and probably #202).
+- **Android Auto in the background:** a wireless session should no longer end after 15 seconds when the phone has nothing to send, for example with the picture hidden and no music (#174, #100). By @0nezar0.
+- **Wireless connections get a fair chance:** CarLink lets a wake call to an Android phone finish before it gives up, so an unreachable phone is reported after about 54 seconds instead of 30 (#68, #137), tries once more when an iPhone doesn't join the Wi-Fi (#97), and doesn't give up on an iPhone after two very quick Bluetooth errors (#156, #165).
+- **Problem reports** keep more of the reason of a failure.
 - **New advanced setting, "Keep Bluetooth music disconnected":** CarLink doesn't connect the stereo's Bluetooth music again after CarPlay ends (#202).
 - **New language:** Brazilian Portuguese by @andrecards.
 - **CarPlay over USB** also opens on stereos that refuse to start an app's screen for a plugged-in phone (#126).

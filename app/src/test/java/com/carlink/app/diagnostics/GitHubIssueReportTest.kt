@@ -350,6 +350,14 @@ class GitHubIssueReportTest {
         assertNull(GitHubIssueReport.timeline(emptyList(), Engine.CARPLAY))
     }
 
+    @Test fun aFailuresReasonIsKeptInTheTimelineWithoutItsAddresses() {
+        val text = GitHubIssueReport.timeline(listOf(
+            line(1_000, LogSource.CARLINK, "CarLink: CARPLAY failed: WIFI_SETUP_FAILED (the car's network did not answer: failed to connect to /192.168.49.23 (port 7000) from fe80::1c2b:3aff:fe4d:5e6f) #s9"),
+            line(3_000, LogSource.CARLINK, "CarLink: start CARPLAY WIRELESS known=true #s9")), Engine.CARPLAY)!!
+        assertTrue(text, text.contains("failed to connect to /[ip] (port 7000)"))
+        assertFalse(text, text.contains("192.168") || text.contains("fe80"))
+    }
+
     @Test fun labelsEachEnginesSessionAndKeepsThePromptWithinBudget() {
         val carPlay = GitHubIssueReport.Session(Engine.CARPLAY, Transport.USB, null, "iPhone", failed = false, detail = "phase Connected",
             sessionNumber = 3, atMillis = now - 3_600_000, phoneModel = "iPhone13,1", phoneOs = "26.5.2")

@@ -2021,6 +2021,18 @@ class SessionManagerTest {
         assertTrue(failed.detail!!, failed.detail!!.contains("did not answer in 54 s"))
     }
 
+    @Test fun aJoinThatFailsAfterAnotherStallStillGetsItsOwnFreshStart() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Stalled(FailureReason.PHONE_NEVER_REACHED_CAR, "silent")); idle()
+        carPlay.emit(AdapterEvent.Stalled(FailureReason.PHONE_DID_NOT_JOIN, "not joined")); idle()
+        assertTrue(m.state.value is SessionState.Active)
+        assertEquals(3, starts.size)
+        carPlay.emit(AdapterEvent.Stalled(FailureReason.PHONE_DID_NOT_JOIN, "not joined")); idle()
+        assertEquals(FailureReason.PHONE_DID_NOT_JOIN, (m.state.value as SessionState.Failed).reason)
+    }
+
     @Test fun anIphoneThatDidNotJoinGetsOneFreshStartThenTheReason() {
         paths = listOf(WirelessPath.WIFI_DIRECT)
         val m = manager()

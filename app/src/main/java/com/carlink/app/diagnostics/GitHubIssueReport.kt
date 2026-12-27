@@ -448,7 +448,7 @@ object GitHubIssueReport {
         val steps = since.asReversed().filter { it.timeMillis >= start.timeMillis && it.timeMillis < end }.mapNotNull { line ->
             val name = when {
                 line.source == LogSource.CARLINK && tag.containsMatchIn(line.text) ->
-                    line.text.removePrefix("CarLink: ").replace(tag, "").trim().let { text ->
+                    com.carlink.core.diagnostics.LogcatRedaction.numbers(line.text.removePrefix("CarLink: ").replace(tag, "").trim()).let { text ->
                         // What failed is what a report is for (six reports lost the reason to the cut).
                         val most = if (" failed: " in text || "stall:" in text) 160 else 48
                         if (text.length > most) text.take(most - 1) + "…" else text

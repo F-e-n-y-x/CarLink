@@ -377,7 +377,9 @@ class CarPlaySessionTracker(
         // A phone that was projecting and is now unreachable has left (§4: DiPlay has no
         // auto-reconnect beyond its own loop); anything else is a failure.
         val phoneGone = everConnected && failure.reason in setOf(FailureReason.BLUETOOTH, FailureReason.USB, FailureReason.LINK_TOO_WEAK)
-        return finish(if (phoneGone) AdapterEvent.Ended(byUser = false) else failed(failure))
+        // Refused at once, too often to reach MIN_DIAL_MILLIS: the same advice as a silent iPhone.
+        return finish(if (phoneGone) AdapterEvent.Ended(byUser = false)
+            else failed(if (dialMissed && !everConnected) failure.copy(message = NOT_REACHABLE_OVER_BLUETOOTH) else failure))
     }
 
     private fun progress(stage: ProgressStage): AdapterEvent? {
