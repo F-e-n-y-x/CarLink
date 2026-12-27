@@ -41,7 +41,7 @@
     <string name="shortcut_disconnect_title">Prekini povezavo</string>
     <string name="renderer_confirm_question">Ali vidite zaslon Android Auto?</string>
     <string name="renderer_confirm_yes">Da</string>
-    <string name="renderer_confirm_switch">Zamenjaj upodabljalnik</string>
+    <string name="renderer_confirm_switch">Zamenjaj način prikaza</string>
     <string name="renderer_fallback_surface">Slika je kar naprej zamrzovala, zato je bil prikaz za to sejo preklopljen na SurfaceView.</string>
     <string name="boot_loop_paused_title">Brezžični zagon je začasno ustavljen</string>
     <string name="notification_projection_active">Android Auto se prikazuje</string>
