@@ -55,7 +55,7 @@
     <string name="carlink_settings_use_stereo_bt">Sempre usar o Bluetooth da central</string>
     <string name="carlink_settings_use_stereo_bt_detail">O CarPlay e o Android Auto sem fio sempre chegam ao celular pelo módulo Bluetooth da central, mesmo quando ele também está pareado com esta tela. Desativado: o CarLink decide. Vale a partir da próxima conexão.</string>
     <string name="carlink_settings_external_bt_overridden">O Início está definido para usar o Bluetooth desta tela, então isto não tem efeito. Mude em Início › Bluetooth.</string>
-    <string name="carlink_settings_external_bt_fyt_note">Antes, desative o app “Car Link” da própria central (com.syu.carlink) em Configurações do Android › Apps.</string>
+    <string name="carlink_settings_external_bt_fyt_note">Antes, desative o app “Car Link” da própria central (com.syu.carlink) em Configurações do Android › Apps. Se não houver o botão Desativar, tente Forçar parada, mas algumas centrais abrem o app de novo sozinhas.</string>
     <!-- How the phone and this screen reach each other. -->
     <string name="carlink_settings_method">Método de conexão</string>
     <string name="carlink_settings_method_auto">Automático</string>
@@ -419,7 +419,7 @@
     <string name="carlink_stereo_car_link_approve">Se a central perguntar “Permitir a depuração USB?”, escolha Sempre permitir. Depois, toque na opção de novo.</string>
     <string name="carlink_stereo_car_link_by_hand_title">O CarLink não consegue mudar isso aqui</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
-    <string name="carlink_stereo_car_link_by_hand_off">Esta central não deixa o CarLink fazer isso. Na página do app, escolha Desativar. Forçar parada não basta, porque o app inicia de novo.\n\nNão há um botão Desativar? Com um computador e o ADB:\n%1$s\n\nDepois, reinicie a central.</string>
+    <string name="carlink_stereo_car_link_by_hand_off">Esta central não deixa o CarLink fazer isso, mas você pode fazer na página do app:\n\n• Escolha Desativar.\n• Não há o botão Desativar? Tente Forçar parada, depois volte e toque em Conectar. Algumas centrais abrem o Car Link 2.0 de novo em segundos. Nesse caso, só o comando abaixo resolve.\n\nCom um computador e o ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_by_hand_on">Esta central não deixa o CarLink fazer isso. Na página do app, escolha Ativar.\n\nOu com um computador e o ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Abrir a página do app</string>
     <string name="carlink_settings_daynight_projection">CarPlay e Android Auto</string>
