@@ -32,7 +32,7 @@
     <!-- %1$s = CarPlay or Android Auto -->
     <string name="carlink_home_connecting_title">Iniciando o %1$s</string>
     <!-- %1$s = the phone's name -->
-    <string name="carlink_home_connecting_body">Mantenha %1$s desbloqueado. Isso costuma levar alguns segundos.</string>
+    <string name="carlink_home_connecting_body">Mantenha o %1$s desbloqueado. Isso costuma levar alguns segundos.</string>
     <string name="carlink_home_cancel">Cancelar</string>
     <!-- The attempt's steps (LinkState.step 1-4): waiting for the phone, the phone answered, Wi-Fi link, picture. -->
     <string name="carlink_home_step_reaching">Buscando celular</string>
@@ -164,8 +164,8 @@
     <string name="carlink_home_eyebrow_not_answering">Sem resposta</string>
     <string name="carlink_home_not_answering_title">Seu celular não está respondendo</string>
     <string name="carlink_home_not_answering_title_iphone">iPhone fora do alcance do Bluetooth</string>
-    <string name="carlink_home_not_answering_body_iphone">Desbloqueie %1$s e confira se o Bluetooth está ativado, ou conecte com um cabo. Se ainda não funcionar, confira no iPhone: em Ajustes › Geral › CarPlay, este carro não pode ter sido esquecido; em Tempo de Uso › Conteúdo e Privacidade › Apps Permitidos, o CarPlay precisa estar permitido; e Permitir CarPlay Enquanto Bloqueado precisa estar ativado.</string>
-    <string name="carlink_home_not_answering_body_usb">Desbloqueie %1$s e aceite o pedido na tela dele. Se nada acontecer, desconecte o cabo e conecte de novo.</string>
+    <string name="carlink_home_not_answering_body_iphone">Desbloqueie o %1$s e confira se o Bluetooth está ativado, ou conecte com um cabo. Se ainda não funcionar, confira no iPhone: em Ajustes › Geral › CarPlay, este carro não pode ter sido esquecido; em Tempo de Uso › Conteúdo e Privacidade › Apps Permitidos, o CarPlay precisa estar permitido; e Permitir CarPlay Enquanto Bloqueado precisa estar ativado.</string>
+    <string name="carlink_home_not_answering_body_usb">Desbloqueie o %1$s e aceite o pedido na tela dele. Se nada acontecer, desconecte o cabo e conecte de novo.</string>
     <string name="carlink_home_server_waiting">Procurando o servidor da unidade principal de %1$s. Mantenha esta tela no hotspot do celular. No celular, abra as configurações do Android Auto, toque em Versão até liberar as configurações do desenvolvedor e escolha Iniciar servidor da unidade principal no menu. Ele é desativado quando o celular reinicia.</string>
     <string name="carlink_home_not_answering_body_android">Confira se %1$s está desbloqueado e com o Bluetooth ativado e deixe-o perto desta tela. O Android Auto começa sozinho quando ele conectar.</string>
     <!-- Connection v2: pre-flight problems and precise failures. -->

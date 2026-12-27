@@ -147,9 +147,9 @@
 
     <!-- 6 Connecting -->
     <string name="carlink_setup_pair_accept_iphone">Aceite “Usar CarPlay” no iPhone</string>
-    <string name="carlink_setup_pair_accept_iphone_body">Mantenha %1$s desbloqueado. A primeira conexão pode levar até 30 segundos.</string>
+    <string name="carlink_setup_pair_accept_iphone_body">Mantenha o %1$s desbloqueado. A primeira conexão pode levar até 30 segundos.</string>
     <string name="carlink_setup_pair_accept_android">Aceite o Android Auto no celular</string>
-    <string name="carlink_setup_pair_accept_android_body">Mantenha %1$s desbloqueado. A primeira conexão pode levar até 30 segundos.</string>
+    <string name="carlink_setup_pair_accept_android_body">Mantenha o %1$s desbloqueado. A primeira conexão pode levar até 30 segundos.</string>
     <string name="carlink_setup_row_paired">Pareado</string>
     <string name="carlink_setup_row_link">Conexão</string>
     <string name="carlink_setup_row_link_wireless">Sem fio</string>
