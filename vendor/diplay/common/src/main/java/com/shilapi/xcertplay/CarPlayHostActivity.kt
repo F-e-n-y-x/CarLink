@@ -1257,6 +1257,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun isIphoneUsbAttachment(intent: Intent): Boolean {
+        if (intent.action == CarPlayHostIntegration.ACTION_WIRED_IPHONE) return true // CarLink
         if (intent.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return false
         val device = androidx.core.content.IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
         return device?.vendorId == IphoneUsbMatcher.APPLE_VENDOR_ID

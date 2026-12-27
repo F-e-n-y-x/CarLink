@@ -14,14 +14,18 @@ class StockCarLinkTest {
         assertEquals(State.ENABLED, StockCarLink.state { Info(enabled = true, persistent = true) })
         assertEquals(State.DISABLED, StockCarLink.state { Info(enabled = false, persistent = false) })
         assertEquals(State.DISABLED_PERSISTENT, StockCarLink.state { Info(enabled = false, persistent = true) })
+        // CarLink: force-stopped (#126); a persistent app survives a force stop, and disabled says more than stopped.
+        assertEquals(State.STOPPED, StockCarLink.state { Info(enabled = true, persistent = false, stopped = true) })
+        assertEquals(State.ENABLED, StockCarLink.state { Info(enabled = true, persistent = true, stopped = true) })
+        assertEquals(State.DISABLED, StockCarLink.state { Info(enabled = false, persistent = false, stopped = true) })
         assertEquals(State.ABSENT, StockCarLink.state { null })
         assertEquals(State.UNKNOWN, StockCarLink.state { throw IllegalArgumentException() })
     }
 
     @Test
-    fun `only a disabled, non-persistent stock client lets this app open the port without the root guard`() {
+    fun `only a disabled or stopped, non-persistent stock client lets this app open the port without the root guard`() {
         // A persistent app survives the force-stop that disabling does, and absence is refused
         // by the root guard too; neither can be checked further without root.
-        assertEquals(listOf(State.DISABLED), State.values().filter { it.allowsDirectOpen })
+        assertEquals(listOf(State.STOPPED, State.DISABLED), State.values().filter { it.allowsDirectOpen })
     }
 }

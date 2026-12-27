@@ -283,7 +283,9 @@ object Connection {
     /** Why the FYT module port must stay closed this session, in the words BlinkRefusal uses for Android Auto. */
     private fun stockCarLinkRefusal(app: Context): String? {
         val stock = com.andrerinas.openheadunit.connection.blink.StockCarLink
-        return when (stock.state(app.packageManager)) {
+        val state = stock.state(app.packageManager)
+        com.carlink.core.diagnostics.EventLog.add("CarLink", "stereo's Car Link: $state")
+        return when (state) {
             com.andrerinas.openheadunit.connection.blink.StockCarLink.State.ENABLED -> com.andrerinas.openheadunit.connection.blink.BlinkRefusal.STOCK_CLIENT_ENABLED.message
             com.andrerinas.openheadunit.connection.blink.StockCarLink.State.DISABLED_PERSISTENT -> com.andrerinas.openheadunit.connection.blink.BlinkRefusal.STOCK_CLIENT_RUNNING.message
             else -> null

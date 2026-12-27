@@ -52,7 +52,8 @@ instead. It is on by default. It works on some stereos (see
 others are still untested. On an FYT stereo, first disable
 the stereo's own **Car Link 2.0** app (`com.syu.carlink`): Settings › Connection › **Turn off the
 stereo's Car Link 2.0**. CarLink uses the stereo's own ADB or root for it and shows the steps by hand
-where it has neither. Its own CarPlay and Android Auto don't work while it is off; turn it on again
+where it has neither: **Disable** on the app's page in Android Settings, or **Force stop** where Disable is
+missing (again whenever the stereo has opened that app). Its own CarPlay and Android Auto don't work while it is off; turn it on again
 with the same switch, before you uninstall CarLink. Then pair the phone with the stereo as usual, tap **Connect**, and afterwards send
 **Report on GitHub** from Diagnostics, whether it worked or not: the log shows the last step reached
 ([step by step](../design/EXTERNAL_BLUETOOTH.md#trying-it-on-a-stereo-step-by-step)). Wireless
@@ -61,7 +62,7 @@ CarPlay also goes through the module on stereos that pass the phone's data throu
 
 **"The stereo's Bluetooth is busy or blocked"** or **"Couldn't reach the stereo's Bluetooth module".** The
 experimental setting above is on, but the module did not answer. On an FYT stereo the stereo's own Car Link
-app is usually still enabled: tap **Open the Car Link app's page**, disable it there and come back, and
+app is usually still enabled: tap **Open the Car Link app's page**, choose **Disable** there (or **Force stop** where Disable is missing) and come back, and
 CarLink tries again. Otherwise this stereo's module is not one CarLink can talk to yet. Turn the setting off and use the
 USB cable, and send the report from Diagnostics so support can be added.
 

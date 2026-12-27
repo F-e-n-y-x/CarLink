@@ -55,7 +55,7 @@
     <string name="carlink_settings_use_stereo_bt">Usar siempre el Bluetooth del autorradio</string>
     <string name="carlink_settings_use_stereo_bt_detail">CarPlay y Android Auto sin cables pasan siempre por el Bluetooth del autorradio, aunque el móvil también esté vinculado con esta pantalla. Desactivado: decide CarLink. Se aplica en la próxima conexión.</string>
     <string name="carlink_settings_external_bt_overridden">El inicio está puesto para usar el Bluetooth de esta pantalla: este ajuste no tiene efecto. Cámbialo en Inicio › Bluetooth.</string>
-    <string name="carlink_settings_external_bt_fyt_note">Primero inhabilita la aplicación «Car Link» del autorradio (com.syu.carlink) en Ajustes de Android › Aplicaciones.</string>
+    <string name="carlink_settings_external_bt_fyt_note">Primero inhabilita la aplicación «Car Link» del autorradio (com.syu.carlink) en Ajustes de Android › Aplicaciones. Si no aparece «Inhabilitar», usa «Forzar detención».</string>
     <!-- How the phone and this screen reach each other. -->
     <string name="carlink_settings_method">Tipo de conexión</string>
     <string name="carlink_settings_method_auto">Automática</string>
@@ -419,7 +419,7 @@
     <string name="carlink_stereo_car_link_approve">Si el autorradio pregunta «¿Permitir depuración por USB?», elige permitir siempre. Después toca otra vez el interruptor.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink no puede cambiarlo aquí</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
-    <string name="carlink_stereo_car_link_by_hand_off">Este autorradio no se lo permite a CarLink. En la página de la app, elige «Inhabilitar». «Forzar detención» no basta, porque la app vuelve a iniciarse.\n\n¿No aparece «Inhabilitar»? Con un ordenador y ADB:\n%1$s\n\nDespués reinicia el autorradio.</string>
+    <string name="carlink_stereo_car_link_by_hand_off">Este autorradio no se lo permite a CarLink, pero puedes hacerlo tú en la página de la app:\n\n• Elige «Inhabilitar».\n• ¿No aparece? Elige «Forzar detención», vuelve y toca Conectar. Si el autorradio vuelve a abrir Car Link 2.0, repítelo.\n\nO con un ordenador y ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_by_hand_on">Este autorradio no se lo permite a CarLink. En la página de la app, elige «Habilitar».\n\nO con un ordenador y ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Abrir la página de la app</string>
     <string name="carlink_settings_daynight_projection">CarPlay y Android Auto</string>

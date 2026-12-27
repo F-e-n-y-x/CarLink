@@ -111,6 +111,12 @@ object CarPlayHostIntegration {
         Intent(context, if (page == "wireless-recovery") homeRequestActivity ?: homeActivity else homeActivity) // CarLink
             .apply { page?.let { putExtra("page", it) } }
 
+    /**
+     * CarLink (#126): opens the CarPlay screen for an iPhone on USB, like the USB attach action but without the
+     * device: some stereos refuse every activity start with that action. Only CarLink can open the screen.
+     */
+    const val ACTION_WIRED_IPHONE = "com.shilapi.xcertplay.WIRED_IPHONE"
+
     /** CarLink (#244): the CarPlay screen to open, in the app's own task with "Keep CarPlay in the launcher card" on. */
     fun screenIntent(context: Context): Intent = CarPlayScreen.intent(context)
 

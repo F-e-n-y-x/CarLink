@@ -44,7 +44,7 @@ object StereoCarLink {
 
     /** Off as the package manager says; null where the app is not on this stereo (or cannot be read). */
     fun off(state: StockCarLink.State): Boolean? = when (state) {
-        StockCarLink.State.ENABLED -> false
+        StockCarLink.State.ENABLED, StockCarLink.State.STOPPED -> false
         StockCarLink.State.DISABLED, StockCarLink.State.DISABLED_PERSISTENT -> true
         StockCarLink.State.ABSENT, StockCarLink.State.UNKNOWN -> null
     }

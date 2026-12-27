@@ -55,7 +55,7 @@
     <string name="carlink_settings_use_stereo_bt">Toujours utiliser le Bluetooth de l’autoradio</string>
     <string name="carlink_settings_use_stereo_bt_detail">CarPlay et Android Auto sans fil passent toujours par le Bluetooth de l’autoradio, même si le téléphone est aussi associé à cet écran. Désactivé : CarLink choisit. Pris en compte à la prochaine connexion.</string>
     <string name="carlink_settings_external_bt_overridden">L’accueil est réglé sur le Bluetooth de cet écran : ce réglage n’a aucun effet. Changez-le dans Accueil › Bluetooth.</string>
-    <string name="carlink_settings_external_bt_fyt_note">Désactivez d’abord l’application « Car Link » de l’autoradio (com.syu.carlink) dans Paramètres Android › Applications.</string>
+    <string name="carlink_settings_external_bt_fyt_note">Désactivez d’abord l’application « Car Link » de l’autoradio (com.syu.carlink) dans Paramètres Android › Applications. S’il n’y a pas de bouton Désactiver, utilisez Forcer l’arrêt.</string>
     <!-- How the phone and this screen reach each other. -->
     <string name="carlink_settings_method">Type de connexion</string>
     <string name="carlink_settings_method_auto">Automatique</string>
@@ -419,7 +419,7 @@
     <string name="carlink_stereo_car_link_approve">Si l’autoradio demande « Autoriser le débogage USB ? », choisissez de toujours autoriser. Touchez ensuite de nouveau l’interrupteur.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink ne peut pas le changer ici</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
-    <string name="carlink_stereo_car_link_by_hand_off">Cet autoradio ne l’autorise pas à CarLink. Sur la page de l’application, choisissez Désactiver. Forcer l’arrêt ne suffit pas, car l’application redémarre.\n\nPas de bouton Désactiver ? Avec un ordinateur et ADB :\n%1$s\n\nRedémarrez ensuite l’autoradio.</string>
+    <string name="carlink_stereo_car_link_by_hand_off">Cet autoradio ne l’autorise pas à CarLink, mais vous pouvez le faire sur la page de l’application :\n\n• Choisissez Désactiver.\n• Pas de bouton Désactiver ? Choisissez Forcer l’arrêt, revenez et touchez Connecter. Si l’autoradio rouvre Car Link 2.0, recommencez.\n\nOu avec un ordinateur et ADB :\n%1$s</string>
     <string name="carlink_stereo_car_link_by_hand_on">Cet autoradio ne l’autorise pas à CarLink. Sur la page de l’application, choisissez Activer.\n\nOu avec un ordinateur et ADB :\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Ouvrir la page de l’application</string>
     <string name="carlink_settings_daynight_projection">CarPlay et Android Auto</string>

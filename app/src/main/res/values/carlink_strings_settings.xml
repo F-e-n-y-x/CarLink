@@ -55,7 +55,7 @@
     <string name="carlink_settings_use_stereo_bt">Always use the stereo\'s Bluetooth</string>
     <string name="carlink_settings_use_stereo_bt_detail">Wireless CarPlay and Android Auto always reach your phone through the stereo\'s Bluetooth module, even when your phone is also paired with this screen. Off: CarLink decides. Applies from the next connection.</string>
     <string name="carlink_settings_external_bt_overridden">Home is set to use this screen\'s Bluetooth, so this has no effect. Change it on Home › Bluetooth.</string>
-    <string name="carlink_settings_external_bt_fyt_note">First disable the stereo\'s own “Car Link” app (com.syu.carlink) in Android Settings › Apps.</string>
+    <string name="carlink_settings_external_bt_fyt_note">First disable the stereo’s own “Car Link” app (com.syu.carlink) in Android Settings › Apps. If there is no Disable button, use Force stop.</string>
     <!-- How the phone and this screen reach each other. -->
     <string name="carlink_settings_method">Connection method</string>
     <string name="carlink_settings_method_auto">Automatic</string>
@@ -425,7 +425,7 @@
     <string name="carlink_stereo_car_link_approve">If the stereo asks “Allow USB debugging?”, choose Always allow. Then tap the switch again.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink can’t change this here</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
-    <string name="carlink_stereo_car_link_by_hand_off">This stereo doesn’t let CarLink do it. On the app’s page, choose Disable. Force stop is not enough, because the app starts again.\n\nIs there no Disable button? With a computer and ADB:\n%1$s\n\nThen restart the stereo.</string>
+    <string name="carlink_stereo_car_link_by_hand_off">This stereo doesn’t let CarLink do it, but you can do it on the app’s page:\n\n• Choose Disable.\n• No Disable button? Choose Force stop, come back and tap Connect. If the stereo opens Car Link 2.0 again, repeat this.\n\nOr with a computer and ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_by_hand_on">This stereo doesn’t let CarLink do it. On the app’s page, choose Enable.\n\nOr with a computer and ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Open the app’s page</string>
     <string name="carlink_settings_daynight_projection">CarPlay and Android Auto</string>

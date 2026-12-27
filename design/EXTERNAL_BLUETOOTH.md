@@ -286,7 +286,8 @@ FYT's own Wi-Fi is a hostapd SoftAP (5 GHz channel 36 or 2.4 GHz channel 1); Car
 own paths. Open on a unit: whether an ordinary app may open `/dev/rf_serial` (FYT's app runs with
 the platform signature; `/dev/auto_serial` needs root on some units), whether `QI` replays a phone
 that is already connected, and what the module sends when `SP` fails. `com.syu.carlink` must be
-disabled first (CarLink refuses the route while it is enabled).
+disabled or force-stopped first (CarLink refuses the route while it may run). Android keeps a force-stopped
+app from running until something opens it; whether an FYT stereo opens it again by itself is open (#126).
 
 ### CarPlay through a ZJ socket (`/dev/socket/zj_bt_socket`, verified on one stereo, 2026-12-11)
 

@@ -58,6 +58,7 @@ class StereoCarLinkTest {
         assertEquals(null, StereoCarLink.off(State.ABSENT))
         assertEquals(null, StereoCarLink.off(State.UNKNOWN))
         assertEquals(false, StereoCarLink.off(State.ENABLED))
+        assertEquals("force stop is not the switch", false, StereoCarLink.off(State.STOPPED))
         assertEquals(true, StereoCarLink.off(State.DISABLED_PERSISTENT))
     }
 }
