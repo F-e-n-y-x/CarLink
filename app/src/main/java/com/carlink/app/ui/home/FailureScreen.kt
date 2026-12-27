@@ -262,8 +262,9 @@ internal fun ServerStepsDialog(stuck: Boolean, onAppInfo: () -> Unit, onDismiss:
     )
 }
 
-/** An FYT stereo's own Car Link app, which reads the Bluetooth module's port while it is enabled. */
+/** An FYT stereo's own Car Link app, which reads the Bluetooth module's port while it is enabled and not force-stopped. */
 internal const val CAR_LINK_APP = "com.syu.carlink"
 
 internal fun carLinkAppEnabled(context: android.content.Context): Boolean =
-    runCatching { context.packageManager.getApplicationInfo(CAR_LINK_APP, 0).enabled }.getOrDefault(false)
+    com.andrerinas.openheadunit.connection.blink.StockCarLink.state(context.packageManager) ==
+        com.andrerinas.openheadunit.connection.blink.StockCarLink.State.ENABLED

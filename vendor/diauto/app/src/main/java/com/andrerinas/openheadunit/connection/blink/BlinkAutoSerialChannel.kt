@@ -70,8 +70,10 @@ class BlinkAutoSerialChannel internal constructor(
                 echo "${ERR_TAG}cannot read whether the stock client is disabled"
                 exit $EXIT_UNVERIFIED
             fi
-            if [ "${'$'}DISABLED_PACKAGE" != "package:${'$'}STOCK_PACKAGE" ]; then
-                echo "${ERR_TAG}stock client must be disabled before opening $PORT"
+            # CarLink: force-stopped counts too (#126); the running check below still decides.
+            if [ "${'$'}DISABLED_PACKAGE" != "package:${'$'}STOCK_PACKAGE" ] &&
+                ! dumpsys package "${'$'}STOCK_PACKAGE" 2>/dev/null | grep -q " stopped=true"; then
+                echo "${ERR_TAG}stock client must be disabled or force-stopped before opening $PORT"
                 exit $EXIT_STOCK_ENABLED
             fi
             RUNNING_PIDS=${'$'}(pidof "${'$'}STOCK_PACKAGE" 2>/dev/null)

@@ -68,7 +68,12 @@ internal class FytHeadUnit(context: Context) {
     fun noProjectionLeft() = apply(source.ended(currentAppId()), "no projection left from before this process started")
 
     private fun start() {
-        runCatching { app.startService(Intent(STOCK_DISCONNECT).setPackage(STOCK_APP)) }
+        // Only where that app may be running: starting its service would wake a force-stopped one, which then
+        // reads the Bluetooth module's port that CarLink is about to use (#126).
+        val stock = com.andrerinas.openheadunit.connection.blink.StockCarLink
+        if (stock.state(app.packageManager) != com.andrerinas.openheadunit.connection.blink.StockCarLink.State.STOPPED) {
+            runCatching { app.startService(Intent(STOCK_DISCONNECT).setPackage(STOCK_APP)) }
+        }
         floatingButton(show = false)
         watchBluetooth()
     }

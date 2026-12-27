@@ -973,6 +973,13 @@ class CarPlayHostSettingsTest {
         assertFalse(activity.isFinishing)
     }
 
+    /** CarLink #126: the same without Android's attach action, which an FYT stereo refuses to start. */
+    @Test fun carLinksWiredActionCountsAsAnIphoneAttachment() {
+        val method = activity.javaClass.getDeclaredMethod("isIphoneUsbAttachment", Intent::class.java).apply { isAccessible = true }
+        assertEquals(true, method.invoke(activity, Intent(CarPlayHostIntegration.ACTION_WIRED_IPHONE)))
+        assertEquals(false, method.invoke(activity, Intent()))
+    }
+
     @Test fun onlyIphoneAttachmentSelectsWiredTransport() {
         val method = activity.javaClass.getDeclaredMethod("isIphoneUsbAttachment", Intent::class.java)
             .apply { isAccessible = true }

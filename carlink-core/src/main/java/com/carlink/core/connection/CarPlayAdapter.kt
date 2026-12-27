@@ -503,7 +503,9 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
         val host = CarPlayScreenStart.intent(application)
         // The host recognises a wired iPhone from the attach action and device extra and forces
         // wired (CarPlayHostActivity.isIphoneUsbAttachment; DIPLAY.md §2.4).
-        usbAttach?.let { host.action = it.action; it.extras?.let(host::putExtras) }
+        fun open(from: Activity?) = CarPlayScreenStart.openFor(host, usbAttach) {
+            CarPlayScreenStart.open(application, it, noTransition(), from)
+        }
         // Android silently drops an activity start from an app with no visible window (background
         // launch rules, Android 10+), e.g. an iPhone already plugged in while CarLink's process is
         // still starting. Open the host once one of CarLink's activities resumes.
@@ -515,7 +517,7 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
                     application.unregisterActivityLifecycleCallbacks(this)
                     if (pendingOpen === this) pendingOpen = null
                     hostWait?.invoke(false)
-                    runCatching { CarPlayScreenStart.open(application, host, noTransition(), from = activity) }
+                    runCatching { open(from = activity) }
                         .onFailure { Log.w("CarLink-CarPlay", "deferred CarPlay open failed: ${it.javaClass.simpleName}") }
                 }
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -528,7 +530,7 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
             hostWait?.invoke(true)
             return null
         }
-        return runCatching { CarPlayScreenStart.open(application, host, noTransition()) }.exceptionOrNull()
+        return runCatching { open(from = null) }.exceptionOrNull()
     }
 
     /**
