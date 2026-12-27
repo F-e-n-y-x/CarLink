@@ -87,24 +87,40 @@ object FceKeys {
         }
     }
 
+    private const val OK = "ok"
     private val lock = Any()
     private var service: IBinder? = null
     private var listener: Listener? = null
 
-    /** A projection connected: register. [what] names it in the log line. */
-    fun start(what: String) {
-        runCatching {
-            synchronized(lock) {
-                stopLocked()
-                val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
-                    .invoke(null, SERVICE) as? IBinder ?: return
-                val l = Listener()
-                val result = call(binder, REGISTER, l)
-                service = binder
-                listener = l
-                EventLog.add(TAG, "$what: listening to the car's key service $result")
+    /** The car's key service, null when it has none; a fake in tests. */
+    @Volatile internal var findService: () -> IBinder? = ::carKeyService
+
+    internal fun carKeyService(): IBinder? = Class.forName("android.os.ServiceManager")
+        .getMethod("getService", String::class.java).invoke(null, SERVICE) as? IBinder
+
+    /**
+     * A projection connected: register. [what] names it in the log line. True only when the service took
+     * the listener: without it no key arrives here, and another source of the same keys must stay on.
+     */
+    fun start(what: String): Boolean = runCatching {
+        synchronized(lock) {
+            stopLocked()
+            val binder = findService()
+            if (binder == null) {
+                EventLog.add(TAG, "$what: this car has no key service")
+                return@synchronized false
             }
-        }.onFailure { EventLog.add(TAG, "$what: car key service not reachable ${it.javaClass.simpleName}") }
+            val l = Listener()
+            val result = call(binder, REGISTER, l)
+            EventLog.add(TAG, "$what: listening to the car's key service $result")
+            if (result != OK) return@synchronized false
+            service = binder
+            listener = l
+            true
+        }
+    }.getOrElse {
+        EventLog.add(TAG, "$what: car key service not reachable ${it.javaClass.simpleName}")
+        false
     }
 
     /** The projection left Connected. */
@@ -127,8 +143,9 @@ object FceKeys {
         return try {
             data.writeInterfaceToken(INPUT)
             data.writeStrongBinder(l)
-            binder.transact(code, data, reply, 0)
-            runCatching { reply.readException(); "ok" }.getOrElse { "refused ${it.javaClass.simpleName}: ${it.message}" }
+            // False: the service does not know the call, and the empty reply holds no exception to say so.
+            if (!binder.transact(code, data, reply, 0)) return "refused: unknown call"
+            runCatching { reply.readException(); OK }.getOrElse { "refused ${it.javaClass.simpleName}: ${it.message}" }
         } finally {
             data.recycle()
             reply.recycle()

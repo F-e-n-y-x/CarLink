@@ -96,10 +96,7 @@ object AaEngineHooks {
                 }, VoiceResume.RESUME_DELAY_MS)
             }
         }
-        // A unit with both the FCE key service and Coagent's KEY_CHANGED: FceWheelKeys owns Next and Previous.
-        com.carlink.core.settings.CoagentUnit.mediaKeysHandledElsewhere = {
-            soundThroughCarLink(prefs) && com.carlink.core.connection.FceWheelKeys.present()
-        }
+        stepAsideForCarKeys(prefs)
         HostIntegration.onEngineEvent = { _, kind, detail ->
             if (kind == HostIntegration.EngineEvent.FIRST_VIDEO_FRAME) {
                 resume.scheduleAfterFirstPicture(prefs.getBoolean(AaSessionSettings.RESUME_MUSIC_KEY, false), { pressPlay(app) }, TAG)
@@ -111,13 +108,28 @@ object AaEngineHooks {
         }
         scope.launch {
             App.provide(app).commManager.connectionState.collectLatest {
-                if (it is ConnectionState.Disconnected) { resume.onSessionEnded(); voice.onSessionEnded(); tellPlaying(false) }
+                if (it is ConnectionState.Disconnected) { resume.onSessionEnded(); voice.onSessionEnded(); tellPlaying(false); carKeysListening = false }
                 // Directions on the call stream after a hands-free call left the mode in a call (CallModeGuard).
                 if (it is ConnectionState.TransportStarted) CallModeGuard.start(app)
                 if (it is ConnectionState.Disconnected) CallModeGuard.stop()
                 report(app, it)
             }
         }
+    }
+
+    /**
+     * The main process is registered with the car's FCE key service, so the wheel keys reach Android Auto as
+     * [AaProtocol.COMMAND_KEY]. Said by the main process after it registered ([AaProtocol.COMMAND_CAR_KEYS]);
+     * false until then, where the service is missing or refused the listener, and after the session.
+     */
+    @Volatile internal var carKeysListening = false
+
+    /**
+     * A unit with both the FCE key service and Coagent's KEY_CHANGED: FceWheelKeys owns Next and Previous
+     * while it really hears them; otherwise Coagent's broadcast stays their only way in.
+     */
+    internal fun stepAsideForCarKeys(prefs: android.content.SharedPreferences) {
+        com.carlink.core.settings.CoagentUnit.mediaKeysHandledElsewhere = { carKeysListening && soundThroughCarLink(prefs) }
     }
 
     @Volatile private var sessionPercent = 100

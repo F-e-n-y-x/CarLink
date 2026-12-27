@@ -42,6 +42,9 @@ internal object AaProtocol {
     /** A wheel media key ([EXTRA_KEY_CODE], a standard Android key code) pressed and released once, as the car hands it to CarLink. */
     const val COMMAND_KEY = "key"
     const val EXTRA_KEY_CODE = "key_code"
+    /** Whether the main process is registered with the car's FCE key service ([EXTRA_LISTENING]); sent once a session is up. */
+    const val COMMAND_CAR_KEYS = "car_keys"
+    const val EXTRA_LISTENING = "listening"
     /** Wake the chosen phone again on an armed, idle engine (DiAuto's manual poke is a single 20 s hold). */
     const val COMMAND_POKE = "poke"
     /**

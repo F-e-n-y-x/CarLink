@@ -249,9 +249,20 @@ internal object FceWheelKeys {
         if (session !== s || !present()) return
         s.soundThroughCarLink = runCatching { !UnifiedSettingsStore(s.app).load().soundThroughCarBluetooth }.getOrDefault(false)
         FceKeys.onKey = { event -> keys.execute { runCatching { onKey(s, event) } } }
-        FceKeys.start("${s.engine}")
+        val listening = FceKeys.start("${s.engine}")
+        if (s.engine == Engine.ANDROID_AUTO) tellAndroidAuto(s.app, listening)
         watchSource(s)
         begin(s)
+    }
+
+    /**
+     * Whether the wheel keys arrive here, for ":aa": on a unit with Coagent's KEY_CHANGED too, its Next and
+     * Previous step aside only then ([com.carlink.core.settings.CoagentUnit]). ":aa" forgets it when its session ends.
+     */
+    private fun tellAndroidAuto(app: Context, listening: Boolean) {
+        app.sendBroadcast(Intent(AaProtocol.ACTION_COMMAND).setClass(app, AaCommandReceiver::class.java)
+            .putExtra(AaProtocol.EXTRA_COMMAND, AaProtocol.COMMAND_CAR_KEYS)
+            .putExtra(AaProtocol.EXTRA_LISTENING, listening))
     }
 
     /**

@@ -23,6 +23,12 @@ class AaCommandReceiver : BroadcastReceiver() {
         // the session's EV capability must be set before its service discovery.
         when {
             command == AaProtocol.COMMAND_BATTERY -> return AaVehicleEnergy.onReading(intent)
+            // The same: a wheel key pressed meanwhile must already find it.
+            command == AaProtocol.COMMAND_CAR_KEYS -> {
+                AaEngineHooks.carKeysListening = intent.getBooleanExtra(AaProtocol.EXTRA_LISTENING, false)
+                Log.i(TAG, "car key service listening=${AaEngineHooks.carKeysListening}")
+                return
+            }
             command.startsWith("start") -> AaVehicleEnergy.configure(intent)
             command == AaProtocol.COMMAND_STOP -> AaVehicleEnergy.clear()
         }

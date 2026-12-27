@@ -69,8 +69,8 @@ internal object CoagentUnit {
     }
 
     /**
-     * Asked for each Next and Previous broadcast: true when the car's FCE key service already brings them
-     * (connection/FceWheelKeys), so one press never reaches Android Auto twice. Set in `:aa`.
+     * Asked for each Next and Previous broadcast: true when CarLink is registered with the car's FCE key
+     * service, which brings them too (connection/FceWheelKeys), so one press never reaches Android Auto twice. Set in `:aa`.
      */
     @Volatile var mediaKeysHandledElsewhere: () -> Boolean = { false }
 
