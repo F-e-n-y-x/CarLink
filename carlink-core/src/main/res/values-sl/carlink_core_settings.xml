@@ -19,7 +19,7 @@
     <string name="carlink_engine_cp_adapt_pip">Prilagodi CarPlay deljenemu zaslonu</string>
     <string name="carlink_engine_cp_adapt_pip_detail">Vklopljeno: CarPlay se izriše za manjše okno. Izklopljeno: slika se le pomanjša.</string>
     <string name="carlink_engine_cp_launcher_card">Obdrži CarPlay v kartici zaganjalnika (poskusno)</string>
-    <string name="carlink_engine_cp_launcher_card_detail">Za domače zaslone avtoradia, ki CarLink prikažejo v majhni kartici. CarPlay se odpre v tej kartici namesto čez cel zaslon.</string>
+    <string name="carlink_engine_cp_launcher_card_detail">Za domače zaslone avtoradia, ki CarLink prikažejo v majhni kartici. CarPlay se odpre v tej kartici namesto čez cel zaslon. Če odprete začetni zaslon CarLinka, se zaslon CarPlaya zapre; če se CarPlay še povezuje, se prekine tudi povezovanje.</string>
     <string name="carlink_engine_cp_direct_output">Neposredni video izhod</string>
     <string name="carlink_engine_cp_direct_output_detail">Manj obremeni počasne avtoradie. Poskusite, če CarPlay zaostaja ali predvaja zvok ob črnem zaslonu.</string>
     <string name="carlink_engine_cp_avc_sw">Programski video dekoder</string>

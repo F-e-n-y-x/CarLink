@@ -320,8 +320,12 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     /** Home's "Finish setup" card and its overlay ask, re-read on resume (a permission may have changed meanwhile). */
     private fun refreshHomeCards() {
-        if (com.carlink.core.connection.StereoCarLink.cameBack(app))
-            com.carlink.app.ui.home.HomeMessages.post(com.carlink.app.ui.home.HomeMessage.STEREO_CAR_LINK_BACK)
+        val messages = com.carlink.app.ui.home.HomeMessages
+        val back = com.carlink.app.ui.home.HomeMessage.STEREO_CAR_LINK_BACK
+        val stereoApp = com.carlink.core.connection.StereoCarLink
+        if (stereoApp.cameBack(app)) {
+            if (messages.current.value == null) messages.post(back) { stereoApp.seen(app) }
+        } else if (messages.current.value == back) messages.close() // off again, or the driver switched it on here
         val ask = com.carlink.app.ui.home.OverlayAsk.shouldShow(uiPreferences.floatingSwitcher,
             android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app), uiPreferences.projectionConnected,
             uiPreferences.overlayAskDismissed)
@@ -568,10 +572,18 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** The screen in front (CarLinkApp writes it): an update offer waits off Setup, Settings and Diagnostics. */
     val route = MutableStateFlow(Route.HOME)
 
-    /** Bring the running engine's projection back to the front. */
-    fun returnToProjection() {
+    /** Bring the running engine's projection back to the front. [from]: the CarLink screen asking, for a launcher card (CarPlayScreenStart). */
+    fun returnToProjection(from: android.app.Activity? = null) {
         val intent = when (link.value.engine) {
-            Engine.CARPLAY -> return com.carlink.core.connection.CarPlayScreenStart.run { open(app, intent(app)) }
+            Engine.CARPLAY -> {
+                val start = com.carlink.core.connection.CarPlayScreenStart
+                // Only a launcher card starts from the screen; everywhere else from the application, as always.
+                val card = from?.takeIf { com.shilapi.xcertplay.AirPlayPersistence.loadCarPlaySameTask(app) }
+                runCatching { start.open(app, start.intent(app), from = card) }.onFailure {
+                    com.carlink.core.diagnostics.EventLog.add("CarLink", "CarPlay screen did not open: ${it.javaClass.simpleName}: ${it.message}")
+                }
+                return
+            }
             Engine.ANDROID_AUTO -> Intent(app, AapProjectionActivity::class.java)
             null -> return
         }

@@ -147,7 +147,7 @@ class HomeActivity : ComponentActivity() {
             Connection.get(this).state.value, com.carlink.app.switcher.ProjectionVisibility.front.value.projections)
         // Every start from outside (not a recreation): shows what a launcher or wheel app sends (#176).
         if (!recreated) com.carlink.core.diagnostics.EventLog.add("Home", LaunchIntoProjection.logLine(how, launch, decision))
-        if (decision == LaunchIntoProjection.Decision.PROJECTION) vm.returnToProjection()
+        if (decision == LaunchIntoProjection.Decision.PROJECTION) vm.returnToProjection(this)
     }
 
     /**

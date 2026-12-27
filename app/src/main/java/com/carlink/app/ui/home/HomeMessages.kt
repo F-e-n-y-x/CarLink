@@ -46,8 +46,13 @@ object HomeMessages {
     /** Home itself is on screen (HomeScreen): not another CarLink screen, which does not show the message. */
     var homeShowing = false
 
-    fun post(message: HomeMessage, about: SessionRequest? = null) { this.about = about; _current.value = message }
-    fun close() { about = null; _current.value = null }
+    /** What to do when the driver closes the current message; a message that only gives way to another was not closed. */
+    private var onClose: (() -> Unit)? = null
+
+    fun post(message: HomeMessage, about: SessionRequest? = null, onClose: (() -> Unit)? = null) {
+        this.about = about; this.onClose = onClose; _current.value = message
+    }
+    fun close() { about = null; _current.value = null; onClose.also { onClose = null }?.invoke() }
     fun onConnected() = closeAttempts()
     /** The driver connects, switches or tries again: what the last attempt said is over. */
     fun onDriverRequest() = closeAttempts()

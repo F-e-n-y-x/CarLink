@@ -62,6 +62,8 @@ class FytZLinkBridgeTest {
         assertEquals(WheelAction.VOICE, FytZLinkBridge.action(key(1500), emptyMap(), carPlayInFront = false))
         assertEquals(WheelAction.ANSWER, FytZLinkBridge.action(key(5), emptyMap(), carPlayInFront = true))
         assertEquals(WheelAction.HANG_UP, FytZLinkBridge.action(key(6), emptyMap(), carPlayInFront = false))
+        for (code in listOf(1500, 5, 6)) assertNull("an ignored button does nothing (#245)",
+            FytZLinkBridge.action(key(code), emptyMap(), carPlayInFront = false, ignored = setOf(1500, 5, 6)))
         assertNull("media keys reach the MediaSession already", FytZLinkBridge.action(key(85), emptyMap(), carPlayInFront = false))
         assertNull(FytZLinkBridge.action(Intent(FytZLinkBridge.ACTION).putExtra("status", "CONNECTED"), emptyMap(), carPlayInFront = false))
     }

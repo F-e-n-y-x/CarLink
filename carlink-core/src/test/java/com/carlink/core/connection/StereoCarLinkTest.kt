@@ -36,6 +36,12 @@ class StereoCarLinkTest {
         assertEquals(Result.REFUSED, set(true, Access.UNREACHABLE, root = true))
     }
 
+    @Test fun aSlowStereoIsWaitedFor() {
+        var waits = 0
+        val result = StereoCarLink.set(true, "cmd", { now }, { Access.READY }, { false }) { if (++waits == 3) now = State.DISABLED }
+        assertEquals(Result.DONE, result)
+    }
+
     @Test fun alreadyThereAsksNobody() {
         assertEquals(Result.DONE, set(false, Access.READY))
         now = State.DISABLED_PERSISTENT

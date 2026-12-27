@@ -57,7 +57,8 @@ object FytZLinkBridge {
         installed = true
         ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                onStereoCommand(intent, UnifiedSettingsStore(context).load().wheelKeys)
+                val settings = UnifiedSettingsStore(context).load()
+                onStereoCommand(intent, settings.wheelKeys, settings.ignoredWheelKeys)
             }
         }, IntentFilter(ACTION), ContextCompat.RECEIVER_EXPORTED) // MainServer is another app
         if (!zLinkPresent(app)) {
@@ -159,11 +160,12 @@ object FytZLinkBridge {
      *   CarLink controls never reaches the phone.
      * - Otherwise 1500 opens Siri, 5 and 6 answer and end the call, unless a learned call button (#106) already
      *   sends that action: it may also arrive as a key, and a second hook-switch press would hang up.
+     * - An [ignored] button does nothing (#245); hostKey, which swallows it elsewhere, is not asked here.
      */
-    fun action(intent: Intent, learned: Map<WheelAction, Int>, carPlayInFront: Boolean): WheelAction? {
+    fun action(intent: Intent, learned: Map<WheelAction, Int>, carPlayInFront: Boolean, ignored: Set<Int> = emptySet()): WheelAction? {
         // While Learn waits, the press is the button being learnt: no Siri, no call answered.
         if (announced == null || WheelKeyBroadcasts.learning) return null
-        val code = keyCode(intent) ?: return null
+        val code = keyCode(intent)?.takeIf { it !in ignored } ?: return null
         val mine = learned.entries.firstOrNull { it.value == code }?.key
         return when {
             mine != null -> mine.takeIf { !carPlayInFront && it in DIRECT }
@@ -175,8 +177,8 @@ object FytZLinkBridge {
 
     private val DIRECT = setOf(WheelAction.VOICE, WheelAction.ANSWER, WheelAction.HANG_UP)
 
-    private fun onStereoCommand(intent: Intent, learned: Map<WheelAction, Int>) {
-        val action = action(intent, learned, WheelKeyBroadcasts.carPlayInFront) ?: return
+    private fun onStereoCommand(intent: Intent, learned: Map<WheelAction, Int>, ignored: Set<Int>) {
+        val action = action(intent, learned, WheelKeyBroadcasts.carPlayInFront, ignored) ?: return
         // The same press as a key event or media button on the CarPlay screen acts once.
         if (!WheelKeyBroadcasts.firstOnCarPlay(intent.getIntExtra("specFuncCode", 0))) return
         val sent = when (action) {

@@ -388,13 +388,13 @@ private fun settingsEntries(): List<GalleryEntry> = listOf(
     // An FYT unit with the stereo's zLink (its pause switch), the zLink stand-in and another vendor app (its app info).
     GalleryEntry("settings", "connection-other-app") {
         val ui = settingsPreviewUi()
-        SettingsContent(ui.copy(otherProjectionApps = listOf("Car Link"),
+        SettingsContent(ui.copy(otherProjectionApps = listOf("Autokit"),
             connection = ui.connection.copy(zLinkInstalled = true, pauseZLink = true, zLinkBridgeOffered = true, stereoCarLinkOff = true)),
             SettingsPreviewActions, onBack = {},
             startCategory = SettingsCategory.CONNECTION)
     },
     // Neither adb nor root: the steps by hand for the stereo's Car Link 2.0.
-    GalleryEntry("settings", "stereo-car-link-by-hand") {
+    GalleryEntry("settings", "stereo-car-link-by-hand", opensWindow = true) {
         com.carlink.app.ui.settings.StereoCarLinkDialog(com.carlink.core.connection.StereoCarLink.Result.NO_ACCESS, off = false, onDismiss = {}, onOpenApp = {})
     },
     GalleryEntry("settings", "connection-advanced") {

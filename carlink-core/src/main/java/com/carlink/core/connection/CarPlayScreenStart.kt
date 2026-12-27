@@ -30,10 +30,13 @@ object CarPlayScreenStart {
     fun intent(app: Application): Intent = CarPlayHostIntegration.screenIntent(app)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
 
-    /** Main thread. Throws what Android throws, as [Application.startActivity]. */
-    fun open(app: Application, intent: Intent, options: Bundle? = null) {
-        val screen = front?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
-        if (screen == null || !AirPlayPersistence.loadCarPlaySameTask(app)) return app.startActivity(intent, options)
+    /**
+     * Main thread. Throws what Android throws, as [Application.startActivity]. [from]: the CarLink screen that
+     * asks, where there is one; a screen still in onCreate or onNewIntent is not in [front] yet.
+     */
+    fun open(app: Application, intent: Intent, options: Bundle? = null, from: Activity? = null) {
+        if (!AirPlayPersistence.loadCarPlaySameTask(app)) return (from ?: app).startActivity(intent, options)
+        val screen = (from ?: front?.get())?.takeUnless { it.isFinishing || it.isDestroyed } ?: return app.startActivity(intent, options)
         val own = Intent(intent).apply { flags = flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv() }
         check(CarPlayHostIntegration.openScreen(screen, own)) { "the launcher card refused the CarPlay screen" }
     }

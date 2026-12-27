@@ -23,6 +23,10 @@ import com.shilapi.xcertplay.adb.LocalAdb
 object StereoCarLink {
     private const val TAG = "CarLink"
     private const val PER_USER_RANGE = 100_000
+    /** `pm` starts a Java process and force-stops the app: many seconds on a slow stereo. */
+    private const val SHELL_TIMEOUT_MILLIS = 30_000
+    private const val SETTLE_TRIES = 6
+    private const val SETTLE_MILLIS = 500L
 
     enum class Result {
         DONE,
@@ -50,29 +54,28 @@ object StereoCarLink {
         val app = context.applicationContext
         // Before the command: switching it on again must not be announced as the stereo's doing.
         if (!off) CarLinkPreferences(app).stereoCarLinkOff = false
-        val result = set(off, command(off, Process.myUid() / PER_USER_RANGE), { state(app) }, { overAdb(app, it) }, RootMode::shell)
+        val result = set(off, command(off, Process.myUid() / PER_USER_RANGE), { state(app) }, { overAdb(app, it) }, RootMode::shell,
+            settle = { Thread.sleep(SETTLE_MILLIS) })
         if (off && (result == Result.DONE || result == Result.RESTART)) CarLinkPreferences(app).stereoCarLinkOff = true
         EventLog.add(TAG, "stereo's Car Link ${if (off) "off" else "on"}: $result (now ${state(app)})")
         return result
     }
 
     /**
-     * True once when the driver switched the app off here and it is on again (the firmware or a factory
-     * reset did it). Forgotten then, so a driver who enabled it in Android's settings is not told at every start.
+     * True while the driver's last word here was "off" and the app is on again (the firmware or a factory
+     * reset did it), until they closed the message ([seen]).
      */
-    fun cameBack(context: Context): Boolean {
-        val preferences = CarLinkPreferences(context)
-        if (!preferences.stereoCarLinkOff || state(context) != StockCarLink.State.ENABLED) return false
-        preferences.stereoCarLinkOff = false
-        EventLog.add(TAG, "stereo's Car Link is on again, though the driver switched it off")
-        return true
-    }
+    fun cameBack(context: Context): Boolean =
+        CarLinkPreferences(context).stereoCarLinkOff && state(context) == StockCarLink.State.ENABLED
+
+    /** The driver closed the message: a driver who enabled the app in Android's settings is not told at every start. */
+    fun seen(context: Context) { CarLinkPreferences(context).stereoCarLinkOff = false }
 
     internal fun command(off: Boolean, user: Int): String =
         if (off) "pm disable-user --user $user ${StockCarLink.PACKAGE}" else "pm enable --user $user ${StockCarLink.PACKAGE}"
 
     internal fun set(off: Boolean, command: String, state: () -> StockCarLink.State, adb: (String) -> LocalAdb.Access,
-                     root: (String) -> Boolean): Result {
+                     root: (String) -> Boolean, settle: () -> Unit = {}): Result {
         fun outcome(): Result? = state().let { now ->
             when {
                 off(now) != off -> null
@@ -81,10 +84,15 @@ object StereoCarLink {
             }
         }
         outcome()?.let { return it }
+        // The command ran: Android may take a moment longer than the shell. Never "could not" for a change still under way.
+        fun settled(): Result? {
+            repeat(SETTLE_TRIES) { outcome()?.let { return it }; settle() }
+            return outcome()
+        }
         val access = adb(command)
-        if (access == LocalAdb.Access.READY) outcome()?.let { return it }
+        if (access == LocalAdb.Access.READY) settled()?.let { return it }
         val rooted = root(command)
-        if (rooted) outcome()?.let { return it }
+        if (rooted) settled()?.let { return it }
         return when {
             rooted || access == LocalAdb.Access.READY -> Result.REFUSED
             access == LocalAdb.Access.NOT_APPROVED -> Result.NOT_APPROVED
@@ -94,7 +102,7 @@ object StereoCarLink {
 
     private fun overAdb(app: Context, command: String): LocalAdb.Access = runCatching {
         LocalAdb(AdbKeys.load(app)).use { adb ->
-            adb.connect(mayAsk = true).also { if (it == LocalAdb.Access.READY) adb.shell(command) }
+            adb.connect(mayAsk = true).also { if (it == LocalAdb.Access.READY) adb.shell(command, SHELL_TIMEOUT_MILLIS) }
         }
     }.getOrDefault(LocalAdb.Access.UNREACHABLE)
 }
