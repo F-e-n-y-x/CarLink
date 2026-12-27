@@ -338,7 +338,7 @@ class SettingsBackupCodecTest {
         fun import(key: String, value: String) = SettingsBackupCodec.import(context,
             """{"format": "diplay-settings", "version": 1, "settings": {"xcertplay_airplay": {"$key": $value}}}""".toByteArray())
         // Read with getBoolean: a String or number kept here would throw ClassCastException in Settings or at connect.
-        for (key in listOf("car_music_link_drop", "fit_screen_shape")) {
+        for (key in listOf("car_music_link_drop", "car_music_link_keep_off", "fit_screen_shape")) {
             for (wrong in listOf("\"yes\"", "1", "1.5")) {
                 prefs("xcertplay_airplay").edit().clear().commit()
                 val outcome = import(key, wrong)

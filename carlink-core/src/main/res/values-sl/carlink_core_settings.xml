@@ -43,6 +43,8 @@
     <string name="carlink_engine_cp_clear_prompts_detail">iPhone prosi za navodila in Sirijine odgovore v boljši kakovosti od telefonske (8 kHz). Izklopite, če navodila utihnejo.</string>
     <string name="carlink_engine_cp_music_link_drop">Prekini Bluetooth za glasbo</string>
     <string name="carlink_engine_cp_music_link_drop_detail">Za brezžični CarPlay, pri katerem se glasba sama ustavi ali predvaja na napačnem mestu. CarLink prekine glasbo Bluetooth med tem zaslonom in iPhonom ter jo pozneje znova poveže. Nekateri avtoradii tega ne zmorejo ali ostanejo nepovezani, dokler jih znova ne povežete. Klici ostanejo povezani.</string>
+    <string name="carlink_engine_cp_music_link_keep_off">Bluetooth za glasbo naj ostane prekinjen</string>
+    <string name="carlink_engine_cp_music_link_keep_off_detail">Deluje skupaj s „Prekini Bluetooth za glasbo“. CarLink ga po koncu CarPlaya ne poveže znova, zato glasba ne preide na Bluetooth tega zaslona. Za ponovno uporabo izklopite to možnost in ga povežite v nastavitvah Bluetooth avtoradia ali iPhona.</string>
     <string name="carlink_engine_cp_echo">Odpravljanje odmeva pri klicih</string>
     <string name="carlink_engine_cp_echo_detail">Zmanjša odmev, ki ga sogovornik sliši med klicem.</string>
     <string name="carlink_engine_cp_voice">Jasnejši glasovi pri klicih</string>
