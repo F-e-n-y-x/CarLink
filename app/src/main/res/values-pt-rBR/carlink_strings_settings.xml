@@ -436,7 +436,7 @@
     <string name="carlink_settings_level_quieter">Mais baixo</string>
     <string name="carlink_settings_level_louder">Mais alto</string>
     <string name="carlink_settings_backup_restore">Backup e restauração</string>
-    <string name="carlink_settings_backup_restore_detail">Salve estas configurações em um arquivo ou carregue-as de um</string>
+    <string name="carlink_settings_backup_restore_detail">Salve estas configurações em um arquivo ou carregue-as de um arquivo</string>
     <!-- General › Language: shown only when CarLink has more than one language. -->
     <string name="carlink_settings_language">Idioma</string>
     <string name="carlink_settings_language_detail">Para as telas do próprio CarLink. O CarPlay e o Android Auto mantêm o idioma do celular.</string>
