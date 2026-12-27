@@ -55,7 +55,7 @@
     <string name="carlink_settings_use_stereo_bt">Vedno uporabi Bluetooth avtoradia</string>
     <string name="carlink_settings_use_stereo_bt_detail">Brezžični CarPlay in Android Auto vedno dosežeta telefon prek modula Bluetooth avtoradia, tudi ko je telefon seznanjen tudi s tem zaslonom. Izklopljeno: odloči CarLink. Velja od naslednje povezave.</string>
     <string name="carlink_settings_external_bt_overridden">Domov je nastavljen na Bluetooth tega zaslona, zato to nima učinka. Spremenite v Domov › Bluetooth.</string>
-    <string name="carlink_settings_external_bt_fyt_note">Najprej v Nastavitve Androida › Aplikacije onemogočite aplikacijo avtoradia „Car Link“ (com.syu.carlink). Če gumba Onemogoči ni, uporabite Prisilna ustavitev.</string>
+    <string name="carlink_settings_external_bt_fyt_note">Najprej v Nastavitve Androida › Aplikacije onemogočite aplikacijo avtoradia „Car Link“ (com.syu.carlink). Če gumba Onemogoči ni, poskusite Prisilna ustavitev, vendar nekateri avtoradii aplikacijo sami znova odprejo.</string>
     <!-- How the phone and this screen reach each other. -->
     <string name="carlink_settings_method">Način povezave</string>
     <string name="carlink_settings_method_auto">Samodejno</string>
@@ -428,7 +428,7 @@
     <string name="carlink_stereo_car_link_approve">Če avtoradio vpraša, ali dovolite odpravljanje napak USB, izberite, da vedno dovolite. Nato znova tapnite stikalo.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink tega tukaj ne more spremeniti</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
-    <string name="carlink_stereo_car_link_by_hand_off">Ta avtoradio CarLinku tega ne dovoli, lahko pa to naredite sami na strani aplikacije:\n\n• Izberite Onemogoči.\n• Ni gumba Onemogoči? Izberite Prisilna ustavitev, se vrnite in tapnite Poveži. Če avtoradio znova odpre Car Link 2.0, to ponovite.\n\nAli z računalnikom in ADB:\n%1$s</string>
+    <string name="carlink_stereo_car_link_by_hand_off">Ta avtoradio CarLinku tega ne dovoli, lahko pa to naredite sami na strani aplikacije:\n\n• Izberite Onemogoči.\n• Ni gumba Onemogoči? Poskusite Prisilna ustavitev, se vrnite in tapnite Poveži. Nekateri avtoradii Car Link 2.0 v nekaj sekundah znova odprejo. Takrat pomaga le spodnji ukaz.\n\nZ računalnikom in ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_by_hand_on">Ta avtoradio CarLinku tega ne dovoli. Na strani aplikacije izberite Omogoči.\n\nAli z računalnikom in ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Odpri stran aplikacije</string>
     <string name="carlink_settings_daynight_projection">CarPlay in Android Auto</string>

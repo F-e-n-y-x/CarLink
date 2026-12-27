@@ -53,7 +53,8 @@ others are still untested. On an FYT stereo, first disable
 the stereo's own **Car Link 2.0** app (`com.syu.carlink`): Settings › Connection › **Turn off the
 stereo's Car Link 2.0**. CarLink uses the stereo's own ADB or root for it and shows the steps by hand
 where it has neither: **Disable** on the app's page in Android Settings, or **Force stop** where Disable is
-missing (again whenever the stereo has opened that app). Its own CarPlay and Android Auto don't work while it is off; turn it on again
+missing. Force stop may not last: FYT's system app can start Car Link 2.0 again within seconds, and then only
+Disable (or the ADB command CarLink shows) helps. Its own CarPlay and Android Auto don't work while it is off; turn it on again
 with the same switch, before you uninstall CarLink. Then pair the phone with the stereo as usual, tap **Connect**, and afterwards send
 **Report on GitHub** from Diagnostics, whether it worked or not: the log shows the last step reached
 ([step by step](../design/EXTERNAL_BLUETOOTH.md#trying-it-on-a-stereo-step-by-step)). Wireless

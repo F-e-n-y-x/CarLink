@@ -415,7 +415,7 @@
     <string name="carlink_home_error_wifi_details_title_named">Il faut le mot de passe de « %1$s »</string>
     <string name="carlink_home_error_car_link_title">Le Bluetooth de l’autoradio est bloqué</string>
     <!-- "Car Link" is the name of the stereo's own app. -->
-    <string name="carlink_home_error_car_link_body">Son application « Car Link » l’utilise peut-être. Sur sa page, choisissez Désactiver ou Forcer l’arrêt, puis revenez ici.</string>
+    <string name="carlink_home_error_car_link_body">Son application « Car Link » l’utilise peut-être. Sur sa page, choisissez Désactiver ou essayez Forcer l’arrêt, puis revenez ici.</string>
     <string name="carlink_home_fix_direct_once">Essayer le Wi-Fi Direct une fois</string>
     <!-- %1$s: the saved connection type, for example Same Wi-Fi. -->
     <string name="carlink_home_fix_direct_once_sub">Votre réglage reste %1$s</string>

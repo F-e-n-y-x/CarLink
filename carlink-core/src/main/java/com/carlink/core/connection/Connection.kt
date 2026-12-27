@@ -311,7 +311,7 @@ object Connection {
                 route.enabled = kind != null
                 kind?.let { route.kind = it }
                 // FYT's own Car Link app reads the same port; two readers split the iPhone's bytes.
-                // Asked again at each open: a force-stopped one starts again when an iPhone is plugged in (#126).
+                // Asked again at each open: FYT's com.syu.ms can start a force-stopped one again (#126).
                 route.refusal = if (kind == com.shilapi.xcertplay.transport.ModuleIap2Route.Kind.FYT_RF_SERIAL) {
                     { stockCarLinkRefusal(app) }
                 } else null

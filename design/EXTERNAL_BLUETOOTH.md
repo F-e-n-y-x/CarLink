@@ -287,7 +287,9 @@ own paths. Open on a unit: whether an ordinary app may open `/dev/rf_serial` (FY
 the platform signature; `/dev/auto_serial` needs root on some units), whether `QI` replays a phone
 that is already connected, and what the module sends when `SP` fails. `com.syu.carlink` must be
 disabled or force-stopped first (CarLink refuses the route while it may run). Android keeps a force-stopped
-app from running until something opens it; whether an FYT stereo opens it again by itself is open (#126).
+app from running until something opens it, and FYT's own `com.syu.ms` does: the version read (static) keeps
+`com.syu.carlink` bound and binds it again 0.5 to 1.5 s after it dies. So Force stop is only worth a try, and
+Disable is the reliable way. Not checked on a unit: the log's `stereo's Car Link:` line shows it (#126).
 
 ### CarPlay through a ZJ socket (`/dev/socket/zj_bt_socket`, verified on one stereo, 2026-12-11)
 
