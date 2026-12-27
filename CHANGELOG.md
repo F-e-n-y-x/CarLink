@@ -13,6 +13,7 @@ is what the in-app update popup shows.
 - **CarPlay on Same Wi-Fi:** during a session, a Wi-Fi drop of less than about 3 seconds no longer makes CarLink restart CarPlay when the stereo gets the same address back. By @chery-coder.
 - **CarPlay reconnecting behind another app** starts at the full size, so coming back to CarPlay no longer reconnects it a second time. By @jkaberg.
 - **CarPlay over the car's hotspot** can also start on stereos whose Android has no Wi-Fi service, when Android shows the hotspot as a wireless network connection. Where it reaches Android through a wired one, it still doesn't work. By @jkaberg.
+- Changan CS75 Plus 2023 and other FCE head units, with the sound through CarLink: the sound now comes out as soon as CarPlay or Android Auto connects, without pressing the wheel's Bluetooth key, and the wheel's Next, Previous and play/pause work in both. CarLink asks the car for its app sound source and takes the wheel keys from the car's own key service. When the car's radio, USB player, Bluetooth music or a call is active, the key stays with the car, so one press never acts twice. The reversing camera always keeps the sound, and the radio or USB player plays on until you start music on the phone. The music comes back after a phone call. For Google Assistant in Android Auto there is a switch in Settings › Sound, off at first: "Resume music after Google Assistant" presses play when the phone leaves the music paused (from 0nezar0's Changan fork).
 
 ## [1.1.1] - 2026-12-27
 

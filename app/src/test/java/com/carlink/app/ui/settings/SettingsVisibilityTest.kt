@@ -26,6 +26,13 @@ class SettingsVisibilityTest {
     }
 
     @Test
+    fun playAfterTheAssistantOnlyOnFceStereosWithTheSoundThroughCarLink() {
+        assertTrue(SettingsVisibility.resumeAfterAssistant(fceStereo = true, soundThroughCarBluetooth = false))
+        assertFalse(SettingsVisibility.resumeAfterAssistant(fceStereo = true, soundThroughCarBluetooth = true))
+        assertFalse(SettingsVisibility.resumeAfterAssistant(fceStereo = false, soundThroughCarBluetooth = false))
+    }
+
+    @Test
     fun rootModeStaysWhileOnSoItCanBeTurnedOff() {
         assertFalse(SettingsVisibility.rootMode(on = false, suPresent = false))
         assertTrue(SettingsVisibility.rootMode(on = false, suPresent = true))

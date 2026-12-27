@@ -338,6 +338,7 @@ class CarPlayAdapter internal constructor(
             val resume = ResumeMusic(app.getSharedPreferences("carlink_resume_music", Context.MODE_PRIVATE), "carplay_playing")
             com.shilapi.xcertplay.orchestration.CarPlayController.onPhonePlaying = { playing ->
                 if (playing == null) resume.onSessionEnded() else resume.onPhonePlaying(playing)
+                FceWheelKeys.onPhonePlaying(playing == true)
             }
             // The iPhone's real name and model from the AirPlay session; its deviceId is the Bluetooth address.
             val known = com.carlink.core.detect.KnownPhones(app)

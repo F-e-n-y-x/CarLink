@@ -39,6 +39,12 @@ internal object AaProtocol {
     const val COMMAND_REPORT = "report"
     /** The stereo's voice key: open (or close) the phone's Google Assistant, as a wheel voice button does. */
     const val COMMAND_VOICE = "voice"
+    /** A wheel media key ([EXTRA_KEY_CODE], a standard Android key code) pressed and released once, as the car hands it to CarLink. */
+    const val COMMAND_KEY = "key"
+    const val EXTRA_KEY_CODE = "key_code"
+    /** Whether the main process is registered with the car's FCE key service ([EXTRA_LISTENING]); sent once a session is up. */
+    const val COMMAND_CAR_KEYS = "car_keys"
+    const val EXTRA_LISTENING = "listening"
     /** Wake the chosen phone again on an armed, idle engine (DiAuto's manual poke is a single 20 s hold). */
     const val COMMAND_POKE = "poke"
     /**
@@ -81,6 +87,12 @@ internal object AaProtocol {
     const val KIND_SIZE = "CARLINK_SIZE"
     /** What the receiver did with a wireless start ([WirelessStartDecision] name in the detail). */
     const val KIND_START_DECISION = "CARLINK_START_DECISION"
+
+    /**
+     * The phone started ("true") or stopped ("false") playing, or its session ended ("false"). Sent only on
+     * head units with the FCE source service, where the main process decides who gets the sound (FceWheelKeys).
+     */
+    const val KIND_PHONE_PLAYING = "CARLINK_PHONE_PLAYING"
 
     /** Something the driver should read; the detail is the host's name for it ([com.carlink.core.connection.EngineHints]). */
     const val KIND_HINT = "CARLINK_HINT"

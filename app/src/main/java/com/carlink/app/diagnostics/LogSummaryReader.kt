@@ -141,6 +141,7 @@ internal object LogSummaryReader {
             s(R.string.carlink_settings_audio_delay) to s(audioDelayLabelRes(u.audioDelay)),
             s(R.string.carlink_settings_call_stream) to s(if (u.callAudioAsMedia) R.string.carlink_settings_call_stream_media else R.string.carlink_settings_call_stream_phone),
             s(R.string.carlink_settings_resume_music) to on(u.resumeMusic),
+            s(R.string.carlink_settings_resume_assistant) to on(u.resumeAfterAssistant),
             s(R.string.carlink_settings_duck_directions) to on(u.duckMusicForDirections),
             s(R.string.carlink_settings_levels) to "media ${db(u.mediaLevelDb)}, navigation ${db(u.navigationLevelDb)}, calls ${db(u.callLevelDb)}",
             s(R.string.carlink_settings_mic_gain) to db(u.micGainDb),

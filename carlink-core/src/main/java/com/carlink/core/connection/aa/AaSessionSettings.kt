@@ -88,7 +88,7 @@ object AaSessionSettings {
             // and leaves no music at all (DA§4.5 item 4). DiLink's own default is true (DA§12 #9).
             // Only on a real DiLink head unit ([bydHeadUnit], VehicleProfile.detect): a phone or tablet whose
             // car brand is set to BYD kept its music on the phone (tablet, 2026-11-18).
-            put("music-via-bluetooth", (profile == VehicleProfile.BYD_DILINK && bydHeadUnit) || settings.soundThroughCarBluetooth)
+            put(MUSIC_VIA_BLUETOOTH_KEY, (profile == VehicleProfile.BYD_DILINK && bydHeadUnit) || settings.soundThroughCarBluetooth)
             // BYD's HUD/cluster outputs only on a BYD (DA§12.2).
             put("byd-navigation-enabled", profile == VehicleProfile.BYD_DILINK && settings.bydDirections)
             // DiAuto 0.3.12's BYD dashboard map (a second video stream announced to the phone and a
@@ -146,6 +146,7 @@ object AaSessionSettings {
             put(PERF_TOKEN_KEY, perf?.let { "session=${it.number} ${it.token()}" } ?: "session=0 exp=none")
             put(MIC_GAIN_KEY, settings.micGainDb)
             put(RESUME_MUSIC_KEY, settings.resumeMusic)
+            put(RESUME_AFTER_ASSISTANT_KEY, settings.resumeAfterAssistant)
             // The engine's Bluetooth route for mode 3 (design/EXTERNAL_BLUETOOTH.md). A wireless
             // session runs only where CarLink's pre-flight allowed it, so without a module route it
             // is NORMAL: DiAuto's own markers must not refuse a stereo CarLink judged usable
@@ -288,7 +289,11 @@ object AaSessionSettings {
     /** Day and night follows Android's dark theme ([AaSystemNight]); the "night-mode" start makes a change live. */
     const val NIGHT_SYSTEM_KEY = "night-mode-carlink-system"
     /** DiAuto preferences read by CarLink's hooks in ":aa" (AaEngineHooks): microphone gain in dB, resume music. */
+    /** DiAuto's own key: the music stays on the car's Bluetooth. */
+    const val MUSIC_VIA_BLUETOOTH_KEY = "music-via-bluetooth"
     const val MIC_GAIN_KEY = "carlink-mic-gain-db"
+    /** Play after the voice assistant ([UnifiedSettings.resumeAfterAssistant]). */
+    const val RESUME_AFTER_ASSISTANT_KEY = "carlink-resume-after-assistant"
     const val MEDIA_BOOST_KEY = "carlink-media-boost-db"
     /** The physical key code learned as [WheelAction.CARLINK], read in ":aa" at each key press; 0 when none. */
     const val CONTROLS_KEY = "carlink-controls-key"

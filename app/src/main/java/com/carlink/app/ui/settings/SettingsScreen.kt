@@ -117,6 +117,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     // Root mode is offered where an `su` binary exists (a file check: running su would prompt);
     // a vendor projection app that takes the phone first is named with the way to turn it off.
     var rootAvailable by remember { mutableStateOf(false) }
+    var fceStereo by remember { mutableStateOf(false) }
     var i2cBusOpen by remember { mutableStateOf(false) }
     val boardMfi by com.carlink.core.connection.BoardMfi.search.collectAsStateWithLifecycle()
     var otherApps by remember { mutableStateOf<com.carlink.app.diagnostics.CheckResult?>(null) }
@@ -126,6 +127,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     LaunchedEffect(resumes) {
         withContext(Dispatchers.IO) {
             rootAvailable = suBinaryPresent()
+            fceStereo = com.carlink.core.connection.Connection.hasFceSourceService()
             i2cBusOpen = com.carlink.core.connection.BoardMfi.mayOpenABus()
             otherApps = runCatching { Checks.competingApps(context.applicationContext) }.getOrNull()
         }
@@ -261,6 +263,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         language = remember { AppLanguage.current(context) },
         phones = home.phones,
         rootAvailable = rootAvailable,
+        fceStereo = fceStereo,
         i2cBusOpen = i2cBusOpen,
         boardMfi = boardMfi,
         // zLink has its own switch (ConnectionPrefs.pauseZLink); the app-info row is for the others.

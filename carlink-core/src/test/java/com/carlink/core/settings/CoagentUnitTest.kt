@@ -28,6 +28,7 @@ class CoagentUnitTest {
         HostIntegration.extraKey = null
         HostIntegration.carSignalKey = "car_mode"
         HostIntegration.carSignalDayValue = 0
+        CoagentUnit.mediaKeysHandledElsewhere = { false }
     }
 
     private fun installMarker() {
@@ -78,5 +79,17 @@ class CoagentUnitTest {
         receiver.onReceive(app, Intent(CoagentUnit.KEY_ACTION).putExtra("Key_code", "NEXT").putExtra("Key_state", "UP"))
         receiver.onReceive(app, Intent(CoagentUnit.KEY_ACTION).putExtra("Key_code", "VOLUP").putExtra("Key_state", "DOWN"))
         assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_NEXT to true, KeyEvent.KEYCODE_MEDIA_NEXT to false), got)
+    }
+
+    @Test fun nextAndPreviousStepAsideWhenTheFceServiceBringsThem() {
+        installMarker()
+        CoagentUnit.install(app)
+        CoagentUnit.mediaKeysHandledElsewhere = { true }
+        fun key(code: String) = HostIntegration.extraKey!!(Intent(CoagentUnit.KEY_ACTION).putExtra("Key_code", code).putExtra("Key_state", "DOWN"))
+        assertNull(key("NEXT"))
+        assertNull(key("PRE"))
+        assertEquals("the voice key has no other path", KeyEvent.KEYCODE_VOICE_ASSIST to true, key("VR"))
+        CoagentUnit.mediaKeysHandledElsewhere = { false }
+        assertEquals(KeyEvent.KEYCODE_MEDIA_NEXT to true, key("NEXT"))
     }
 }

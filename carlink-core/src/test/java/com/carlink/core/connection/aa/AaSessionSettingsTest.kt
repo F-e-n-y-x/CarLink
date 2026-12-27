@@ -203,6 +203,11 @@ class AaSessionSettingsTest {
         assertEquals(false, normal[AaSessionSettings.RESUME_MUSIC_KEY])
     }
 
+    @Test fun playAfterTheAssistantIsOffUntilTheDriverChoosesIt() {
+        assertEquals(false, values().values[AaSessionSettings.RESUME_AFTER_ASSISTANT_KEY])
+        assertEquals(true, values(UnifiedSettings(resumeAfterAssistant = true)).values[AaSessionSettings.RESUME_AFTER_ASSISTANT_KEY])
+    }
+
     /** The switcher's Custom size (#83): Android Auto's own percent. */
     @Test fun customSizeUsesItsPercent() {
         val v = values(UnifiedSettings(androidAutoSize = InterfaceSize.CUSTOM, customSizePercent = 150)).values

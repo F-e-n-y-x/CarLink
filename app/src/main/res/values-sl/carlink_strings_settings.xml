@@ -182,6 +182,8 @@
     <string name="carlink_settings_call_stream_media_detail">Za avtoradie, ki klice predvajajo pretiho ali sploh ne. Sogovornik lahko sliši odmev: v tem primeru vklopite Odpravljanje odmeva pri klicih v Zvok › Napredno ali se vrnite na Telefonski klic.</string>
     <string name="carlink_settings_resume_music">Nadaljuj glasbo po ponovni povezavi</string>
     <string name="carlink_settings_resume_music_detail">Če je glasba igrala, ko se je telefon odklopil, pritisne predvajaj, ko je spet povezan</string>
+    <string name="carlink_settings_resume_assistant">Nadaljuj glasbo po Pomočniku Google</string>
+    <string name="carlink_settings_resume_assistant_detail">Android Auto: pritisne predvajaj, če glasba ostane ustavljena, tudi če ste Pomočnika prosili, naj jo ustavi</string>
     <string name="carlink_settings_aa_back">Gumb Nazaj gre nazaj v Android Auto</string>
     <string name="carlink_settings_aa_back_detail">Izklopljeno: Nazaj odpre meni za izhod iz Android Auto. V obeh primerih ta meni odprete tako, da z dvema prstoma povlečete z levega roba.</string>
     <string name="carlink_settings_duck_directions">Utišaj glasbo CarPlay med navodili</string>

@@ -23,6 +23,12 @@ class AaCommandReceiver : BroadcastReceiver() {
         // the session's EV capability must be set before its service discovery.
         when {
             command == AaProtocol.COMMAND_BATTERY -> return AaVehicleEnergy.onReading(intent)
+            // The same: a wheel key pressed meanwhile must already find it.
+            command == AaProtocol.COMMAND_CAR_KEYS -> {
+                AaEngineHooks.carKeysListening = intent.getBooleanExtra(AaProtocol.EXTRA_LISTENING, false)
+                Log.i(TAG, "car key service listening=${AaEngineHooks.carKeysListening}")
+                return
+            }
             command.startsWith("start") -> AaVehicleEnergy.configure(intent)
             command == AaProtocol.COMMAND_STOP -> AaVehicleEnergy.clear()
         }
@@ -67,6 +73,9 @@ class AaCommandReceiver : BroadcastReceiver() {
                 intent.getBooleanExtra(AaProtocol.EXTRA_KEEP_GROUP, false), intent.getLongExtra(AaProtocol.EXTRA_GRACE_MILLIS, 0L))
             AaProtocol.COMMAND_REPORT -> AaEngineHooks.report(app)
             AaProtocol.COMMAND_VOICE -> com.andrerinas.openheadunit.App.provide(app).commManager.sendToggleVoiceAssistant()
+            AaProtocol.COMMAND_KEY -> intent.getIntExtra(AaProtocol.EXTRA_KEY_CODE, -1).takeIf { it > 0 }?.let { code ->
+                AaEngineHooks.pressCarKey(app, code)
+            }
             AaProtocol.COMMAND_SET_SIZE -> AaEngineHooks.setSize(app, intent.getIntExtra(AaProtocol.EXTRA_SIZE_PERCENT, 100))
             AaProtocol.COMMAND_USB_PERMISSION ->
                 handler.onUsbPermission(usbDevice(intent), intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
