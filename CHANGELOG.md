@@ -17,6 +17,7 @@ is what the in-app update popup shows.
 - **New advanced setting, "Keep CarPlay in the launcher card" (experimental):** for stereo home screens that show apps in small cards (#244).
 - **Floating button:** after the first drive, Home says clearly when the button needs "Display over other apps" (#97).
 - **CarPlay over the car's hotspot** can also start on stereos whose Android has no Wi-Fi service, when Android shows the hotspot as a wireless network connection. Where it reaches Android through a wired one, it still doesn't work. By @jkaberg.
+- **ADB over network on another port:** what CarLink does through the stereo's own ADB, such as allowing wired CarPlay without a prompt or reading the car hotspot's name and password, now also works on stereos that don't use the usual port 5555.
 
 ## [1.1.1] - 2026-12-27
 
