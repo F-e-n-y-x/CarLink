@@ -1,5 +1,6 @@
 package com.carlink.core.connection
 
+import android.app.Application
 import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.util.AndroidRuntimeException

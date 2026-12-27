@@ -421,7 +421,7 @@
     <string name="carlink_home_error_wifi_details_title_named">„%1$s“ potrebuje geslo</string>
     <string name="carlink_home_error_car_link_title">Bluetooth avtoradia je zaseden ali blokiran</string>
     <!-- "Car Link" is the name of the stereo's own app. -->
-    <string name="carlink_home_error_car_link_body">Morda ga uporablja njegova aplikacija „Car Link“. Na njeni strani izberite Onemogoči ali Prisilna ustavitev, če gumba Onemogoči ni. Nato se vrnite sem.</string>
+    <string name="carlink_home_error_car_link_body">Morda ga uporablja njegova aplikacija „Car Link“. Na njeni strani izberite Onemogoči ali Prisilna ustavitev, nato se vrnite.</string>
     <string name="carlink_home_fix_direct_once">Enkrat uporabi Wi-Fi Direct</string>
     <!-- %1$s: the saved connection type, for example Same Wi-Fi. -->
     <string name="carlink_home_fix_direct_once_sub">%1$s ostane vaša izbira</string>

@@ -415,7 +415,7 @@
     <string name="carlink_home_error_wifi_details_title_named">Falta la contraseña de «%1$s»</string>
     <string name="carlink_home_error_car_link_title">El Bluetooth del autorradio está ocupado</string>
     <!-- "Car Link" is the name of the stereo's own app. -->
-    <string name="carlink_home_error_car_link_body">Puede que lo esté usando la aplicación «Car Link» del autorradio. En su página, elige «Inhabilitar» o, si no aparece, «Forzar detención». Después vuelve aquí.</string>
+    <string name="carlink_home_error_car_link_body">Puede que lo esté usando su aplicación «Car Link». En su página, elige «Inhabilitar» o «Forzar detención». Luego vuelve aquí.</string>
     <string name="carlink_home_fix_direct_once">Usar Wi-Fi Direct una vez</string>
     <!-- %1$s: the saved connection type, for example Same Wi-Fi. -->
     <string name="carlink_home_fix_direct_once_sub">Tu elección sigue siendo %1$s</string>
