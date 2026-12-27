@@ -224,7 +224,7 @@
     <string name="carlink_diag_vpn_body">O CarPlay por cabo precisa do espaço de VPN do Android. Ao dirigir, deixe a outra VPN, ou a opção VPN sempre ativa dela, desativada.</string>
     <string name="carlink_diag_competing_ok">Nenhum outro app de projeção de celular</string>
     <string name="carlink_diag_competing_found">Há outro app de projeção de celular instalado</string>
-    <string name="carlink_diag_competing_body">%1$s pode usar o Bluetooth do celular, o USB ou a conexão Wi-Fi Direct antes do CarLink. Se o CarLink não conseguir conectar, desative-o. Se Desativar estiver cinza, toque em Forçar fechamento e tente de novo; ele pode iniciar de novo com a central.</string>
+    <string name="carlink_diag_competing_body">%1$s pode usar o Bluetooth do celular, o USB ou a conexão Wi-Fi Direct antes do CarLink. Se o CarLink não conseguir conectar, desative-o. Se Desativar estiver cinza, toque em Forçar parada e tente de novo; ele pode iniciar de novo com a central.</string>
     <string name="carlink_diag_competing_zlink_body">%1$s pode usar o Bluetooth do celular, o USB ou a conexão Wi-Fi Direct antes do CarLink. O zLink da central ocupa a porta USB quando um celular é conectado: pause-o. Você pode reativá-lo em Configurações › Conexão.</string>
     <string name="carlink_diag_pause_zlink">Pausar o zLink</string>
     <string name="carlink_report_qr_with_log">Detalhes em texto</string>
@@ -310,7 +310,7 @@
     <string name="carlink_diag_time_yesterday">Ontem, %1$s</string>
     <string name="carlink_diag_problem_no_answer">O celular não respondeu</string>
     <string name="carlink_diag_problem_bluetooth">A conexão Bluetooth falhou</string>
-    <string name="carlink_diag_problem_external_bt">Bluetooth da central fora de alcance</string>
+    <string name="carlink_diag_problem_external_bt">Bluetooth da central inacessível</string>
     <string name="carlink_diag_problem_external_module">O módulo Bluetooth da central não respondeu</string>
     <string name="carlink_diag_problem_refused_wifi">O celular recusou o Wi-Fi do carro</string>
     <string name="carlink_diag_problem_unreached">O celular não conectou pelo Wi-Fi do carro</string>
@@ -325,7 +325,7 @@
     <string name="carlink_diag_problem_wrong_type">Tipo de celular errado</string>
     <string name="carlink_diag_problem_engine">O mecanismo de projeção parou</string>
     <string name="carlink_diag_problem_slow_reaching">Demorou para responder</string>
-    <string name="carlink_diag_problem_slow_handshake">Handshake lento</string>
+    <string name="carlink_diag_problem_slow_handshake">Negociação lenta</string>
     <string name="carlink_diag_problem_slow_linking">Demorou para entrar no Wi-Fi</string>
     <string name="carlink_diag_problem_slow_picture">Demorou para iniciar a imagem</string>
     <string name="carlink_diag_problem_slow_total">Demorou demais no total</string>

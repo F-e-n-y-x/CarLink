@@ -44,8 +44,8 @@
     <string name="carlink_settings_root_detail">Para centrais com root. Permite tudo o que a configuração pede, sem janelas, e mantém o Wi-Fi em modo de baixa latência enquanto um celular está conectado. Em centrais com Android 7, também adiciona a rota de rede de que algumas precisam para o CarPlay por USB. O gerenciador de root pergunta uma vez.</string>
     <string name="carlink_settings_root_unavailable">O root não está disponível ou foi recusado, então o Modo root continua desativado.</string>
     <string name="carlink_settings_auto_hotspot">Ativar o hotspot do carro</string>
-    <string name="carlink_settings_auto_hotspot_detail">Quando uma conexão sem fio precisa do hotspot da central e ele está desativado, o CarLink tenta ativá-lo. Precisa de “Mudar configurações do sistema” para o CarLink; algumas centrais só permitem com a depuração aprovada.</string>
-    <string name="carlink_settings_auto_hotspot_permission">Permitir “Mudar configurações do sistema”</string>
+    <string name="carlink_settings_auto_hotspot_detail">Quando uma conexão sem fio precisa do hotspot da central e ele está desativado, o CarLink tenta ativá-lo. Precisa de “Modificar configurações do sistema” para o CarLink; algumas centrais só permitem com a depuração aprovada.</string>
+    <string name="carlink_settings_auto_hotspot_permission">Permitir “Modificar configurações do sistema”</string>
     <string name="carlink_settings_auto_hotspot_permission_detail">Ainda não permitido, então o CarLink não pode ativar o hotspot</string>
     <!-- On an engine setting whose edit also leaves the chosen preset (core settings Overrides). -->
     <string name="carlink_settings_overrides_picture">Se você mudar, a Imagem passa para Personalizado.</string>
@@ -182,7 +182,7 @@
     <string name="carlink_settings_call_stream_detail">Como a central toca as ligações do CarPlay</string>
     <string name="carlink_settings_call_stream_phone">Ligação telefônica</string>
     <string name="carlink_settings_call_stream_media">Mídia</string>
-    <string name="carlink_settings_call_stream_media_detail">Para centrais em que as ligações tocam baixo demais ou não tocam. A outra pessoa pode ouvir eco: nesse caso, ative Cancelamento de eco nas ligações em Som › Avançado ou volte para Ligação telefônica.</string>
+    <string name="carlink_settings_call_stream_media_detail">Para centrais em que as ligações tocam baixo demais ou não tocam. A outra pessoa pode ouvir eco: nesse caso, ative Cancelamento de eco nas ligações em Som e voz › Avançado ou volte para Ligação telefônica.</string>
     <string name="carlink_settings_resume_music">Retomar a música ao reconectar</string>
     <string name="carlink_settings_resume_music_detail">Se havia música tocando quando o celular desconectou, ela volta a tocar quando ele reconectar</string>
     <string name="carlink_settings_aa_back">O botão Voltar volta no Android Auto</string>
@@ -363,12 +363,12 @@
     <string name="carlink_backup_failed">Não foi possível salvar o backup</string>
     <string name="carlink_restore_title">Restaurar configurações?</string>
     <plurals name="carlink_restore_body">
-        <item quantity="one">As configurações do CarLink serão substituídas pela %1$d configuração deste backup. Seus celulares e o pareamento deles continuam como estão.</item>
+        <item quantity="one">As configurações do CarLink serão substituídas por %1$d configuração deste backup. Seus celulares e o pareamento deles continuam como estão.</item>
         <item quantity="other">As configurações do CarLink serão substituídas pelas %1$d configurações deste backup. Seus celulares e o pareamento deles continuam como estão.</item>
     </plurals>
     <!-- %2$s = the backup's date and time -->
     <plurals name="carlink_restore_body_dated">
-        <item quantity="one">As configurações do CarLink serão substituídas pela %1$d configuração do backup de %2$s. Seus celulares e o pareamento deles continuam como estão.</item>
+        <item quantity="one">As configurações do CarLink serão substituídas por %1$d configuração do backup de %2$s. Seus celulares e o pareamento deles continuam como estão.</item>
         <item quantity="other">As configurações do CarLink serão substituídas pelas %1$d configurações do backup de %2$s. Seus celulares e o pareamento deles continuam como estão.</item>
     </plurals>
     <string name="carlink_restore_passwords_kept">O backup não tem senhas de Wi-Fi: uma rede salva aqui mantém a senha; uma nova vai pedi-la.</string>
@@ -409,7 +409,7 @@
     <string name="carlink_settings_pause_zlink_detail">O zLink ocupa a porta USB quando um celular é conectado, e o CarPlay por cabo cai. Esta opção envia ao zLink o comando de pausa dele, que continua valendo depois de reiniciar. Se quiser o zLink de volta, desative-a antes de desinstalar o CarLink. Vale agora.</string>
     <string name="carlink_settings_act_as_zlink">Agir como o zLink para a central</string>
     <string name="carlink_settings_act_as_zlink_detail">Durante o CarPlay, o CarLink desconecta o Bluetooth da central com o celular, para a tela de ligações dela não cobrir o CarPlay, e reconecta quando o CarPlay termina. Se a central tiver o zLink instalado, também informa a ela que o CarPlay está em uso, como o zLink faz, o que pode enviar ao CarPlay os botões de voz e de ligação do volante. Vale agora.</string>
-    <string name="carlink_settings_other_apps_detail">Ele pega o celular antes do CarLink. Nas informações do app, escolha Desativar ou Forçar fechamento.</string>
+    <string name="carlink_settings_other_apps_detail">Ele pega o celular antes do CarLink. Nas informações do app, escolha Desativar ou Forçar parada.</string>
     <!-- FYT stereos: their own app "Car Link 2.0" (com.syu.carlink), switched off and on through the stereo's own ADB or root (connection/StereoCarLink). -->
     <string name="carlink_settings_stereo_car_link">Desativar o Car Link 2.0 da central</string>
     <string name="carlink_settings_stereo_car_link_detail">Quando está ativado, ele usa o módulo Bluetooth da central, e o CarLink não consegue conectar sem fio por esse módulo. Quando está desativado, o CarPlay e o Android Auto dele não funcionam. A central pode pedir para permitir a depuração. Reative o Car Link 2.0 antes de desinstalar o CarLink.</string>
@@ -419,7 +419,7 @@
     <string name="carlink_stereo_car_link_approve">Se a central perguntar “Permitir a depuração USB?”, escolha Sempre permitir. Depois, toque na opção de novo.</string>
     <string name="carlink_stereo_car_link_by_hand_title">O CarLink não consegue mudar isso aqui</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
-    <string name="carlink_stereo_car_link_by_hand_off">Esta central não deixa o CarLink fazer isso. Na página do app, escolha Desativar. Forçar fechamento não basta, porque o app inicia de novo.\n\nNão há um botão Desativar? Com um computador e o ADB:\n%1$s\n\nDepois, reinicie a central.</string>
+    <string name="carlink_stereo_car_link_by_hand_off">Esta central não deixa o CarLink fazer isso. Na página do app, escolha Desativar. Forçar parada não basta, porque o app inicia de novo.\n\nNão há um botão Desativar? Com um computador e o ADB:\n%1$s\n\nDepois, reinicie a central.</string>
     <string name="carlink_stereo_car_link_by_hand_on">Esta central não deixa o CarLink fazer isso. Na página do app, escolha Ativar.\n\nOu com um computador e o ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Abrir a página do app</string>
     <string name="carlink_settings_daynight_projection">CarPlay e Android Auto</string>

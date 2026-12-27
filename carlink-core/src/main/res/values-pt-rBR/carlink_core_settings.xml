@@ -101,8 +101,8 @@
     <string name="carlink_engine_aa_rotary_detail">Informa ao Android Auto que o carro tem um botão giratório ou touchpad.</string>
     <string name="carlink_engine_aa_media_keys">Enviar botões de mídia ao Android Auto</string>
     <string name="carlink_engine_aa_media_keys_detail">Se os botões de mídia do volante controlam o Android Auto.</string>
-    <string name="carlink_engine_aa_version_exchange">Handshake sem fio moderno</string>
-    <string name="carlink_engine_aa_version_exchange_detail">O handshake mais novo que alguns celulares esperam.</string>
+    <string name="carlink_engine_aa_version_exchange">Negociação sem fio moderna</string>
+    <string name="carlink_engine_aa_version_exchange_detail">A negociação mais nova que alguns celulares esperam.</string>
     <string name="carlink_engine_aa_p2p_24">Forçar o Wi-Fi Direct em 2,4 GHz</string>
     <string name="carlink_engine_aa_p2p_24_detail">Para centrais em que o Wi-Fi Direct de 5 GHz é instável.</string>
     <string name="carlink_engine_aa_quick_reconnect">Reconexão sem fio rápida</string>

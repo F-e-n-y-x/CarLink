@@ -447,7 +447,7 @@
     <string name="carlink_home_fix_app_page_sub">Se o Android não perguntar</string>
     <!-- The names in it (Version, Start head unit server, ⋮) are Android Auto's own: write them as Android Auto shows them in your language. Same below. -->
     <string name="carlink_home_server_steps">1. Toque em Abrir configurações do Android Auto.\n2. Role até Versão, toque 10 vezes e permita as configurações do desenvolvedor.\n3. Abra o menu ⋮ no canto superior direito e toque em Iniciar servidor da unidade principal.\n4. Volte aqui: o CarLink tenta de novo sozinho.</string>
-    <string name="carlink_home_server_steps_stuck">1. Toque em Abrir configurações do Android Auto.\n2. No menu ⋮, toque em Parar servidor da unidade principal e depois em Iniciar servidor da unidade principal.\n3. Volte aqui: o CarLink tenta de novo sozinho.\n\nAinda travado? Toque em Informações do app e depois em Forçar fechamento. Em seguida, inicie o servidor da unidade principal de novo.</string>
+    <string name="carlink_home_server_steps_stuck">1. Toque em Abrir configurações do Android Auto.\n2. No menu ⋮, toque em Parar servidor da unidade principal e depois em Iniciar servidor da unidade principal.\n3. Volte aqui: o CarLink tenta de novo sozinho.\n\nAinda travado? Toque em Informações do app e depois em Forçar parada. Em seguida, inicie o servidor da unidade principal de novo.</string>
     <!-- Opens Android's own page about the Android Auto app, which has Force stop. The steps above name this button. -->
     <string name="carlink_home_server_app_info">Informações do app</string>
     <!-- Under the cable's steps, where wireless is not possible on this stereo. -->
