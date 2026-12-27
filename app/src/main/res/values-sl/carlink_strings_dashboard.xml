@@ -452,7 +452,9 @@
     <string name="carlink_home_fix_app_page_sub">Če Android ne vpraša</string>
     <!-- The names in it (Version, Start head unit server, ⋮) are Android Auto's own: write them as Android Auto shows them in your language. Same below. -->
     <string name="carlink_home_server_steps">1. Tapnite Odpri nastavitve Android Auto.\n2. Pomaknite se do Različica in jo tapnite 10-krat, nato dovolite nastavitve za razvijalce.\n3. Zgoraj desno odprite meni ⋮ in tapnite Zaženi strežnik za avtoradio.\n4. Vrnite se sem: CarLink sam poskusi znova.</string>
-    <string name="carlink_home_server_steps_stuck">1. Tapnite Odpri nastavitve Android Auto.\n2. V meniju ⋮ tapnite Ustavi strežnik za avtoradio, nato Zaženi strežnik za avtoradio.\n3. Vrnite se sem: CarLink sam poskusi znova.</string>
+    <string name="carlink_home_server_steps_stuck">1. Tapnite Odpri nastavitve Android Auto.\n2. V meniju ⋮ tapnite Ustavi strežnik za avtoradio, nato Zaženi strežnik za avtoradio.\n3. Vrnite se sem: CarLink sam poskusi znova.\n\nŠe vedno ne gre? Tapnite Odpri podatke o aplikaciji, nato Prisilna ustavitev. Nato znova zaženite strežnik za avtoradio.</string>
+    <!-- Opens Android's own page about the Android Auto app, which has Force stop. The steps above name this button. -->
+    <string name="carlink_home_server_app_info">Odpri podatke o aplikaciji</string>
     <!-- Under the cable's steps, where wireless is not possible on this stereo. -->
     <string name="carlink_home_cable_why">Za brezžično povezavo mora telefon komunicirati z Bluetoothom tega zaslona. Na tem avtoradiu je to ločen modul, ki ga aplikacije ne morejo uporabljati.</string>
     <string name="carlink_home_fix_charging">Izberi manj polnjenja</string>
