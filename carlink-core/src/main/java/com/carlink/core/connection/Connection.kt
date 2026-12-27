@@ -311,12 +311,13 @@ object Connection {
                 route.enabled = kind != null
                 kind?.let { route.kind = it }
                 // FYT's own Car Link app reads the same port; two readers split the iPhone's bytes.
+                // Asked again at each open: a force-stopped one starts again when an iPhone is plugged in (#126).
                 route.refusal = if (kind == com.shilapi.xcertplay.transport.ModuleIap2Route.Kind.FYT_RF_SERIAL) {
-                    stockCarLinkRefusal(app)
+                    { stockCarLinkRefusal(app) }
                 } else null
                 if (kind != null) {
                     com.carlink.core.diagnostics.EventLog.add("CarLink", "CarPlay Bluetooth through the stereo's module: $kind (experimental)" +
-                        (route.refusal?.let { "; refused: $it" } ?: ""))
+                        (route.refusal?.invoke()?.let { "; refused: $it" } ?: ""))
                 }
                 val fineLocation = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 CarPlaySettingsPolicy.apply(app, CarPlaySettingsPolicy.map(settings, plan.path, profile, fineLocation,

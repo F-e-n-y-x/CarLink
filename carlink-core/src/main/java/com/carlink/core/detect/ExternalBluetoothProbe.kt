@@ -78,8 +78,11 @@ enum class StereoBluetoothSignal {
 enum class PortState { OPEN, CLOSED, DENIED, TIMEOUT, ERROR, NOT_CHECKED }
 
 /** An installed app that matters for the module routes: its name, version and whether it is enabled (null: unknown). */
-data class InstalledApp(val packageName: String, val versionName: String?, val versionCode: Long, val enabled: Boolean? = null) {
-    fun describe() = "$packageName ${versionName ?: "?"} ($versionCode)" + when (enabled) { true -> " enabled"; false -> " disabled"; null -> "" }
+data class InstalledApp(val packageName: String, val versionName: String?, val versionCode: Long, val enabled: Boolean? = null,
+                        /** Force-stopped: not running until something opens it. */
+                        val stopped: Boolean = false) {
+    fun describe() = "$packageName ${versionName ?: "?"} ($versionCode)" + when (enabled) { true -> " enabled"; false -> " disabled"; null -> "" } +
+        if (stopped) ", force-stopped" else ""
 }
 
 /** Android's own Bluetooth adapter (never its address, only whether the address is a real one). */
@@ -463,7 +466,8 @@ object ExternalBluetoothProbe {
                 else -> p.applicationInfo?.enabled
             }
         }.getOrNull() ?: p.applicationInfo?.enabled
-        return InstalledApp(p.packageName, p.versionName, if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong(), enabled)
+        return InstalledApp(p.packageName, p.versionName, if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong(), enabled,
+            stopped = ((p.applicationInfo?.flags ?: 0) and android.content.pm.ApplicationInfo.FLAG_STOPPED) != 0)
     }
 
     private class DeviceBluetooth(private val app: Context) : BluetoothSource {

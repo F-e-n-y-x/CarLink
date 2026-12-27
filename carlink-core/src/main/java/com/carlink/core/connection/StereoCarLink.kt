@@ -13,7 +13,8 @@ import com.shilapi.xcertplay.adb.LocalAdb
  * The stereo's own Car Link 2.0 (com.syu.carlink, FYT units), switched off and on again on the driver's
  * tap (Settings › Connection). While it is enabled it reads the Bluetooth module's serial port
  * (/dev/rf_serial, /dev/auto_serial), so CarLink refuses that route: two readers split the phone's bytes.
- * Force stop is not enough, the app starts again; Android's own "Disable" is hidden on some firmware.
+ * Force stop frees it only until something opens the app again (an iPhone plugged in, FYT's own menu);
+ * Android's own "Disable" is hidden on some firmware.
  *
  * An app may not disable another one, so the command runs in the stereo's own adb shell
  * (127.0.0.1:5555, the car may ask to allow debugging) or, without that, through `su`. The result is

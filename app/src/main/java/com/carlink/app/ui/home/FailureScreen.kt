@@ -266,4 +266,5 @@ internal fun ServerStepsDialog(stuck: Boolean, onAppInfo: () -> Unit, onDismiss:
 internal const val CAR_LINK_APP = "com.syu.carlink"
 
 internal fun carLinkAppEnabled(context: android.content.Context): Boolean =
-    com.andrerinas.openheadunit.connection.blink.StockCarLink.run { state(context.packageManager) == State.ENABLED }
+    com.andrerinas.openheadunit.connection.blink.StockCarLink.state(context.packageManager) ==
+        com.andrerinas.openheadunit.connection.blink.StockCarLink.State.ENABLED

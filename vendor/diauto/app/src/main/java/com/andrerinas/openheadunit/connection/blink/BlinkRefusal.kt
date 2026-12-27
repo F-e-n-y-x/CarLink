@@ -10,10 +10,10 @@ package com.andrerinas.openheadunit.connection.blink
  */
 enum class BlinkRefusal(val message: String) { // CarLink: English text, not upstream's string resources
     /** The stock Car Link app is installed and enabled, and reads the same port. */
-    STOCK_CLIENT_ENABLED("the stereo's own Car Link app (com.syu.carlink) is enabled and reads the same port; disable it first"),
+    STOCK_CLIENT_ENABLED("the stereo's own Car Link app (com.syu.carlink) is enabled and reads the same port; disable or force-stop it first"),
 
     /** Car Link is disabled but still has a running process. */
-    STOCK_CLIENT_RUNNING("the stereo's own Car Link app (com.syu.carlink) is disabled but still running; restart the stereo"),
+    STOCK_CLIENT_RUNNING("the stereo's own Car Link app (com.syu.carlink) is off but still running; restart the stereo"),
 
     /** The root shell ran but could not read Car Link's state, so the port stays closed. */
     OWNERSHIP_UNVERIFIED("could not check whether the stereo's own Car Link app is stopped"),
