@@ -325,7 +325,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         val stereoApp = com.carlink.core.connection.StereoCarLink
         if (stereoApp.cameBack(app)) {
             if (messages.current.value == null) messages.post(back) { stereoApp.seen(app) }
-        } else if (messages.current.value == back) messages.close() // off again, or the driver switched it on here
+        } else messages.drop(back) // off again, or the driver switched it on here
         val ask = com.carlink.app.ui.home.OverlayAsk.shouldShow(uiPreferences.floatingSwitcher,
             android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app), uiPreferences.projectionConnected,
             uiPreferences.overlayAskDismissed)

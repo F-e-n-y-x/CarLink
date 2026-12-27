@@ -52,6 +52,10 @@ object HomeMessages {
     fun post(message: HomeMessage, about: SessionRequest? = null, onClose: (() -> Unit)? = null) {
         this.about = about; this.onClose = onClose; _current.value = message
     }
+    /** [message] no longer applies: it goes without counting as closed by the driver. */
+    fun drop(message: HomeMessage) {
+        if (_current.value == message) { about = null; onClose = null; _current.value = null }
+    }
     fun close() { about = null; _current.value = null; onClose.also { onClose = null }?.invoke() }
     fun onConnected() = closeAttempts()
     /** The driver connects, switches or tries again: what the last attempt said is over. */
