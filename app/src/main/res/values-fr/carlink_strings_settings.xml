@@ -332,6 +332,9 @@
     <string name="carlink_wheel_key_unnamed">Touche %1$d</string>
     <!-- Button: CarLink waits for a press on the steering wheel and remembers it. -->
     <string name="carlink_wheel_key_learn">Apprendre</string>
+    <!-- A row below the actions: buttons that do nothing in CarPlay and Android Auto (#245). -->
+    <string name="carlink_wheel_ignore">Ignorer un bouton</string>
+    <string name="carlink_wheel_ignore_detail">Pour un bouton que la voiture utilise déjà elle-même : apprenez-le ici et il ne fera rien dans CarPlay ni Android Auto. Vous pouvez en ajouter plusieurs.</string>
     <string name="carlink_wheel_key_reset">Tout effacer</string>
     <string name="carlink_wheel_key_waiting">Appuyez sur un bouton du volant…</string>
     <!-- %1$s = what the button will do ("Next") -->
@@ -407,6 +410,18 @@
     <string name="carlink_settings_act_as_zlink">Remplacer zLink auprès de l’autoradio</string>
     <string name="carlink_settings_act_as_zlink_detail">Pendant CarPlay, CarLink coupe le Bluetooth téléphone de l’autoradio pour que son écran d’appel ne cache pas CarPlay, puis le rétablit ensuite. Si zLink est installé, l’autoradio peut alors envoyer à CarPlay les boutons voix et appel du volant. Pris en compte tout de suite.</string>
     <string name="carlink_settings_other_apps_detail">Elle prend le téléphone avant CarLink. Dans ses infos, choisissez Désactiver ou Forcer l’arrêt.</string>
+    <!-- FYT stereos: their own app "Car Link 2.0" (com.syu.carlink), switched off and on through the stereo's own ADB or root (connection/StereoCarLink). -->
+    <string name="carlink_settings_stereo_car_link">Désactiver le Car Link 2.0 de l’autoradio</string>
+    <string name="carlink_settings_stereo_car_link_detail">Tant qu’il est activé, il utilise le module Bluetooth de l’autoradio et CarLink ne peut pas se connecter sans fil par ce module. Tant qu’il est désactivé, son propre CarPlay et son Android Auto ne fonctionnent pas. L’autoradio peut demander d’autoriser le débogage. Réactivez-le avant de désinstaller CarLink.</string>
+    <string name="carlink_stereo_car_link_restart_title">Redémarrez l’autoradio</string>
+    <string name="carlink_stereo_car_link_restart">Car Link 2.0 est désactivé, mais il continue de fonctionner jusqu’au redémarrage de l’autoradio.</string>
+    <string name="carlink_stereo_car_link_approve_title">Autorisez le débogage</string>
+    <string name="carlink_stereo_car_link_approve">Si l’autoradio demande « Autoriser le débogage USB ? », choisissez de toujours autoriser. Touchez ensuite de nouveau l’interrupteur.</string>
+    <string name="carlink_stereo_car_link_by_hand_title">CarLink ne peut pas le changer ici</string>
+    <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
+    <string name="carlink_stereo_car_link_by_hand_off">Cet autoradio ne l’autorise pas à CarLink. Sur la page de l’application, choisissez Désactiver. Forcer l’arrêt ne suffit pas, car l’application redémarre.\n\nPas de bouton Désactiver ? Avec un ordinateur et ADB :\n%1$s\n\nRedémarrez ensuite l’autoradio.</string>
+    <string name="carlink_stereo_car_link_by_hand_on">Cet autoradio ne l’autorise pas à CarLink. Sur la page de l’application, choisissez Activer.\n\nOu avec un ordinateur et ADB :\n%1$s</string>
+    <string name="carlink_stereo_car_link_open">Ouvrir la page de l’application</string>
     <string name="carlink_settings_daynight_projection">CarPlay et Android Auto</string>
     <string name="carlink_settings_appearance_carlink">Écrans de CarLink</string>
     <string name="carlink_settings_group_size">Taille</string>

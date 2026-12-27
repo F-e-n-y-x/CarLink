@@ -50,8 +50,10 @@ Connection › **Advanced** › **Wireless through the stereo's Bluetooth module
 instead. It is on by default. It works on some stereos (see
 [stereos confirmed on a module route](../design/EXTERNAL_BLUETOOTH.md#stereos-confirmed-on-a-module-route));
 others are still untested. On an FYT stereo, first disable
-the stereo's own **Car Link** app (`com.syu.carlink`) in Android Settings › Apps; CarLink does not
-do it for you. Then pair the phone with the stereo as usual, tap **Connect**, and afterwards send
+the stereo's own **Car Link 2.0** app (`com.syu.carlink`): Settings › Connection › **Turn off the
+stereo's Car Link 2.0**. CarLink uses the stereo's own ADB or root for it and shows the steps by hand
+where it has neither. Its own CarPlay and Android Auto don't work while it is off; turn it on again
+with the same switch, before you uninstall CarLink. Then pair the phone with the stereo as usual, tap **Connect**, and afterwards send
 **Report on GitHub** from Diagnostics, whether it worked or not: the log shows the last step reached
 ([step by step](../design/EXTERNAL_BLUETOOTH.md#trying-it-on-a-stereo-step-by-step)). Wireless
 CarPlay also goes through the module on stereos that pass the phone's data through a ZJ socket

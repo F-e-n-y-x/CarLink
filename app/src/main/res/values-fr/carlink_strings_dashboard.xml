@@ -459,4 +459,5 @@
     <string name="carlink_message_direct_keep">Garder le Wi-Fi Direct</string>
     <string name="carlink_message_direct_kept">Vous utilisez maintenant le Wi-Fi Direct. Vous pouvez changer dans Paramètres › Connexion.</string>
     <string name="carlink_message_light_picture">La qualité d’image est réglée sur Légère. Vous pouvez la changer dans Paramètres › Affichage.</string>
+    <string name="carlink_message_stereo_car_link">Le Car Link 2.0 de l’autoradio est de nouveau activé : CarLink ne peut pas utiliser le module Bluetooth de l’autoradio. Désactivez-le dans Paramètres › Connexion.</string>
 </resources>

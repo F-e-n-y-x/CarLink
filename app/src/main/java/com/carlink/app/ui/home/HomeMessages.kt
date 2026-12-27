@@ -30,6 +30,8 @@ enum class HomeMessage(@StringRes val text: Int, val untilConnected: Boolean) {
     DIRECT_KEPT(R.string.carlink_message_direct_kept, false),
     /** "Use Light picture" after a failure changed the Picture setting. */
     LIGHT_PICTURE(R.string.carlink_message_light_picture, false),
+    /** The driver switched the stereo's own Car Link 2.0 off and something switched it on again (StereoCarLink.cameBack). */
+    STEREO_CAR_LINK_BACK(R.string.carlink_message_stereo_car_link, false),
 }
 
 /** The one message waiting on Home; a newer one takes its place. Main process, kept only in memory. */
@@ -44,8 +46,17 @@ object HomeMessages {
     /** Home itself is on screen (HomeScreen): not another CarLink screen, which does not show the message. */
     var homeShowing = false
 
-    fun post(message: HomeMessage, about: SessionRequest? = null) { this.about = about; _current.value = message }
-    fun close() { about = null; _current.value = null }
+    /** What to do when the driver closes the current message; a message that only gives way to another was not closed. */
+    private var onClose: (() -> Unit)? = null
+
+    fun post(message: HomeMessage, about: SessionRequest? = null, onClose: (() -> Unit)? = null) {
+        this.about = about; this.onClose = onClose; _current.value = message
+    }
+    /** [message] no longer applies: it goes without counting as closed by the driver. */
+    fun drop(message: HomeMessage) {
+        if (_current.value == message) { about = null; onClose = null; _current.value = null }
+    }
+    fun close() { about = null; _current.value = null; onClose.also { onClose = null }?.invoke() }
     fun onConnected() = closeAttempts()
     /** The driver connects, switches or tries again: what the last attempt said is over. */
     fun onDriverRequest() = closeAttempts()

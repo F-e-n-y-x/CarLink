@@ -64,18 +64,23 @@ internal fun WheelKeysSheet(
     onChange: (Map<WheelAction, Int>) -> Unit,
     onDismiss: () -> Unit,
     initialLearning: WheelAction? = null,
+    ignored: Set<Int> = emptySet(),
+    onIgnore: (Int) -> Unit = {},
+    onReset: () -> Unit = { onChange(emptyMap()) },
 ) {
     var learning by rememberSaveable { mutableStateOf(initialLearning) }
+    var ignoring by rememberSaveable { mutableStateOf(false) }
     var timedOut by rememberSaveable { mutableStateOf(false) }
     val gap = CarLinkTokens.dimens.targetGap
     SettingsSheet(onDismiss) {
         val action = learning
-        if (action != null) {
+        if (action != null || ignoring) {
+            val done = { learning = null; ignoring = false }
             // Alone in the sheet, so Cancel stays in view on a 600dp-tall head unit.
             LearnPanel(action,
-                onKey = { code -> onChange(WheelKeys.assign(keys, action, code)); learning = null },
-                onTimeout = { learning = null; timedOut = true },
-                onCancel = { learning = null })
+                onKey = { code -> if (action != null) onChange(WheelKeys.assign(keys, action, code)) else onIgnore(code); done() },
+                onTimeout = { done(); timedOut = true },
+                onCancel = done)
             return@SettingsSheet
         }
         SheetTitle(stringResource(R.string.carlink_wheel_keys), stringResource(R.string.carlink_wheel_keys_sheet_body),
@@ -95,19 +100,30 @@ internal fun WheelKeysSheet(
                 }
             }
         }
+        Spacer(Modifier.height(gap))
+        val ignore = { timedOut = false; ignoring = true }
+        GlassGroup {
+            SettingsRow(stringResource(R.string.carlink_wheel_ignore),
+                value = if (ignored.isEmpty()) stringResource(R.string.carlink_settings_not_set) else ignored.sorted().map { keyLabel(it) }.joinToString(", "),
+                icon = R.drawable.carlink_ic_close, onClick = ignore, role = Role.Button,
+                description = stringResource(R.string.carlink_wheel_ignore_detail)) {
+                GlassButton(stringResource(R.string.carlink_wheel_key_learn), ignore)
+            }
+        }
         Spacer(Modifier.height(CarLinkTokens.dimens.gutter))
-        GlassButton(stringResource(R.string.carlink_wheel_key_reset), { if (keys.isNotEmpty()) onChange(emptyMap()) },
-            Modifier.alpha(if (keys.isEmpty()) 0.4f else 1f), icon = R.drawable.carlink_ic_restart_alt)
+        val none = keys.isEmpty() && ignored.isEmpty()
+        GlassButton(stringResource(R.string.carlink_wheel_key_reset), { if (!none) onReset() },
+            Modifier.alpha(if (none) 0.4f else 1f), icon = R.drawable.carlink_ic_restart_alt)
     }
 }
 
 /**
  * "Press a button on the steering wheel…" with a countdown and Cancel. Takes the focus so key
  * events reach it; a key counts on its release, and only when its press also came here (so the
- * Enter that pressed Learn is not learnt). Back cancels (it is the key learnt for the Back action); volume, Home and Power pass on.
+ * Enter that pressed Learn is not learnt). [action] null: the button is to be ignored. Back cancels (it is the key learnt for the Back action); volume, Home and Power pass on.
  */
 @Composable
-internal fun LearnPanel(action: WheelAction, onKey: (Int) -> Unit, onTimeout: () -> Unit, onCancel: () -> Unit) {
+internal fun LearnPanel(action: WheelAction?, onKey: (Int) -> Unit, onTimeout: () -> Unit, onCancel: () -> Unit) {
     val dimens = CarLinkTokens.dimens
     val scheme = MaterialTheme.colorScheme
     val car = isCar
@@ -142,7 +158,7 @@ internal fun LearnPanel(action: WheelAction, onKey: (Int) -> Unit, onTimeout: ()
             val down = native.action == KeyEvent.ACTION_DOWN
             when {
                 code == KeyEvent.KEYCODE_BACK -> { if (!down) { if (action == WheelAction.BACK) acceptKey(code) else onCancel() }; true }
-                !WheelKeys.canLearn(action, code) -> false
+                !(if (action != null) WheelKeys.canLearn(action, code) else WheelKeys.canLearn(code)) -> false
                 down -> { if (native.repeatCount == 0) pressed = code; true }
                 native.action == KeyEvent.ACTION_UP && code == pressed -> {
                     pressed = KeyEvent.KEYCODE_UNKNOWN
@@ -160,7 +176,7 @@ internal fun LearnPanel(action: WheelAction, onKey: (Int) -> Unit, onTimeout: ()
                 tint = scheme.primary)
             Text(stringResource(R.string.carlink_wheel_key_waiting), style = MaterialTheme.typography.headlineMedium,
                 color = scheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Text(stringResource(R.string.carlink_wheel_key_waiting_for, stringResource(action.label)),
+            Text(stringResource(R.string.carlink_wheel_key_waiting_for, stringResource(action?.label ?: R.string.carlink_wheel_ignore)),
                 style = MaterialTheme.typography.titleMedium, color = scheme.primary, textAlign = TextAlign.Center)
             Text(pluralStringResource(R.plurals.carlink_wheel_key_seconds, remaining, remaining),
                 style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)

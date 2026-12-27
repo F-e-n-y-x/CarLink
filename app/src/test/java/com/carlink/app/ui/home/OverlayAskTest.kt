@@ -1,5 +1,6 @@
 package com.carlink.app.ui.home
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,8 +12,7 @@ class OverlayAskTest {
         overlayGranted: Boolean = false,
         projectionConnected: Boolean = true,
         dismissed: Boolean = false,
-        finishCardShown: Boolean = false,
-    ) = OverlayAsk.shouldShow(floatingSwitcher, overlayGranted, projectionConnected, dismissed, finishCardShown)
+    ) = OverlayAsk.shouldShow(floatingSwitcher, overlayGranted, projectionConnected, dismissed)
 
     @Test fun asksWhenTheButtonIsOnButCannotShow() = assertTrue(show())
 
@@ -24,8 +24,13 @@ class OverlayAskTest {
 
     @Test fun notNowIsRemembered() = assertFalse(show(dismissed = true))
 
-    // The Finish setup card already lists the permission; one card at a time.
-    @Test fun finishCardTakesPrecedence() = assertFalse(show(finishCardShown = true))
+    // #97: the ask names the permission; the Finish setup card below it counts only the rest.
+    @Test fun finishCardDoesNotCountWhatTheAskNames() {
+        assertEquals(0, OverlayAsk.finishCount(1, overlayDeferred = true, asking = true))
+        assertEquals(2, OverlayAsk.finishCount(3, overlayDeferred = true, asking = true))
+        assertEquals(3, OverlayAsk.finishCount(3, overlayDeferred = true, asking = false))
+        assertEquals(2, OverlayAsk.finishCount(2, overlayDeferred = false, asking = true))
+    }
 
     @Test fun onlyOnIdleAndConnectedHome() {
         assertTrue(OverlayAsk.showsIn(HomeMode.READY_PHONE))

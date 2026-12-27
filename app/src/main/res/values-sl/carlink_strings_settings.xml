@@ -335,6 +335,9 @@
     <string name="carlink_wheel_key_unnamed">Tipka %1$d</string>
     <!-- Button: CarLink waits for a press on the steering wheel and remembers it. -->
     <string name="carlink_wheel_key_learn">Nauči</string>
+    <!-- A row below the actions: buttons that do nothing in CarPlay and Android Auto (#245). -->
+    <string name="carlink_wheel_ignore">Prezri tipko</string>
+    <string name="carlink_wheel_ignore_detail">Za tipko, na katero se avto že sam odzove: tukaj jo naučite in v CarPlayu ter Android Autu ne bo naredila ničesar. Dodate jih lahko več.</string>
     <string name="carlink_wheel_key_reset">Ponastavi vse</string>
     <string name="carlink_wheel_key_waiting">Pritisnite tipko na volanu …</string>
     <!-- %1$s = what the button will do ("Next") -->
@@ -416,6 +419,18 @@
     <string name="carlink_settings_act_as_zlink">Deluj kot zLink za avtoradio</string>
     <string name="carlink_settings_act_as_zlink_detail">Med delovanjem CarPlaya CarLink prekine povezavo Bluetooth avtoradia s telefonom, da zaslon za klice avtoradia ne prekriva CarPlaya, in jo znova vzpostavi, ko se CarPlay konča. Kjer ima avtoradio nameščen zLink, avtoradiu tudi sporoči, da CarPlay deluje kot zLink, kar lahko pošlje tipke za glas in klice na volanu v CarPlay. Velja takoj.</string>
     <string name="carlink_settings_other_apps_detail">Prevzame telefon, preden ga lahko CarLink. V podatkih o aplikaciji izberite Onemogoči ali Prisilna ustavitev.</string>
+    <!-- FYT stereos: their own app "Car Link 2.0" (com.syu.carlink), switched off and on through the stereo's own ADB or root (connection/StereoCarLink). -->
+    <string name="carlink_settings_stereo_car_link">Izklopi Car Link 2.0 avtoradia</string>
+    <string name="carlink_settings_stereo_car_link_detail">Ko je vklopljen, uporablja modul Bluetooth avtoradia, zato se CarLink prek njega ne more povezati brezžično. Ko je izklopljen, njegova CarPlay in Android Auto ne delujeta. Avtoradio lahko vpraša za dovoljenje za odpravljanje napak. Pred odstranitvijo CarLinka ga znova vklopite.</string>
+    <string name="carlink_stereo_car_link_restart_title">Znova zaženite avtoradio</string>
+    <string name="carlink_stereo_car_link_restart">Car Link 2.0 je izklopljen, vendar deluje, dokler avtoradia znova ne zaženete.</string>
+    <string name="carlink_stereo_car_link_approve_title">Dovolite odpravljanje napak</string>
+    <string name="carlink_stereo_car_link_approve">Če avtoradio vpraša, ali dovolite odpravljanje napak USB, izberite, da vedno dovolite. Nato znova tapnite stikalo.</string>
+    <string name="carlink_stereo_car_link_by_hand_title">CarLink tega tukaj ne more spremeniti</string>
+    <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
+    <string name="carlink_stereo_car_link_by_hand_off">Ta avtoradio CarLinku tega ne dovoli. Na strani aplikacije izberite Onemogoči. Prisilna ustavitev ni dovolj, ker se aplikacija znova zažene.\n\nNi gumba Onemogoči? Z računalnikom in ADB:\n%1$s\n\nNato znova zaženite avtoradio.</string>
+    <string name="carlink_stereo_car_link_by_hand_on">Ta avtoradio CarLinku tega ne dovoli. Na strani aplikacije izberite Omogoči.\n\nAli z računalnikom in ADB:\n%1$s</string>
+    <string name="carlink_stereo_car_link_open">Odpri stran aplikacije</string>
     <string name="carlink_settings_daynight_projection">CarPlay in Android Auto</string>
     <string name="carlink_settings_appearance_carlink">Zasloni CarLinka</string>
     <string name="carlink_settings_group_size">Velikost</string>

@@ -63,6 +63,23 @@ object WheelKeys {
     fun assign(keys: Map<WheelAction, Int>, action: WheelAction, keyCode: Int): Map<WheelAction, Int> =
         keys.filterValues { it != keyCode } + (action to keyCode)
 
+    /**
+     * Buttons CarLink swallows ([UnifiedSettings.ignoredWheelKeys]): a button without an action still does its
+     * normal job, which doubles it where the car's own Bluetooth acts on it too (#245). A button is ignored
+     * or has an action, never both.
+     */
+    fun ignore(settings: UnifiedSettings, keyCode: Int): UnifiedSettings = settings.copy(
+        wheelKeys = settings.wheelKeys.filterValues { it != keyCode }, ignoredWheelKeys = settings.ignoredWheelKeys + keyCode)
+
+    /** [keys] as the learned buttons; one that got an action is no longer ignored. */
+    fun learned(settings: UnifiedSettings, keys: Map<WheelAction, Int>): UnifiedSettings =
+        settings.copy(wheelKeys = keys, ignoredWheelKeys = settings.ignoredWheelKeys - keys.values.toSet())
+
+    fun encodeIgnored(keys: Set<Int>): String = keys.sorted().joinToString(",")
+
+    fun decodeIgnored(text: String?): Set<Int> =
+        text.orEmpty().split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf(::canLearn) }.toSet()
+
     /** Physical key code → the standard key code, for the CarPlay screen. A key that already is its action's key is left out. */
     fun remap(keys: Map<WheelAction, Int>): Map<Int, Int> =
         keys.entries.filter { it.key.forPhone && it.value != it.key.standardKeyCode }.associate { it.value to it.key.standardKeyCode }

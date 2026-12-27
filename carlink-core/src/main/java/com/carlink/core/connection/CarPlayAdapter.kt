@@ -24,7 +24,6 @@ import com.shilapi.xcertplay.network.WirelessHotspotBackend
 import com.carlink.core.core.Transport
 import com.carlink.core.settings.VehicleProfile
 import com.shilapi.xcertplay.AirPlayPersistence
-import com.shilapi.xcertplay.CarPlayHostActivity
 import com.shilapi.xcertplay.CarPlayHostIntegration
 import com.shilapi.xcertplay.CarPlayHostIntegration.HostState
 import com.shilapi.xcertplay.UsbChargingCurrent
@@ -500,8 +499,8 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
     override fun openHost(usbAttach: Intent?): Throwable? {
         // Auto-rotate may have changed since install: the turning canvas follows it at each start (#33).
         com.shilapi.xcertplay.CarPlayRotation.setEnabled(app, com.carlink.core.detect.HeadUnitDetector.handheld(app))
-        val host = Intent(app, CarPlayHostActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        val application = app as Application
+        val host = CarPlayScreenStart.intent(application)
         // The host recognises a wired iPhone from the attach action and device extra and forces
         // wired (CarPlayHostActivity.isIphoneUsbAttachment; DIPLAY.md §2.4).
         usbAttach?.let { host.action = it.action; it.extras?.let(host::putExtras) }
@@ -511,13 +510,12 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
         cancelPendingOpen() // only the newest start may open the screen
         if (!inFront()) {
             Log.i("CarLink-CarPlay", "CarLink not in front yet; opening CarPlay when it resumes")
-            val application = app as Application
             pendingOpen = object : Application.ActivityLifecycleCallbacks {
                 override fun onActivityResumed(activity: Activity) {
                     application.unregisterActivityLifecycleCallbacks(this)
                     if (pendingOpen === this) pendingOpen = null
                     hostWait?.invoke(false)
-                    runCatching { activity.startActivity(host, noTransition()) }
+                    runCatching { CarPlayScreenStart.open(application, host, noTransition(), from = activity) }
                         .onFailure { Log.w("CarLink-CarPlay", "deferred CarPlay open failed: ${it.javaClass.simpleName}") }
                 }
                 override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
@@ -530,7 +528,7 @@ internal class DiPlayEngineHooks(private val app: Context) : CarPlayEngineHooks 
             hostWait?.invoke(true)
             return null
         }
-        return runCatching { app.startActivity(host, noTransition()) }.exceptionOrNull()
+        return runCatching { CarPlayScreenStart.open(application, host, noTransition()) }.exceptionOrNull()
     }
 
     /**

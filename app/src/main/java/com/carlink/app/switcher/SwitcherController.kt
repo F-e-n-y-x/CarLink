@@ -322,7 +322,9 @@ object SwitcherController {
 
     /** CarPlay's screen asks first (DiPlay's hostKey hook): the learned "CarLink controls" button is CarLink's, never the phone's. */
     private fun hostKey(event: KeyEvent): Boolean {
-        val toggles = controlsKeyToggles(controlsKey(), event.keyCode, event.action == KeyEvent.ACTION_UP, event.isCanceled) ?: return false
+        val settings = UnifiedSettingsStore(app).load()
+        if (event.keyCode in settings.ignoredWheelKeys) return true // swallowed, press and release (#245)
+        val toggles = controlsKeyToggles(settings.wheelKeys[WheelAction.CARLINK], event.keyCode, event.action == KeyEvent.ACTION_UP, event.isCanceled) ?: return false
         if (toggles) main.post { onWheelKey() }
         return true
     }

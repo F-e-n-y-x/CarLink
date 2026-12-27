@@ -147,6 +147,7 @@ internal object LogSummaryReader {
             s(R.string.carlink_settings_driving_side) to s(if (u.rightHandDrive && store.driveSideChosen) R.string.carlink_settings_drive_right else R.string.carlink_settings_drive_left),
             s(R.string.carlink_settings_car_brand) to (CarBrandStore(context).chosen()?.displayName ?: "not chosen"),
             "Steering-wheel buttons learned" to "${u.wheelKeys.size}",
+            "Steering-wheel buttons ignored" to "${u.ignoredWheelKeys.size}",
             s(R.string.carlink_settings_aa_back) to on(u.androidAutoBack),
             s(R.string.carlink_settings_location) to on(u.sendCarLocation),
             s(R.string.carlink_settings_byd) to on(u.bydDirections),

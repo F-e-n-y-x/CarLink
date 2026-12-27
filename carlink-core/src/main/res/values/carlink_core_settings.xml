@@ -18,6 +18,8 @@
     <string name="carlink_engine_cp_hevc_detail">Sharper picture over the same Wi-Fi. This screen’s video chip must support HEVC.</string>
     <string name="carlink_engine_cp_adapt_pip">Fit CarPlay to a split screen</string>
     <string name="carlink_engine_cp_adapt_pip_detail">On: CarPlay redraws for the smaller window. Off: the picture is only shrunk.</string>
+    <string name="carlink_engine_cp_launcher_card">Keep CarPlay in the launcher card (experimental)</string>
+    <string name="carlink_engine_cp_launcher_card_detail">For stereo home screens that show CarLink in a small card. CarPlay opens in that card instead of full screen. Opening CarLink’s home screen closes CarPlay’s screen; while CarPlay is still connecting, it also stops the connection.</string>
     <string name="carlink_engine_cp_direct_output">Direct video output</string>
     <string name="carlink_engine_cp_direct_output_detail">Lighter on slow head units. Try it if CarPlay lags, or plays sound with a black screen.</string>
     <string name="carlink_engine_cp_avc_sw">Software video decoder</string>

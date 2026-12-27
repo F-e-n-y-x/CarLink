@@ -109,8 +109,14 @@ private fun LazyListScope.connectionPage(ui: SettingsUi, actions: SettingsAction
     // A vendor projection app that takes the phone first (ZLink, FYT's Car Link): the way to turn it off.
     // The stereo's zLink is paused with its own command; its app info usually cannot disable it. On an FYT
     // unit CarLink can stand in for zLink towards the stereo (wheel voice and call keys).
-    if (ui.otherProjectionApps.isNotEmpty() || c.zLinkInstalled || c.zLinkBridgeOffered) item("other-apps") {
+    // Its Car Link 2.0 has a real off switch (connection/StereoCarLink), which shows Android's own state.
+    if (ui.otherProjectionApps.isNotEmpty() || c.zLinkInstalled || c.zLinkBridgeOffered || c.stereoCarLinkOff != null) item("other-apps") {
         SettingsGroup(stringResource(R.string.carlink_settings_group_other_apps)) {
+            c.stereoCarLinkOff?.let { off ->
+                SwitchRow(stringResource(R.string.carlink_settings_stereo_car_link), off, actions::setStereoCarLinkOff,
+                    description = stringResource(R.string.carlink_settings_stereo_car_link_detail))
+                if (ui.otherProjectionApps.isNotEmpty() || c.zLinkInstalled || c.zLinkBridgeOffered) GroupDivider()
+            }
             if (c.zLinkInstalled) {
                 SwitchRow(stringResource(R.string.carlink_settings_pause_zlink), c.pauseZLink, actions::setPauseZLink,
                     description = stringResource(R.string.carlink_settings_pause_zlink_detail))
@@ -305,7 +311,7 @@ private fun LazyListScope.carPage(ui: SettingsUi, actions: SettingsActions, open
                 { openSheet(SheetKey.of(EssentialSheet.CAR_BRAND)) },
                 description = stringResource(R.string.carlink_settings_car_brand_detail) + "\n" + detectedCarLabel(ui.detectedBrand))
             GroupDivider()
-            val learned = u.wheelKeys.size
+            val learned = u.wheelKeys.size + u.ignoredWheelKeys.size
             ChoiceRow(stringResource(R.string.carlink_wheel_keys),
                 if (learned == 0) stringResource(R.string.carlink_settings_not_set)
                 else pluralStringResource(R.plurals.carlink_wheel_keys_value, learned, learned),

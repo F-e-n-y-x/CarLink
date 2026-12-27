@@ -18,6 +18,8 @@
     <string name="carlink_engine_cp_hevc_detail">Imagen más nítida con el mismo Wi-Fi. El chip de vídeo debe ser compatible con HEVC.</string>
     <string name="carlink_engine_cp_adapt_pip">Adaptar CarPlay a pantalla dividida</string>
     <string name="carlink_engine_cp_adapt_pip_detail">Activado: CarPlay se adapta a la ventana pequeña. Desactivado: la imagen solo se encoge.</string>
+    <string name="carlink_engine_cp_launcher_card">Mantener CarPlay en la tarjeta del inicio (experimental)</string>
+    <string name="carlink_engine_cp_launcher_card_detail">Para pantallas de inicio que muestran CarLink en una tarjeta pequeña. CarPlay se abre en esa tarjeta y no a pantalla completa. Al abrir el inicio de CarLink se cierra la pantalla de CarPlay; si CarPlay aún se está conectando, también se detiene la conexión.</string>
     <string name="carlink_engine_cp_direct_output">Salida de vídeo directa</string>
     <string name="carlink_engine_cp_direct_output_detail">Más ligera para autorradios lentos. Pruébala si CarPlay va a tirones, o si hay sonido con la pantalla en negro.</string>
     <string name="carlink_engine_cp_avc_sw">Decodificar el vídeo por software</string>

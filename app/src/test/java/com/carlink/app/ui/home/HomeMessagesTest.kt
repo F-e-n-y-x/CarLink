@@ -101,4 +101,19 @@ class HomeMessagesTest {
         HomeMessages.onSession(attempt("AA:01"))
         assertNull(HomeMessages.current.value)
     }
+
+    /** Switched off again as the message says: it goes, but the next "on again" must still be told. */
+    @Test fun onlyTheDriversCloseCountsAsClosed() {
+        var closed = 0
+        HomeMessages.post(HomeMessage.STEREO_CAR_LINK_BACK) { closed++ }
+        HomeMessages.drop(HomeMessage.LIGHT_PICTURE)
+        org.junit.Assert.assertEquals(HomeMessage.STEREO_CAR_LINK_BACK, HomeMessages.current.value)
+        HomeMessages.drop(HomeMessage.STEREO_CAR_LINK_BACK)
+        org.junit.Assert.assertNull(HomeMessages.current.value)
+        HomeMessages.close()
+        org.junit.Assert.assertEquals(0, closed)
+        HomeMessages.post(HomeMessage.STEREO_CAR_LINK_BACK) { closed++ }
+        HomeMessages.close(); HomeMessages.close()
+        org.junit.Assert.assertEquals(1, closed)
+    }
 }

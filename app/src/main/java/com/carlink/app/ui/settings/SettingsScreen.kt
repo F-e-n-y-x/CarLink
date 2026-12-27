@@ -127,7 +127,8 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         withContext(Dispatchers.IO) {
             rootAvailable = suBinaryPresent()
             i2cBusOpen = com.carlink.core.connection.BoardMfi.mayOpenABus()
-            otherApps = runCatching { Checks.competingApps(context.applicationContext) }.getOrNull()
+            otherApps = runCatching { Checks.competingApps(context.applicationContext,
+                except = setOf(com.andrerinas.openheadunit.connection.blink.StockCarLink.PACKAGE)) }.getOrNull()
         }
     }
     LaunchedEffect(unified.useBoardMfi, boardMfi) {
@@ -216,6 +217,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
             }
             override fun setPauseZLink(on: Boolean) { vm.setPauseZLink(on); resumes++ }
             override fun setActAsZLink(on: Boolean) = vm.setActAsZLink(on)
+            override fun setStereoCarLinkOff(off: Boolean) = vm.setStereoCarLinkOff(off)
             override fun engineRowsVisible(visible: Boolean) { wantsEngineValues = visible }
             override fun restoreSettings() = runCatching { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                 .getOrElse { toast(R.string.carlink_backup_failed) }
@@ -267,6 +269,11 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         otherProjectionApps = otherApps?.takeIf { it.fix is CheckFix.OpenAppDetails }?.apps.orEmpty(),
     )
     SettingsContent(ui, actions, onBack, startCategory)
+    val stereoCarLink by vm.stereoCarLinkResult.collectAsStateWithLifecycle()
+    stereoCarLink?.let { result ->
+        StereoCarLinkDialog(result, off = connection.stereoCarLinkOff == true, onDismiss = vm::closeStereoCarLinkResult,
+            onOpenApp = { vm.closeStereoCarLinkResult(); vm.openAppDetails(com.andrerinas.openheadunit.connection.blink.StockCarLink.PACKAGE) })
+    }
     if (askPasswords) BackupPasswordsDialog(onChoose = { include ->
         askPasswords = false
         withPasswords = include

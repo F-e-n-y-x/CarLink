@@ -34,7 +34,6 @@ import com.carlink.core.settings.isValid
 import com.carlink.core.settings.matchedTo
 import com.carlink.app.ui.theme.ThemeMode
 import com.carlink.app.ui.theme.UiProfileMode
-import com.shilapi.xcertplay.CarPlayHostActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -95,6 +94,8 @@ data class ConnectionPrefs(
     val zLinkBridgeOffered: Boolean = false,
     /** "Act as zLink for the stereo" (CarLinkPreferences.actAsZLink, on by default). */
     val actAsZLink: Boolean = true,
+    /** The stereo's own Car Link 2.0 is switched off (connection/StereoCarLink); null where the stereo has none. */
+    val stereoCarLinkOff: Boolean? = null,
 )
 
 /** Home's "Run Android Auto on this screen": the switch is on, Android Auto is here, and Home is idle. */
@@ -319,11 +320,20 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
 
     /** Home's "Finish setup" card and its overlay ask, re-read on resume (a permission may have changed meanwhile). */
     private fun refreshHomeCards() {
-        _finishCount.value = if (!uiPreferences.finishCard) 0
-            else com.carlink.app.ui.setup.SetupPermissions.deferred(com.carlink.app.ui.setup.SetupPermissions.read(app)).size
-        _overlayAsk.value = com.carlink.app.ui.home.OverlayAsk.shouldShow(uiPreferences.floatingSwitcher,
+        val messages = com.carlink.app.ui.home.HomeMessages
+        val back = com.carlink.app.ui.home.HomeMessage.STEREO_CAR_LINK_BACK
+        val stereoApp = com.carlink.core.connection.StereoCarLink
+        if (stereoApp.cameBack(app)) {
+            if (messages.current.value == null) messages.post(back) { stereoApp.seen(app) }
+        } else messages.drop(back) // off again, or the driver switched it on here
+        val ask = com.carlink.app.ui.home.OverlayAsk.shouldShow(uiPreferences.floatingSwitcher,
             android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app), uiPreferences.projectionConnected,
-            uiPreferences.overlayAskDismissed, _finishCount.value > 0)
+            uiPreferences.overlayAskDismissed)
+        val deferred = if (!uiPreferences.finishCard) emptyList()
+            else com.carlink.app.ui.setup.SetupPermissions.deferred(com.carlink.app.ui.setup.SetupPermissions.read(app))
+        _overlayAsk.value = ask
+        _finishCount.value = com.carlink.app.ui.home.OverlayAsk.finishCount(deferred.size,
+            com.carlink.app.ui.setup.SetupItem.OVERLAY in deferred, ask)
     }
 
     /** "Not now" on Home's overlay ask: remembered, so Home does not ask again (Settings › General still offers it). */
@@ -562,10 +572,18 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     /** The screen in front (CarLinkApp writes it): an update offer waits off Setup, Settings and Diagnostics. */
     val route = MutableStateFlow(Route.HOME)
 
-    /** Bring the running engine's projection back to the front. */
-    fun returnToProjection() {
+    /** Bring the running engine's projection back to the front. [from]: the CarLink screen asking, for a launcher card (CarPlayScreenStart). */
+    fun returnToProjection(from: android.app.Activity? = null) {
         val intent = when (link.value.engine) {
-            Engine.CARPLAY -> Intent(app, CarPlayHostActivity::class.java)
+            Engine.CARPLAY -> {
+                val start = com.carlink.core.connection.CarPlayScreenStart
+                // Only a launcher card starts from the screen; everywhere else from the application, as always.
+                val card = from?.takeIf { com.shilapi.xcertplay.AirPlayPersistence.loadCarPlaySameTask(app) }
+                runCatching { start.open(app, start.intent(app), from = card) }.onFailure {
+                    com.carlink.core.diagnostics.EventLog.add("CarLink", "CarPlay screen did not open: ${it.javaClass.simpleName}: ${it.message}")
+                }
+                return
+            }
             Engine.ANDROID_AUTO -> Intent(app, AapProjectionActivity::class.java)
             null -> return
         }
@@ -915,6 +933,25 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         _connection.value = readConnection()
     }
 
+    private val _stereoCarLinkResult = MutableStateFlow<com.carlink.core.connection.StereoCarLink.Result?>(null)
+    /** What came of the last [setStereoCarLinkOff] when there is something to say: Settings shows it until it is closed. */
+    val stereoCarLinkResult: StateFlow<com.carlink.core.connection.StereoCarLink.Result?> = _stereoCarLinkResult.asStateFlow()
+    private var stereoCarLinkJob: kotlinx.coroutines.Job? = null
+
+    fun closeStereoCarLinkResult() { _stereoCarLinkResult.value = null }
+
+    /** "Turn off the stereo's Car Link 2.0": over the stereo's own adb or root, one change at a time. */
+    fun setStereoCarLinkOff(off: Boolean) {
+        if (stereoCarLinkJob?.isActive == true) return
+        stereoCarLinkJob = viewModelScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.carlink.core.connection.StereoCarLink.set(app, off)
+            }
+            _connection.value = readConnection()
+            _stereoCarLinkResult.value = result.takeIf { it != com.carlink.core.connection.StereoCarLink.Result.DONE }
+        }
+    }
+
     /** Root mode: turning it on asks the root manager once and grants everything setup asks for. */
     fun setRootMode(on: Boolean) {
         preferences.rootMode = on
@@ -1021,7 +1058,8 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
         zLinkInstalled = com.carlink.core.connection.ZLinkPause.installed(app), pauseZLink = preferences.pauseZLink,
         zLinkBridgeOffered = com.carlink.core.detect.HeadUnitDetector.isFyt &&
             com.carlink.core.connection.FytZLinkBridge.mainServerPresent(app),
-        actAsZLink = preferences.actAsZLink)
+        actAsZLink = preferences.actAsZLink,
+        stereoCarLinkOff = com.carlink.core.connection.StereoCarLink.run { off(state(app)) })
 
     fun setAndroidAutoOnScreen(on: Boolean) {
         preferences.androidAutoOnScreen = on

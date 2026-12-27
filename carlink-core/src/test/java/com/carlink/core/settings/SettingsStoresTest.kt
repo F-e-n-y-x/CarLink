@@ -38,7 +38,7 @@ class SettingsStoresTest {
             bydDirections = false,
             showAdvanced = true,
             labUnlocked = true,
-            wheelKeys = mapOf(WheelAction.VOICE to 84, WheelAction.HANG_UP to 3002),
+            wheelKeys = mapOf(WheelAction.VOICE to 84, WheelAction.HANG_UP to 3002), ignoredWheelKeys = setOf(87, 88),
             mediaLevelDb = -3,
             navigationLevelDb = 6,
             callLevelDb = -12,

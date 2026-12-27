@@ -122,6 +122,7 @@ object AaSessionSettings {
                 if (settings.androidAutoBack && WheelAction.BACK !in settings.wheelKeys) setOf("$BACK-$BACK") else emptySet())
             // The learned "CarLink controls" button: ":aa" hands it to CarLink's switcher instead of the phone (0 = none).
             put(CONTROLS_KEY, settings.wheelKeys[WheelAction.CARLINK] ?: 0)
+            put(IGNORED_KEYS, WheelKeys.encodeIgnored(settings.ignoredWheelKeys))
             // Sound levels as DiAuto's own offsets. Android Auto's speech channel (DiAuto's "assistant")
             // carries the spoken directions as well as the Assistant, and its system channel (DiAuto's
             // "navigation") the prompts' chimes, so both follow the navigation level. Calls are not
@@ -292,6 +293,8 @@ object AaSessionSettings {
     const val MEDIA_BOOST_KEY = "carlink-media-boost-db"
     /** The physical key code learned as [WheelAction.CARLINK], read in ":aa" at each key press; 0 when none. */
     const val CONTROLS_KEY = "carlink-controls-key"
+    /** The ignored buttons' key codes ([WheelKeys.encodeIgnored]), read in ":aa" at each key press. */
+    const val IGNORED_KEYS = "carlink-ignored-keys"
     const val NAVIGATION_BOOST_KEY = "carlink-navigation-boost-db"
     const val RESUME_MUSIC_KEY = "carlink-resume-music"
 
