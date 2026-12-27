@@ -1503,8 +1503,9 @@ class SessionManager(
                 noPicture(a)
                 // A restart would drop the head unit server's only connection (it stays deaf after).
                 if (plan.path == WirelessPath.HEADUNIT_SERVER) return
-                if (event.reason == FailureReason.PHONE_DID_NOT_JOIN && quickRetries > 0 && quickRetryReason == event.reason) {
-                    // Refused twice: its Wi-Fi is off or it won't take this network, which only the driver can change.
+                if (event.reason == FailureReason.PHONE_DID_NOT_JOIN && quickRetries > 0 &&
+                    (quickRetryReason == event.reason || quickRetries >= MAX_QUICK_RETRIES)) {
+                    // Refused again, or no fresh start left: its Wi-Fi is off or it won't take this network, which only the driver can change.
                     return failSession(a, event.reason, event.detail)
                 }
                 if (quickRetries < MAX_QUICK_RETRIES) {

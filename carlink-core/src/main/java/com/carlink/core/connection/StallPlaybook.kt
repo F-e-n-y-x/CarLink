@@ -41,7 +41,7 @@ object AdaptiveDeadlines {
             // A backstop for engines that loop between phases (each change restarts the phase
             // clocks); never earlier than the phase playbooks below can end on their own.
             // Waiting for an Android phone alone can take 54 s (SessionManager.WAKE_MILLIS), and it may answer at the end.
-            null -> if (wireless) Bounds(90_000, 90_000, 120_000) else Bounds(75_000, 60_000, 120_000)
+            null -> if (wireless) Bounds(90_000, if (engine == Engine.ANDROID_AUTO) 90_000 else 60_000, 120_000) else Bounds(75_000, 60_000, 120_000)
         }
     }
 

@@ -419,7 +419,7 @@ object GitHubIssueReport {
             (s.phoneModel ?: s.phoneOs)?.let { "Phone: " + listOfNotNull(s.phoneModel, s.phoneOs?.let { v -> "OS $v" }).joinToString(", ") },
             s.problem?.let { "LinkProblem: $it" },
             s.reason?.let { "FailureReason: $it" },
-            s.detail?.takeIf { it.isNotBlank() }?.let { "Engine detail: " + (if (short) it.take(120) else it.take(600)) },
+            s.detail?.takeIf { it.isNotBlank() }?.let { "Engine detail: " + com.carlink.core.diagnostics.LogcatRedaction.numbers(it).take(if (short) 120 else 600) },
             if (short) null else s.engine?.let { timeline(facts.log, it) }?.let { "Timeline: $it" },
         )
         return (listOf(header) + lines.map { "- $it" }).joinToString("\n")
@@ -637,7 +637,7 @@ object GitHubIssueReport {
      * before anything leaves the stereo.
      */
     fun clean(text: String, secrets: List<String>): String {
-        var out = LogMasking.mask(text).replace(POSSESSIVE, "").replace(SERIAL) { "${it.groupValues[1]}${it.groupValues[2]}[hidden]" }
+        var out = com.carlink.core.diagnostics.LogcatRedaction.numbers(LogMasking.mask(text)).replace(POSSESSIVE, "").replace(SERIAL) { "${it.groupValues[1]}${it.groupValues[2]}[hidden]" }
         secrets.filter { it.length >= 4 }.sortedByDescending { it.length }.forEach { out = out.replace(it, "[hidden]") }
         return out.replace("\r", "")
     }

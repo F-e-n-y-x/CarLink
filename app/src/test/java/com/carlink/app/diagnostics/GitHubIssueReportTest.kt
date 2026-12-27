@@ -358,6 +358,18 @@ class GitHubIssueReportTest {
         assertFalse(text, text.contains("192.168") || text.contains("fe80"))
     }
 
+    @Test fun noPartOfAReportCarriesAnAddress() {
+        val why = "failed to connect to /192.168.49.23 (port 7000) from fe80::1c2b:3aff:fe4d:5e6f"
+        val report = GitHubIssueReport.build(facts(session = failedSession.copy(detail = why), title = why, log = listOf(
+            line(1_000, LogSource.ANDROID_AUTO, why, 'E'),
+            line(2_000, LogSource.CARLINK, "CarLink: ANDROID_AUTO failed: WIFI_SETUP_FAILED ($why) #s7"),
+            line(3_000, LogSource.CARLINK, "CarLink: start ANDROID_AUTO WIRELESS known=true #s7"))))
+        val everything = report.fields.values + report.logLines + report.qrText +
+            listOf(report.url, report.mediumUrl, report.shortUrl, report.quickUrl).flatMap { params(it).values } + report.title
+        assertTrue(report.fields.getValue("log").contains("[ip]"))
+        everything.forEach { assertFalse(it, it.contains("192.168.49") || it.contains("fe80")) }
+    }
+
     @Test fun labelsEachEnginesSessionAndKeepsThePromptWithinBudget() {
         val carPlay = GitHubIssueReport.Session(Engine.CARPLAY, Transport.USB, null, "iPhone", failed = false, detail = "phase Connected",
             sessionNumber = 3, atMillis = now - 3_600_000, phoneModel = "iPhone13,1", phoneOs = "26.5.2")
