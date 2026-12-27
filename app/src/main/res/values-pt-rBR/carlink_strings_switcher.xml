@@ -11,8 +11,8 @@
         <item quantity="one">%1$d celular</item>
         <item quantity="other">%1$d celulares</item>
     </plurals>
-    <string name="carlink_switcher_picture_size">Tamanho da imagem</string>
-    <string name="carlink_switcher_stereo_apps">Apps da central</string>
+    <string name="carlink_switcher_picture_size">Tamanho</string>
+    <string name="carlink_switcher_stereo_apps">Apps</string>
     <!-- The stereo's own home screen. -->
     <string name="carlink_switcher_stereo_apps_value">Tela inicial</string>
     <!-- The CarLink tile's value: it opens CarLink's Home. -->
@@ -42,5 +42,5 @@
     <string name="carlink_switcher_phone_fallback">o novo celular</string>
     <!-- Makes the whole screen darker at night. -->
     <string name="carlink_switcher_dimmer">Escurecer tela</string>
-    <string name="carlink_switcher_dimmer_off">Desativado</string>
+    <string name="carlink_switcher_dimmer_off">0</string>
 </resources>
