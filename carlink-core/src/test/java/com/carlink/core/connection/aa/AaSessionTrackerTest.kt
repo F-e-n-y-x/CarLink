@@ -295,6 +295,8 @@ class AaSessionTrackerTest {
         assertFalse(t.shouldRepoke(now + 44_000))
         assertTrue(t.shouldRepoke(now + 45_000))
         assertFalse("once per interval", t.shouldRepoke(now + 46_000))
+        t.onWoken(now + 77_000)
+        assertFalse("a wake just asked for is not cut short", t.shouldRepoke(now + 100_000))
         t.state(P.CONNECTION_TRANSPORT_STARTED, firstFrame = true)
         assertFalse(t.shouldRepoke(now + 200_000))
         t.event(EngineEvent.SESSION_ENDED, "userExit=false;clean=false")

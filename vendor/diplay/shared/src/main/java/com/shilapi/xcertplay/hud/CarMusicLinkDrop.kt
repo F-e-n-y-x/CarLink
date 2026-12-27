@@ -103,6 +103,13 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
         }
     }
 
+    /** CarLink: #202 the driver wants the link to stay down after CarPlay: forgets it instead of a [restore]. */
+    fun keepOff(): String? {
+        if (runCatching { journal.dropped() }.getOrNull() == null) return null
+        clear()
+        return "car Bluetooth music left disconnected after CarPlay, as set"
+    }
+
     private fun clear() {
         runCatching { journal.write(null) }
     }
@@ -273,11 +280,20 @@ object CarMusicLinkDrop {
             closeProxyIfIdle() // nothing to hand back: release the session's proxy now
             return
         }
+        if (keepOff(appContext)) { // CarLink: #202
+            CarMusicLinkGuard(journal(appContext)).keepOff()?.let(log)
+            closeProxyIfIdle()
+            return
+        }
         main.removeCallbacks(restoreLater)
         restorePending = true
         restoreLog = log
         main.postDelayed(restoreLater, RESTORE_DELAY_MILLIS)
     }
+
+    /** CarLink: #202 AirPlayPersistence.loadCarMusicLinkKeepOff, asked when a session ends, so it applies at once. */
+    private fun keepOff(appContext: Context): Boolean =
+        appContext.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE).getBoolean("car_music_link_keep_off", false)
 
     private fun restore(log: (String) -> Unit) {
         restorePending = false
@@ -285,6 +301,11 @@ object CarMusicLinkDrop {
         val appContext = app ?: return
         if (owner != null) return // a new session took the link over meanwhile
         if (journal(appContext).dropped() == null) {
+            closeProxyIfIdle()
+            return
+        }
+        if (keepOff(appContext)) { // CarLink: #202 turned on during the wait
+            CarMusicLinkGuard(journal(appContext)).keepOff()?.let(log)
             closeProxyIfIdle()
             return
         }

@@ -189,7 +189,8 @@ internal interface AapRead {
             val onVideoRunHoled = { aapVideo.onFragmentRunHoled() }
 
             return if (connection is SocketAccessoryConnection)
-                AapReadSingleMessage(connection, transport.ssl, handler, onVideoRunHoled, readerFaults)
+                AapReadSingleMessage(connection, transport.ssl, handler, onVideoRunHoled, readerFaults,
+                    idleTimeoutDetail = { transport.idleTimeoutDetail() }) // CarLink
             else
                 AapReadMultipleMessages(connection, transport.ssl, handler, onVideoRunHoled, readerFaults)
         }

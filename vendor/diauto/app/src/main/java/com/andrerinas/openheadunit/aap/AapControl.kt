@@ -301,6 +301,11 @@ internal class AapControlService(
                 val pingRequest = message.parse(Control.PingRequest.newBuilder()).build()
                 return pingRequest(pingRequest, message.channel)
             }
+            Control.ControlMsgType.MESSAGE_PING_RESPONSE_VALUE -> { // CarLink: the answer to a head unit ping (HeadUnitPingPolicy)
+                val pingResponse = message.parse(Control.PingResponse.newBuilder()).build()
+                aapTransport.onHeadUnitPingResponse(pingResponse.timestamp)
+                return 0
+            }
             Control.ControlMsgType.MESSAGE_NAV_FOCUS_REQUEST_VALUE -> {
                 val navigationFocusRequest = message.parse(Control.NavFocusRequestNotification.newBuilder()).build()
                 return navigationFocusRequest(navigationFocusRequest, message.channel)

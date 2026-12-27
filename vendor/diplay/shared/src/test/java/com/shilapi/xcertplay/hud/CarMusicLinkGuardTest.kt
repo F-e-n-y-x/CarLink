@@ -39,6 +39,18 @@ class CarMusicLinkGuardTest {
         override fun bonded(address: String): Boolean? = paired
     }
 
+    /** CarLink: #202 */
+    @Test
+    fun aLinkToKeepOffIsForgottenSoNothingConnectsItLater() {
+        val journal = FakeJournal(phone)
+        assertTrue(CarMusicLinkGuard(journal).keepOff()!!.contains("left disconnected"))
+        assertNull(journal.address)
+        val link = FakeLink()
+        assertNull(CarMusicLinkGuard(journal).restore(link))
+        assertTrue(link.connectedAgain.isEmpty())
+        assertNull(CarMusicLinkGuard(journal).keepOff())
+    }
+
     @Test
     fun onlyThisSessionsIphoneCountsAsItsLinkComingUp() {
         assertTrue(CarMusicLinkGuard.linkUp(BluetoothProfile.STATE_CONNECTED, phone, phone))

@@ -197,7 +197,7 @@ class CarPlayEventMappingTest {
         tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
         assertEquals(listOf(AdapterEvent.Retrying(2, FailureReason.BLUETOOTH, missed)), tracker.onHostState(HostState.Retrying(2, null, 4_000L, rfcomm, "r")))
         tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
-        assertEquals(listOf(AdapterEvent.Failed(FailureReason.BLUETOOTH, rfcomm.message)),
+        assertEquals(listOf(AdapterEvent.Failed(FailureReason.BLUETOOTH, CarPlaySessionTracker.NOT_REACHABLE_OVER_BLUETOOTH)),
             tracker.onHostState(HostState.Retrying(3, null, 8_000L, rfcomm, "r")))
     }
 
@@ -388,16 +388,34 @@ class CarPlayEventMappingTest {
     @Test fun twoUnansweredDialsInARowFailAsUnreachableOverBluetooth() {
         // K3 / C8: DiPlay dials forever (5.15 s page + 2.5 s restart each); two misses are enough.
         val miss = CarPlayStatus.Failed("read failed, socket might closed or timeout, read ret: -1")
-        val tracker = CarPlaySessionTracker(Transport.WIRELESS)
+        var now = 0L
+        val tracker = CarPlaySessionTracker(Transport.WIRELESS, clock = { now })
         tracker.started()
         tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
         assertEquals(FailureReason.BLUETOOTH,
             (tracker.onHostState(HostState.Retrying(1, null, 1_500L, miss, miss.message)).single() as AdapterEvent.Retrying).reason)
         tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
+        now = 4_800 // #165: dials that fail at once are not page timeouts
+        assertTrue(tracker.onHostState(HostState.Retrying(2, null, 1_500L, miss, miss.message)).single() is AdapterEvent.Retrying)
+        tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
+        now = 13_000
         val failed = tracker.onHostState(HostState.Retrying(2, null, 1_500L, miss, miss.message)).single() as AdapterEvent.Failed
         assertEquals(FailureReason.BLUETOOTH, failed.reason)
         assertEquals(CarPlaySessionTracker.NOT_REACHABLE_OVER_BLUETOOTH, failed.detail)
         assertTrue(tracker.finished)
+    }
+
+    @Test fun dialsRefusedAtOnceEndWithTheSameAdvice() {
+        val miss = CarPlayStatus.Failed("read failed, socket might closed or timeout, read ret: -1")
+        val tracker = CarPlaySessionTracker(Transport.WIRELESS, clock = { 0L })
+        tracker.started()
+        var last: AdapterEvent? = null
+        for (i in 1..20) {
+            tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
+            last = tracker.onHostState(HostState.Retrying(i, null, 1_500L, miss, miss.message)).singleOrNull() ?: break
+            if (tracker.finished) break
+        }
+        assertEquals(CarPlaySessionTracker.NOT_REACHABLE_OVER_BLUETOOTH, (last as AdapterEvent.Failed).detail)
     }
 
     @Test fun anAnsweredDialResetsTheMissCount() {

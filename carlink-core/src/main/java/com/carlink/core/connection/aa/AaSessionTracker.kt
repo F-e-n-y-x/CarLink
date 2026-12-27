@@ -248,6 +248,11 @@ internal class AaSessionTracker(
         return true
     }
 
+    /** The phone is being woken now ([com.carlink.core.connection.RecoveryAction.NUDGE]): the next repoke must not cut that wake short. */
+    fun onWoken(now: Long) {
+        nextRepokeAt = nextRepokeAt?.let { maxOf(it, now + limits.acceptHintMillis) }
+    }
+
     /** True once after a stale USB accessory was found: the adapter sends the accessory switch again. */
     fun takeReswitchRequest(): Boolean = reswitchRequested.also { reswitchRequested = false }
 

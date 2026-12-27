@@ -240,6 +240,10 @@ class CarPlayAdapter internal constructor(
             HostState.FirstFrame -> { linkWatch.onConnected(); wiredUp = plan?.transport == Transport.USB; hooks.setStartSessionAgain(null) }
             else -> Unit
         }
+        if (state is HostState.Retrying && plan?.transport == Transport.WIRELESS)
+            com.carlink.core.diagnostics.EventLog.add("CarLink", ENGINE_RETRY_PREFIX +
+                // The engine's own log masks this text; here it can reach a public report.
+                (com.carlink.core.diagnostics.LogcatRedaction.redact(state.reason) ?: "(reason hidden: it may name a network or a phone)"))
         val events = tracker.onHostState(state)
         if (state is HostState.Retrying) {
             if (wiredUp && tracker.lastFailure?.reason == FailureReason.USB && !chargingLow()) lostAt = SystemClock.elapsedRealtime()
@@ -257,8 +261,9 @@ class CarPlayAdapter internal constructor(
                 "the iPhone took the Wi-Fi details but did not start CarPlay"))
             CarPlayLinkWatch.Verdict.NO_TCP -> listOf(AdapterEvent.Stalled(FailureReason.PHONE_NEVER_REACHED_CAR,
                 "the iPhone joined the car's Wi-Fi but did not open CarPlay"))
-            CarPlayLinkWatch.Verdict.NOT_JOINED -> tracker.fail(FailureReason.PHONE_DID_NOT_JOIN,
-                "the iPhone did not join the car's Wi-Fi (its Wi-Fi may be off, or the join was refused)")
+            // One fresh start first (SessionManager): a join that failed once worked 6 s later by hand (#97).
+            CarPlayLinkWatch.Verdict.NOT_JOINED -> listOf(AdapterEvent.Stalled(FailureReason.PHONE_DID_NOT_JOIN,
+                "the iPhone did not join the car's Wi-Fi (its Wi-Fi may be off, or the join was refused)"))
             // Still on Bluetooth: one fresh attempt (a long roam or a Control Center Wi-Fi toggle,
             // which iOS still lets CarPlay rejoin through); gone from both: it left.
             CarPlayLinkWatch.Verdict.PHONE_LEFT -> if (plan?.phoneAddress?.let(hooks::phoneLinked) == true) {
@@ -298,6 +303,8 @@ class CarPlayAdapter internal constructor(
 
     companion object {
         private const val TAG = "CarLink-CarPlay"
+        /** The engine's own words for a failed try, in the log and in a report's timeline: the message shown replaces them. */
+        const val ENGINE_RETRY_PREFIX = "CarPlay engine tries again: "
         private const val STOP_TIMEOUT_MILLIS = 20_000L
 
         /**

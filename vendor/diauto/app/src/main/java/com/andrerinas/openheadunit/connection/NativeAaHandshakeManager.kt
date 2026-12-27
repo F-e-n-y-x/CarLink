@@ -230,6 +230,8 @@ class NativeAaHandshakeManager(
     // can fire an OS-level ACL_CONNECTED broadcast before any real handshake starts) - see
     // isAttemptInFlight().
     @Volatile private var pokeAttemptInFlight = false
+    /** CarLink: the phone a connected wake is held to right now, see [manualPoke]. */
+    @Volatile private var heldPoke: String? = null
     // elapsedRealtime() when the last WifiInfoResponse (Type 3) went out, or 0 when no handoff is
     // settling. The phone spends the next several seconds associating, doing WPS and getting a
     // DHCP lease; see isHandoffSettling() and NativeHandoffPolicy.
@@ -1138,7 +1140,8 @@ class NativeAaHandshakeManager(
                     // the phone answered, which is the whole point of the count.
                     pokesSinceLastAccept++
                     slotTaken = true
-                    holdPoke(socket, device, profile, uuid, holdMs, handsFreeLink) // CarLink (c86332be)
+                    heldPoke = device.address // CarLink
+                    try { holdPoke(socket, device, profile, uuid, holdMs, handsFreeLink) } finally { heldPoke = null } // CarLink (c86332be)
                     return BluetoothWakePolicy.WakeOutcome.ANSWERED
                 } catch (e: CancellationException) {
                     // Rethrow instead of falling through to the next UUID: a cancelled poke (e.g.
@@ -1407,6 +1410,11 @@ class NativeAaHandshakeManager(
             // The user asking to try again is the way out of a handshake backoff — it is the only
             // gesture the UI offers, and it means they want another attempt whatever we concluded.
             resetHandshakeBackoff()
+            // CarLink: the phone answered and is deciding; hanging up to call it again only starts that over (#137).
+            if (pokeJob?.isActive == true && heldPoke.equals(address, ignoreCase = true)) {
+                AppLog.i("NativeAA: a wake is already connected to ${device.name}; leaving it to finish.")
+                return
+            }
             
             pokeJob?.cancel()
             // CarLink (upstream PR #958): the manual job takes the loop's slot, so forget what the
