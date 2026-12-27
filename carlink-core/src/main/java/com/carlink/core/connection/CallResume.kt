@@ -71,6 +71,14 @@ class CallResume(private val clock: () -> Long) {
         return !musicActive
     }
 
+    /** The car plays something of its own after the call: no press, and no look still to come. */
+    @Synchronized
+    fun cancel() {
+        generation++
+        wasPlaying = false
+        lookAgain = false
+    }
+
     companion object {
         const val CALL_SOURCE = "btphone"
         const val RECENT_MS = 3_000L

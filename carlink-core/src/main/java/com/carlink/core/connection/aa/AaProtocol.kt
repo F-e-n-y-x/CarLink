@@ -85,6 +85,12 @@ internal object AaProtocol {
     /** What the receiver did with a wireless start ([WirelessStartDecision] name in the detail). */
     const val KIND_START_DECISION = "CARLINK_START_DECISION"
 
+    /**
+     * The phone started ("true") or stopped ("false") playing, or its session ended ("false"). Sent only on
+     * head units with the FCE source service, where the main process decides who gets the sound (FceWheelKeys).
+     */
+    const val KIND_PHONE_PLAYING = "CARLINK_PHONE_PLAYING"
+
     /** Something the driver should read; the detail is the host's name for it ([com.carlink.core.connection.EngineHints]). */
     const val KIND_HINT = "CARLINK_HINT"
 

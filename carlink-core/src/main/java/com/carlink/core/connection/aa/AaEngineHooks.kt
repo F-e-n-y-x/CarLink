@@ -73,9 +73,17 @@ object AaEngineHooks {
         HostIntegration.trackStream = CallModeGuard::trackStream
         val resume = ResumeMusic(app.getSharedPreferences("carlink_resume_music_aa", Context.MODE_PRIVATE), "aa_playing")
         val voice = VoiceResume { android.os.SystemClock.elapsedRealtime() }
+        // The phone repeats its state about every second: only a change goes to the main process.
+        val toldPlaying = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
+        val tellPlaying = { playing: Boolean ->
+            if (toldPlaying.getAndSet(playing) != playing && com.carlink.core.connection.FceWheelKeys.present()) {
+                sendEvent(app, AaProtocol.KIND_PHONE_PLAYING, playing.toString())
+            }
+        }
         HostIntegration.onPhonePlaying = { playing ->
             resume.onPhonePlaying(playing)
             voice.onPhonePlaying(playing)
+            tellPlaying(playing)
         }
         // FCE head units (Changan CS75 Plus 2023) only: the phone left the music paused after its voice
         // assistant. The car's service is looked for at the check, not here: :aa can start before it is up.
@@ -103,7 +111,7 @@ object AaEngineHooks {
         }
         scope.launch {
             App.provide(app).commManager.connectionState.collectLatest {
-                if (it is ConnectionState.Disconnected) { resume.onSessionEnded(); voice.onSessionEnded() }
+                if (it is ConnectionState.Disconnected) { resume.onSessionEnded(); voice.onSessionEnded(); tellPlaying(false) }
                 // Directions on the call stream after a hands-free call left the mode in a call (CallModeGuard).
                 if (it is ConnectionState.TransportStarted) CallModeGuard.start(app)
                 if (it is ConnectionState.Disconnected) CallModeGuard.stop()

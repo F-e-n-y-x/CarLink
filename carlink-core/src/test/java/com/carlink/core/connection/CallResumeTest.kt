@@ -51,6 +51,19 @@ class CallResumeTest {
         assertTrue(calls.check(second, musicActive = false))
     }
 
+    @Test fun aCallThatEndsOnTheRadioLeavesNothingToPlay() {
+        calls.onMusic(true)
+        calls.onSource("btphone")
+        val token = calls.onSource("tuner")!!
+        calls.cancel()
+        assertFalse(calls.check(token, musicActive = false))
+        assertFalse(calls.looksAgain(token))
+        // Nor after a later call, long after the music.
+        now += 60_000
+        calls.onSource("btphone")
+        assertNull(calls.onSource("tuner"))
+    }
+
     @Test fun otherSourceChangesAreNotCalls() {
         calls.onMusic(true)
         assertNull(calls.onSource("btaudio"))
