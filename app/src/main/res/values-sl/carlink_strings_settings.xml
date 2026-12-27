@@ -136,10 +136,13 @@
     <string name="carlink_settings_daynight_auto">Samodejno</string>
     <!-- Short for Automatic: one of four choices side by side, about 10 letters. -->
     <string name="carlink_settings_daynight_auto_short">Samodejno</string>
+    <!-- One of five short choices side by side: Android's own theme. -->
+    <string name="carlink_settings_daynight_system">Sistem</string>
     <string name="carlink_settings_daynight_day">Dan</string>
     <string name="carlink_settings_daynight_night">Noč</string>
     <string name="carlink_settings_daynight_schedule">Urnik</string>
     <string name="carlink_settings_daynight_auto_detail">Sledi avtomobilu in sončnemu zahodu</string>
+    <string name="carlink_settings_daynight_system_detail">Sledi temni temi Androida, ki jo številni avtoradii preklapljajo z lučmi</string>
     <string name="carlink_settings_daynight_day_detail">Vedno svetlo</string>
     <string name="carlink_settings_daynight_night_detail">Vedno temno</string>
     <string name="carlink_settings_daynight_schedule_detail">Temno med dvema izbranima časoma</string>
