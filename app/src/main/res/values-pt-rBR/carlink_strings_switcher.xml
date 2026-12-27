@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Floating switcher: the round button over CarPlay / Android Auto and the panel it opens. -->
+    <string name="carlink_switcher_bubble">Controles do CarLink</string>
+    <!-- %1$s: the running engine, %2$s: the engine that starts, %3$s: the phone switched to. -->
+    <string name="carlink_switcher_switch_body">%1$s será encerrado. %2$s inicia em %3$s.</string>
+    <!-- %1$s: the phone (or the engine when the phone has no name). -->
+    <string name="carlink_switcher_disconnect_title">Desconectar %1$s?</string>
+    <string name="carlink_switcher_disconnect_body">A navegação e a música param. A conexão automática fica pausada por 10 minutos.</string>
+    <plurals name="carlink_switcher_phones">
+        <item quantity="one">%1$d celular</item>
+        <item quantity="other">%1$d celulares</item>
+    </plurals>
+    <string name="carlink_switcher_picture_size">Tamanho</string>
+    <string name="carlink_switcher_stereo_apps">Apps</string>
+    <!-- The stereo's own home screen. -->
+    <string name="carlink_switcher_stereo_apps_value">Tela inicial</string>
+    <!-- The CarLink tile's value: it opens CarLink's Home. -->
+    <string name="carlink_switcher_open">Abrir</string>
+    <string name="carlink_switcher_open_carlink">Abrir o CarLink</string>
+    <string name="carlink_switcher_reconnecting">Reconectando</string>
+    <!-- %1$d: the step, %2$d: the number of steps. -->
+    <string name="carlink_switcher_step_of">Etapa %1$d de %2$d</string>
+    <string name="carlink_switcher_picture_stopped">A imagem parou</string>
+    <string name="carlink_switcher_smaller">Menor</string>
+    <string name="carlink_switcher_larger">Maior</string>
+    <!-- %1$s: CarPlay or Android Auto. -->
+    <string name="carlink_switcher_size_hint">Muda a imagem agora. O celular mostra o %1$s maior ou menor.</string>
+    <string name="carlink_switcher_size_pending">Salvo. Este tamanho precisa de uma nova conexão; até lá, a imagem continua como está.</string>
+    <string name="carlink_switcher_size_reconnect">Reconectar com o novo tamanho</string>
+    <!-- Android Auto on a tablet held upright: larger sizes would break its layout. %1$s: a size name. -->
+    <string name="carlink_switcher_size_upright">Na vertical, o Android Auto vai só até o tamanho %1$s</string>
+    <!-- %1$d: the picture's size in percent (100 % is Small). -->
+    <string name="carlink_switcher_size_percent">%1$d%%</string>
+    <string name="carlink_switcher_back">Voltar</string>
+    <!-- The USB switch prompt ("Switch to <phone>?"). -->
+    <string name="carlink_switcher_plugged_in">Celular conectado por cabo</string>
+    <!-- %1$s: the new phone's engine, %2$s: USB cable or Wireless, %3$s: the running engine. -->
+    <string name="carlink_switcher_prompt_body">%1$s · %2$s. %3$s será encerrado.</string>
+    <string name="carlink_switcher_not_now">Agora não</string>
+    <!-- Name of a plugged-in phone that did not report one. -->
+    <string name="carlink_switcher_phone_fallback">o novo celular</string>
+    <!-- Makes the whole screen darker at night. -->
+    <string name="carlink_switcher_dimmer">Escurecer tela</string>
+    <string name="carlink_switcher_dimmer_off">0</string>
+</resources>

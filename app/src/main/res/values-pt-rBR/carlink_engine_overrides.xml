@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Engine strings the driver can see during a session (CarPlay picture, notifications, cluster,
+  system settings), reworded for CarLink. App resources override library resources of the same
+  name; each name is listed in scripts/resource_collisions_allowlist.txt. Keep every format
+  placeholder of the engine's original. Strings only on DiPlay's/DiAuto's own screens (never shown
+  in CarLink) are left alone.
+  Translations: a text missing in values-<language>/carlink_engine_overrides.xml shows this English
+  one, not the engine's own translation (CarLinkLanguageResources in app/build.gradle.kts).
+-->
+<resources>
+    <!-- DiPlay: CarPlayHostActivity -->
+    <string name="back_to_diplay">Voltar ao CarLink</string>
+    <string name="could_not_start_carplay_return_to_diplay_and_check_app_per">Não foi possível iniciar o CarPlay. Volte ao CarLink e confira as permissões do app.</string>
+    <string name="allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per">Permita “Dispositivos por perto” para o CarLink nas permissões de apps da central multimídia.</string>
+    <string name="allow_precise_location_for_diplay_in_the_head_unit_s_app_p">Permita a localização precisa para o CarLink nas permissões de apps da central multimídia.</string>
+    <string name="existing_wifi_instructions">Conecte o carro e o iPhone à mesma rede Wi-Fi externa nas configurações do sistema. Digite abaixo o nome exato e a senha WPA2; deixe a senha em branco só se a rede for aberta. Use WPA2 ou o modo misto WPA2/WPA3 e desative o isolamento de clientes no roteador. O CarLink mantém essa conexão Wi-Fi e não cria um hotspot.</string>
+    <string name="open_diplay_settings_hint">Durante o CarPlay, deslize para baixo com %1$d dedos para abrir o menu do CarPlay.</string>
+    <string name="carplay_settings">Menu do CarPlay</string>
+    <string name="side_panel_full_screen">Tela cheia</string>
+    <string name="setup_error_auth">Faltam os arquivos de autenticação do CarPlay nesta versão do app. O Diagnóstico do CarLink (em Configurações, no fim do menu lateral) explica o que é necessário.</string>
+    <!-- DiPlay: dashboard map and the accessibility service shown in system settings -->
+    <string name="cluster_waiting_for_map">CarLink · aguardando o mapa do CarPlay</string>
+    <string name="wheel_key_service_label">Botões do volante no CarLink</string>
+    <string name="wheel_key_service_description">Permite que o CarLink use os botões escolhidos do volante para dar zoom no mapa do CarPlay no painel e navegar pela tela do CarPlay. Ele só recebe os toques nos botões e não lê a tela.</string>
+
+    <!-- DiAuto: AapProjectionActivity's exit menu (two-finger swipe from the edge) and its one-time hint -->
+    <string name="exit_dialog_stop">Desconectar</string>
+    <string name="exit_dialog_background">Mover para segundo plano</string>
+    <string name="gesture_hint">Dica: deslize com dois dedos a partir da borda esquerda para abrir o menu do Android Auto.</string>
+
+    <!-- DiAuto: AapService notifications -->
+    <string name="notification_service_running">O Android Auto está pronto</string>
+    <string name="boot_loop_paused_generic">Este dispositivo reiniciou três vezes seguidas logo depois que o CarLink iniciou o Android Auto sem fio, então a conexão sem fio ficou desativada desta vez. O USB continua funcionando. Abra o CarLink para reativá-la.</string>
+    <string name="boot_loop_paused_native_wifi_direct">Este dispositivo reiniciou três vezes seguidas logo depois que o CarLink iniciou o Android Auto sem fio, então a conexão sem fio ficou desativada desta vez. Em algumas centrais, o chip Wi-Fi derruba o sistema inteiro quando um celular entra em uma rede Wi-Fi Direct. Tente usar o hotspot do carro como método sem fio. O USB continua funcionando.</string>
+
+    <!-- DiAuto: texts it shows during a session and has no French for. As in the engine, except
+         renderer_fallback_surface, which named a setting CarLink doesn't have. -->
+    <string name="android_auto_starting">Iniciando o Android Auto…</string>
+    <string name="connection_interrupted">Conexão perdida</string>
+    <string name="connection_interrupted_detail">Tentando de novo…</string>
+    <string name="exit_dialog_pip">Picture-in-picture</string>
+    <string name="shortcut_disconnect_title">Desconectar</string>
+    <string name="renderer_confirm_question">Você está vendo a tela do Android Auto?</string>
+    <string name="renderer_confirm_yes">Sim</string>
+    <string name="renderer_confirm_switch">Trocar renderizador</string>
+    <string name="renderer_fallback_surface">O vídeo travava sem parar, então a exibição mudou para SurfaceView nesta sessão.</string>
+    <string name="boot_loop_paused_title">Início sem fio pausado</string>
+    <string name="notification_projection_active">O Android Auto está em uso na tela</string>
+    <string name="exit">Sair</string>
+    <string name="media_session_aa_status_placeholder">Conectado</string>
+</resources>
