@@ -6,6 +6,8 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-28
+
 - **Android Auto start:** two starts at the same moment no longer disturb each other. By @0nezar0.
 - **Android Auto and the car's radio:** when the stereo's radio or another app takes over the sound for good and tells Android so, the phone pauses instead of playing on unheard, and Play works again afterwards. An app that takes the sound back every time is left alone. By @jkaberg and @savaha.
 - **Android Auto directions:** the end of a spoken direction is cut off less often. By @kod47 and @jkaberg.
