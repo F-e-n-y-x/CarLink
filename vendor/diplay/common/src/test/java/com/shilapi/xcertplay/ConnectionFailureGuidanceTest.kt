@@ -68,6 +68,18 @@ class ConnectionFailureGuidanceTest {
         assertEquals(R.string.existing_wifi_needs_password, ConnectionFailureGuidance.stage(ConnectionFailureCause.EXISTING_WIFI_NEEDS_PASSWORD))
     }
 
+    // #294: Android has no Wi-Fi service and no hotspot interface was entered or found.
+    @Test fun aMissingWifiServiceSendsTheDriverToTheHotspotInterfaceField() {
+        assertEquals(R.string.settings_hotspot_interface_needed_help, guide(
+            com.shilapi.xcertplay.network.ManualHotspotLines.interfaceRequired(),
+            startup = WirelessStartupFailure.HOTSPOT_NOT_READY, known = ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED))
+        assertEquals(R.string.settings_hotspot_interface_needed,
+            ConnectionFailureGuidance.stage(ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED))
+        // The help names the field by the label the dialog shows.
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        assertTrue(app.getString(R.string.settings_hotspot_interface) in app.getString(R.string.settings_hotspot_interface_needed_help))
+    }
+
     @Test fun aResetComesFirstAndAKnownCauseBeforeAStartupFailure() {
         assertEquals(R.string.connection_help_reset_wifi,
             guide(channelRejected, reset = true, known = ConnectionFailureCause.WIFI_DIRECT_CHANNEL_UNAVAILABLE))

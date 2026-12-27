@@ -79,6 +79,12 @@ hands-free device, so answer calls on the Android Auto screen. Details:
 **"Pair your iPhone first" / "This phone isn't paired".** Wireless needs pairing once, started on
 the phone (its Bluetooth settings, tap this screen's name). A USB cable needs no pairing.
 
+**"Restart Android Auto's head unit server".** **Android Auto on this screen** and the head unit
+server connection use a server inside the Android Auto app. It took CarLink's connection and never
+answered, and it doesn't recover from that by itself. In Android Auto's settings, open the ⋮ menu,
+tap **Stop head unit server**, then **Start head unit server**. If it stays silent, open Android's
+Settings › Apps › Android Auto, tap **Force stop**, then start the server again.
+
 ## Wi-Fi and networks
 
 **"Wi-Fi is off" / "Location is off".** The picture travels over Wi-Fi, and while Location is

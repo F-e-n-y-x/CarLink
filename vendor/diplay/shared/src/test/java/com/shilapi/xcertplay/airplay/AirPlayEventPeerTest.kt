@@ -69,6 +69,9 @@ class AirPlayEventPeerTest {
             Socket(InetAddress.getByName("127.0.0.1"), port).use { Thread.sleep(500) }
         } catch (error: java.net.ConnectException) {
             fail("control peer could not connect after a stranger took the slot: $error")
+        } catch (_: java.net.SocketException) {
+            // CarLink: this session has no pair-verify secret, so the engine resets the peer right after accepting it,
+            // on a slow PC before connect() returns. The log below still has to show that it was accepted.
         }
         assertTrue("stranger was accepted: $logs", logs.none { it.contains("accepted from /0:0:0:0:0:0:0:1") })
         assertTrue("control peer was not accepted: $logs", logs.any { it.contains("accepted from /127.0.0.1") })

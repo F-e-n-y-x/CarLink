@@ -58,6 +58,9 @@ class CarPlaySettingsTest {
         assertNull(custom.displayScalePercent); assertNull(custom.fps); assertNull(custom.widthPhysicalMm)
         assertEquals(75, map(UnifiedSettings(picture = Picture.LIGHT)).displayScalePercent)
         assertEquals("system", map().nightModeKey)
+        assertEquals("system", map(UnifiedSettings(dayNight = DayNight.SYSTEM)).nightModeKey)
+        assertEquals("Automatic asks the stereo's lights first", true, map().followStereoNight)
+        assertEquals("System is Android's theme alone", false, map(UnifiedSettings(dayNight = DayNight.SYSTEM)).followStereoNight)
     }
 
     /** Every preset width is one the Advanced list offers, so choosing Advanced never shows an unknown value (#83). */
@@ -102,6 +105,15 @@ class CarPlaySettingsTest {
         assertNull(HostAudio.microphonePcm)
         assertFalse(AirPlayPersistence.loadCallMediaOutput(app))
         assertFalse(CarPlaySettingsPolicy.resumeMusic)
+    }
+
+    /** The board chip is DiPlay's I2C target only once its path is known; off goes back to the offline identity. */
+    @Test fun boardMfiSelectsTheI2cTargetOnceFound() {
+        CarPlaySettingsPolicy.apply(app, map(UnifiedSettings(useBoardMfi = true, boardMfiPath = "/dev/i2c-3")))
+        assertEquals(com.shilapi.xcertplay.orchestration.MfiTarget.I2C, AirPlayPersistence.loadMfiTarget(app))
+        assertEquals("/dev/i2c-3", AirPlayPersistence.loadMfiI2cPath(app))
+        CarPlaySettingsPolicy.apply(app, map())
+        assertEquals(com.shilapi.xcertplay.orchestration.MfiTarget.LOCAL, AirPlayPersistence.loadMfiTarget(app))
     }
 
     /** The live size areas: every preset, the saved width and its neighbours 5 and 10 % either way. */

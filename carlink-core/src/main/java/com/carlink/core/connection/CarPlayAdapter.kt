@@ -55,12 +55,16 @@ class CarPlayAdapter internal constructor(
     private val onFailure: (CarPlayFailure?) -> Unit = {},
     /** The iPhone is already offered the lowest charging current, so less charging is no advice. */
     private val chargingLow: () -> Boolean = { false },
+    /** The session to start signs with this device's own MFi chip ([BoardMfi.select] ran before it). */
+    private val boardChip: () -> Boolean = { false },
 ) : EngineAdapter {
 
     constructor(context: Context) : this(DiPlayEngineHooks(context.applicationContext), {
         com.carlink.core.detect.ExternalBluetoothProbe.current(context.applicationContext).classification.hasSignals
     }, { WifiDirectSupport.noteFailure(context.applicationContext, it) }, {
         AirPlayPersistence.loadUsbChargingCurrent(context.applicationContext) == UsbChargingCurrent.LOW
+    }, {
+        AirPlayPersistence.loadMfiTarget(context.applicationContext) == com.shilapi.xcertplay.orchestration.MfiTarget.I2C
     })
 
     override val engine: Engine = Engine.CARPLAY
@@ -114,7 +118,8 @@ class CarPlayAdapter internal constructor(
         }
         detach()
         val tracker = CarPlaySessionTracker(plan.transport,
-            externalBluetooth = plan.transport == Transport.WIRELESS && runCatching(externalBluetooth).getOrDefault(false))
+            externalBluetooth = plan.transport == Transport.WIRELESS && runCatching(externalBluetooth).getOrDefault(false),
+            boardChip = boardChip())
         this.tracker = tracker
         this.plan = plan
         wiredUp = false

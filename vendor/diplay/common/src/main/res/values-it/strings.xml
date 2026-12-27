@@ -1086,6 +1086,8 @@
     <string name="connection_help_existing_wifi_needs_password">L’iPhone avvia CarPlay wireless solo su una rete Wi-Fi con password. Inserisci la password WPA2 del router in Configurazione connessione. Se il router non ne ha una, impostala e ricollega l’auto e l’iPhone. Poi riprova.</string>
     <string name="hotspot_interface_not_found">L’interfaccia dell’hotspot salvata in DiPlay non esiste su quest’auto</string>
     <string name="connection_help_hotspot_interface_not_found">In Configurazione connessione tocca Modifica hotspot salvato, svuota Interfaccia dell’hotspot (facoltativa), poi riprova.</string>
+    <string name="settings_hotspot_interface_needed">L’Android di quest’auto non ha un servizio Wi-Fi e DiPlay non ha trovato alcuna interfaccia dell’hotspot</string>
+    <string name="settings_hotspot_interface_needed_help">In Configurazione connessione tocca Modifica hotspot salvato, inserisci l’interfaccia di rete dell’hotspot dell’auto in Interfaccia dell’hotspot (facoltativa), poi riprova.</string>
     <string name="connection_help_car_hotspot_off">Accendi l’hotspot dell’auto nelle impostazioni dell’auto, poi riprova.</string>
     <string name="last_connection_attempt">Ultimo tentativo di connessione (%1$s): %2$s</string>
     <string name="last_carplay_connection_problem">Ultima connessione CarPlay (%1$s): %2$s</string>

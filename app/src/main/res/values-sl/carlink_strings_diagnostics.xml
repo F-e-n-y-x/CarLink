@@ -330,6 +330,7 @@
     <string name="carlink_diag_problem_usb">Povezava USB ni uspela</string>
     <string name="carlink_diag_problem_blocked">Manjkalo je dovoljenje ali stikalo</string>
     <string name="carlink_diag_problem_auth">Preverjanje pristnosti CarPlay ni uspelo</string>
+    <string name="carlink_diag_problem_mfi_chip">Čip MFi te naprave se ni odzval</string>
     <string name="carlink_diag_problem_wrong_type">Napačna vrsta telefona</string>
     <string name="carlink_diag_problem_engine">Pogon se je ustavil</string>
     <string name="carlink_diag_problem_slow_reaching">Počasen odziv</string>

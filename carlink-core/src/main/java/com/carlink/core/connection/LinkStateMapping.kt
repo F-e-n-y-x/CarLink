@@ -159,6 +159,7 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.LINK_TOO_WEAK -> LinkProblem.LINK_TOO_WEAK
     FailureReason.PICTURE_DECODER -> LinkProblem.PICTURE_DECODER
     FailureReason.WIFI_SETUP_FAILED -> LinkProblem.CAR_WIFI_SETUP_FAILED
+    FailureReason.WIFI_DIRECT_TAKEN -> LinkProblem.WIFI_DIRECT_TAKEN
     FailureReason.BLUETOOTH -> LinkProblem.BLUETOOTH
     FailureReason.WRONG_PHONE_TYPE -> LinkProblem.WRONG_PHONE_TYPE
     FailureReason.EXTERNAL_BLUETOOTH -> LinkProblem.EXTERNAL_BLUETOOTH
@@ -168,6 +169,7 @@ fun FailureReason.toLinkProblem(): LinkProblem = when (this) {
     FailureReason.USB -> LinkProblem.USB
     FailureReason.BLOCKED -> LinkProblem.PERMISSIONS
     FailureReason.AUTHENTICATION -> LinkProblem.CARPLAY_AUTH_FAILED
+    FailureReason.MFI_CHIP -> LinkProblem.MFI_CHIP_SILENT
     FailureReason.NOT_PAIRED -> LinkProblem.PHONE_NOT_PAIRED
     FailureReason.VPN_CONSENT_DENIED -> LinkProblem.VPN_CONSENT
     FailureReason.LOCATION_OFF -> LinkProblem.LOCATION_OFF

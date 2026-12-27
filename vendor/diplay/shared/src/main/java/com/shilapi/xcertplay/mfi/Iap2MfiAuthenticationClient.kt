@@ -20,7 +20,14 @@ class Iap2MfiAuthenticationClient(
         session: Iap2Session,
         timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
         onProgress: (String) -> Unit = {},
-    ) {
+    ) = try { // CarLink
+        authenticate(session, timeoutMillis, onProgress) // CarLink
+    } catch (error: Throwable) { // CarLink
+        authentication.authenticationFailed() // CarLink
+        throw error // CarLink
+    } // CarLink
+
+    private fun authenticate(session: Iap2Session, timeoutMillis: Long, onProgress: (String) -> Unit) { // CarLink
         require(timeoutMillis in 1..MAX_TIMEOUT_MILLIS) {
             "timeoutMillis must be in 1..$MAX_TIMEOUT_MILLIS"
         }

@@ -20,7 +20,9 @@ internal class AapAudio(
         private val audioDecoder: AudioDecoder,
         private val audioManager: AudioManager,
         private val settings: Settings,
-        private val context: Context) {
+        private val context: Context,
+        /** CarLink: open-headunit #1488. Another app (the car radio) took the sound for good. */
+        private val onSystemAudioFocusLost: () -> Unit = {}) {
 
     private val staticAudioFocus = settings.staticAudioFocus
     private val separateAudioStreams = settings.separateAudioStreams
@@ -63,8 +65,36 @@ internal class AapAudio(
     // phone's Bluetooth A2DP sink, the focus grab makes the sink service AVRCP-pause that same
     // phone, silencing the stream we are playing.
     private val activeAudioChannels = mutableSetOf<Int>()
-    private val playbackFocusListener = AudioManager.OnAudioFocusChangeListener {
-        AppLog.i("AapAudio: playback audio focus changed: $it")
+    // CarLink: open-headunit #1488
+    private val focusLoss = FocusLossWatch(SystemClock::elapsedRealtime, ::onExternalFocusLoss) {
+        AppLog.i("AapAudio: another app took audio focus for good - telling the phone")
+        onSystemAudioFocusLost()
+    }
+    private var protocolGrab: FocusLossWatch.Grab? = null
+    private var playbackGrab: FocusLossWatch.Grab? = null
+
+    /**
+     * CarLink: open-headunit #1488. Our focus is gone for good, so forget it and tell the phone (true), which otherwise
+     * plays on unheard and ignores Play. The channels are forgotten too: the next media start asks for focus again.
+     *
+     * An app that takes the focus back each time we ask would then pause the phone at every Play. Such quick losses
+     * count toward the same latch as quick stops; once latched the phone is not told any more and plays on.
+     */
+    private fun onExternalFocusLoss(sinceRequestMs: Long): Boolean {
+        if (staticAudioFocus || !enableAudioSink) return false
+        synchronized(activeAudioChannels) { activeAudioChannels.clear() }
+        holdingPlaybackFocus = false
+        focusAcquiredAtMs = 0L
+        if (selfDefeatingLatched) return false
+        if (!PlaybackFocusPolicy.countsAsSelfDefeating(isMediaChannel = true, sinceRequestMs)) {
+            selfDefeatingStops = 0
+            return true
+        }
+        selfDefeatingStops++
+        if (selfDefeatingStops < PlaybackFocusPolicy.SELF_DEFEATING_LIMIT) return true
+        selfDefeatingLatched = true
+        AppLog.w("AapAudio: another app takes audio focus back each time - leaving it alone and not telling the phone this session")
+        return false
     }
 
     @Volatile
@@ -151,7 +181,16 @@ internal class AapAudio(
 
     fun requestFocusChange(stream: Int, focusRequest: Int, callback: AudioManager.OnAudioFocusChangeListener): Int {
         AppLog.i("Audio Focus Request: stream=$stream, type=$focusRequest")
-        
+        // CarLink: open-headunit #1488: a listener of its own for each request, see FocusLossWatch
+        val isRelease = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.RELEASE_VALUE
+        val previousGrab = protocolGrab
+        val previousRequest = audioFocusRequest
+        val grab = focusLoss.Grab(callback::onAudioFocusChange)
+        if (isRelease) focusLoss.drop(previousGrab)
+        val before = if (isRelease) null else focusLoss.take(grab, permanent = focusRequest == Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE, replaced = previousGrab)
+        @Suppress("NAME_SHADOWING")
+        val callback = grab
+
         var result = AudioManager.AUDIOFOCUS_REQUEST_FAILED
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { // API 26+
@@ -172,13 +211,18 @@ internal class AapAudio(
                         .setContentType(if (usage == AudioAttributes.USAGE_MEDIA) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
 
-                audioFocusRequest = AudioFocusRequest.Builder(focusRequest)
+                val request = AudioFocusRequest.Builder(focusRequest) // CarLink: a local, the field can change on another thread
                         .setAudioAttributes(audioAttributes)
                         .setWillPauseWhenDucked(false)
                         .setOnAudioFocusChangeListener(callback)
                         .build()
                 
-                result = audioManager.requestAudioFocus(audioFocusRequest!!)
+                result = audioManager.requestAudioFocus(request) // CarLink
+                // CarLink: the old one has a listener of its own, so give it back; refused (a call), we still hold it
+                if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    audioFocusRequest = request
+                    previousRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                }
                 AppLog.i("Audio focus request result: ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED ($result)"}")
             }
         } else { // API < 26
@@ -191,25 +235,37 @@ internal class AapAudio(
                     AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                 }
                 Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_VALUE -> {
-                    legacyFocusListener = callback
                     audioManager.requestAudioFocus(callback, stream, AudioManager.AUDIOFOCUS_GAIN)
                 }
                 Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_TRANSIENT_VALUE -> {
-                    legacyFocusListener = callback
                     audioManager.requestAudioFocus(callback, stream, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 }
                 Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_TRANSIENT_MAY_DUCK_VALUE -> {
-                    legacyFocusListener = callback
                     audioManager.requestAudioFocus(callback, stream, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 }
                 else -> AudioManager.AUDIOFOCUS_REQUEST_FAILED
             }
+            // CarLink: as above
+            if (!isRelease && result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                legacyFocusListener = callback
+                previousGrab?.let { audioManager.abandonAudioFocus(it) }
+            }
             AppLog.i("Audio focus request result (legacy): ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED"}")
         }
+        // CarLink: open-headunit #1488
+        if (before != null && result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.refused(grab, before)
+        else protocolGrab = grab.takeUnless { isRelease }
         return result
     }
 
     private fun requestPlaybackFocus() {
+        // CarLink: open-headunit #1488
+        val playbackFocusListener = focusLoss.Grab { AppLog.i("AapAudio: playback audio focus changed: $it") }
+        synchronized(focusLoss) {
+            focusLoss.take(playbackFocusListener, permanent = false, replaced = playbackGrab)
+            playbackGrab = playbackFocusListener
+            holdingPlaybackFocus = true // again: a loss just before this may have cleared it
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val audioAttributes = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -224,17 +280,20 @@ internal class AapAudio(
             playbackFocusRequest = request
             
             val result = audioManager.requestAudioFocus(request)
+            if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.drop(playbackFocusListener) // CarLink
             AppLog.i("AapAudio: Playback transient focus request result: ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED ($result)"}")
         } else {
             @Suppress("DEPRECATION")
             legacyPlaybackFocusListener = playbackFocusListener
             @Suppress("DEPRECATION")
             val result = audioManager.requestAudioFocus(playbackFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusLoss.drop(playbackFocusListener) // CarLink
             AppLog.i("AapAudio: Playback transient focus request result (legacy): ${if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) "GRANTED" else "FAILED"}")
         }
     }
 
     private fun releasePlaybackFocus() {
+        focusLoss.drop(playbackGrab) // CarLink: open-headunit #1488
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             playbackFocusRequest?.let { 
                 AppLog.i("AapAudio: Releasing playback transient audio focus")
@@ -253,6 +312,7 @@ internal class AapAudio(
 
     fun releaseAllFocus() {
         AppLog.i("AapAudio: Releasing all audio focus.")
+        focusLoss.close() // CarLink: open-headunit #1488
         synchronized(activeAudioChannels) { activeAudioChannels.clear() }
         // The latch is a property of one connection, not of the head unit: re-arm it so a session
         // that reconnects with Bluetooth off gets the car-radio behaviour back.

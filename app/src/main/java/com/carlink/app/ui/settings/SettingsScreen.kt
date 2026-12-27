@@ -118,6 +118,8 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     // a vendor projection app that takes the phone first is named with the way to turn it off.
     var rootAvailable by remember { mutableStateOf(false) }
     var fceStereo by remember { mutableStateOf(false) }
+    var i2cBusOpen by remember { mutableStateOf(false) }
+    val boardMfi by com.carlink.core.connection.BoardMfi.search.collectAsStateWithLifecycle()
     var otherApps by remember { mutableStateOf<com.carlink.app.diagnostics.CheckResult?>(null) }
     // Re-read on every resume too: the driver turns the other app off in Android's app info.
     var resumes by remember { mutableIntStateOf(0) }
@@ -126,8 +128,12 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         withContext(Dispatchers.IO) {
             rootAvailable = suBinaryPresent()
             fceStereo = com.carlink.core.connection.Connection.hasFceSourceService()
+            i2cBusOpen = com.carlink.core.connection.BoardMfi.mayOpenABus()
             otherApps = runCatching { Checks.competingApps(context.applicationContext) }.getOrNull()
         }
+    }
+    LaunchedEffect(unified.useBoardMfi, boardMfi) {
+        withContext(Dispatchers.IO) { com.carlink.core.connection.BoardMfi.searchIfNeeded(context) }
     }
     LaunchedEffect(wantsEngineValues) {
         if (!wantsEngineValues) return@LaunchedEffect
@@ -258,6 +264,8 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         phones = home.phones,
         rootAvailable = rootAvailable,
         fceStereo = fceStereo,
+        i2cBusOpen = i2cBusOpen,
+        boardMfi = boardMfi,
         // zLink has its own switch (ConnectionPrefs.pauseZLink); the app-info row is for the others.
         otherProjectionApps = otherApps?.takeIf { it.fix is CheckFix.OpenAppDetails }?.apps.orEmpty(),
     )

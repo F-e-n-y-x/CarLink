@@ -440,7 +440,14 @@ class AapTransport(
 
     init {
         micRecorder.listener = this
-        aapAudio = AapAudio(audioDecoder, audioManager, settings, context)
+        aapAudio = AapAudio(audioDecoder, audioManager, settings, context) { // CarLink: open-headunit #1488
+            val lost = Control.AudioFocusNotification.newBuilder()
+                .setFocusState(Control.AudioFocusNotification.AudioFocusStateType.STATE_LOSS)
+                .setUnsolicited(true)
+                .build()
+            send(AapMessage(Channel.ID_CTR, Control.ControlMsgType.MESSAGE_AUDIO_FOCUS_NOTIFICATION_VALUE, lost))
+            onAudioFocusStateChanged?.invoke(false)
+        }
         aapVideo = AapVideo(videoDecoder, settings) {
             triggerFocusCycleRecovery(escalatable = false)
         }

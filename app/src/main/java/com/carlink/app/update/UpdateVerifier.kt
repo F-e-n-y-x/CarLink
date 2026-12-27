@@ -55,7 +55,7 @@ enum class VerifyFailure { CHECKSUM_MISMATCH, UNREADABLE, WRONG_PACKAGE, NOT_NEW
 
 /**
  * The three checks before an update is installed, all of which must pass:
- * (a) the file's SHA-256 equals the release's `.sha256` asset;
+ * (a) the file's SHA-256 equals the one GitHub gives for the asset, else the release's `.sha256` asset;
  * (b) the APK is [packageName] with a versionCode above [installedVersionCode];
  * (c) its only current signer is the pinned release key [pinnedSha256].
  */

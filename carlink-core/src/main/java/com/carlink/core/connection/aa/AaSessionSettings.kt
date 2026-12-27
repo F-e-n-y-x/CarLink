@@ -103,10 +103,12 @@ object AaSessionSettings {
             put("night-mode", when (settings.dayNight) {
                 // The stereo's headlight signal (DiAuto's CAR_SIGNAL reads Settings.System car_mode), else sunrise/sunset.
                 DayNight.AUTOMATIC -> if (stereoLights) 6 else 0
+                DayNight.SYSTEM -> 0 // only where [NIGHT_SYSTEM_KEY]'s hook cannot say (AaSystemNight)
                 DayNight.DAY -> 1
                 DayNight.NIGHT -> 2
                 DayNight.SCHEDULE -> 3
             })
+            put(NIGHT_SYSTEM_KEY, settings.dayNight == DayNight.SYSTEM)
             put("night-mode-manual-start", settings.nightStartMinute)
             put("night-mode-manual-end", settings.nightEndMinute)
             put("right-hand-drive", settings.rightHandDrive)
@@ -284,6 +286,8 @@ object AaSessionSettings {
 
     private const val MM_PER_INCH = 25.4f
 
+    /** Day and night follows Android's dark theme ([AaSystemNight]); the "night-mode" start makes a change live. */
+    const val NIGHT_SYSTEM_KEY = "night-mode-carlink-system"
     /** DiAuto preferences read by CarLink's hooks in ":aa" (AaEngineHooks): microphone gain in dB, resume music. */
     /** DiAuto's own key: the music stays on the car's Bluetooth. */
     const val MUSIC_VIA_BLUETOOTH_KEY = "music-via-bluetooth"

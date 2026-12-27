@@ -141,6 +141,8 @@ object CarMusicLinkDrop {
     private const val KEY_DROPPED = "dropped_address"
     /** BluetoothProfile.A2DP_SINK, hidden from the public SDK. */
     private const val PROFILE_A2DP_SINK = 11
+    /** CarLink: #202 BluetoothProfile.HEADSET_CLIENT, hidden from the public SDK. */
+    private const val PROFILE_HEADSET_CLIENT = 16
     /** BluetoothA2dpSink.ACTION_CONNECTION_STATE_CHANGED, hidden from the public SDK. */
     private const val ACTION_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
     /** The car may report the link several times in a row; one try per burst. */
@@ -303,9 +305,18 @@ object CarMusicLinkDrop {
         val guard = CarMusicLinkGuard(journal(appContext))
         val line = guard.drop(link, phone)
         if (link.missingDisconnect) unavailable = true
-        log(line)
+        log("$line; ${callsLink()}") // CarLink: #202
         if (guard.dropped) countDrop()
     }
+
+    /** CarLink: #202 the car's own calls link (hands-free client) to any phone, right after the request; while it is up the iPhone says "Connected". */
+    private fun callsLink(): String = "car Bluetooth calls link=" + runCatching {
+        when (BluetoothAdapter.getDefaultAdapter()?.getProfileConnectionState(PROFILE_HEADSET_CLIENT)) {
+            BluetoothProfile.STATE_CONNECTED -> "connected"
+            null -> "no Bluetooth"
+            else -> "not connected"
+        }
+    }.getOrDefault("unreadable")
 
     /** A car that keeps raising the link would flap Bluetooth next to HFP for a whole drive. */
     private fun countDrop() {

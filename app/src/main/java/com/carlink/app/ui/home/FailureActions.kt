@@ -21,6 +21,8 @@ internal enum class FailureAction {
     /** Same Wi-Fi for the network this screen is on now. */
     USE_CURRENT_WIFI,
     WIFI_SETTINGS,
+    /** Closes the Wi-Fi Direct connection something else left open, then connects. It may be in use, so only on a tap. */
+    FREE_WIFI_DIRECT,
     PAIR,
     BLUETOOTH_SETTINGS,
     /** This screen's own Bluetooth instead of the stereo's module (#129, #183). */
@@ -111,6 +113,8 @@ internal fun failureActions(f: FailureFacts): List<FailureAction> {
         // Nothing here brings the files: Diagnostics names them, and an Android phone needs none.
         LinkProblem.CARPLAY_AUTH_MISSING -> of(FailureAction.DIAGNOSTICS, FailureAction.OTHER_PHONE)
         LinkProblem.CARPLAY_AUTH_FAILED -> retry + of(wireless, cable)
+        // Every way to an iPhone needs the chip; an Android phone does not.
+        LinkProblem.MFI_CHIP_SILENT -> retry + of(FailureAction.OTHER_PHONE, FailureAction.DIAGNOSTICS)
         LinkProblem.NO_IPHONE_SELECTED, LinkProblem.PHONE_NOT_PAIRED -> of(FailureAction.PAIR) + retry + of(cable)
         LinkProblem.PAIRING_LOST -> of(FailureAction.BLUETOOTH_SETTINGS, repair) + retry + of(cable)
         LinkProblem.BLUETOOTH_OFF, LinkProblem.WIFI_OFF, LinkProblem.LOCATION_OFF -> of(fix, cable) + retry
@@ -131,6 +135,7 @@ internal fun failureActions(f: FailureFacts): List<FailureAction> {
             else of(direct) + retry + of(password, cable)
         }
         LinkProblem.CAR_WIFI_SETUP_FAILED -> of(direct, FailureAction.WIFI_SETTINGS) + retry + of(cable)
+        LinkProblem.WIFI_DIRECT_TAKEN -> of(FailureAction.FREE_WIFI_DIRECT, FailureAction.WIFI_SETTINGS) + retry + of(cable)
         LinkProblem.LINK_TOO_WEAK -> of(FailureAction.LESS_CHARGING.takeIf { f.lessCharging }) + retry + of(wireless, direct, cable)
         LinkProblem.USB -> of(FailureAction.LESS_CHARGING.takeIf { f.lessCharging }) + retry + of(wireless, cable)
         LinkProblem.PICTURE_DECODER -> of(FailureAction.LIGHT_PICTURE.takeIf { !f.lightPicture }, FailureAction.PICTURE_SETTINGS) + retry

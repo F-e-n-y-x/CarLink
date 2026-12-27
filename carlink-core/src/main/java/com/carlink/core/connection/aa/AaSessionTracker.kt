@@ -134,7 +134,7 @@ internal class AaSessionTracker(
         if (kind == EngineEvent.USB_PERMISSION_DENIED.name && wireless) return emptyList()
         return when (kind) {
             EngineEvent.WIFI_OFF.name -> fail(FailureReason.WIFI_OFF, "Wi-Fi is off")
-            EngineEvent.P2P_OWNED_BY_OTHER.name -> fail(FailureReason.WIFI_SETUP_FAILED, "Wi-Fi Direct is in use by another app")
+            EngineEvent.P2P_OWNED_BY_OTHER.name -> fail(FailureReason.WIFI_DIRECT_TAKEN, "Wi-Fi Direct is in use by another app")
             // Reported as "phone didn't answer" before: the phone was never given a network (#40).
             EngineEvent.WIFI_DIRECT_GROUP_FAILED.name -> fail(FailureReason.WIFI_SETUP_FAILED,
                 "this screen could not create its Wi-Fi Direct group" + (d["reason"]?.let { " ($it)" } ?: ""))

@@ -39,6 +39,8 @@
     <string name="carlink_engine_cp_buffered_music_detail">Lets the iPhone send music ahead for steadier playback.</string>
     <string name="carlink_engine_cp_clear_prompts">Clear navigation voice over USB</string>
     <string name="carlink_engine_cp_clear_prompts_detail">Asks the iPhone for directions and Siri’s replies above phone quality (8 kHz). Turn it off if directions go silent.</string>
+    <string name="carlink_engine_cp_music_link_drop">Disconnect Bluetooth music</string>
+    <string name="carlink_engine_cp_music_link_drop_detail">For wireless CarPlay whose music pauses by itself or plays in the wrong place. CarLink disconnects this screen’s Bluetooth music from the iPhone and connects it again afterwards. Some stereos can’t do this, or stay disconnected until you connect them again. Calls stay connected.</string>
     <string name="carlink_engine_cp_echo">Call echo cancellation</string>
     <string name="carlink_engine_cp_echo_detail">Reduce the echo the other person hears on calls.</string>
     <string name="carlink_engine_cp_voice">Clearer call voices</string>

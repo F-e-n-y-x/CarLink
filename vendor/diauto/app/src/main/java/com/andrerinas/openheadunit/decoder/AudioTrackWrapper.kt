@@ -498,6 +498,9 @@ class AudioTrackWrapper(
     }
 
     private fun cleanup() {
+        // CarLink: upstream PR #60: stopPlayback's interrupt can land in a blocking write; left set, it
+        // aborted the waits below and the end of a spoken direction was dropped.
+        Thread.interrupted()
         drainQueuedAudio()
         audioBufferPool.clear()
 

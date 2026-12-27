@@ -284,6 +284,10 @@ data class SetupUi(
     val otherAppPausesZLink: Boolean = false,
     /** The Wi-Fi the first connection would use, for the "Add password" fix. */
     val network: com.carlink.app.ui.NetworkPreview? = null,
+    /** CarLink's languages, for the choice on [SetupStep.HELLO]; shown when there are several. */
+    val languages: List<String> = emptyList(),
+    /** The driver's choice as a BCP 47 tag, empty for the system's. */
+    val language: String = com.carlink.core.settings.AppLanguage.SYSTEM,
 ) {
     /** The kind the pairing and connecting words use: what the phone is, else what the driver chose. */
     val kind: PhoneKind get() = phone?.kind?.takeIf { it != PhoneKind.UNKNOWN } ?: phoneKind ?: PhoneKind.UNKNOWN
@@ -309,6 +313,8 @@ interface SetupActions {
     fun allow(item: SetupItem) {}
     /** "Not now" on a just-in-time ask. */
     fun decline(item: SetupItem) {}
+    /** CarLink's language (a BCP 47 tag, or empty for the system's). */
+    fun setLanguage(tag: String) {}
     fun chooseDevice(type: DeviceType) {}
     fun setCarBrand(brand: CarBrand) {}
     fun choosePhone(kind: PhoneKind) {}
@@ -323,6 +329,8 @@ interface SetupActions {
     fun otherPhone() {}
     /** The one-tap fix for the first connection's problem, as Home offers it (home/rememberProblemFix). */
     fun fix(problem: com.carlink.core.core.LinkProblem) {}
+    /** Closes the Wi-Fi Direct connection something else left open, then connects, as on Home. */
+    fun freeWifiDirect() {}
     /** Saves the missing Wi-Fi or car [hotspot] name and password; the blocked connection then goes on by itself. */
     fun saveWifi(hotspot: Boolean, ssid: String, password: String, replaces: String?) {}
     /** Pauses the stereo's zLink ([SetupUi.otherAppPausesZLink]), else Android's app info of the first of [SetupUi.otherApps]. */

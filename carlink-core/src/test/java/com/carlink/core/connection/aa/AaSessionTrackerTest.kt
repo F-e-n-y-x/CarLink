@@ -173,9 +173,9 @@ class AaSessionTrackerTest {
         assertEquals(emptyList<AdapterEvent>(), t.onScreen(false, now))
     }
 
-    @Test fun p2pOwnedElsewhereIsAWifiSetupFailureAnotherPathCanAvoid() {
+    @Test fun p2pOwnedElsewhereIsNamedAndAnotherPathCanAvoidIt() {
         val f = wireless().event(EngineEvent.P2P_OWNED_BY_OTHER).failure()
-        assertEquals(FailureReason.WIFI_SETUP_FAILED, f.reason)
+        assertEquals(FailureReason.WIFI_DIRECT_TAKEN, f.reason)
         assertTrue(f.reason.pathRelated)
     }
 

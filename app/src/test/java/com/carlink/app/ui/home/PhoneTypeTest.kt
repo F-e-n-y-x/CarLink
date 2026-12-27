@@ -193,6 +193,7 @@ class PhoneTypeTest {
     /** Failures only one engine can have; every other one can happen to both. */
     private val onlyFor = mapOf(
         LinkProblem.CARPLAY_AUTH_MISSING to Engine.CARPLAY, LinkProblem.CARPLAY_AUTH_FAILED to Engine.CARPLAY,
+        LinkProblem.MFI_CHIP_SILENT to Engine.CARPLAY,
         LinkProblem.NO_IPHONE_SELECTED to Engine.CARPLAY, LinkProblem.VPN_CONSENT to Engine.CARPLAY,
         LinkProblem.HEAD_UNIT_SERVER_OFF to Engine.ANDROID_AUTO, LinkProblem.HEAD_UNIT_SERVER_STUCK to Engine.ANDROID_AUTO,
     )

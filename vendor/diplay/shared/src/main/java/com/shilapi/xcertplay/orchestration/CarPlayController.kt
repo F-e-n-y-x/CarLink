@@ -43,6 +43,8 @@ import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.hud.CarMusicLinkDrop
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.iap2.session.Iap2Session
+import com.shilapi.xcertplay.mfi.BoardMfiScan // CarLink
+import com.shilapi.xcertplay.mfi.CachedCertificateAuthenticator // CarLink
 import com.shilapi.xcertplay.mfi.Iap2MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.RemoteMfiAuthenticationClient
@@ -255,6 +257,7 @@ class CarPlayController(
     }
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val touchExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val backAtTop = BackAtTop() // CarLink
     private val tunnelExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val hostId = UUID.randomUUID().toString().uppercase(Locale.US)
@@ -272,6 +275,8 @@ class CarPlayController(
     private val pendingUsbAdbGrants = mutableSetOf<String>()
     private var lastReportedStatus: CarPlayStatus? = null
     private var mfiResetLogged = false
+    /** CarLink (#39): opens the board's I2C bus; tests have none. */
+    internal var openBoardBus: (String) -> LinuxI2cTransport = LinuxI2cTransport::open
 
     @Volatile private var closed = false
     @Volatile private var phase = Phase.IDLE
@@ -528,6 +533,10 @@ class CarPlayController(
         // The user tapped the car icon in CarPlay: show the head unit's own menu, like its Home button.
         // The session keeps running in the background, so returning to DiPlay resumes CarPlay.
         override fun onHostUiRequested(session: AirPlaySession) {
+            if (openCarScreen != null && backAtTop.answered()) { // CarLink
+                debugLog("CarPlay had nothing left to go back to; staying in CarPlay") // CarLink
+                return // CarLink
+            }
             debugLog("CarPlay requested the car UI; opening the head-unit home screen")
             runCatching {
                 val carScreen = openCarScreen // CarLink: a host shows its own screen instead
@@ -706,6 +715,7 @@ class CarPlayController(
         val session = activeSession ?: return false
         return try {
             synchronized(touchLock) {
+                if (openCarScreen != null && contacts.any { it.down }) touchExecutor.execute { backAtTop.touched() } // CarLink
                 val isMove = contacts.isNotEmpty() && contacts.all { it.down } &&
                     lastTouch?.filter { it.down }?.map { it.id }?.toSet() == contacts.map { it.id }.toSet()
                 lastTouch = contacts
@@ -762,6 +772,7 @@ class CarPlayController(
         return try {
             touchExecutor.execute {
                 if (!closed && activeSession === session && session.mainScreenSessionToken() === token) {
+                    backAtTop.sent(state, momentary) // CarLink
                     session.sendKnob(state, momentary)
                 }
             }
@@ -1288,10 +1299,22 @@ class CarPlayController(
     private fun openLinuxMfi() {
         executor.execute {
             try {
-                val transport = LinuxI2cTransport.open(config.linuxI2cPath!!)
+                val transport = openBoardBus(config.linuxI2cPath!!) // CarLink
                 try {
-                    mfiSession = MfiSession(MfiRuntime.scan(transport), transport)
+                    val client = BoardMfiScan.find(transport, BOARD_MFI_SCAN_MILLIS) // CarLink
+                        ?: throw MfiCoprocessorNotFoundException() // CarLink
+                    val chip = CachedCertificateAuthenticator(client, config.linuxI2cPath) // CarLink
+                    mfiSession = MfiSession(chip, transport) // CarLink
+                    // CarLink: closed during the search. Checked after the line above, so either close() saw the
+                    // session or this sees `closed`; closing the bus twice is harmless.
+                    if (closed) { // CarLink
+                        mfiSession = null // CarLink
+                        transport.close() // CarLink
+                        return@execute // CarLink
+                    } // CarLink
+                    chip.readEarly(::debugLog) // CarLink
                     debugLog("mfi Linux I2C coprocessor ready path=${config.linuxI2cPath}")
+                    onBoardMfi?.invoke(true) // CarLink
                     onStatus(CarPlayStatus.MfiReady)
                     startPhone()
                 } catch (error: Throwable) {
@@ -1300,10 +1323,26 @@ class CarPlayController(
                 }
             } catch (error: MfiCoprocessorNotFoundException) {
                 debugLog("mfi Linux discovery failed: ${error.message}")
-                waitForMfi()
+                boardMfiSilent() // CarLink
+            } catch (error: I2cTransportException) { // CarLink: the bus is gone or refused; the same to the driver
+                debugLog("mfi Linux I2C bus failed: ${error.message}") // CarLink
+                boardMfiSilent() // CarLink
             } catch (error: Throwable) {
                 fail(error)
             }
+        }
+    }
+
+    /** CarLink (#39): the board's chip does not answer. The offline identity signs instead where there is one. */
+    private fun boardMfiSilent() {
+        if (closed || phase != Phase.MFI) return
+        onBoardMfi?.invoke(false) // the host installs its offline identity here
+        val directory = java.io.File(appContext.noBackupFilesDir, LocalMfiAuthenticationClient.DIRECTORY)
+        val offline = runCatching { LocalMfiAuthenticationClient.load(directory) }.isSuccess
+        try {
+            if (offline && !closed) openLocalMfi(directory) else waitForMfi()
+        } catch (error: java.util.concurrent.RejectedExecutionException) {
+            debugLog("mfi offline identity not opened: the controller closed")
         }
     }
 
@@ -4094,6 +4133,12 @@ class CarPlayController(
     companion object {
         /** CarLink: #97 a smaller change of the iPhone's position is not logged as a skip. */
         const val POSITION_JUMP_MILLIS = 2_000L
+        /** CarLink (#39): the chip was found before, so a silent one is reported soon. */
+        private const val BOARD_MFI_SCAN_MILLIS = 5_000L
+        /** CarLink (#39): told whether the board's chip answered, on the controller's executor. */
+        @Volatile
+        @JvmStatic
+        var onBoardMfi: ((answered: Boolean) -> Unit)? = null
         /** CarLink: opens the host's own screen when the iPhone's car tile asks for the car UI; null opens the launcher. */
         @Volatile
         @JvmStatic

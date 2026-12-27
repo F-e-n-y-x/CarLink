@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Overrides both engines' app_name: the merged app is CarLink everywhere. -->
+
+    <string name="notification_channel_launch">Abrir CarLink</string>
+    <!-- %1$s = the phone's name -->
+    <string name="notification_phone_ready">%1$s está cerca. Toca para conectar.</string>
+    <string name="notification_open">Toca para abrir CarLink.</string>
+    <!-- Android Auto engine's persistent notification channel, shown in system notification settings. -->
+    <string name="carlink_notification_channel_android_auto">Conexión de Android Auto</string>
+
+    <!-- Shared vocabulary -->
+    <string name="carlink_back">Atrás</string>
+    <string name="carlink_transport_wireless">Sin cables</string>
+    <!-- How a phone reaches the screen: by cable (USB) or wirelessly (Bluetooth + Wi-Fi). -->
+    <string name="carlink_transport_cable">Cable</string>
+    <string name="carlink_transport_usb_cable">Cable USB</string>
+    <string name="carlink_transport_plugged_in">Conectado (USB)</string>
+    <string name="carlink_state_on">Activado</string>
+    <string name="carlink_state_off">Desactivado</string>
+    <string name="carlink_state_selected">Seleccionado</string>
+</resources>

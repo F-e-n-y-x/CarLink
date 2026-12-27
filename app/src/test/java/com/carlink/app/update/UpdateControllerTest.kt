@@ -543,6 +543,38 @@ class UpdateControllerTest {
         assertFailure(UpdateError.CHECKSUM_MISMATCH)
     }
 
+    /** Releases after 1.1.0 have no `.sha256` for most APKs: GitHub's digest is used and nothing is fetched. */
+    private fun useDigest(hex: String) {
+        checksum = "Not Found"
+        release = release.copy(checksumUrl = null, sha256 = hex)
+        outcome = CheckOutcome.Newer(release)
+    }
+
+    @Test fun gitHubsDigestIsEnoughToInstall() {
+        useDigest(JavaSha256.sha256Hex(apkBytes.toByteArray()))
+        val c = controller()
+        c.checkNow()
+        c.download()
+        assertEquals(UpdateState.Installing(release), c.state.value)
+        assertEquals(1, installer.installed.size)
+    }
+
+    /** The universal APK keeps its `.sha256` for old copies; the digest wins, so that file is not even read. */
+    @Test fun theDigestWinsOverTheChecksumFile() {
+        checksum = "0".repeat(64)
+        release = release.copy(sha256 = JavaSha256.sha256Hex(apkBytes.toByteArray()))
+        outcome = CheckOutcome.Newer(release)
+        val c = controller()
+        c.checkNow()
+        c.download()
+        assertEquals(UpdateState.Installing(release), c.state.value)
+    }
+
+    @Test fun wrongDigestDeletesTheFile() {
+        useDigest("0".repeat(64))
+        assertFailure(UpdateError.CHECKSUM_MISMATCH)
+    }
+
     @Test fun missingChecksumFails() {
         checksum = "Not Found"
         assertFailure(UpdateError.CHECKSUM_MISSING)

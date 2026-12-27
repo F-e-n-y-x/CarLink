@@ -6,10 +6,31 @@ is what the in-app update popup shows.
 
 ## [Unreleased]
 
-- **Stable or Beta:** choose in Settings › About which versions you get. Beta offers new versions earlier. It replaces "Get test versions".
-- **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
-- **Slovenian** translation, by @thehijacker.
+- **Android Auto start:** two starts at the same moment no longer disturb each other. By @0nezar0.
+- **Android Auto and the car's radio:** when the stereo's radio or another app takes over the sound for good and tells Android so, the phone pauses instead of playing on unheard, and Play works again afterwards. An app that takes the sound back every time is left alone. By @jkaberg and @savaha.
+- **Android Auto directions:** the end of a spoken direction is cut off less often. By @kod47 and @jkaberg.
+- **Position in CarPlay:** the iPhone gets the car's position also when the stereo's clock is wrong. By @chery-coder.
+- **CarPlay on Same Wi-Fi:** during a session, a Wi-Fi drop of less than about 3 seconds no longer makes CarLink restart CarPlay when the stereo gets the same address back. By @chery-coder.
+- **CarPlay reconnecting behind another app** starts at the full size, so coming back to CarPlay no longer reconnects it a second time. By @jkaberg.
+- **CarPlay over the car's hotspot** can also start on stereos whose Android has no Wi-Fi service, when Android shows the hotspot as a wireless network connection. Where it reaches Android through a wired one, it still doesn't work. By @jkaberg.
 - Changan CS75 Plus 2023 and other FCE head units, with the sound through CarLink: the sound now comes out as soon as CarPlay or Android Auto connects, without pressing the wheel's Bluetooth key, and the wheel's Next, Previous and play/pause work in both. CarLink asks the car for its app sound source and takes the wheel keys from the car's own key service. When the car's radio, USB player, Bluetooth music or a call is active, the key stays with the car, so one press never acts twice. The reversing camera always keeps the sound, and the radio or USB player plays on until you start music on the phone. The music comes back after a phone call. For Google Assistant in Android Auto there is a switch in Settings › Sound, off at first: "Resume music after Google Assistant" presses play when the phone leaves the music paused (from 0nezar0's Changan fork).
+
+## [1.1.1] - 2026-12-27
+
+- **New languages:** French and Spanish by @Drazozo, Slovenian by @thehijacker. Choose the language on the first setup screen or in Settings.
+- **Stable or Beta:** choose in Settings › About which versions you get. Beta offers new versions earlier. It replaces "Get test versions".
+- **Day and night, "System":** Android Auto can follow Android's dark theme, for stereos that switch it with the headlights (#227).
+- **CarPlay music after a pause** goes on with a shorter gap (#97).
+- **Steering-wheel Back button in CarPlay:** pressed when there is nothing left to go back to, it no longer opens CarLink's Settings. The CarLink icon in CarPlay still does.
+- **Very wide stereo screens** (such as 1920x720) are no longer taken for a tablet when the stereo has auto-rotate on. CarPlay gets a picture in the shape of the screen, not a much larger square one that a slow stereo can't keep up with. Android Auto may look larger there; its size setting changes that.
+- **New advanced setting, "Disconnect Bluetooth music":** for wireless CarPlay whose music pauses by itself or plays in the wrong place. It is off by default and doesn't work on every stereo.
+- **Wi-Fi Direct already in use:** when another connection blocks wireless, CarLink says so and can close it for you.
+- **Android Auto's head unit server stuck:** the restart steps now say what to do when restarting it isn't enough, with a button to the page that has Force stop (#221). By @Drazozo.
+- **CarPlay with the device's own MFi chip,** for some AI boxes and stereos: Settings › Connection › Show advanced › Use this device's MFi chip. Off by default, and shown only where CarLink may open the device's I2C buses. If the chip stops answering, CarLink signs with its own files where it has them (#39). By @burakCokyildirim.
+- **"CarPlay navigation" widget** on the stereo's home screen: it now says CarLink instead of DiPlay while CarPlay is not connected.
+- **Picture size:** the CarPlay and Android Auto sizes now say that they apply at the next connection, while a phone is connected.
+- **Setup:** Continue and Allow stay in view on small upright screens, and a fade shows when a page goes on below.
+- **Update checks:** a check without internet no longer counts. CarLink tries again after 5 minutes instead of 6 hours, also while it stays open.
 
 ## [1.1.0] - 2026-12-24
 

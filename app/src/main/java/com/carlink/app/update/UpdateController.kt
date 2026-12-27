@@ -279,8 +279,9 @@ class UpdateController(
         _state.value = UpdateState.Downloading(release, 0L, release.apkSize.takeIf { it > 0 })
         job = scope.launch {
             try {
-                val checksum = withContext(io) { http.getText(release.checksumUrl) }
-                val expected = checksum.takeIf { it.code in 200..299 }?.body?.let(ReleaseParser::parseChecksum)
+                val expected = release.sha256 ?: release.checksumUrl?.let { url ->
+                    withContext(io) { http.getText(url) }.takeIf { it.code in 200..299 }?.body?.let(ReleaseParser::parseChecksum)
+                }
                 if (expected == null) {
                     fail(release, UpdateError.CHECKSUM_MISSING, file)
                     return@launch

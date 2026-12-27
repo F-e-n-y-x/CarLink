@@ -43,6 +43,15 @@ class AirPlayAcceptRobustnessTest {
         return try { client.getInputStream().read() == -1 } catch (_: SocketTimeoutException) { false } catch (_: IOException) { true }
     }
 
+    /** CarLink: the server closes at once here; on a slow PC that reset arrives before connect() returns. Refused still fails. */
+    private fun connectedAndClosed(): Boolean = try {
+        closedByServer(connect())
+    } catch (refused: java.net.ConnectException) {
+        throw refused
+    } catch (_: java.net.SocketException) {
+        true
+    }
+
     private fun connect(): Socket = Socket(loopback, service.boundPort()!!).also { clients.add(it) }
 
     @Test fun aThrowingListenerCallbackDoesNotEndTheAcceptLoop() {
@@ -52,7 +61,7 @@ class AirPlayAcceptRobustnessTest {
                 if (calls.incrementAndGet() == 1) throw IllegalStateException("listener failed")
             }
         })
-        assertTrue("connection whose callback threw stayed open", closedByServer(connect()))
+        assertTrue("connection whose callback threw stayed open", connectedAndClosed())
         val second = connect()
         val deadline = System.nanoTime() + 3_000_000_000L
         while (calls.get() < 2 && System.nanoTime() < deadline) Thread.sleep(20)
@@ -63,7 +72,7 @@ class AirPlayAcceptRobustnessTest {
     @Test fun aShutDownWatchdogClosesTheConnectionAndKeepsTheLoopAlive() {
         attach(object : AirPlaySessionListener {})
         ReflectionHelpers.getField<ScheduledThreadPoolExecutor>(service, "prePairWatchdog").shutdownNow()
-        repeat(2) { assertTrue("connection ${it + 1} stayed open", closedByServer(connect())) }
+        repeat(2) { assertTrue("connection ${it + 1} stayed open", connectedAndClosed()) }
         val deadline = System.nanoTime() + 3_000_000_000L
         while (heldSlots() != 0 && System.nanoTime() < deadline) Thread.sleep(20)
         assertEquals("slots leaked", 0, heldSlots())

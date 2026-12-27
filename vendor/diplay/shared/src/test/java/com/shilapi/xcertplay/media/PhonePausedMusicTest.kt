@@ -278,6 +278,27 @@ class PhonePausedMusicTest {
         return renderer to track
     }
 
+    @Test fun theQuietEndOfKeptMusicIsCutAndTheStreamsStartIsLogged() {
+        val unheard = music(1000) + ByteArray(48_000 * 4 * 300 / 1000)
+        val (renderer, track) = playedSome(unheard)
+        try {
+            PhonePausedMusic.paused("Book", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Book", 60_000)
+            renderer.call("playKeptMusic")
+            assertEquals("50 ms of the quiet stays", 48_000 * 4 * 1050 / 1000, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "keptMs=1300 silenceCutMs=0 endCutMs=250 " in it })
+            // The stream goes on: 200 ms of silence, then music. The worker looks for a pause between packets.
+            renderer.write(ByteArray(48_000 * 4 * 200 / 1000))
+            renderer.dropMusicOnPause()
+            renderer.write(music(1_400))
+            assertTrue(reports.toString(), reports.any { "stream after the kept music audioType=media startLevels=0,0,8" in it })
+            assertEquals("once", 1, reports.count { "startLevels=" in it })
+        } finally {
+            track.release()
+        }
+    }
+
     @Test fun aPauseKeepsTheMusicNotHeardYetAndPlaysItWhenThePhonePlaysOn() {
         val unheard = music(1000)
         val (renderer, track) = playedSome(unheard)
@@ -293,7 +314,7 @@ class PhonePausedMusicTest {
             assertEquals(unheard.size, played.size)
             // The first few ms fade in; the rest is the music as it was.
             assertTrue(unheard.copyOfRange(9_600, unheard.size).contentEquals(played.copyOfRange(9_600, played.size)))
-            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 silenceCutMs=0 limitCutMs=0 pauseMs=60000 playMs=58000" in it })
+            assertTrue(reports.toString(), reports.any { "music kept at the pause played audioType=media keptMs=1000 silenceCutMs=0 endCutMs=0 limitCutMs=0 pauseMs=60000 playMs=58000" in it })
             renderer.call("playKeptMusic")
             assertEquals("played once", unheard.size, FlushTrack.written.size())
         } finally {
@@ -647,12 +668,69 @@ class PhonePausedMusicTest {
             renderer.call("playKeptMusic")
             FlushTrack.written.reset()
             renderer.write(ByteArray(48_000 * 4 / 2)) // 0.5 s of digital silence
-            val quiet = ByteArray(48_000 * 4 / 10) { if (it % 2 == 0) 40 else 0 } // quiet music, not silence
-            renderer.write(quiet)
-            assertEquals("the silence skipped, the quiet music kept", quiet.size, FlushTrack.written.size())
-            assertTrue(reports.toString(), reports.any { "Audio: silence after the kept music skipped audioType=media skippedMs=500" in it })
+            val music = music(100)
+            renderer.write(music)
+            assertEquals("the silence skipped, the music kept", music.size, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "Audio: silence after the kept music skipped audioType=media skippedMs=500 quietMs=0" in it })
             renderer.write(ByteArray(4_800))
-            assertEquals("only at the start", quiet.size + 4_800, FlushTrack.written.size())
+            assertEquals("only at the start", music.size + 4_800, FlushTrack.written.size())
+        } finally {
+            track.release()
+        }
+    }
+
+    /** [millis] of music too quiet to hear, but not digital silence. */
+    private fun quiet(millis: Int) = ByteArray(48_000 * 4 * millis / 1000) { if (it % 2 == 0) 40 else 0 }
+
+    @Test fun aQuietFadeInAfterTheKeptMusicIsSkipped() { // Spotify (tablet test 2026-12-26)
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            renderer.call("playKeptMusic")
+            FlushTrack.written.reset()
+            renderer.write(ByteArray(48_000 * 4 / 10)) // digital silence, then quiet in two chunks, then music in the second
+            renderer.write(quiet(100))
+            assertEquals(0, FlushTrack.written.size())
+            val music = music(100)
+            renderer.write(quiet(50) + music)
+            assertEquals("the music from its first loud frame", music.size, FlushTrack.written.size())
+            assertTrue(reports.toString(), reports.any { "skippedMs=100 quietMs=150" in it })
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aNewPauseEndsTheSkipping() { // else the next kept music would lose its own quiet start
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            renderer.call("playKeptMusic")
+            renderer.write(ByteArray(4_800)) // still silent when the driver pauses again
+            PhonePausedMusic.paused("Song", 61_000)
+            renderer.dropMusicOnPause()
+            assertEquals(0, renderer.get("leadSilenceLeftBytes"))
+            assertEquals(0, renderer.get("leadQuietLeftBytes"))
+        } finally {
+            track.release()
+        }
+    }
+
+    @Test fun aQuietPassageAfterTheKeptMusicLosesAtMostTheCap() { // the pause between two sentences stays
+        val (renderer, track) = playedSome(music(500))
+        try {
+            PhonePausedMusic.paused("Song", 60_000)
+            renderer.dropMusicOnPause()
+            PhonePausedMusic.playing("Song", 60_000)
+            renderer.call("playKeptMusic")
+            FlushTrack.written.reset()
+            repeat(10) { renderer.write(quiet(100)) }
+            assertEquals("200 ms of 1 s", quiet(800).size, FlushTrack.written.size())
+            renderer.write(ByteArray(4_800))
+            assertEquals("silence later on is played", quiet(800).size + 4_800, FlushTrack.written.size())
         } finally {
             track.release()
         }

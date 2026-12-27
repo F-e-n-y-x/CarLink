@@ -23,6 +23,7 @@ screens a driver sees most first: `carlink_strings_dashboard.xml` (Home) and `ca
    |---|---|
    | `app/src/main/res/values/carlink_strings*.xml` | `app/src/main/res/values-fr/` |
    | `app/src/main/res/values/carlink_engine_overrides.xml` | `app/src/main/res/values-fr/` |
+   | `app/src/main/res/values/carlink_engine_theme.xml` (only its `<string>`, not the colours and styles) | `app/src/main/res/values-fr/` |
    | `carlink-core/src/main/res/values/carlink_core_strings.xml` | `carlink-core/src/main/res/values-fr/` |
    | `carlink-core/src/main/res/values/carlink_core_settings.xml` | `carlink-core/src/main/res/values-fr/` |
 
