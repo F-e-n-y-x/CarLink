@@ -200,7 +200,7 @@ object GitHubIssueReport {
     fun build(all: Facts): Report {
         // The try records repeat the session's own lines; in a report every character counts.
         val facts = all.copy(log = all.log.filterNot { it.source == LogSource.CARLINK && TryRecord.parse(it.text.removePrefix("CarLink: ")) != null })
-        val title = title(facts)
+        val title = clean(title(facts), facts.secrets)
         val head = linkedMapOf("title" to title, "version" to version(facts), "screen" to screen(facts.device))
         phone(facts.session)?.let { head["phone"] = it }
         projection(facts.session)?.let { head["projection"] = it }

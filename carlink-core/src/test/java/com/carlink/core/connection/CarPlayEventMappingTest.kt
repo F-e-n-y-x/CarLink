@@ -197,7 +197,7 @@ class CarPlayEventMappingTest {
         tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
         assertEquals(listOf(AdapterEvent.Retrying(2, FailureReason.BLUETOOTH, missed)), tracker.onHostState(HostState.Retrying(2, null, 4_000L, rfcomm, "r")))
         tracker.onStatus(CarPlayStatus.ConnectingBluetooth)
-        assertEquals(listOf(AdapterEvent.Failed(FailureReason.BLUETOOTH, rfcomm.message)),
+        assertEquals(listOf(AdapterEvent.Failed(FailureReason.BLUETOOTH, CarPlaySessionTracker.NOT_REACHABLE_OVER_BLUETOOTH)),
             tracker.onHostState(HostState.Retrying(3, null, 8_000L, rfcomm, "r")))
     }
 
