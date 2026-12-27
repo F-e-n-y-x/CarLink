@@ -264,6 +264,12 @@ private fun LazyListScope.soundPage(ui: SettingsUi, actions: SettingsActions, op
             SwitchRow(stringResource(R.string.carlink_settings_resume_music), u.resumeMusic,
                 { on -> actions.update { it.copy(resumeMusic = on) } }, description = stringResource(R.string.carlink_settings_resume_music_detail))
             GroupDivider()
+            if (SettingsVisibility.resumeAfterAssistant(ui.fceStereo, u.soundThroughCarBluetooth)) {
+                SwitchRow(stringResource(R.string.carlink_settings_resume_assistant), u.resumeAfterAssistant,
+                    { on -> actions.update { it.copy(resumeAfterAssistant = on) } },
+                    description = stringResource(R.string.carlink_settings_resume_assistant_detail), tags = nextConnection(ui))
+                GroupDivider()
+            }
             SwitchRow(stringResource(R.string.carlink_settings_duck_directions), u.duckMusicForDirections,
                 { on -> actions.update { it.copy(duckMusicForDirections = on) } },
                 description = stringResource(R.string.carlink_settings_duck_directions_detail))
@@ -584,6 +590,9 @@ internal object SettingsVisibility {
 
     /** "Switch the car hotspot on" (#36): only for the methods that use the hotspot. */
     fun carHotspotSwitch(method: ConnectionMethod) = hotspotDetails(method)
+
+    /** Play after Google Assistant: only stereos with the FCE firmware do it, and only with the sound through CarLink. */
+    fun resumeAfterAssistant(fceStereo: Boolean, soundThroughCarBluetooth: Boolean) = fceStereo && !soundThroughCarBluetooth
 
     /** Root mode: where an `su` binary exists, or while it is on (so it can be turned off). */
     fun rootMode(on: Boolean, suPresent: Boolean) = on || suPresent

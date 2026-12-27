@@ -10,6 +10,10 @@ package com.carlink.core.connection.aa
  * driver may have asked for that ("pause the music"). [RESUME_DELAY_MS] after the assistant
  * stops, play is pressed once unless the phone has reported playing again. Music that was paused before
  * the assistant is left paused.
+ *
+ * A phone that paused for the assistant and was then asked to "stop the music" looks the same from here,
+ * and play would undo it. So this runs only when the driver switched it on
+ * ([com.carlink.core.settings.UnifiedSettings.resumeAfterAssistant], off by default).
  */
 class VoiceResume(private val clock: () -> Long) {
     private var playing = false

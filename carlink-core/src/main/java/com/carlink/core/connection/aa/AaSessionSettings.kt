@@ -144,6 +144,7 @@ object AaSessionSettings {
             put(PERF_TOKEN_KEY, perf?.let { "session=${it.number} ${it.token()}" } ?: "session=0 exp=none")
             put(MIC_GAIN_KEY, settings.micGainDb)
             put(RESUME_MUSIC_KEY, settings.resumeMusic)
+            put(RESUME_AFTER_ASSISTANT_KEY, settings.resumeAfterAssistant)
             // The engine's Bluetooth route for mode 3 (design/EXTERNAL_BLUETOOTH.md). A wireless
             // session runs only where CarLink's pre-flight allowed it, so without a module route it
             // is NORMAL: DiAuto's own markers must not refuse a stereo CarLink judged usable
@@ -287,6 +288,8 @@ object AaSessionSettings {
     /** DiAuto's own key: the music stays on the car's Bluetooth. */
     const val MUSIC_VIA_BLUETOOTH_KEY = "music-via-bluetooth"
     const val MIC_GAIN_KEY = "carlink-mic-gain-db"
+    /** Play after the voice assistant ([UnifiedSettings.resumeAfterAssistant]). */
+    const val RESUME_AFTER_ASSISTANT_KEY = "carlink-resume-after-assistant"
     const val MEDIA_BOOST_KEY = "carlink-media-boost-db"
     /** The physical key code learned as [WheelAction.CARLINK], read in ":aa" at each key press; 0 when none. */
     const val CONTROLS_KEY = "carlink-controls-key"

@@ -39,6 +39,12 @@ object Connection {
     }
 
     /**
+     * Whether this stereo has the FCE firmware's source service (Changan CS75 Plus 2023): Settings offers
+     * what only works there. A service lookup: call it off the main thread.
+     */
+    fun hasFceSourceService(): Boolean = FceWheelKeys.present()
+
+    /**
      * The wheel keys of FCE head units (Changan CS75 Plus 2023, [FceWheelKeys]) while a projection is
      * connected: started when a session reaches Connected, stopped when it leaves. Nothing happens on
      * stereos without the FCE source service.

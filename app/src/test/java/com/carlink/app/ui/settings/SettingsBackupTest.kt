@@ -49,7 +49,7 @@ class SettingsBackupTest {
         nightStartMinute = 20 * 60, nightEndMinute = 6 * 60, rightHandDrive = true, soundThroughCarBluetooth = true,
         audioDelay = AudioDelay.HIGH, sendCarLocation = false, bydDirections = false, showAdvanced = true, labUnlocked = true,
         wheelKeys = mapOf(WheelAction.VOICE to 231), mediaLevelDb = -3, navigationLevelDb = 9, callLevelDb = 3,
-        callAudioAsMedia = true, resumeMusic = true, duckMusicForDirections = false, sameWifiWired = true, micGainDb = 6,
+        callAudioAsMedia = true, resumeMusic = true, resumeAfterAssistant = true, duckMusicForDirections = false, sameWifiWired = true, micGainDb = 6,
         customSizePercent = 120, androidAutoBack = false, shareBattery = true, evModel = EvCarModel.DOLPHIN_45,
         chargingPlugs = EvPlugs.GB_T,
     )

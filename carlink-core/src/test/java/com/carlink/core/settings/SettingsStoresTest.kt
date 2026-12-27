@@ -44,6 +44,7 @@ class SettingsStoresTest {
             callLevelDb = -12,
             callAudioAsMedia = true,
             resumeMusic = true,
+            resumeAfterAssistant = true,
             duckMusicForDirections = false,
             micGainDb = 9,
             androidAutoBack = false,

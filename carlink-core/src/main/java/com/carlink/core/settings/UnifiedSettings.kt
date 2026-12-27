@@ -44,6 +44,11 @@ data class UnifiedSettings(
     val callAudioAsMedia: Boolean = false,
     /** Press play once a session is back when the phone was playing music as the last one ended. */
     val resumeMusic: Boolean = false,
+    /**
+     * Android Auto on FCE head units: press play when the phone leaves the music paused after its voice
+     * assistant. Off by default: CarLink cannot tell that from a driver who said "pause the music".
+     */
+    val resumeAfterAssistant: Boolean = false,
     /** CarPlay lowers its own music while a navigation prompt plays (GitHub #83). */
     val duckMusicForDirections: Boolean = true,
     /** CarPlay's Same Wi-Fi reaches the network over this screen's wired Ethernet, not its Wi-Fi (GitHub #87). */
@@ -159,6 +164,7 @@ class UnifiedSettingsStore(context: Context) {
         callLevelDb = prefs.getInt("call_level_db", 0),
         callAudioAsMedia = prefs.getBoolean("call_audio_as_media", false),
         resumeMusic = prefs.getBoolean("resume_music", false),
+        resumeAfterAssistant = prefs.getBoolean("resume_after_assistant", false),
         duckMusicForDirections = prefs.getBoolean("duck_music_directions", true),
         sameWifiWired = prefs.getBoolean("same_wifi_wired", false),
         micGainDb = prefs.getInt("mic_gain_db", 0),
@@ -206,6 +212,7 @@ class UnifiedSettingsStore(context: Context) {
             .putInt("call_level_db", settings.callLevelDb)
             .putBoolean("call_audio_as_media", settings.callAudioAsMedia)
             .putBoolean("resume_music", settings.resumeMusic)
+            .putBoolean("resume_after_assistant", settings.resumeAfterAssistant)
             .putBoolean("duck_music_directions", settings.duckMusicForDirections)
             .putBoolean("same_wifi_wired", settings.sameWifiWired)
             .putInt("mic_gain_db", settings.micGainDb)

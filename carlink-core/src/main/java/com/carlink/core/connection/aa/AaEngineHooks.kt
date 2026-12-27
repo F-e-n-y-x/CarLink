@@ -85,12 +85,12 @@ object AaEngineHooks {
             voice.onPhonePlaying(playing)
             tellPlaying(playing)
         }
-        // FCE head units (Changan CS75 Plus 2023) only: the phone left the music paused after its voice
+        // The driver's choice (off by default), on FCE head units (Changan CS75 Plus 2023) only: the phone left the music paused after its voice
         // assistant. The car's service is looked for at the check, not here: :aa can start before it is up.
         HostIntegration.onVoiceSession = { started ->
             voice.onVoice(started)?.let { token ->
                 voiceHandler.postDelayed({
-                    if (voice.check(token) && soundThroughCarLink(prefs) && com.carlink.core.connection.FceWheelKeys.present() && !inCall(app)) {
+                    if (voice.check(token) && playsAfterAssistant(prefs) && com.carlink.core.connection.FceWheelKeys.present() && !inCall(app)) {
                         com.andrerinas.openheadunit.utils.AppLog.i("CarLink: the phone paused the music for its voice assistant; play sent=${pressPlay(app)}")
                     }
                 }, VoiceResume.RESUME_DELAY_MS)
@@ -156,6 +156,10 @@ object AaEngineHooks {
      */
     private fun soundThroughCarLink(prefs: android.content.SharedPreferences): Boolean =
         !prefs.getBoolean(AaSessionSettings.MUSIC_VIA_BLUETOOTH_KEY, false)
+
+    /** Play after the assistant: only when the driver switched it on ("pause the music" would be undone too) and hears the music through CarLink. */
+    internal fun playsAfterAssistant(prefs: android.content.SharedPreferences): Boolean =
+        prefs.getBoolean(AaSessionSettings.RESUME_AFTER_ASSISTANT_KEY, false) && soundThroughCarLink(prefs)
 
     /** An explicit play key (not play/pause) to the phone, only while Android Auto runs. */
     private fun pressPlay(app: Context): Boolean = pressKey(app, KeyEvent.KEYCODE_MEDIA_PLAY)

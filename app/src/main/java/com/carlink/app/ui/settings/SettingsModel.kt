@@ -65,6 +65,8 @@ data class SettingsUi(
     val stereoBluetoothExternal: Boolean = false,
     /** That module is FYT's, whose own "Car Link" app (com.syu.carlink) must be disabled for the module route. */
     val stereoBluetoothFyt: Boolean = false,
+    /** This stereo has the FCE firmware's source service ([com.carlink.core.connection.Connection.hasFceSourceService]). */
+    val fceStereo: Boolean = false,
     /** The running engine while a session shows a picture: Settings offers the way back to it. */
     val liveEngine: Engine? = null,
     /** CarLink's language: the driver's choice as a BCP 47 tag, empty for the system's; offered when [languages] has several. */
