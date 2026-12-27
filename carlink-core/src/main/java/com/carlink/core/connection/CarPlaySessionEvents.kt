@@ -239,7 +239,10 @@ class CarPlaySessionTracker(
     private val externalBluetooth: Boolean = false,
     /** This session was started on the device's own MFi chip ([BoardMfi]). */
     private val boardChip: Boolean = false,
+    /** Milliseconds, any origin. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
+    private val createdAt = clock()
     private val stages = CarPlayEventMapping.stages(transport)
     private var lastStage: CarPlayStatus? = null
     private var lastProgress: ProgressStage? = null
@@ -362,7 +365,7 @@ class CarPlaySessionTracker(
         if (failure.hard) return finish(failed(failure))
         if (dialMissed && !everConnected) {
             dialFailures += 1
-            if (dialFailures >= maxDialFailures) {
+            if (dialFailures >= maxDialFailures && clock() - createdAt >= MIN_DIAL_MILLIS) {
                 return finish(failed(failure.copy(hard = true, message = NOT_REACHABLE_OVER_BLUETOOTH)))
             }
         }
@@ -398,6 +401,8 @@ class CarPlaySessionTracker(
 
     companion object {
         const val MAX_DIAL_FAILURES = 2
+        /** Dials that fail at once are no page timeouts: two were over in 4.8 s (#165) and 8.2 s (#156), and a cold stereo answered after three (#132). */
+        const val MIN_DIAL_MILLIS = 12_000L
         const val NOT_REACHABLE_OVER_BLUETOOTH =
             "iPhone not reachable over Bluetooth: unlock it, check that its Bluetooth is on, or plug in a cable; " +
                 "on the iPhone, this car must not be forgotten in Settings › General › CarPlay and Screen Time must allow CarPlay"

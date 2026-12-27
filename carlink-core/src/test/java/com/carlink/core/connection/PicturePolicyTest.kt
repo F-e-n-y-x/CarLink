@@ -327,6 +327,22 @@ class PicturePolicyTest {
         assertTrue(best.pictureNote!!, best.pictureNote!!.contains("30 fps"))
     }
 
+    @Test fun aHardwareDecoderThatReportsOnly30StillGetsTheChosen60() {
+        // #174, and likely #202 (1024x600, decoded in 6-7 ms a frame at 30 fps).
+        val panel = VideoSize(1024, 600)
+        val avc = decoder(panel, 1_920L * 1_080, fps = 30)
+        val caps = DeviceCapabilities(panel, strong, avc, avc.copy(name = "OMX.sprd.hevc.decoder"))
+        val best = preset(Picture.BEST, caps)
+        assertEquals(60, best.fps)
+        assertNull("HEVC has the same room", best.hevc)
+        val custom = PicturePolicy.fitCustomCarPlay(caps, 100, 60, hevc = true)
+        assertEquals(60, custom.fps)
+        assertEquals(true, custom.hevc)
+        assertNull(custom.note)
+        val software = PicturePolicy.fitCustomCarPlay(caps.copy(h264 = avc.copy(hardware = false)), 100, 60, hevc = false)
+        assertEquals("a software decoder is taken at its word", 30, software.fps)
+    }
+
     @Test fun aPresetSendsH264WhenHevcCannotCarryItsSize() {
         // H.264 carries the full panel, HEVC only 75 % (#126's stale HEVC switch from Automatic).
         val avc = decoder(fyt, fyt.pixels)
@@ -385,8 +401,10 @@ class PicturePolicyTest {
         assertEquals(75, h264.sessionPicture!!.scalePercent)
         assertEquals(false, h264.sessionPicture!!.hevc)
         assertNull(h264.hevc)
-        // 60 fps the decoder does not carry at the stored size drops to 30.
-        val slow60 = decoder(fyt, maxPixels = fyt.scaled(50).pixels, fps = 60, maxPixels30 = fyt75)
+        // 60 fps a software decoder does not carry at the stored size drops to 30; a hardware one tries it.
+        val hard60 = decoder(fyt, maxPixels = fyt.scaled(50).pixels, fps = 60, maxPixels30 = fyt75)
+        assertNull(custom(StoredCarPlayPicture(75, 60, hevc = false), DeviceCapabilities(fyt, strong, hard60, null)).sessionPicture)
+        val slow60 = hard60.copy(hardware = false)
         val rate = custom(StoredCarPlayPicture(75, 60, hevc = false), DeviceCapabilities(fyt, strong, slow60, null))
         assertNull(rate.sessionPicture!!.scalePercent)
         assertEquals(30, rate.sessionPicture!!.fps)

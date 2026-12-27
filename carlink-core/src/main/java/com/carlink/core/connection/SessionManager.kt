@@ -483,6 +483,8 @@ class SessionManager(
         var stepCount = 4
         /** Deadlines passed in the current phase. */
         var expiries = 0
+        /** Android Auto's wake is under way until then: no new round in this phase before ([WAKE_MILLIS]). */
+        var wakeUntil = 0L
         var hinted = false
         var totalFired = false
         var phoneSilent = false
@@ -1499,6 +1501,10 @@ class SessionManager(
                 noPicture(a)
                 // A restart would drop the head unit server's only connection (it stays deaf after).
                 if (plan.path == WirelessPath.HEADUNIT_SERVER) return
+                if (event.reason == FailureReason.PHONE_DID_NOT_JOIN && quickRetries > 0) {
+                    // Refused twice: its Wi-Fi is off or it won't take this network, which only the driver can change.
+                    return failSession(a, event.reason, event.detail)
+                }
                 if (quickRetries < MAX_QUICK_RETRIES) {
                     quickRetries++
                     profiles.recordFailure(request, plan.path, event.reason.name, a.stage, event.detail)
@@ -1583,6 +1589,7 @@ class SessionManager(
         if (order(stage) > order(a.furthest)) a.furthest = stage
         a.stageSince = now
         a.expiries = 0
+        a.wakeUntil = 0L
         a.hinted = false
     }
 
@@ -1614,6 +1621,8 @@ class SessionManager(
 
     private fun hintAfter(a: Attempt, deadline: Long) =
         moduleWait(a)?.takeIf { a.stage != ProgressStage.HANDSHAKE } ?: minOf(AdaptiveDeadlines.HINT_MILLIS, deadline)
+    /** When the phase's next recovery is due; a wake still under way is left to finish. */
+    private fun roundEnd(a: Attempt, deadline: Long) = maxOf(a.stageSince + deadline * (a.expiries + 1), a.wakeUntil)
     private fun totalDeadline(a: Attempt) = profiles.deadline(a.request, a.plan.path, null)
 
     private fun armWatchdog() {
@@ -1622,7 +1631,7 @@ class SessionManager(
         if (a.hostDeferred) return
         if ((_state.value as? SessionState.Active)?.phase == SessionState.Phase.Connected) return
         val deadline = stageDeadline(a)
-        var due = a.stageSince + deadline * (a.expiries + 1)
+        var due = roundEnd(a, deadline)
         if (!a.hinted) due = minOf(due, a.stageSince + hintAfter(a, deadline))
         if (!a.totalFired) due = minOf(due, a.startedAt + totalDeadline(a))
         // An unanswered try has this one deadline instead of the phase's rounds.
@@ -1651,7 +1660,7 @@ class SessionManager(
             profiles.recordFailure(a.request, a.plan.path, FailureReason.PHONE_DID_NOT_ANSWER.name, a.stage, waited)
             return failSession(a, FailureReason.PHONE_DID_NOT_ANSWER, waited)
         }
-        if (inStage >= deadline * (a.expiries + 1)) {
+        if (now >= roundEnd(a, deadline)) {
             a.expiries++
             recover(a, a.stage, inStage, deadline)
         }
@@ -1709,6 +1718,8 @@ class SessionManager(
         when (action) {
             RecoveryAction.NUDGE, RecoveryAction.RESWITCH_USB -> {
                 val applied = adapters.getValue(plan.engine).recover(action)
+                if (applied && action == RecoveryAction.NUDGE && plan.engine == Engine.ANDROID_AUTO &&
+                    plan.transport == Transport.WIRELESS && moduleWait(a) == null) a.wakeUntil = clock() + WAKE_MILLIS
                 profiles.recordProblem(request, plan.path, stage, kind, if (applied) message else "$what; still waiting")
                 val current = _state.value as? SessionState.Active ?: return
                 // Waiting for the phone: Home keeps saying what to check on it.
@@ -2098,6 +2109,12 @@ class SessionManager(
         /** How long a phone may stay silent before Home says it is not answering (USB too). */
         const val NOT_ANSWERING_MILLIS = AdaptiveDeadlines.HINT_MILLIS
 
+        /**
+         * DiAuto's wake call holds the phone's hands-free link for 20 s, after up to 2 s to connect. Ending it at
+         * 10 s, by another wake or by giving up, left the phone half its time (#68, #137).
+         */
+        const val WAKE_MILLIS = 22_000L
+
         /** A "Try again" this soon after the engine's own retry started is ignored: that dial is still under way. */
         const val RETRY_GRACE_MILLIS = 3_000L
 
@@ -2152,7 +2169,7 @@ class SessionManager(
         private const val WIRELESS_RECOVERY_DELAY_MILLIS = 10_000L
         private val RECOVERABLE_WIRELESS_FAILURES = setOf(
             FailureReason.LINK_TOO_WEAK, FailureReason.PHONE_DID_NOT_ANSWER,
-            FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR,
+            FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR, FailureReason.PHONE_DID_NOT_JOIN,
             FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED, FailureReason.WIFI_DIRECT_TAKEN, FailureReason.ENGINE_STOPPED,
         )
 

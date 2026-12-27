@@ -24,12 +24,15 @@ object AdaptiveDeadlines {
 
     data class Bounds(val default: Long, val min: Long, val max: Long)
 
-    fun bounds(stage: ProgressStage?, transport: Transport): Bounds {
+    fun bounds(stage: ProgressStage?, transport: Transport, engine: Engine? = null): Bounds {
         val wireless = transport == Transport.WIRELESS
         return when (stage) {
             ProgressStage.WAITING_FOR_PHONE, ProgressStage.PHONE_NOT_ANSWERING ->
                 if (wireless) Bounds(10_000, 8_000, 20_000) else Bounds(15_000, 8_000, 25_000)
-            ProgressStage.HANDSHAKE -> Bounds(12_000, 6_000, 25_000)
+            // Wireless CarPlay: iAP2 stayed silent past 6 s on a cold stereo and the restart began it all again (#132);
+            // the check for a Bluetooth that only pretends to be connected needs 12 s of that silence.
+            ProgressStage.HANDSHAKE ->
+                if (wireless && engine == Engine.CARPLAY) Bounds(15_000, 13_000, 25_000) else Bounds(12_000, 6_000, 25_000)
             // Never under 15 s: StartSession → first TCP took 14.7 s once when the iPhone missed the
             // first DHCP offers, and that start then worked (VENDOR_CHANGES, IPv6-first experiment).
             ProgressStage.JOINING_WIFI -> Bounds(20_000, 15_000, 30_000)

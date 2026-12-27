@@ -2011,12 +2011,26 @@ class SessionManagerTest {
         advance(10_001)
         assertEquals(listOf(RecoveryAction.NUDGE), androidAuto.recovered)
         assertEquals(DETAIL_PHONE_NOT_ANSWERING, link(m).detail)
-        advance(10_000)
+        advance(SessionManager.WAKE_MILLIS - 100)
+        assertEquals("a wake has its full time (#137)", listOf(RecoveryAction.NUDGE), androidAuto.recovered)
+        advance(200)
         assertEquals(listOf(RecoveryAction.NUDGE, RecoveryAction.NUDGE), androidAuto.recovered)
-        advance(10_000)
+        advance(SessionManager.WAKE_MILLIS)
         val failed = m.state.value as SessionState.Failed
         assertEquals(FailureReason.PHONE_DID_NOT_ANSWER, failed.reason)
-        assertTrue(failed.detail!!.contains("did not answer in 30 s"))
+        assertTrue(failed.detail!!, failed.detail!!.contains("did not answer in 54 s"))
+    }
+
+    @Test fun anIphoneThatDidNotJoinGetsOneFreshStartThenTheReason() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Stalled(FailureReason.PHONE_DID_NOT_JOIN, "not joined")); idle()
+        assertTrue(m.state.value is SessionState.Active)
+        assertEquals(2, starts.size)
+        carPlay.emit(AdapterEvent.Stalled(FailureReason.PHONE_DID_NOT_JOIN, "not joined")); idle()
+        assertEquals(FailureReason.PHONE_DID_NOT_JOIN, (m.state.value as SessionState.Failed).reason)
+        assertEquals(2, starts.size)
     }
 
     @Test fun aPhoneThatConnectedBackBeforeAFailedHandshakeIsNotSaidToHaveNotAnswered() {

@@ -158,14 +158,12 @@ class CarPlayAdapterTest {
         assertEquals(FailureReason.PHONE_NEVER_REACHED_CAR, (events.last() as AdapterEvent.Stalled).reason)
     }
 
-    @Test fun anIphoneThatNeverJoinsFailsWithItsWifiOff() {
+    @Test fun anIphoneThatNeverJoinsIsReportedStuck() {
         adapter.start(directPlan) { events += it }; idle()
         hooks.milestones!!(WirelessStartupTimeline.Phase.WIFI_CONFIG)
         hooks.milestones!!(WirelessStartupTimeline.Phase.START_SESSION); idle()
         advance(9_600)
-        assertEquals(FailureReason.PHONE_DID_NOT_JOIN, (events.last() as AdapterEvent.Failed).reason)
-        assertFalse(hooks.wifiHeld)
-        assertEquals(null, hooks.clients)
+        assertEquals(FailureReason.PHONE_DID_NOT_JOIN, (events.last() as AdapterEvent.Stalled).reason)
     }
 
     @Test fun anIphoneGoneFromWifiAndBluetoothEndsTheSessionInAboutTwoSeconds() {

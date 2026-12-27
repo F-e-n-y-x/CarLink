@@ -168,6 +168,13 @@ object PicturePolicy {
         return CARPLAY_SCALES.firstOrNull { decoderCarries(avc, caps.panel.scaled(it)) } ?: CARPLAY_SCALES.last()
     }
 
+    /**
+     * 60 fps at [size] without the decoder reporting it: a hardware one that carries twice the pixels at
+     * 30 fps does the same work per second.
+     */
+    private fun hasRoomFor60(decoder: DecoderInfo, size: VideoSize) = decoder.hardware && decoder.carries(size) &&
+        decoder.maxFps.keys.any { it.pixels >= 2 * size.pixels && decoder.carries(it) }
+
     /** A Picture preset's CarPlay values after [fitCarPlay]; [note] says what was cut, null when nothing was. */
     data class CarPlayFit(val scalePercent: Int, val fps: Int, val hevc: Boolean?, val note: String?)
 
@@ -175,7 +182,7 @@ object PicturePolicy {
      * A Picture preset (Best, Balanced, Light) asks for [scalePercent] at [fps]; this keeps it within
      * what the decoder carries (#126: Best sent a FYT unit's full 2000x1200 panel, which its decoder
      * could not open, so CarPlay stayed black). The size is cut to [carPlayCeiling] the way Automatic
-     * sizes it, then 60 fps drops to 30 where the decoder does not carry 60 at that size. The codec:
+     * sizes it, then 60 fps drops to 30 where the decoder does not carry 60 at that size ([hasRoomFor60]). The codec:
      * presets leave DiPlay's HEVC switch alone (null) where a hardware HEVC decoder carries the
      * result, since either codec plays it; elsewhere they send H.264 (false), because the switch may
      * still say HEVC from an earlier Automatic start. Without a probe ([caps] null) nothing changes.
@@ -185,9 +192,9 @@ object PicturePolicy {
         val ceiling = carPlayCeiling(caps) ?: scalePercent
         val scale = minOf(scalePercent, ceiling)
         val size = caps.panel.scaled(scale)
-        val rate = if (fps > 30 && !avc.carries(size, fps)) 30 else fps
+        val rate = if (fps > 30 && !avc.carries(size, fps) && !hasRoomFor60(avc, size)) 30 else fps
         val hevc = caps.h265
-        val hevcCarries = hevc != null && hevc.hardware && hevc.carries(size, rate)
+        val hevcCarries = hevc != null && hevc.hardware && (hevc.carries(size, rate) || hasRoomFor60(hevc, size))
         val cut = listOfNotNull(
             "${scale}% of ${caps.panel} instead of ${scalePercent}%".takeIf { scale != scalePercent },
             "$rate fps instead of $fps".takeIf { rate != fps },
@@ -201,8 +208,8 @@ object PicturePolicy {
      * Custom's stored CarPlay picture against what the decoders *report* (#126 review): no software
      * rule of thumb and no hardware requirement, since a Custom value is the driver's way past a
      * cautious probe. A size counts as carried when the H.264 decoder reports it, or a probed larger
-     * one, at 30 fps; else it steps down [CARPLAY_SCALES]. 60 fps drops to 30 where not reported at
-     * that size; HEVC goes to H.264 where no HEVC decoder reports it. Without a probe nothing changes.
+     * one, at 30 fps; else it steps down [CARPLAY_SCALES]. 60 fps drops to 30 where a software
+     * decoder does not report it at that size; HEVC goes to H.264 where no HEVC decoder reports the size. Without a probe nothing changes.
      */
     fun fitCustomCarPlay(caps: DeviceCapabilities?, scalePercent: Int, fps: Int, hevc: Boolean): CarPlayFit {
         val avc = caps?.h264?.takeIf { it.maxFps.isNotEmpty() } ?: return CarPlayFit(scalePercent, fps, hevc, null)
@@ -210,8 +217,10 @@ object PicturePolicy {
             (listOf(percent) + CARPLAY_SCALES.filter { it >= percent }).any { decoder.carries(caps.panel.scaled(it), rate) }
         val scale = if (reports(avc, scalePercent, 30)) scalePercent
             else CARPLAY_SCALES.filter { it < scalePercent }.firstOrNull { reports(avc, it, 30) } ?: CARPLAY_SCALES.last()
-        val rate = if (fps > 30 && !reports(avc, scale, fps)) 30 else fps
-        val codec = hevc && reports(caps.h265, scale, rate)
+        // A hardware decoder that opens the size gets the rate the driver chose: its reported rate is only a
+        // guide (#174: 60 became 30 unasked), and #126 was the size, not the rate.
+        val rate = if (fps > 30 && !reports(avc, scale, fps) && !avc.hardware) 30 else fps
+        val codec = hevc && (reports(caps.h265, scale, rate) || caps.h265?.hardware == true && reports(caps.h265, scale, 30))
         val cut = listOfNotNull(
             "$scale% instead of $scalePercent%".takeIf { scale != scalePercent },
             "$rate fps instead of $fps".takeIf { rate != fps },

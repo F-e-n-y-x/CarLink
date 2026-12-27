@@ -253,6 +253,7 @@ class AndroidAutoAdapter internal constructor(
                 val address = s.plan.pokeAddress
                 if (s.plan.transport != Transport.WIRELESS || address == null) return false
                 Log.i(TAG, "watchdog: waking the phone again")
+                s.tracker.onWoken(clock())
                 send(AaProtocol.COMMAND_POKE) { putExtra(AaProtocol.EXTRA_ADDRESS, address) }
                 true
             }
