@@ -416,7 +416,6 @@
     <string name="carlink_stereo_car_link_restart_title">Redémarrez l’autoradio</string>
     <string name="carlink_stereo_car_link_restart">Car Link 2.0 est désactivé, mais il continue de fonctionner jusqu’au redémarrage de l’autoradio.</string>
     <string name="carlink_stereo_car_link_approve_title">Autorisez le débogage</string>
-    <string name="carlink_stereo_car_link_approve">Si l’autoradio demande « Autoriser le débogage USB ? », choisissez de toujours autoriser. Touchez ensuite de nouveau l’interrupteur.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink ne peut pas le changer ici</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
     <string name="carlink_stereo_car_link_by_hand_off">Cet autoradio ne l’autorise pas à CarLink, mais vous pouvez le faire sur la page de l’application :\n\n• Choisissez Désactiver.\n• Pas de bouton Désactiver ? Essayez Forcer l’arrêt, puis revenez et touchez Se connecter. Certains autoradios rouvrent Car Link 2.0 en quelques secondes. Dans ce cas, seule la commande ci-dessous fonctionne.\n\nAvec un ordinateur et ADB :\n%1$s</string>

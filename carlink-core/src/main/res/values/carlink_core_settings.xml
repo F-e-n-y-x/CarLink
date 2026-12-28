@@ -17,7 +17,7 @@
     <string name="carlink_engine_cp_hevc">Efficient video (HEVC)</string>
     <string name="carlink_engine_cp_hevc_detail">Sharper picture over the same Wi-Fi. This screen’s video chip must support HEVC.</string>
     <string name="carlink_engine_cp_adapt_pip">Fit CarPlay to a split screen</string>
-    <string name="carlink_engine_cp_adapt_pip_detail">On: CarPlay redraws for the smaller window. Off: the picture is only shrunk.</string>
+    <string name="carlink_engine_cp_adapt_pip_detail">On: CarPlay redraws for the smaller window. Off: the picture is only shrunk. Also for “Keep CarPlay in the launcher card”.</string>
     <string name="carlink_engine_cp_launcher_card">Keep CarPlay in the launcher card (experimental)</string>
     <string name="carlink_engine_cp_launcher_card_detail">For stereo home screens that show CarLink in a small card. CarPlay opens in that card instead of full screen. Opening CarLink’s home screen closes CarPlay’s screen; while CarPlay is still connecting, it also stops the connection.</string>
     <string name="carlink_engine_cp_direct_output">Direct video output</string>
@@ -44,7 +44,7 @@
     <string name="carlink_engine_cp_music_link_drop">Disconnect Bluetooth music</string>
     <string name="carlink_engine_cp_music_link_drop_detail">For wireless CarPlay whose music pauses by itself or plays in the wrong place. CarLink disconnects this screen’s Bluetooth music from the iPhone and connects it again afterwards. Some stereos can’t do this, or stay disconnected until you connect them again. Calls stay connected.</string>
     <string name="carlink_engine_cp_music_link_keep_off">Keep Bluetooth music disconnected</string>
-    <string name="carlink_engine_cp_music_link_keep_off_detail">Works with “Disconnect Bluetooth music”. CarLink doesn’t connect it again after CarPlay, so the music doesn’t move to this screen’s Bluetooth. To use Bluetooth music again, turn this off and connect it in the stereo’s or iPhone’s Bluetooth settings.</string>
+    <string name="carlink_engine_cp_music_link_keep_off_detail">Works with “Disconnect Bluetooth music”. CarLink doesn’t connect it again after CarPlay, so the music doesn’t move to this screen’s Bluetooth. To use Bluetooth music again, turn this off and connect it in the stereo’s or iPhone’s Bluetooth settings. With sound through the car’s Bluetooth, turn this on only if your iPhone plays over the car’s own Bluetooth, not this screen’s. Otherwise you hear nothing.</string>
     <string name="carlink_engine_cp_echo">Call echo cancellation</string>
     <string name="carlink_engine_cp_echo_detail">Reduce the echo the other person hears on calls.</string>
     <string name="carlink_engine_cp_voice">Clearer call voices</string>

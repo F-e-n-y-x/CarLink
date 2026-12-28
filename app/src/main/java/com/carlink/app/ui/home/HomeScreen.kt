@@ -141,6 +141,8 @@ internal data class HomeUi(
     val lightPicture: Boolean = false,
     /** An FYT stereo's own Car Link app is here and enabled ([CAR_LINK_APP]). */
     val carLinkApp: Boolean = false,
+    /** That app is being frozen right now. */
+    val freezingCarLink: Boolean = false,
 ) {
     /** This attempt used Wi-Fi Direct for once, while another connection type is saved. */
     val directOnce: Boolean get() = home.link.directOnce && network?.method != ConnectionMethod.WIFI_DIRECT
@@ -233,6 +235,8 @@ internal interface HomeActions {
     /** Picture becomes Light, and the phone connects again. */
     fun useLightPicture() = openHome()
     fun openPictureSettings() = openHome()
+    /** Freezes the FYT stereo's own Car Link 2.0 (connection/StereoCarLink), then connects again. */
+    fun freezeCarLink() = openHome()
     /** Android's page of CarLink, with its permissions. */
     fun openAppPage() = openHome()
     /** Android's page of the Android Auto app: Force stop for its stuck head unit server (#221). */
@@ -327,6 +331,7 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
             override fun useWifi(method: ConnectionMethod, ssid: String, password: String, replaces: String?) = vm.useWifi(method, ssid, password, replaces)
             override fun useLightPicture() = vm.useLightPicture()
             override fun openPictureSettings() = openSettings(com.carlink.core.settings.SettingsCategory.DISPLAY)
+            override fun freezeCarLink() = vm.freezeCarLink()
             override fun openAndroidAutoInfo() = vm.openAndroidAutoInfo()
             override fun openAppPage() { runCatching { appPage.launch(vm.appPageIntent()) }.onFailure { vm.openAppSettings() } }
             override fun setUsbCharging(current: com.shilapi.xcertplay.UsbChargingCurrent) = vm.setUsbCharging(current)
@@ -344,8 +349,14 @@ fun HomeScreen(vm: CarLinkViewModel, navigate: (Route) -> Unit,
         HomeMessages.current.collectAsStateWithLifecycle().value,
         lightPicture = vm.unified.collectAsStateWithLifecycle().value.picture == com.carlink.core.settings.Picture.LIGHT,
         // Read again with each attempt: the driver may just have disabled it.
-        carLinkApp = remember(home.link) { home.link.problem == LinkProblem.EXTERNAL_MODULE && carLinkAppEnabled(reportContext) }), actions,
+        carLinkApp = remember(home.link) { home.link.problem == LinkProblem.EXTERNAL_MODULE && carLinkAppEnabled(reportContext) },
+        freezingCarLink = vm.freezingCarLink.collectAsStateWithLifecycle().value), actions,
         openSheet = vm.homeSheet.collectAsStateWithLifecycle().value, onSheetOpened = { vm.homeSheet.value = null })
+    val frozen by vm.stereoCarLinkResult.collectAsStateWithLifecycle()
+    frozen?.let { result ->
+        com.carlink.app.ui.settings.StereoCarLinkDialog(result, off = connection.stereoCarLinkOff == true, onDismiss = vm::closeStereoCarLinkResult,
+            onOpenApp = { vm.closeStereoCarLinkResult(); actions.fix(LinkProblem.EXTERNAL_MODULE) })
+    }
     // A second USB phone: the floating overlay asks over any screen; without the overlay
     // permission Home asks itself.
     val pendingSwitch by vm.pendingSwitch.collectAsStateWithLifecycle()
@@ -765,7 +776,7 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
             else R.string.carlink_home_error_maybe_own_hotspot_body, isolate(ssid))
     }
     if (carLinkApp && link.problem == LinkProblem.EXTERNAL_MODULE)
-        return stringResource(R.string.carlink_home_error_car_link_title) to stringResource(R.string.carlink_home_error_car_link_body)
+        return stringResource(R.string.carlink_home_error_car_link_title) to stringResource(R.string.carlink_home_error_car_link_freeze_body)
     if (needsWifiDetails(link.problem)) knownWifi(link.problem == LinkProblem.CAR_HOTSPOT_DETAILS_MISSING, network)?.let {
         return stringResource(R.string.carlink_home_error_wifi_details_title_named, isolate(it)) to stringResource(copyBody)
     }

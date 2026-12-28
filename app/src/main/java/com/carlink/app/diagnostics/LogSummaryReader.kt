@@ -122,6 +122,7 @@ internal object LogSummaryReader {
             s(R.string.carlink_settings_auto_bluetooth) to on(c.autoConnectBluetooth),
             s(R.string.carlink_settings_auto_usb) to on(c.autoConnectUsb),
             s(R.string.carlink_settings_start_boot) to on(c.startOnBoot),
+            s(R.string.carlink_settings_turn_bluetooth_on) to on(c.turnBluetoothOn),
             s(R.string.carlink_settings_pause_zlink) to on(c.pauseZLink),
             s(R.string.carlink_settings_act_as_zlink) to on(c.actAsZLink),
             s(R.string.carlink_settings_use_stereo_bt) to on(c.useStereoBluetooth),

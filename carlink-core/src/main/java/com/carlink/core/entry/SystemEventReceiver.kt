@@ -41,6 +41,7 @@ class SystemEventReceiver : BroadcastReceiver() {
                 // #23: a report must show whether this stereo sends any wake broadcast at all.
                 EventLog.add("CarLink", "wake broadcast ${intent.action}; start with the car " +
                     when { !on -> "off"; running -> "on: a session is running, Home stays behind"; else -> "on: opening Home" })
+                com.carlink.core.connection.BluetoothPower.turnOnIfWanted(context, "the wake")
                 if (on && !running) CarLinkCore.config.host.openHome(context, CarLinkHost.OpenReason.BOOT)
                 // A phone left on the cable across ignition can be listed only seconds after the wake.
                 UsbWatcher.get(context).start()

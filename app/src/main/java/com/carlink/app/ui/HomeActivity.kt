@@ -38,6 +38,7 @@ class HomeActivity : ComponentActivity() {
         if (savedInstanceState == null) { consumeRequests(intent); consumeCarSettings(intent) }
         else HomeRequests.take(intent) // a recreation never repeats a request
         openProjectionOnLaunch(launch, recreated = savedInstanceState != null, how = "create")
+        if (savedInstanceState == null) com.carlink.core.connection.BluetoothPower.turnOnIfWanted(this)
         setContent {
             val display by vm.display.collectAsStateWithLifecycle()
             val profile = remember(display.uiProfileMode) { UiProfileDetector.detect(this, display.uiProfileMode) }

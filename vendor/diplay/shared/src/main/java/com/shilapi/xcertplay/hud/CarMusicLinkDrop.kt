@@ -115,10 +115,13 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
     }
 
     companion object {
-        /** Why this session leaves the car's music link alone, or null to drop it. */
-        fun skipReason(enabled: Boolean, carBluetoothAudio: Boolean, address: String?): String? = when {
+        /**
+         * Why this session leaves the car's music link alone, or null to drop it. CarLink: #202 with [keepOff] the
+         * driver wants this screen's link down for good: "the car's Bluetooth" is then the car's own, not this screen's.
+         */
+        fun skipReason(enabled: Boolean, carBluetoothAudio: Boolean, address: String?, keepOff: Boolean = false): String? = when {
             !enabled -> "off in Settings"
-            carBluetoothAudio -> "car Bluetooth music left on: CarPlay audio plays over the car's Bluetooth"
+            carBluetoothAudio && !keepOff -> "car Bluetooth music left on: CarPlay audio plays over the car's Bluetooth" // CarLink: keepOff
             address == null -> "car Bluetooth music left on: no iPhone known for this session"
             else -> null
         }
@@ -205,7 +208,7 @@ object CarMusicLinkDrop {
             app = appContext
             // A late start behind its own stop must not leave a drop that nothing ends.
             if (!stillActive()) return@post
-            val skip = CarMusicLinkGuard.skipReason(enabled, carBluetoothAudio, address)
+            val skip = CarMusicLinkGuard.skipReason(enabled, carBluetoothAudio, address, keepOff(appContext)) // CarLink: keepOff
                 ?: if (unavailable) "car Bluetooth music drop unavailable on this head unit; CarPlay music may pause" else null
             if (skip != null) {
                 if (enabled) log(skip)
