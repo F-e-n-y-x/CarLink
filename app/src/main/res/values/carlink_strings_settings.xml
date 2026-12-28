@@ -35,6 +35,8 @@
     <string name="carlink_settings_auto_usb_detail">Start as soon as a phone is connected with a USB cable</string>
     <string name="carlink_settings_start_boot">Start when the car turns on</string>
     <string name="carlink_settings_start_boot_detail">Open CarLink when the stereo turns on. Some stereos also need CarLink allowed in their own auto-start list.</string>
+    <string name="carlink_settings_turn_bluetooth_on">Turn on Bluetooth</string>
+    <string name="carlink_settings_turn_bluetooth_on_detail">For stereos that start with Bluetooth off. CarLink turns this screen’s Bluetooth on when the stereo wakes up and when you open CarLink.</string>
     <string name="carlink_settings_paused_title">Automatic connection is paused</string>
     <string name="carlink_settings_paused_body">You disconnected, so CarLink won’t reconnect on its own until you connect again.</string>
     <string name="carlink_settings_resume">Resume</string>
@@ -417,15 +419,17 @@
     <string name="carlink_settings_act_as_zlink_detail">While CarPlay runs, CarLink disconnects the stereo’s own Bluetooth phone link, so the stereo’s call screen stays off CarPlay, and reconnects it when CarPlay ends. Where the stereo has zLink installed, it also tells the stereo CarPlay runs like zLink, which can send the wheel’s voice and call keys to CarPlay. Applies now.</string>
     <string name="carlink_settings_other_apps_detail">It takes the phone before CarLink can. In its app info, choose Disable, or Force stop.</string>
     <!-- FYT stereos: their own app "Car Link 2.0" (com.syu.carlink), switched off and on through the stereo's own ADB or root (connection/StereoCarLink). -->
-    <string name="carlink_settings_stereo_car_link">Turn off the stereo’s Car Link 2.0</string>
-    <string name="carlink_settings_stereo_car_link_detail">While it is on, it uses the stereo’s Bluetooth module, and CarLink can’t connect wirelessly through it. While it is off, its own CarPlay and Android Auto don’t work. The stereo may ask to allow debugging. Turn Car Link 2.0 back on before you uninstall CarLink.</string>
+    <string name="carlink_settings_stereo_car_link">Freeze the stereo’s Car Link 2.0</string>
+    <string name="carlink_settings_stereo_car_link_detail">Turns it off until you unfreeze it here. While it is on, it uses the stereo’s Bluetooth module, and CarLink can’t connect wirelessly through it. While it is frozen, its own CarPlay and Android Auto don’t work. The stereo may ask to allow debugging. Unfreeze it before you uninstall CarLink.</string>
     <string name="carlink_stereo_car_link_restart_title">Restart the stereo</string>
-    <string name="carlink_stereo_car_link_restart">Car Link 2.0 is off, but it keeps running until the stereo restarts.</string>
+    <string name="carlink_stereo_car_link_restart">Car Link 2.0 is frozen, but it keeps running until the stereo restarts.</string>
     <string name="carlink_stereo_car_link_approve_title">Allow debugging</string>
-    <string name="carlink_stereo_car_link_approve">If the stereo asks “Allow USB debugging?”, choose Always allow. Then tap the switch again.</string>
+    <string name="carlink_stereo_car_link_approve_retry">If the stereo asks “Allow USB debugging?”, choose Always allow. Then try again.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink can’t change this here</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
     <string name="carlink_stereo_car_link_by_hand_off">This stereo doesn’t let CarLink do it, but you can do it on the app’s page:\n\n• Choose Disable.\n• No Disable button? Try Force stop, then come back and tap Connect. Some stereos open Car Link 2.0 again within seconds. Then only the command below helps.\n\nWith a computer and ADB:\n%1$s</string>
+    <!-- %1$s: a command to type on a computer. -->
+    <string name="carlink_stereo_car_link_need_debugging">CarLink needs the stereo’s own ADB for this:\n\n1. In the stereo’s Settings › About, tap the build number 7 times.\n2. In Developer options, turn on USB debugging and ADB over network. Not every stereo has both.\n3. Come back and try again.\n\nNot possible? Open the app’s page and choose Disable. If there is only Force stop, some stereos open Car Link 2.0 again within seconds.\n\nOr use a computer with ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_by_hand_on">This stereo doesn’t let CarLink do it. On the app’s page, choose Enable.\n\nOr with a computer and ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Open the app’s page</string>
     <string name="carlink_settings_daynight_projection">CarPlay and Android Auto</string>

@@ -40,7 +40,7 @@ internal enum class FailureAction {
     LESS_CHARGING,
     LIGHT_PICTURE,
     PICTURE_SETTINGS,
-    /** Android's page of an FYT stereo's own Car Link app, which holds the Bluetooth module. */
+    /** Freeze an FYT stereo's own Car Link 2.0, which holds the Bluetooth module, and connect again. */
     CAR_LINK_APP,
     AA_SETTINGS,
     /** How to start Android Auto's head unit server, step by step. */

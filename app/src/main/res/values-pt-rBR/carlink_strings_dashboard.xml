@@ -416,7 +416,6 @@
     <string name="carlink_home_error_wifi_details_title_named">“%1$s” precisa da senha</string>
     <string name="carlink_home_error_car_link_title">Bluetooth da central ocupado ou bloqueado</string>
     <!-- "Car Link" is the name of the stereo's own app. -->
-    <string name="carlink_home_error_car_link_body">O app “Car Link” da própria central pode estar usando o Bluetooth. Na página desse app, escolha Desativar ou tente Forçar parada. Depois, volte aqui.</string>
     <string name="carlink_home_fix_direct_once">Usar o Wi-Fi Direct uma vez</string>
     <!-- %1$s: the saved connection type, for example Same Wi-Fi. -->
     <string name="carlink_home_fix_direct_once_sub">%1$s continua sendo sua escolha</string>
@@ -439,7 +438,6 @@
     <string name="carlink_home_fix_type_sub">Está definido como %1$s</string>
     <string name="carlink_home_fix_light_picture">Usar imagem Leve</string>
     <string name="carlink_home_fix_picture_settings">Configurações de imagem</string>
-    <string name="carlink_home_fix_car_link">Abrir a página do app Car Link</string>
     <string name="carlink_home_fix_steps">Mostrar os passos</string>
     <!-- "App page": Android's App info screen for CarLink. -->
     <string name="carlink_home_fix_app_page">Abrir a página do app CarLink</string>

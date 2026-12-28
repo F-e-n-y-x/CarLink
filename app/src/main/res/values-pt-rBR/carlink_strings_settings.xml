@@ -416,7 +416,6 @@
     <string name="carlink_stereo_car_link_restart_title">Reinicie a central</string>
     <string name="carlink_stereo_car_link_restart">O Car Link 2.0 está desativado, mas continua funcionando até a central reiniciar.</string>
     <string name="carlink_stereo_car_link_approve_title">Permita a depuração</string>
-    <string name="carlink_stereo_car_link_approve">Se a central perguntar “Permitir a depuração USB?”, escolha Sempre permitir. Depois, toque na opção de novo.</string>
     <string name="carlink_stereo_car_link_by_hand_title">O CarLink não consegue mudar isso aqui</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
     <string name="carlink_stereo_car_link_by_hand_off">Esta central não deixa o CarLink fazer isso, mas você pode fazer na página do app:\n\n• Escolha Desativar.\n• Não há o botão Desativar? Tente Forçar parada, depois volte e toque em Conectar. Algumas centrais abrem o Car Link 2.0 de novo em segundos. Nesse caso, só o comando abaixo resolve.\n\nCom um computador e o ADB:\n%1$s</string>

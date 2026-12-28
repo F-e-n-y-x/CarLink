@@ -65,6 +65,8 @@ data class ConnectionPrefs(
     val autoConnectBluetooth: Boolean,
     val startOnBoot: Boolean,
     val autoConnectPaused: Boolean,
+    /** "Turn on Bluetooth" (#255); null where Android does not let an app do it, and the row is hidden. */
+    val turnBluetoothOn: Boolean? = null,
     /** The floating switcher over the projection (Settings › General). */
     val floatingSwitcher: Boolean = true,
     /** "Wireless through the stereo's Bluetooth module (experimental)" (Settings › Connection, advanced). */
@@ -880,6 +882,11 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     fun setAutoConnectUsb(on: Boolean) { preferences.autoConnectUsb = on; _connection.value = readConnection() }
     fun setAutoConnectBluetooth(on: Boolean) { preferences.autoConnectBluetooth = on; _connection.value = readConnection() }
     fun setStartOnBoot(on: Boolean) { preferences.startOnBoot = on; _connection.value = readConnection() }
+    fun setTurnBluetoothOn(on: Boolean) {
+        preferences.turnBluetoothOn = on
+        _connection.value = readConnection()
+        if (on) com.carlink.core.connection.BluetoothPower.turnOnIfWanted(app, "turning the setting on")
+    }
     fun resumeAutoConnect() { preferences.autoConnectPaused = false; _connection.value = readConnection() }
     fun setWirelessOnExternalBluetooth(on: Boolean) {
         preferences.wirelessOnExternalBluetooth = on
@@ -934,21 +941,31 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private val _stereoCarLinkResult = MutableStateFlow<com.carlink.core.connection.StereoCarLink.Result?>(null)
-    /** What came of the last [setStereoCarLinkOff] when there is something to say: Settings shows it until it is closed. */
+    /** What came of the last [setStereoCarLinkOff] when there is something to say: Settings or Home shows it until it is closed. */
     val stereoCarLinkResult: StateFlow<com.carlink.core.connection.StereoCarLink.Result?> = _stereoCarLinkResult.asStateFlow()
     private var stereoCarLinkJob: kotlinx.coroutines.Job? = null
+    private val _freezingCarLink = MutableStateFlow(false)
+    /** [setStereoCarLinkOff] is at work, which takes seconds on a slow stereo and longer while the stereo asks. */
+    val freezingCarLink: StateFlow<Boolean> = _freezingCarLink.asStateFlow()
+
+    /** The failure screen's Freeze: Car Link 2.0 off, then the failed connection again, unless the driver left it meanwhile. */
+    fun freezeCarLink() = setStereoCarLinkOff(true) { if (link.value.stage == LinkStage.FAILED) retry() }
 
     fun closeStereoCarLinkResult() { _stereoCarLinkResult.value = null }
 
-    /** "Turn off the stereo's Car Link 2.0": over the stereo's own adb or root, one change at a time. */
-    fun setStereoCarLinkOff(off: Boolean) {
+    /** "Freeze the stereo's Car Link 2.0": over the stereo's own adb or root, one change at a time. [done] when it simply worked. */
+    fun setStereoCarLinkOff(off: Boolean, done: () -> Unit = {}) {
         if (stereoCarLinkJob?.isActive == true) return
         stereoCarLinkJob = viewModelScope.launch {
-            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.carlink.core.connection.StereoCarLink.set(app, off)
-            }
+            _freezingCarLink.value = true
+            val result = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.carlink.core.connection.StereoCarLink.set(app, off)
+                }
+            } finally { _freezingCarLink.value = false }
             _connection.value = readConnection()
             _stereoCarLinkResult.value = result.takeIf { it != com.carlink.core.connection.StereoCarLink.Result.DONE }
+            if (result == com.carlink.core.connection.StereoCarLink.Result.DONE) done()
         }
     }
 
@@ -1046,6 +1063,7 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
     // The short pause after a Disconnect is silent: Home shows its normal ready state, no "Resume".
     private fun readConnection() = ConnectionPrefs(
         preferences.autoConnectUsb, preferences.autoConnectBluetooth, preferences.startOnBoot, autoConnectPaused = false,
+        turnBluetoothOn = preferences.turnBluetoothOn.takeIf { com.carlink.core.connection.BluetoothPower.possible() },
         floatingSwitcher = uiPreferences.floatingSwitcher, wirelessOnExternalBluetooth = preferences.wirelessOnExternalBluetooth,
         useAndroidBluetooth = preferences.useAndroidBluetooth, useStereoBluetooth = preferences.useStereoBluetooth, rootMode = preferences.rootMode, autoCarHotspot = preferences.autoCarHotspot,
         androidAutoOnScreen = preferences.androidAutoOnScreen,

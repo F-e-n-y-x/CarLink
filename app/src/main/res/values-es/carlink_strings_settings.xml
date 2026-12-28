@@ -416,7 +416,6 @@
     <string name="carlink_stereo_car_link_restart_title">Reinicia el autorradio</string>
     <string name="carlink_stereo_car_link_restart">Car Link 2.0 está desactivado, pero sigue funcionando hasta que se reinicie el autorradio.</string>
     <string name="carlink_stereo_car_link_approve_title">Permite la depuración</string>
-    <string name="carlink_stereo_car_link_approve">Si el autorradio pregunta «¿Permitir depuración por USB?», elige permitir siempre. Después toca otra vez el interruptor.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink no puede cambiarlo aquí</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
     <string name="carlink_stereo_car_link_by_hand_off">Este autorradio no se lo permite a CarLink, pero puedes hacerlo tú en la página de la app:\n\n• Elige «Inhabilitar».\n• ¿No aparece? Prueba «Forzar detención», vuelve y toca Conectar. Algunos autorradios vuelven a abrir Car Link 2.0 en segundos. En ese caso solo sirve el comando de abajo.\n\nCon un ordenador y ADB:\n%1$s</string>

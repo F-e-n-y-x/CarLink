@@ -61,6 +61,7 @@ class FailureScreenTest {
         override fun retryUsualWay() { calls += "usual way" }
         override fun keepWifiDirect() { calls += "keep" }
         override fun retry() { calls += "retry" }
+        override fun freezeCarLink() { calls += "freeze" }
         override fun useLightPicture() { calls += "light" }
         override fun setUsbCharging(current: UsbChargingCurrent) { calls += "charging $current" }
         override fun fix(problem: LinkProblem) { calls += "fix $problem" }
@@ -230,8 +231,8 @@ class FailureScreenTest {
 
     @Test fun anFytStereoOpensItsCarLinkAppsPage() {
         show { HomeContent(ui(LinkProblem.EXTERNAL_MODULE, "FYT stereo with its Car Link app"), actions) }
-        rule.onNodeWithText("Open the Car Link app’s page").performClick()
-        assertEquals(listOf("fix EXTERNAL_MODULE"), calls)
+        rule.onNodeWithText("Freeze Car Link 2.0").performClick()
+        assertEquals(listOf("freeze"), calls)
     }
 
     @Test fun aLighterPictureIsOneTap() {

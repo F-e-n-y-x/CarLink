@@ -104,6 +104,11 @@ private fun LazyListScope.connectionPage(ui: SettingsUi, actions: SettingsAction
             GroupDivider()
             SwitchRow(stringResource(R.string.carlink_settings_start_boot), c.startOnBoot, actions::setStartOnBoot,
                 description = stringResource(R.string.carlink_settings_start_boot_detail))
+            c.turnBluetoothOn?.let { on ->
+                GroupDivider()
+                SwitchRow(stringResource(R.string.carlink_settings_turn_bluetooth_on), on, actions::setTurnBluetoothOn,
+                    description = stringResource(R.string.carlink_settings_turn_bluetooth_on_detail))
+            }
         }
     }
     // A vendor projection app that takes the phone first (ZLink, FYT's Car Link): the way to turn it off.

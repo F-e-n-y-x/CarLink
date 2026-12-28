@@ -35,6 +35,8 @@
     <string name="carlink_settings_auto_usb_detail">Zaženi takoj, ko je telefon priključen s kablom USB</string>
     <string name="carlink_settings_start_boot">Zaženi ob vklopu avtomobila</string>
     <string name="carlink_settings_start_boot_detail">Odpre CarLink, ko se avtoradio vklopi. Nekateri avtoradii potrebujejo CarLink dovoljen tudi na svojem seznamu samodejnega zagona.</string>
+    <string name="carlink_settings_turn_bluetooth_on">Vklopi Bluetooth</string>
+    <string name="carlink_settings_turn_bluetooth_on_detail">Za avtoradie, ki se zaženejo z izklopljenim Bluetoothom. CarLink vklopi Bluetooth tega zaslona, ko se avtoradio prebudi in ko odprete CarLink.</string>
     <string name="carlink_settings_paused_title">Samodejno povezovanje je začasno ustavljeno</string>
     <string name="carlink_settings_paused_body">Prekinili ste povezavo, zato se CarLink ne bo sam znova povezal, dokler se ne povežete znova.</string>
     <string name="carlink_settings_resume">Nadaljuj</string>
@@ -420,15 +422,17 @@
     <string name="carlink_settings_act_as_zlink_detail">Med delovanjem CarPlaya CarLink prekine povezavo Bluetooth avtoradia s telefonom, da zaslon za klice avtoradia ne prekriva CarPlaya, in jo znova vzpostavi, ko se CarPlay konča. Kjer ima avtoradio nameščen zLink, avtoradiu tudi sporoči, da CarPlay deluje kot zLink, kar lahko pošlje tipke za glas in klice na volanu v CarPlay. Velja takoj.</string>
     <string name="carlink_settings_other_apps_detail">Prevzame telefon, preden ga lahko CarLink. V podatkih o aplikaciji izberite Onemogoči ali Prisilna ustavitev.</string>
     <!-- FYT stereos: their own app "Car Link 2.0" (com.syu.carlink), switched off and on through the stereo's own ADB or root (connection/StereoCarLink). -->
-    <string name="carlink_settings_stereo_car_link">Izklopi Car Link 2.0 avtoradia</string>
-    <string name="carlink_settings_stereo_car_link_detail">Ko je vklopljen, uporablja modul Bluetooth avtoradia, zato se CarLink prek njega ne more povezati brezžično. Ko je izklopljen, njegova CarPlay in Android Auto ne delujeta. Avtoradio lahko vpraša za dovoljenje za odpravljanje napak. Pred odstranitvijo CarLinka ga znova vklopite.</string>
+    <string name="carlink_settings_stereo_car_link">Zamrzni Car Link 2.0 avtoradia</string>
+    <string name="carlink_settings_stereo_car_link_detail">Izklopi ga, dokler ga tukaj ne odmrznete. Ko je vklopljen, uporablja modul Bluetooth avtoradia, zato se CarLink prek njega ne more povezati brezžično. Ko je zamrznjen, njegova CarPlay in Android Auto ne delujeta. Avtoradio lahko vpraša za dovoljenje za odpravljanje napak. Odmrznite ga, preden odstranite CarLink.</string>
     <string name="carlink_stereo_car_link_restart_title">Znova zaženite avtoradio</string>
-    <string name="carlink_stereo_car_link_restart">Car Link 2.0 je izklopljen, vendar deluje, dokler avtoradia znova ne zaženete.</string>
+    <string name="carlink_stereo_car_link_restart">Car Link 2.0 je zamrznjen, vendar deluje, dokler avtoradia znova ne zaženete.</string>
     <string name="carlink_stereo_car_link_approve_title">Dovolite odpravljanje napak</string>
-    <string name="carlink_stereo_car_link_approve">Če avtoradio vpraša, ali dovolite odpravljanje napak USB, izberite, da vedno dovolite. Nato znova tapnite stikalo.</string>
+    <string name="carlink_stereo_car_link_approve_retry">Če avtoradio vpraša, ali dovolite odpravljanje napak USB, izberite, da vedno dovolite. Nato poskusite znova.</string>
     <string name="carlink_stereo_car_link_by_hand_title">CarLink tega tukaj ne more spremeniti</string>
     <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
     <string name="carlink_stereo_car_link_by_hand_off">Ta avtoradio CarLinku tega ne dovoli, lahko pa to naredite sami na strani aplikacije:\n\n• Izberite Onemogoči.\n• Ni gumba Onemogoči? Poskusite Prisilna ustavitev, se vrnite in tapnite Poveži. Nekateri avtoradii Car Link 2.0 v nekaj sekundah znova odprejo. Takrat pomaga le spodnji ukaz.\n\nZ računalnikom in ADB:\n%1$s</string>
+    <!-- %1$s: a command to type on a computer. -->
+    <string name="carlink_stereo_car_link_need_debugging">CarLink za to potrebuje ADB na samem avtoradiu:\n\n1. V nastavitvah avtoradia odprite podatke o napravi in 7-krat tapnite številko različice.\n2. V možnostih za razvijalce vklopite odpravljanje napak USB in ADB prek omrežja. Nekateri avtoradii nimajo obojega.\n3. Vrnite se in poskusite znova.\n\nNi mogoče? Odprite stran aplikacije in izberite Onemogoči. Če je na voljo samo Prisilna ustavitev, nekateri avtoradii Car Link 2.0 v nekaj sekundah znova odprejo.\n\nAli z računalnikom in ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_by_hand_on">Ta avtoradio CarLinku tega ne dovoli. Na strani aplikacije izberite Omogoči.\n\nAli z računalnikom in ADB:\n%1$s</string>
     <string name="carlink_stereo_car_link_open">Odpri stran aplikacije</string>
     <string name="carlink_settings_daynight_projection">CarPlay in Android Auto</string>

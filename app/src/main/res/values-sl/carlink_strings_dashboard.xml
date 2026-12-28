@@ -421,7 +421,7 @@
     <string name="carlink_home_error_wifi_details_title_named">„%1$s“ potrebuje geslo</string>
     <string name="carlink_home_error_car_link_title">Bluetooth avtoradia je zaseden ali blokiran</string>
     <!-- "Car Link" is the name of the stereo's own app. -->
-    <string name="carlink_home_error_car_link_body">Morda ga uporablja njegova aplikacija „Car Link“. Na njeni strani izberite Onemogoči ali poskusite Prisilna ustavitev, nato se vrnite.</string>
+    <string name="carlink_home_error_car_link_freeze_body">Morda ga uporablja njegov Car Link 2.0. Zamrznite ga in CarLink se znova poveže. Odmrznete ga v Nastavitve › Povezava.</string>
     <string name="carlink_home_fix_direct_once">Enkrat uporabi Wi-Fi Direct</string>
     <!-- %1$s: the saved connection type, for example Same Wi-Fi. -->
     <string name="carlink_home_fix_direct_once_sub">%1$s ostane vaša izbira</string>
@@ -444,7 +444,8 @@
     <string name="carlink_home_fix_type_sub">Nastavljeno je na %1$s</string>
     <string name="carlink_home_fix_light_picture">Uporabi lahko sliko</string>
     <string name="carlink_home_fix_picture_settings">Nastavitve slike</string>
-    <string name="carlink_home_fix_car_link">Odpri stran aplikacije Car Link</string>
+    <string name="carlink_home_fix_freeze_car_link">Zamrzni Car Link 2.0</string>
+    <string name="carlink_home_fix_freezing_car_link">Zamrzovanje Car Link 2.0…</string>
     <string name="carlink_home_fix_steps">Pokaži korake</string>
     <!-- "App page": Android's App info screen for CarLink. -->
     <string name="carlink_home_fix_app_page">Odpri stran aplikacije CarLink</string>
@@ -466,5 +467,5 @@
     <string name="carlink_message_direct_keep">Uporabljaj ga še naprej</string>
     <string name="carlink_message_direct_kept">Vrsta povezave je zdaj Wi-Fi Direct. Spremenite jo v Nastavitve › Povezava.</string>
     <string name="carlink_message_light_picture">Slika je zdaj nastavljena na Lahka. Spremenite jo v Nastavitve › Zaslon.</string>
-    <string name="carlink_message_stereo_car_link">Car Link 2.0 avtoradia je znova vklopljen, zato CarLink ne more uporabljati modula Bluetooth avtoradia. Izklopite ga v Nastavitve › Povezava.</string>
+    <string name="carlink_message_stereo_car_link">Car Link 2.0 avtoradia je znova vklopljen, zato CarLink ne more uporabljati modula Bluetooth avtoradia. Zamrznite ga v Nastavitve › Povezava.</string>
 </resources>

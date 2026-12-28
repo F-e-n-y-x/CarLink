@@ -425,7 +425,7 @@
     <string name="carlink_home_error_wifi_details_title_named">“%1$s” needs its password</string>
     <string name="carlink_home_error_car_link_title">The stereo’s Bluetooth is busy or blocked</string>
     <!-- "Car Link" is the name of the stereo's own app. -->
-    <string name="carlink_home_error_car_link_body">Its own “Car Link” app may be using it. On that app’s page, choose Disable, or try Force stop. Then come back here.</string>
+    <string name="carlink_home_error_car_link_freeze_body">Its own Car Link 2.0 may be using it. Freeze it, and CarLink connects again. To unfreeze it: Settings › Connection.</string>
     <string name="carlink_home_fix_direct_once">Use Wi-Fi Direct once</string>
     <!-- %1$s: the saved connection type, for example Same Wi-Fi. -->
     <string name="carlink_home_fix_direct_once_sub">%1$s stays your choice</string>
@@ -448,7 +448,8 @@
     <string name="carlink_home_fix_type_sub">It is set to %1$s</string>
     <string name="carlink_home_fix_light_picture">Use Light picture</string>
     <string name="carlink_home_fix_picture_settings">Picture settings</string>
-    <string name="carlink_home_fix_car_link">Open the Car Link app’s page</string>
+    <string name="carlink_home_fix_freeze_car_link">Freeze Car Link 2.0</string>
+    <string name="carlink_home_fix_freezing_car_link">Freezing Car Link 2.0…</string>
     <string name="carlink_home_fix_steps">Show the steps</string>
     <!-- "App page": Android's App info screen for CarLink. -->
     <string name="carlink_home_fix_app_page">Open CarLink’s app page</string>
@@ -470,5 +471,5 @@
     <string name="carlink_message_direct_keep">Keep using it</string>
     <string name="carlink_message_direct_kept">The connection type is now Wi-Fi Direct. Change it in Settings › Connection.</string>
     <string name="carlink_message_light_picture">Picture is now set to Light. Change it in Settings › Display.</string>
-    <string name="carlink_message_stereo_car_link">The stereo’s Car Link 2.0 is on again, so CarLink can’t use the stereo’s Bluetooth module. Turn it off in Settings › Connection.</string>
+    <string name="carlink_message_stereo_car_link">The stereo’s Car Link 2.0 is on again, so CarLink can’t use the stereo’s Bluetooth module. Freeze it in Settings › Connection.</string>
 </resources>

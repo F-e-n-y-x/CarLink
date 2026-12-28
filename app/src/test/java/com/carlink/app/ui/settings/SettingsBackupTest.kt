@@ -61,7 +61,7 @@ class SettingsBackupTest {
             interfaceScale = 1.3f; floatingSwitcher = false; autoCheckUpdates = !autoCheckUpdates
         }
         CarLinkPreferences(app).apply {
-            autoConnectUsb = false; autoConnectBluetooth = !autoConnectBluetooth; startOnBoot = !startOnBoot
+            autoConnectUsb = false; autoConnectBluetooth = !autoConnectBluetooth; startOnBoot = !startOnBoot; turnBluetoothOn = true
             wirelessOnExternalBluetooth = !wirelessOnExternalBluetooth; useAndroidBluetooth = !useAndroidBluetooth
             androidAutoOnScreen = !androidAutoOnScreen; rootMode = true
         }
@@ -107,7 +107,7 @@ class SettingsBackupTest {
         assertFalse(CarLinkPreferences(app).autoConnectUsb)
         // Every exported value is back as it was, in its own file.
         val settings = JSONObject(text).getJSONObject("settings")
-        assertEquals("every CarLink screen and start preference set above", 12, settings.getJSONObject("carlink").length())
+        assertEquals("every CarLink screen and start preference set above", 13, settings.getJSONObject("carlink").length())
         settings.keys().forEach { file ->
             val stored = app.getSharedPreferences(file, 0).all
             val section = settings.getJSONObject(file)

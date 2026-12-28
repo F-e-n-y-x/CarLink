@@ -1,9 +1,12 @@
 package com.carlink.app.ui.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.carlink.app.R
 import com.carlink.app.ui.premium.IonButton
@@ -28,10 +31,15 @@ internal fun StereoCarLinkDialog(result: StereoCarLink.Result, off: Boolean, onD
             })) },
             text = { Text(when (result) {
                 StereoCarLink.Result.RESTART -> stringResource(R.string.carlink_stereo_car_link_restart)
-                StereoCarLink.Result.NOT_APPROVED -> stringResource(R.string.carlink_stereo_car_link_approve)
-                else -> stringResource(if (off) R.string.carlink_stereo_car_link_by_hand_on else R.string.carlink_stereo_car_link_by_hand_off,
+                StereoCarLink.Result.NOT_APPROVED -> stringResource(R.string.carlink_stereo_car_link_approve_retry)
+                else -> stringResource(when {
+                    off -> R.string.carlink_stereo_car_link_by_hand_on
+                    // Refused: the command got through, so debugging is on already.
+                    result == StereoCarLink.Result.REFUSED -> R.string.carlink_stereo_car_link_by_hand_off
+                    else -> R.string.carlink_stereo_car_link_need_debugging
+                },
                     stereoCarLinkCommand(off))
-            }, color = scheme.onSurfaceVariant) },
+            }, Modifier.verticalScroll(rememberScrollState()), color = scheme.onSurfaceVariant) },
             confirmButton = {
                 if (byHand) IonButton(stringResource(R.string.carlink_stereo_car_link_open), onOpenApp)
                 else IonButton(stringResource(R.string.carlink_restore_error_ok), onDismiss)
