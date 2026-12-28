@@ -2846,7 +2846,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun showSidePanel(show: Boolean) {
         val areas = sessionDisplay?.viewAreas ?: return
         val view = videoView ?: return
-        val split = isMultiWindowActive()
+        val split = isMultiWindowActive() || inLauncherCard(DisplaySize(view.width, view.height)) // CarLink: #244
         val portrait = if (split) screenPortrait() else view.height > view.width
         val target = if (show) areas.sidePanel(portrait, SidePanelSettings.sixths(this)) else areas.indexFor(view.width, view.height, split, portrait)
         val sent = target != null && controller?.showViewArea(target) == true
@@ -5173,11 +5173,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         // A fixed dock, split-screen support or a turning screen declares several areas the car switches
         // between live. A session that starts in split screen sizes its canvas to that window, so it keeps
         // the plain canvas and one area for it.
-        val inSplitScreen = isMultiWindowActive()
+        val inSplitScreen = isMultiWindowActive() || inLauncherCard(size) // CarLink: #244
+        val splitAreas = SplitScreenSettings.enabled(this) || LauncherCardWindow.enabled(this) // CarLink: #244
         val dock = CarPlayDock.load(this).also { sessionDock = it }
         // The whole screen and CarPlay's full window in each orientation: the system bars take their
         // place in both, so a remembered split window is sized against the window of its orientation.
-        val screen = android.util.DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+        val screen = wholeScreen() // CarLink: #244
         val screenLong = maxOf(screen.widthPixels, screen.heightPixels)
         val screenShort = minOf(screen.widthPixels, screen.heightPixels)
         val (landscapeWindow, portraitWindow) = CarPlayRotation.turnedWindows(size.width, size.height,
@@ -5188,7 +5189,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val divider = (systemDimension("docked_stack_divider_thickness") -
             2 * systemDimension("docked_stack_divider_insets")).coerceAtLeast(0)
         val splitWindow: (Boolean) -> Pair<Float, Float>? = { portrait ->
-            if (SplitScreenSettings.enabled(this) && !inSplitScreen) {
+            if (splitAreas && !inSplitScreen) { // CarLink: splitAreas
                 val window = if (portrait) portraitWindow else landscapeWindow
                 val expected = SplitScreenSettings.expectedWindow(portrait, screenLong, screenShort,
                     statusBar, navigationBar, divider)
@@ -5234,6 +5235,10 @@ open class CarPlayHostActivity : ComponentActivity() {
             ), dock, splitWindow, startPortrait = size.height > size.width, sidePanel = SidePanelSettings.enabled(this),
                 rightHandDrive = rightHandDrive, sizeWidthsMm = sizeWidthsMm, sessionWidthMm = liveBaseMm) // CarLink
                 ?.also { areas -> areas.sizeVariant(widthPhysicalMm)?.let(areas::use) } // CarLink: start at the chosen size
+        }
+        // CarLink: #244 a session that starts in the launcher card has the whole screen's canvas and begins on the card's area.
+        activeDisplaySize?.takeIf { !inSplitScreen && inLauncherCard(it) }?.let { card ->
+            viewAreas?.indexFor(card.width, card.height, splitScreen = true, portrait = screenPortrait())?.let(viewAreas::use)
         }
         pendingViewAreas = viewAreas
         val declared = if (viewAreas == null) canvas else canvas.copy(viewAreas = viewAreas.areas, initialViewArea = viewAreas.current)
@@ -5568,6 +5573,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     activeAirPlaySession = session
+                    // CarLink: #244 the window changed while this session was still connecting, longer than the retries lasted.
+                    pendingViewArea?.let { area -> sessionDisplay?.viewAreas?.let { retryViewArea(area, it) } }
                     if (!session.hasRenderedMainFrame) clusterSurface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
                     val pending = pendingIphoneCornerMask
                     if (pending?.first === session) {
@@ -6025,7 +6032,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val size = DisplaySize(width, height)
         if (size == pendingDisplaySize) return
         mainHandler.removeCallbacks(applyDisplaySize)
-        if (size == activeDisplaySize && !displayLayoutChanged()) {
+        if (size == activeDisplaySize && !displayLayoutChanged() && !launcherCardAreaStale(size)) { // CarLink: #244
             pendingDisplaySize = null
             // A rotation back can cancel the last pending resize after teardown has finished.
             maybeStartCarPlay()
@@ -6136,7 +6143,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun applyViewArea(size: DisplaySize, display: CarPlaySessionDisplay): Boolean {
         val areas = display.viewAreas ?: return false
         if (controller == null || menuOpen || handshakeResetInProgress || shuttingDown.get()) return false
-        val split = isMultiWindowActive()
+        val split = isMultiWindowActive() || inLauncherCard(size) // CarLink: #244
         // A full window's own shape tells the screen's orientation; during a turn the display metrics and
         // rotation can lag behind the window. A split-screen window can have either shape, so it asks the
         // display, which is settled then.
@@ -6155,7 +6162,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (turned && !areas.turnsWithScreen) return false
         if (split) {
             // Against the whole screen, which the system bars (shown in BYD's split screen) do not change.
-            val screen = android.util.DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+            val screen = wholeScreen() // CarLink: #244
             val screenLong = maxOf(screen.widthPixels, screen.heightPixels).toFloat()
             val screenShort = minOf(screen.widthPixels, screen.heightPixels).toFloat()
             if (screenLong > 0 && screenShort > 0) {
@@ -6234,9 +6241,46 @@ open class CarPlayHostActivity : ComponentActivity() {
     /** Whether the screen itself is portrait now (DiPlay's own window may be a split-screen part of it). */
     @Suppress("DEPRECATION")
     private fun screenPortrait(): Boolean {
-        val metrics = android.util.DisplayMetrics()
-        windowManager.defaultDisplay.getRealMetrics(metrics)
+        val metrics = wholeScreen() // CarLink: #244
         return metrics.heightPixels > metrics.widthPixels
+    }
+
+    /** CarLink: #244 the screen this window is on; for a launcher card, which can be on a display of the launcher's own, the stereo's. */
+    @Suppress("DEPRECATION")
+    private fun wholeScreen(): android.util.DisplayMetrics {
+        val stereo = if (LauncherCardWindow.enabled(this)) {
+            getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        } else null
+        return android.util.DisplayMetrics().also { (stereo ?: windowManager.defaultDisplay).getRealMetrics(it) }
+    }
+
+    /** CarLink: #244 whether [size] is a launcher card's window (LauncherCardWindow). */
+    private fun inLauncherCard(size: DisplaySize): Boolean {
+        if (isMultiWindowActive() || !LauncherCardWindow.enabled(this)) return false
+        val screen = wholeScreen()
+        return LauncherCardWindow.isCard(size.width, size.height, screen.widthPixels, screen.heightPixels)
+    }
+
+    /**
+     * CarLink: #244 the session is still on the other area than this window needs: a host that adopts a session
+     * started in the card opens with the whole screen's size noted, so an unchanged size must not end the check.
+     */
+    private fun launcherCardAreaStale(size: DisplaySize): Boolean {
+        if (!LauncherCardWindow.enabled(this) || isMultiWindowActive() || pendingViewArea != null) return false
+        val areas = sessionDisplay?.viewAreas ?: return false
+        return areas.kindOf(areas.current) == CarPlayViewAreas.Kind.SPLIT_SCREEN && !inLauncherCard(size)
+    }
+
+    /** CarLink: #244 the window a start in the launcher card makes its canvas for: the whole screen's, once CarPlay has filled it. */
+    private fun launcherCardStart(card: DisplaySize): DisplaySize {
+        val screen = wholeScreen()
+        val portrait = screen.heightPixels > screen.widthPixels
+        SplitScreenSettings.saveWindow(this, portrait, card.width / screen.widthPixels.toFloat(), card.height / screen.heightPixels.toFloat())
+        val (width, height) = LauncherCardWindow.fullWindow(this, portrait) ?: return card
+        val message = "Launcher card ${card.width}x${card.height}; starting for the whole screen ${width}x$height"
+        appendLog(message)
+        Log.i(TAG, message)
+        return DisplaySize(width, height)
     }
 
     @Suppress("DEPRECATION")
@@ -6379,7 +6423,12 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     /** CarLink: upstream #1468. Remembers [size] as DiPlay's full-screen window when DiPlay is in front on the main display. */
     private fun noteFrontWindow(size: DisplaySize) {
-        if (!hostAppearanceResumed || temporarySystemBarsVisible || sharedWindowPlace() != null) return
+        if (!hostAppearanceResumed || temporarySystemBarsVisible) return
+        if (inLauncherCard(size)) return // CarLink: #244
+        if (LauncherCardWindow.enabled(this) && !isMultiWindowActive() &&
+            wholeScreen().let { LauncherCardWindow.isFull(size.width, size.height, it.widthPixels, it.heightPixels) }) // CarLink: #244
+            LauncherCardWindow.saveFullWindow(this, size.height > size.width, size.width, size.height)
+        if (sharedWindowPlace() != null) return
         frontWindow = CarPlayFrontWindow(size.width, size.height, displayRotation(), hideTopBar, hideBottomBar)
     }
 
@@ -6395,6 +6444,7 @@ open class CarPlayHostActivity : ComponentActivity() {
      * launcher's window on another display, the window is used as it is, and nothing waits.
      */
     private fun startWindow(size: DisplaySize): DisplaySize {
+        if (inLauncherCard(size)) return launcherCardStart(size) // CarLink: #244
         if (hostAppearanceResumed || sharedWindowPlace() != null) return size
         // The screen-shape fit measures the window on screen, which a covered window cannot give for another size.
         if (fitsScreenShape()) return size

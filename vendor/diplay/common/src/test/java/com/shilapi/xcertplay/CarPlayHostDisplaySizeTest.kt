@@ -304,6 +304,78 @@ class CarPlayHostDisplaySizeTest {
         assertEquals(0, keepLogs())
     }
 
+    // CarLink #244 (Topway TS18): the launcher shows CarPlay in an 825x488 card of the 1280x720 screen, without multi-window.
+    private fun cardSettings(on: Boolean = true) {
+        AirPlayPersistence.saveAdaptPipResolution(activity, on)
+        AirPlayPersistence.saveCarPlaySameTask(activity, true)
+    }
+
+    private fun cardSession(): Pair<CarPlayViewAreas, CarPlayController> {
+        val areas = CarPlayViewAreas.build(1280, 720, CarPlayDock.AUTOMATIC, 825f / 1280 to 488f / 720)!!
+        val controller = org.mockito.Mockito.mock(CarPlayController::class.java)
+        org.mockito.Mockito.`when`(controller.showViewArea(org.mockito.ArgumentMatchers.anyInt())).thenReturn(true)
+        setField("controller", controller)
+        setField("activeDisplaySize", size(1280, 720))
+        setField("sessionDisplay", CarPlaySessionDisplay(1280, 720, invoke("displayRotation") as Int, true, true, 1280, 720, areas))
+        return areas to controller
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun theLauncherCardGetsItsOwnAreaWithoutReconnecting() {
+        cardSettings()
+        val (areas, controller) = cardSession()
+        val card = areas.index(CarPlayViewAreas.Kind.SPLIT_SCREEN, false, null)!!
+
+        applySize(825, 488)
+        org.mockito.Mockito.verify(controller).showViewArea(card)
+        assertEquals(card, areas.current)
+
+        applySize(1280, 720)
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+    }
+
+    /** Started in the card, the screen closed, opened again full: the new host already notes the full size. */
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aSessionAdoptedFullScreenLeavesTheCardsArea() {
+        cardSettings()
+        val (areas, controller) = cardSession()
+        val card = areas.index(CarPlayViewAreas.Kind.SPLIT_SCREEN, false, null)!!
+        areas.use(card)
+
+        scheduleSize(1280, 720)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+        org.mockito.Mockito.verify(controller).showViewArea(areas.index(CarPlayViewAreas.Kind.FULL_SCREEN, false, null)!!)
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun withoutBothSettingsTheCardOnlyShrinksThePicture() {
+        cardSettings(on = false)
+        val (areas, _) = cardSession()
+        applySize(825, 488)
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+        assertEquals(1, keepLogs())
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aStartInTheCardUsesTheWholeScreensCanvasOnceItIsKnown() {
+        fun start(): Any = activity.javaClass.getDeclaredMethod("startWindow", sizeClass)
+            .apply { isAccessible = true }.invoke(activity, size(825, 488))!!
+        cardSettings()
+        assertEquals("not known yet: the card itself", size(825, 488), start())
+        LauncherCardWindow.saveFullWindow(activity, portrait = false, width = 1280, height = 720)
+        assertEquals(size(1280, 720), start())
+        val (width, height) = SplitScreenSettings.window(activity, portrait = false)
+        assertEquals(825f / 1280, width, 0.001f)
+        assertEquals(488f / 720, height, 0.001f)
+        cardSettings(on = false)
+        assertEquals(size(825, 488), start())
+    }
+
     // #1180, DiLink 4.0 with the navigation bar shown: DiPlay's own video player hides the system bars and
     // the CarPlay window behind it grew from 1920x990 to 1920x1032 just after the video stream's SETUP,
     // which reconnected CarPlay and stopped the video. The bars come back about 0.5 s after DiPlay does.
