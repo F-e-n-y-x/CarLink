@@ -72,6 +72,16 @@ class CarMusicLinkGuardTest {
         assertNull(CarMusicLinkGuard.skipReason(enabled = true, carBluetoothAudio = false, address = phone))
     }
 
+    /** CarLink: #202 the iPhone plays over the car's own Bluetooth, and this screen's link must stay down. */
+    @Test
+    fun keepOffDropsThisScreensLinkAlsoWithCarBluetoothAudio() {
+        fun skip(enabled: Boolean = true, address: String? = phone) =
+            CarMusicLinkGuard.skipReason(enabled, carBluetoothAudio = true, address = address, keepOff = true)
+        assertNull(skip())
+        assertEquals("off in Settings", skip(enabled = false))
+        assertTrue(skip(address = null)!!.contains("no iPhone known"))
+    }
+
     @Test
     fun anUpLinkIsDroppedAfterTheRestoreNoteIsSaved() {
         val journal = FakeJournal()
