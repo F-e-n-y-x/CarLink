@@ -15,6 +15,7 @@ is what the in-app update popup shows.
 - **"Smooth video" (experimental, CarPlay)** now says what it does: it shows frames at the iPhone's own pace, so moving the map can look more even, but touches respond a little later. It works as before and is still off by default.
 - **CarPlay on an upright phone or tablet:** a larger interface size no longer asks the iPhone for a picture so narrow that it answers "CarPlay does not support this display resolution". On a tall phone all sizes therefore look the same upright; in landscape nothing changes. By @layatai.
 - **Car hotspot stuck after sleep:** with "Switch the car hotspot on" enabled, CarLink restarts the stereo's hotspot once when Android says it is on but it doesn't work, instead of failing every CarPlay try. This is for wireless CarPlay over the car hotspot, on stereos where CarLink has switched the hotspot on before. Not yet confirmed on a stereo. Based on work by @faizannazir for DiPlay.
+- **Security:** the secure-connection library (Conscrypt) is updated to 2.10.0, which fixes CVE-2026-132784. Kotlin and Guava are updated too.
 
 ## [1.1.2] - 2026-12-28
 
