@@ -250,6 +250,8 @@ class WifiP2pGroupManager(
             } else if (existing != null) {
                 if (!P2pOwnership.canReclaim(existing.isGroupOwner, existing.networkName,
                         ownership.getString("owned_ssid", null), ssidPrefix)) {
+                    // CarLink: #167 whose group blocks the start, without its name.
+                    diagnostic("Wi-Fi P2P existing group left alone ${P2pOwnership.describe(existing.isGroupOwner, existing.networkName, existing.clientList?.size ?: 0)}")
                     throw P2pResetRequiredException()
                 }
                 diagnostic("Wi-Fi P2P reclaiming retained owned group")
