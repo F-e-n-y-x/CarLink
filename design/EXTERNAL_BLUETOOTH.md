@@ -319,6 +319,28 @@ The unit's Wi-Fi stays on a 2.4 GHz hotspot when the driver uses one, and CarPla
 shares that channel; music arrived in bursts up to 480 ms apart, which the 300 ms wireless buffer
 did not cover. CarPlay audio delay High (1 s) played without a gap.
 
+### HCT/Microntek with a GOC module (issue #258, not supported yet)
+
+A Witson PX5 (rk3368, Android 10, Hal9k mod) has none of the markers above, so the probe says `NONE`,
+yet its Android Bluetooth is a front for the module. Its logcat, from CarLink's own process:
+`goc: BluetoothSocket connect::<mac>`, `goc: bluetooth send addr:<mac>`, then exactly 1.00 s later
+`goc: set SocketState.CONNECTED`. The bond state of the "bonded" iPhone reads `NONE`. Every dial in the
+log "connects" in about 1.0 s, and nearly all of them are closed by the stereo's side without a byte.
+The engine's unreal-link check does not see it (it looks for connects under 50 ms), and must not call
+it unreal: some links do carry a whole CarPlay session.
+
+Other projects' findings, on other firmware: HCT's framework adds `BluetoothSocket.connectRfcom()` and
+an exported service `android.microntek.mtcser.BlueToothService` (open-headunit
+[PR #1106](https://github.com/andreknieriem/open-headunit/pull/1106), Android Auto only, socket
+`goc_rfcom`); the ordinary `connect()` uses the socket `goc_spp` whatever UUID was asked for. In one
+`gocsdk`, an address with no open channel makes the daemon dial the plain serial UUID (0x1101), not
+iAP2's (CarConnect's static analysis); on an ECarX E02, `AT#SP` + address + the iAP2 UUID on the
+module's serial line opened the right channel and wireless CarPlay worked over `goc_spp`
+([DiPlay #916](https://github.com/shihabal3amri/DiPlay/issues/916)). Whether this unit's daemon does
+the same is not known. The probe records `/dev/goc_serial`, the two sockets, the daemon's state and the
+HCT markers (`vendor Bluetooth:` line); they decide nothing. The sockets serve one client, so they are
+never connected to as a test.
+
 ### Trying it on a stereo, step by step
 
 1. Install CarLink, open Diagnostics and check **Car stereo Bluetooth**: it should name the module

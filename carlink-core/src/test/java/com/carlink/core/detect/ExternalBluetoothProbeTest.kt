@@ -22,6 +22,7 @@ class ExternalBluetoothProbeTest {
         val bonded: List<String>? = emptyList(),
         val known: Map<String, PhoneKind> = emptyMap(),
         val socket: PortState = PortState.CLOSED,
+        val vendor: () -> VendorBluetooth? = { null },
     ) {
         val portChecks = mutableListOf<String>()
         val socketChecks = mutableListOf<String>()
@@ -39,6 +40,7 @@ class ExternalBluetoothProbeTest {
             knownPhones = { known },
             ownPackages = setOf("com.carlink.app.hudtest"),
             zjSocket = { socketChecks += it; socket },
+            vendorBluetooth = { vendor() },
         )
 
         fun probe(complete: Boolean = true) = ExternalBluetoothProbe.probe(sources(), complete)
@@ -251,6 +253,30 @@ class ExternalBluetoothProbeTest {
             assertTrue("missing '$part' in\n$block", part in block)
         }
         assertFalse(phone in block)
+    }
+
+    /** #258: an HCT PX5 whose Android Bluetooth is a front for a GOC module. It is named and routes nothing. */
+    @Test fun anHctStereosModuleIsNamedAndChangesNothing() {
+        val hct = Stereo(nodes = ExternalBluetoothProbe.GOC_NODES.toSet(), props = mapOf("init.svc.gocsdk" to "running"),
+            vendor = { VendorBluetooth(socketBridge = true, hctService = "10 enabled=true exported=true permission=none") })
+        val report = hct.probe()
+        assertEquals(StereoBluetooth.NONE, report.classification)
+        assertTrue(report.signals.isEmpty())
+        assertFalse(report.provisional)
+        assertTrue(hct.socketChecks.isEmpty())
+        val block = report.format()
+        for (part in listOf("node /dev/goc_serial=exists", "node /dev/socket/goc_spp=exists", "prop init.svc.gocsdk=running",
+            "vendor Bluetooth: connectRfcom=true hctService=10 enabled=true exported=true permission=none")) {
+            assertTrue("missing '$part' in\n$block", part in block)
+        }
+        assertTrue("connectRfcom=false hctService=absent" in Stereo(vendor = { VendorBluetooth(false, null) }).probe().format())
+        assertTrue("vendor Bluetooth: not checked" in hct.probe(complete = false).format())
+        assertTrue("vendor Bluetooth: not checked" in Stereo(vendor = { error("no") }).probe().format())
+    }
+
+    @Test fun aVendorMethodIsFoundByName() {
+        assertEquals(true, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "close"))
+        assertEquals(false, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "connectRfcom"))
     }
 
     @Test fun theAppsBuiltIntoAc8227lStereosAreNamedAndChangeNothingElse() {
