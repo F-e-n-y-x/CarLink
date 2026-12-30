@@ -10,6 +10,7 @@ is what the in-app update popup shows.
 - **New setting, "Turn on Bluetooth":** for stereos that start with Bluetooth off. It works up to Android 12L; newer versions don't let apps do this. Off by default (#255).
 - **"Keep Bluetooth music disconnected"** now also works when CarPlay's sound plays through the car's own Bluetooth. If you hear CarPlay through this stereo's Bluetooth, keep it off, or there is no sound (#202).
 - **CarPlay in a launcher card (experimental):** with "Fit CarPlay to a split screen" on too, CarPlay fits the card and the full screen without reconnecting, once it has been in both (#244).
+- **CarPlay in a launcher card:** on stereos whose home screen reports the card as a split screen, CarPlay no longer reconnects the first time it goes full screen after each start, or when the app list or rear camera opens (#244).
 
 ## [1.1.2] - 2026-12-28
 

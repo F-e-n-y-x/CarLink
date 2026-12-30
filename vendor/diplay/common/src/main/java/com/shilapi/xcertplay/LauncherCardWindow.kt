@@ -3,8 +3,8 @@ package com.shilapi.xcertplay
 import android.content.Context
 
 /**
- * CarLink (#244): a stereo's home screen that shows CarPlay in a card. The card is a smaller window that Android does
- * not call multi-window, so CarPlay only shrank its picture there, or reconnected. With "Keep CarPlay in the launcher
+ * CarLink (#244): a stereo's home screen that shows CarPlay in a card. The card is a smaller window; some
+ * launchers report it as multi-window (Topway), others not. CarPlay only shrank its picture there, or reconnected. With "Keep CarPlay in the launcher
  * card" and "Fit CarPlay to a split screen" both on, the card gets a view area of its own ([CarPlayViewAreas]), like
  * the head unit's split screen, and CarPlay moves between the card and the whole screen without reconnecting.
  */
