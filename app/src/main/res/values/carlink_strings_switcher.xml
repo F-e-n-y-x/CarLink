@@ -8,11 +8,12 @@
     <string name="carlink_switcher_disconnect_title">Disconnect %1$s?</string>
     <string name="carlink_switcher_disconnect_body">Directions and music stop. Automatic connection pauses for 10 minutes.</string>
     <plurals name="carlink_switcher_phones">
-        <item quantity="one">%d phone</item>
-        <item quantity="other">%d phones</item>
+        <item quantity="one">%1$d phone</item>
+        <item quantity="other">%1$d phones</item>
     </plurals>
     <string name="carlink_switcher_picture_size">Picture size</string>
     <string name="carlink_switcher_stereo_apps">Stereo apps</string>
+    <!-- The stereo's own home screen. -->
     <string name="carlink_switcher_stereo_apps_value">Launcher</string>
     <!-- The CarLink tile's value: it opens CarLink's Home. -->
     <string name="carlink_switcher_open">Open</string>
@@ -39,6 +40,7 @@
     <string name="carlink_switcher_not_now">Not now</string>
     <!-- Name of a plugged-in phone that did not report one. -->
     <string name="carlink_switcher_phone_fallback">the new phone</string>
+    <!-- Makes the whole screen darker at night. -->
     <string name="carlink_switcher_dimmer">Dimmer</string>
     <string name="carlink_switcher_dimmer_off">Off</string>
 </resources>

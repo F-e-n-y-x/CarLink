@@ -1,5 +1,6 @@
 package com.carlink.app.ui.about
 
+import android.icu.text.RelativeDateTimeFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +59,7 @@ import com.carlink.app.ui.settings.rowPadding
 import com.carlink.app.ui.theme.CarLinkTheme
 import com.carlink.app.ui.theme.CarLinkTokens
 import com.carlink.app.ui.theme.UiProfile
+import com.carlink.app.ui.settings.SegmentedRow
 import com.carlink.app.ui.settings.SwitchRow
 import com.carlink.app.update.UpdateState
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,7 +81,7 @@ internal data class AboutUpdatesUi(
     val lastCheck: Long,
     /** "Now" for the "last checked" text; fixed in the gallery. */
     val now: Long = System.currentTimeMillis(),
-    /** "Get test versions" (GitHub pre-releases). */
+    /** The Beta channel (GitHub pre-releases). */
     val testVersions: Boolean = false,
 )
 
@@ -133,7 +135,11 @@ fun AboutScreen(onBack: () -> Unit, labUnlocked: Boolean = true, onUnlockLab: ()
         object : AboutUpdateActions {
             override fun checkNow() = updater.checkNow()
             override fun setAutoCheck(enabled: Boolean) = updater.setAutoCheck(enabled)
-            override fun setTestVersions(enabled: Boolean) = updater.setTestVersions(enabled)
+            override fun setTestVersions(enabled: Boolean) {
+                if (enabled == updater.testVersions.value) return
+                updater.setTestVersions(enabled)
+                if (enabled) updater.checkNow() // The driver asked for betas: say at once whether there is one.
+            }
         }
     }
     // Leaving About clears its "You're up to date" / "Couldn't reach GitHub" answer.
@@ -363,8 +369,11 @@ private fun UpdatesCard(facts: AboutFacts, updates: AboutUpdatesUi, actions: Abo
             description = stringResource(R.string.carlink_about_auto_updates_body), icon = R.drawable.carlink_ic_schedule,
             enabled = updates.supported)
         GroupDivider()
-        SwitchRow(stringResource(R.string.carlink_about_test_versions), updates.testVersions && updates.supported, actions::setTestVersions,
-            description = stringResource(R.string.carlink_about_test_versions_body), icon = R.drawable.carlink_ic_bug_report,
+        SegmentedRow(stringResource(R.string.carlink_about_channel),
+            listOf(false to stringResource(R.string.carlink_about_channel_stable), true to stringResource(R.string.carlink_about_channel_beta)),
+            selected = updates.testVersions && updates.supported, onSelect = actions::setTestVersions,
+            description = stringResource(
+                if (updates.testVersions && updates.supported) R.string.carlink_about_channel_beta_body else R.string.carlink_about_channel_stable_body),
             enabled = updates.supported)
     }
 }
@@ -373,7 +382,21 @@ private fun UpdatesCard(facts: AboutFacts, updates: AboutUpdatesUi, actions: Abo
 @Composable
 private fun relativeTime(time: Long, now: Long): String =
     if (now - time in 0 until 60_000L) stringResource(R.string.carlink_about_updates_just_now)
-    else android.text.format.DateUtils.getRelativeTimeSpanString(time, now, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+    else timeAgo(time, now, com.carlink.core.settings.AppLanguage.formatLocale(androidx.compose.ui.platform.LocalContext.current))
+
+/** Android's wording in the default language; its own formatter in [locale] when the driver chose another (before Android 13). */
+internal fun timeAgo(time: Long, now: Long, locale: java.util.Locale): String {
+    val age = now - time
+    val (unit, length) = when {
+        age < android.text.format.DateUtils.HOUR_IN_MILLIS -> RelativeDateTimeFormatter.RelativeUnit.MINUTES to android.text.format.DateUtils.MINUTE_IN_MILLIS
+        age < android.text.format.DateUtils.DAY_IN_MILLIS -> RelativeDateTimeFormatter.RelativeUnit.HOURS to android.text.format.DateUtils.HOUR_IN_MILLIS
+        else -> RelativeDateTimeFormatter.RelativeUnit.DAYS to android.text.format.DateUtils.DAY_IN_MILLIS
+    }
+    if (locale == java.util.Locale.getDefault() || age < 0) {
+        return android.text.format.DateUtils.getRelativeTimeSpanString(time, now, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+    return RelativeDateTimeFormatter.getInstance(locale).format((age / length).toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
+}
 
 // ---- Information --------------------------------------------------------------------------
 
@@ -427,14 +450,13 @@ private fun ColumnScope.LicensesContent(onRead: (String) -> Unit) {
         GroupDivider()
         LinkRow(stringResource(R.string.carlink_about_read_gpl), { onRead(AppInfo.GPL_ASSET) }, icon = R.drawable.carlink_ic_description)
         GroupDivider()
-        LinkRow(stringResource(R.string.carlink_about_read_bydmate), { onRead(AppInfo.BYDMATE_ASSET) }, icon = R.drawable.carlink_ic_description)
+        LinkRow(stringResource(R.string.carlink_about_read_apache), { onRead(AppInfo.APACHE_ASSET) }, icon = R.drawable.carlink_ic_description)
     }
     Spacer(Modifier.height(CarLinkTokens.dimens.gutter))
     GroupHeader(stringResource(R.string.carlink_about_components))
     Spacer(Modifier.height(4.dp))
     CreditItem(stringResource(R.string.carlink_about_lic_diplay_name), stringResource(R.string.carlink_about_lic_diplay))
     CreditItem(stringResource(R.string.carlink_about_lic_diauto_name), stringResource(R.string.carlink_about_lic_diauto))
-    CreditItem(stringResource(R.string.carlink_about_lic_bydmate_name), stringResource(R.string.carlink_about_lic_bydmate))
     CreditItem(stringResource(R.string.carlink_about_lic_ffmpeg_name), stringResource(R.string.carlink_about_lic_ffmpeg))
     CreditItem(stringResource(R.string.carlink_about_lic_libusb_name), stringResource(R.string.carlink_about_lic_libusb))
     CreditItem(stringResource(R.string.carlink_about_lic_speex_name), stringResource(R.string.carlink_about_lic_speex))
@@ -454,7 +476,6 @@ private fun ColumnScope.CreditsContent() {
     CreditItem(stringResource(R.string.carlink_about_lic_diauto_name), stringResource(R.string.carlink_about_credit_diauto))
     CreditItem(stringResource(R.string.carlink_about_credit_openheadunit_name), stringResource(R.string.carlink_about_credit_openheadunit))
     CreditItem(stringResource(R.string.carlink_about_credit_headunit_name), stringResource(R.string.carlink_about_credit_headunit))
-    CreditItem(stringResource(R.string.carlink_about_credit_bydmate_name), stringResource(R.string.carlink_about_credit_bydmate))
     CreditItem(stringResource(R.string.carlink_about_credit_symbols_name), stringResource(R.string.carlink_about_credit_symbols))
 }
 
@@ -462,7 +483,7 @@ private fun ColumnScope.CreditsContent() {
 private fun licenseTitle(path: String): String = stringResource(when (path) {
     AppInfo.AGPL_ASSET -> R.string.carlink_about_read_agpl
     AppInfo.GPL_ASSET -> R.string.carlink_about_read_gpl
-    else -> R.string.carlink_about_read_bydmate
+    else -> R.string.carlink_about_read_apache
 })
 
 /** A full license, reflowed into paragraphs and laid out lazily (the AGPL is ~650 lines). */

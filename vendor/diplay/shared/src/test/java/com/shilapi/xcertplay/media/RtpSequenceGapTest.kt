@@ -43,6 +43,11 @@ class RtpSequenceGapTest {
         assertEquals(listOf(0, 0, 0, 0, 0, 1), lostBefore(1000, 50000, 50001, 50002, 50003, 50005))
     }
 
+    // CarLink: #97 the iPhone sends a lost run again; those late packets are neither losses nor a restart.
+    @Test fun aRunOfResentPacketsCloseBehindIsNotARestart() {
+        assertEquals(listOf(0, 4, 0, 0, 0, 0, 0), lostBefore(100, 105, 101, 102, 103, 104, 106))
+    }
+
     @Test fun aPacketTooShortForASequenceLosesNothing() {
         assertEquals(0, RtpSequenceGap().lostBefore(ByteArray(3)))
     }

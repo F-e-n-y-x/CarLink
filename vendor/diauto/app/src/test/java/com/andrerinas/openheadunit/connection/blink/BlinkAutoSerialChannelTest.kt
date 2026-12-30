@@ -37,6 +37,11 @@ class BlinkAutoSerialChannelTest {
         assertEquals(BlinkAutoSerialChannel.EXIT_STOCK_RUNNING, runGuard(guard, "echo package:com.syu.carlink", "echo 1234; return 0"))
         assertEquals(BlinkAutoSerialChannel.EXIT_UNVERIFIED, runGuard(guard, "echo package:com.syu.carlink", "return 2"))
         assertEquals(BlinkAutoSerialChannel.EXIT_UNVERIFIED, runGuard(guard, "return 2", "return 1"))
+        // CarLink: enabled but force-stopped (#126), as dumpsys prints it; a process of it still refuses the port.
+        val stopped = "echo '    User 0: installed=true hidden=false stopped=true notLaunched=false enabled=0'"
+        assertEquals(0, runGuard(guard, "return 0", "return 1", stopped))
+        assertEquals(BlinkAutoSerialChannel.EXIT_STOCK_RUNNING, runGuard(guard, "return 0", "echo 1234; return 0", stopped))
+        assertEquals(BlinkAutoSerialChannel.EXIT_STOCK_ENABLED, runGuard(guard, "return 0", "return 1", stopped.replace("stopped=true", "stopped=false")))
     }
 
     @Test
@@ -135,10 +140,11 @@ class BlinkAutoSerialChannelTest {
     }
 
     // Windows joins arguments into one command line and leaves inner quotes unescaped, so the script goes on stdin.
-    private fun runGuard(guard: String, pmBody: String, pidofBody: String): Int {
+    private fun runGuard(guard: String, pmBody: String, pidofBody: String, dumpsysBody: String = "return 1"): Int {
         val script = """
             pm() { $pmBody; }
             pidof() { $pidofBody; }
+            dumpsys() { $dumpsysBody; }
             $guard
         """.trimIndent()
         val process = try {

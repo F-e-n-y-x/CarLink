@@ -67,18 +67,20 @@ class PhoneClassifierTest {
             PhoneClassifier.classifyUsb(usb(0x2717, 0xFF48, UsbInterfaceInfo(0xFF, 0xFF, 0x00, hasBulkEndpoint = false))))
     }
 
-    @Test fun rememberedKindWinsOverEverythingButIap2() {
+    @Test fun aStoredTypeCountsAsMuchAsItsSource() {
+        fun stored(kind: PhoneKind, source: FactSource) = Fact(kind, source)
+        val iap2 = setOf(handsFree, PhoneClassifier.IAP2_BLUETOOTH_UUID)
         val renamedIphone = bt("Car phone", setOf(handsFree))
-        assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyBluetooth(renamedIphone, PhoneKind.IPHONE))
-        assertEquals(PhoneKind.ANDROID,
-            PhoneClassifier.classifyBluetooth(bt("iPhone of Sam", emptySet()), PhoneKind.ANDROID))
-        // An iPhone once guessed ANDROID (SDP without iAP2) is put right once iAP2 shows up.
-        assertEquals(PhoneKind.IPHONE,
-            PhoneClassifier.classifyBluetooth(bt("Car phone", setOf(handsFree, PhoneClassifier.IAP2_BLUETOOTH_UUID)), PhoneKind.ANDROID))
+        assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyBluetooth(renamedIphone, stored(PhoneKind.IPHONE, FactSource.SESSION)))
+        assertEquals(PhoneKind.ANDROID, PhoneClassifier.classifyBluetooth(bt("iPhone of Sam"), stored(PhoneKind.ANDROID, FactSource.SESSION)))
+        assertEquals("the driver's choice for this phone stays", PhoneKind.ANDROID,
+            PhoneClassifier.classifyBluetooth(bt("Car phone", iap2), stored(PhoneKind.ANDROID, FactSource.DRIVER)))
+        assertEquals("a guess gives way to iAP2", PhoneKind.IPHONE,
+            PhoneClassifier.classifyBluetooth(bt("Car phone", iap2), stored(PhoneKind.ANDROID, FactSource.ASSUMED)))
     }
 
     @Test fun unknownMemoryIsIgnored() {
-        assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyBluetooth(bt("iPhone"), PhoneKind.UNKNOWN))
+        assertEquals(PhoneKind.IPHONE, PhoneClassifier.classifyBluetooth(bt("iPhone"), Fact(PhoneKind.UNKNOWN, FactSource.DRIVER)))
     }
 
     @Test fun iap2ServiceMeansIphoneWhateverTheName() {
@@ -101,7 +103,7 @@ class PhoneClassifierTest {
     }
 
     @Test fun customNamedPhoneWithoutSdpCacheWaits() {
-        assertEquals(PhoneKind.UNKNOWN, PhoneClassifier.classifyBluetooth(bt("Galaxy"), null))
+        assertEquals(PhoneKind.UNKNOWN, PhoneClassifier.classifyBluetooth(bt("Work phone"), null))
     }
 
     @Test fun nonPhonesAreNotAndroidAuto() {

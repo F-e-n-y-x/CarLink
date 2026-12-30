@@ -17,6 +17,14 @@ internal object P2pOwnership {
                 ssid.removePrefix(prefix).matches(Regex("[A-Za-z0-9]{4}"))) ||
                 // CarLink: the stable identity ends with the car's name instead (P2pStableIdentity.kt).
                 P2pStableIdentityPolicy.isNamespaceName(ssid, prefix))
+
+    /** CarLink: #167 for the log: what kind of group [canReclaim] refused; never its name. */
+    fun describe(isOwner: Boolean, ssid: String?, clients: Int): String = "owner=$isOwner clients=$clients name=" + when {
+        ssid.isNullOrBlank() -> "blank"
+        ssid.startsWith("DIRECT-dp") -> "another_diplay"
+        ssid.startsWith("DIRECT-") -> "direct"
+        else -> "custom"
+    }
 }
 
 class P2pResetRequiredException : IOException("An existing Wi-Fi Direct connection needs a reset")

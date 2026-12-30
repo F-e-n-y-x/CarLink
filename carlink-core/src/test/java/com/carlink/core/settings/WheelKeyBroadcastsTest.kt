@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Looper
 import android.view.KeyEvent
 import com.andrerinas.openheadunit.connection.carkey.CarKeyBroadcastReceiver
+import com.carlink.core.connection.FytZLinkBridge
 import com.carlink.core.settings.DuplicateKeyGate.Source.BROADCAST
 import com.carlink.core.settings.DuplicateKeyGate.Source.ENGINE
 import org.junit.Assert.assertEquals
@@ -57,6 +58,23 @@ class WheelKeyBroadcastsTest {
     @Test fun theSystemMediaButtonIsLeftToMediaSessions() {
         assertFalse(Intent.ACTION_MEDIA_BUTTON in WheelKeyBroadcasts.ACTIONS)
         assertTrue("com.microntek.irkeyDown" in WheelKeyBroadcasts.ACTIONS)
+    }
+
+    @Test fun fytMainServerKeyCommandsArePressesOfTheirCode() {
+        val zlink = Intent(FytZLinkBridge.ACTION).putExtra("command", "REQ_SPEC_FUNC_CMD")
+        assertTrue(FytZLinkBridge.ACTION in WheelKeyBroadcasts.ACTIONS)
+        assertEquals(listOf(1500 to true, 1500 to false), keys(Intent(zlink).putExtra("specFuncCode", 1500)))
+        assertEquals(listOf(5 to true, 5 to false), keys(Intent(zlink).putExtra("specFuncCode", 5)))
+        assertEquals(emptyList<Pair<Int, Boolean>>(), keys(Intent(FytZLinkBridge.ACTION).putExtra("status", "CONNECTED")))
+    }
+
+    @Test fun aStereoCommandAfterTheSameKeyOnTheCarPlayScreenIsDropped() {
+        // FYT's answer key as KEYCODE_CALL on the CarPlay screen, then as MainServer's command 5 (Robolectric's clock stands still).
+        assertFalse(WheelKeyBroadcasts.duplicateOnCarPlay(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CALL)))
+        assertFalse(WheelKeyBroadcasts.duplicateOnCarPlay(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CALL)))
+        assertFalse(WheelKeyBroadcasts.firstOnCarPlay(FytZLinkBridge.ANSWER))
+        // A command with no key event acts.
+        assertTrue(WheelKeyBroadcasts.firstOnCarPlay(FytZLinkBridge.SIRI))
     }
 
     @Test fun learnTakesABroadcastKeyOnItsReleaseAndStopsListeningOnClose() {

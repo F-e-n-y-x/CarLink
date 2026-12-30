@@ -855,6 +855,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                                 videoDecoder.onFirstFrameListener = {
                                     runOnUiThread {
                                         hideReconnectingOverlay()
+                                        startPictureReports() // CarLink: #174
                                     }
                                 }
 
@@ -888,13 +889,14 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                             // If not, onSurfaceChanged() will call startReading() when the surface
                             // becomes available.
                             if (isSurfaceSet) {
-                                commManager.startReading()
+                                startWhenSteady.run() // CarLink: startReading(), see there (#174)
                             }
                         }
                         is CommManager.ConnectionState.TransportStarted -> {
                             watchdogHandler.removeCallbacks(exitRunnable)
                             // A session that started, or came back, in another shape than its window.
                             scheduleShapeCheck()
+                            surfaceFollower.check() // CarLink: #174
                         }
                         else -> {}
                     }
@@ -964,6 +966,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         videoDecoder.onFirstFrameListener = {
             runOnUiThread {
                 hideLoadingOverlay(loadingOverlay)
+                startPictureReports() // CarLink: #174
 
                 // The wizard changed the renderer: the picture is up, so ask the user to confirm it
                 // (issue #767). If they don't, the auto-offer above still catches a broken renderer.
@@ -1017,6 +1020,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         watchdogHandler.removeCallbacks(reconnectingWatchdog)
         watchdogHandler.removeCallbacks(exitRunnable)
         watchdogHandler.removeCallbacks(orientationSettledCheck) // CarLink
+        watchdogHandler.removeCallbacks(pictureReport) // CarLink
+        surfaceFollower.cancel() // CarLink
         if (isOrientationReceiverRegistered) {
             unregisterReceiver(orientationReceiver)
             isOrientationReceiverRegistered = false
@@ -1047,10 +1052,12 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         watchdogHandler.postDelayed(reconnectingWatchdog, 5000)
         // Back in front: the window may have changed shape while this was away.
         scheduleShapeCheck()
+        surfaceFollower.check() // CarLink: #174
+        postPictureReport() // CarLink: one that a pause cancelled
 
 
         if (!isKeyEventReceiverRegistered) {
-            ContextCompat.registerReceiver(this, keyEventReceiver, IntentFilters.keyEvent, ContextCompat.RECEIVER_EXPORTED)
+            ContextCompat.registerReceiver(this, keyEventReceiver, IntentFilters.keyEvent, ContextCompat.RECEIVER_NOT_EXPORTED) // CarLink: only DiAuto's own receivers send keys (setPackage)
             isKeyEventReceiverRegistered = true
         }
 
@@ -1601,6 +1608,14 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         return super.dispatchTouchEvent(ev)
     }
 
+    /**
+     * CarLink: the surface this instance last gave the decoder, handed back in [onDestroy].
+     * The watchdog may pass a fresh wrapper of the TextureView's SurfaceTexture, so this can
+     * differ from the view's own surface; that is fine, onDestroy only needs what the decoder holds.
+     * Main thread only.
+     */
+    private var ownSurface: android.view.Surface? = null
+
     override fun onSurfaceCreated(surface: android.view.Surface) {
         AppLog.i("[UI_DEBUG] [AapProjectionActivity] onSurfaceCreated")
         // Decoder configuration is now in onSurfaceChanged
@@ -1610,6 +1625,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         AppLog.i("[UI_DEBUG] [AapProjectionActivity] onSurfaceChanged. Actual surface dimensions: width=$width, height=$height")
         isSurfaceSet = true
         postOrientationCheck() // CarLink: a rotation that rebuilt the activity (CarLink #31)
+        ownSurface = surface // CarLink: handed back in onDestroy, see there
 
         videoDecoder.setSurface(surface)
         // A surface arriving inside a cycle's own gap must not strand the pending gain.
@@ -1625,7 +1641,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         val prevUsableW = HeadUnitScreenConfig.getUsableWidth()
         val prevUsableH = HeadUnitScreenConfig.getUsableHeight()
 
-        if (HeadUnitScreenConfig.updateSurfaceDimensions(width, height)) {
+        if (followsSurface()) { // CarLink: the block below only for forced scale and a turning screen (#174)
+            surfaceFollower.report(width, height)
+        } else if (HeadUnitScreenConfig.updateSurfaceDimensions(width, height)) {
             AppLog.i("[UI_DEBUG_FIX] Surface mismatch! Expected: ${prevUsableW}x${prevUsableH}, Actual: ${width}x${height}")
 
             // Cache the real surface size for next session
@@ -1657,7 +1675,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             }
             is CommManager.ConnectionState.HandshakeComplete -> {
                 // Handshake already done before surface was ready — start reading now.
-                lifecycleScope.launch { commManager.startReading() }
+                startWhenSteady.run() // CarLink: startReading(), see there (#174)
             }
             is CommManager.ConnectionState.TransportStarted -> {
                 // Surface recreated while transport was already running; request a keyframe.
@@ -1681,6 +1699,91 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             }
         }
         scheduleShapeCheck()
+    }
+
+    // CarLink (#174): twice per session, what the phone really sent and where it is shown.
+    private var pictureReportsDue = 0
+    private val pictureReport = Runnable {
+        (projectionView as? View)?.let {
+            pictureReportsDue--
+            com.andrerinas.openheadunit.utils.PictureReport.logWindow(this, it)
+            com.andrerinas.openheadunit.utils.PictureReport.logPicture(it)
+            postPictureReport()
+        }
+    }
+
+    /** CarLink: a session's first picture is up. */
+    private fun startPictureReports() {
+        pictureReportsDue = PICTURE_REPORT_DELAYS_MS.size
+        postPictureReport()
+    }
+
+    /** CarLink: the next report still due, if any; also after a pause took it away. */
+    private fun postPictureReport() {
+        watchdogHandler.removeCallbacks(pictureReport)
+        if (pictureReportsDue > 0) {
+            watchdogHandler.postDelayed(pictureReport, PICTURE_REPORT_DELAYS_MS[PICTURE_REPORT_DELAYS_MS.size - pictureReportsDue])
+        }
+    }
+
+    // CarLink (#174): the surface's size through a session, see SurfaceFollower.
+    private val surfaceFollower = com.andrerinas.openheadunit.utils.SurfaceFollower(
+        handler = watchdogHandler,
+        covered = {
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) ||
+                androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)
+                    ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        },
+        inFront = { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) },
+        reshaped = {
+            watchdogHandler.removeCallbacks(shapeCheckRunnable)
+            redrawIfReshaped()
+            redrawingForShape
+        },
+        adopted = { width, height ->
+            rememberSurface(width, height)
+            ProjectionViewScaler.updateScale(projectionView as View, videoDecoder.videoWidth, videoDecoder.videoHeight)
+        },
+        tell = ::tellMargins,
+    )
+
+    /** CarLink: forced scale sizes its surface itself, and a turning screen has its own margins (turnMarginsCheck). */
+    private fun followsSurface() = !HeadUnitScreenConfig.forcedScale && !HeadUnitScreenConfig.turning()
+
+    // CarLink (#174): a TextureView tells a resize only here.
+    override fun onSurfaceResized(width: Int, height: Int) {
+        if (followsSurface()) surfaceFollower.report(width, height)
+    }
+
+    /** CarLink (#174): new margins for the running session. */
+    private fun tellMargins(margins: List<Int>): Boolean {
+        if (commManager.connectionState.value !is CommManager.ConnectionState.TransportStarted) return false
+        commManager.sendUpdateUiConfigRequest(margins[0], margins[1], margins[2], margins[3])
+        AppLog.i("[UI_DEBUG_FIX] The surface settled at ${HeadUnitScreenConfig.getUsableWidth()}x${HeadUnitScreenConfig.getUsableHeight()}; margins L/T/R/B=$margins sent")
+        // As in turnMarginsCheck: an open app (Maps) keeps its old shape until video focus comes back. The pair the
+        // keyframe recovery uses, so a pause in between completes it (settleFocusCycle).
+        // Not when the window turned: that session is about to be restarted (orientationSettledCheck).
+        val turned = (HeadUnitScreenConfig.getUsableWidth() > HeadUnitScreenConfig.getUsableHeight()) !=
+            (HeadUnitScreenConfig.getNegotiatedWidth() > HeadUnitScreenConfig.getNegotiatedHeight())
+        if (!turned && commManager.releaseVideoFocusForKeyframe()) {
+            focusCycleGainPending = true
+            watchdogHandler.removeCallbacks(focusCycleGainRunnable)
+            watchdogHandler.postDelayed(focusCycleGainRunnable, WarmRelaunchKeyframePolicy.FOCUS_CYCLE_GAP_MS)
+        }
+        return true
+    }
+
+    // CarLink (#174): startReading() makes the phone ask for the announcement. A full-screen surface smaller than its
+    // window waits until it has kept its size for a moment (SurfaceFollower.msUntilSteady); others start at once.
+    private val startWhenSteady = object : Runnable {
+        override fun run() {
+            watchdogHandler.removeCallbacks(this)
+            if (!isSurfaceSet) return // onSurfaceChanged starts it
+            val wait = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !followsSurface() || !HeadUnitScreenConfig.isImmersive()) 0L
+                else windowManager.currentWindowMetrics.bounds.let { surfaceFollower.msUntilSteady(it.width(), it.height()) }
+            if (wait > 0) watchdogHandler.postDelayed(this, wait)
+            else lifecycleScope.launch { commManager.startReading() }
+        }
     }
 
     private fun rememberSurface(width: Int, height: Int) {
@@ -1799,16 +1902,16 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         // instance's surface teardown is framework-ordered after its onDestroy, and for the GLES
         // backend one main-looper post later still, so it lands after the new instance's
         // setSurface. Acting on it then would release video focus for a stream the new instance
-        // is rendering and stop a decoder that was just rebuilt. All surface ownership changes
-        // happen on the main thread, so this read cannot race the send below.
-        if (!videoDecoder.isCurrentSurface(surface)) {
+        // is rendering and stop a decoder that was just rebuilt. CarLink: detach in the same
+        // operation that checks ownership, before the frame thread can restart on this surface.
+        if (ownSurface === surface) ownSurface = null // CarLink
+        if (!videoDecoder.stopAndDetachIfCurrentSurface(surface)) { // CarLink
             AppLog.i("SurfaceCallback: onSurfaceDestroyed for a stale surface - ignoring. Surface: $surface")
             return
         }
         AppLog.i("SurfaceCallback: onSurfaceDestroyed. Surface: $surface")
         isSurfaceSet = false
         commManager.send(VideoFocusEvent(gain = false, unsolicited = false))
-        videoDecoder.stopIfCurrentSurface(surface, DecoderStopPolicy.REASON_SURFACE_DESTROYED)
     }
 
 
@@ -1860,11 +1963,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         // Logic check: When forcedScale is active, the visual behavior of 'stretchToFill'
         // is inverted (True = Aspect Ratio Centered, False = Stretched to Screen).
         // We adjust the touch mapping to match this visual reality.
-        val isStretch = if (HeadUnitScreenConfig.forcedScale) {
-            !settings.stretchToFill
-        } else {
-            settings.stretchToFill
-        }
+        // CarLink (#174): outside forced scale the canvas always fills the view (getScaleX/Y), whatever the setting.
+        val isStretch = TouchCoordinateMapper.canvasFillsView(HeadUnitScreenConfig.forcedScale, settings.stretchToFill) // CarLink
 
         val pointerData = mutableListOf<Triple<Int, Int, Int>>()
         repeat(event.pointerCount) { pointerIndex ->
@@ -2065,6 +2165,22 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         performanceExecutor.shutdownNow()
         AppLog.i("AapProjectionActivity.onDestroy called. isFinishing=$isFinishing")
         App.isPiPActive = false
+        // CarLink: a TextureView tears its surface down only after onDestroy, when the callback is
+        // already removed below, so the decoder kept rendering into an abandoned BufferQueue (codec
+        // errors, a forced restart, keyframe cycling with no screen). Hand the surface back first;
+        // a relaunched instance that already owns the decoder is skipped by the compare-and-stop.
+        // CarLink: atomic hand-back. Stop + detach in one critical section, then tell the
+        // phone there is no screen so it stops sending video.
+        ownSurface?.let { s ->
+            runCatching {
+                if (videoDecoder.stopAndDetachIfCurrentSurface(s)) {
+                    isSurfaceSet = false
+                    commManager.send(VideoFocusEvent(gain = false, unsolicited = false))
+                    AppLog.i("onDestroy: handed back surface $s")
+                }
+            }.onFailure { AppLog.w("onDestroy: surface hand-back failed: $it") }
+        }
+        ownSurface = null
         // On a singleTask relaunch the new instance's onCreate runs before this old instance's
         // onDestroy, so it has already registered its own view callback and decoder listeners.
         // Deregister only what still belongs to this instance, or the teardown of the old
@@ -2080,6 +2196,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
     companion object {
         const val EXTRA_FOCUS = "focus"
+        private val PICTURE_REPORT_DELAYS_MS = longArrayOf(6_000, 20_000) // CarLink: past Android Auto's start screen (#174)
         @Volatile var isForeground = false
         /** CarLink: the last picture/screen mismatch reported, kept across a rebuilt activity (CarLink #31). */
         private var lastOrientationReport: String? = null
@@ -2164,6 +2281,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             )
         }
         // Use the same screen conf for both views for negotiation
+        HeadUnitScreenConfig.surfaceGone() // CarLink: the new view has no surface yet (#174)
         HeadUnitScreenConfig.init(this, displayMetrics, settings)
 
         val view = projectionView as View

@@ -1,5 +1,8 @@
 package com.carlink.app.ui.setup
 
+import com.carlink.core.core.LinkState
+import com.carlink.core.core.LinkStage
+import com.carlink.core.core.Engine
 import com.carlink.core.connection.CarPlayPreflight
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.Confidence
@@ -110,5 +113,26 @@ class SetupFlowTest {
         assertTrue(SetupFlow.localNetworkIsForIphone(null))
         assertTrue(SetupFlow.localNetworkIsForIphone(PhoneKind.IPHONE))
         assertFalse(SetupFlow.localNetworkIsForIphone(PhoneKind.ANDROID))
+    }
+
+    /** 2026-12-23: a Galaxy paired while setup was for an iPhone was saved as an iPhone the driver chose. */
+    @Test fun setupsChoiceIsOnlyAssumedForAPhoneThatShowsNothing() {
+        assertEquals(PhoneKind.IPHONE to true, SetupFlow.pairedKind(PhoneKind.UNKNOWN, null, PhoneKind.IPHONE))
+        assertEquals("the phone's own evidence wins", PhoneKind.ANDROID to false, SetupFlow.pairedKind(PhoneKind.ANDROID, null, PhoneKind.IPHONE))
+        assertEquals("evidence that came later", PhoneKind.ANDROID to false,
+            SetupFlow.pairedKind(PhoneKind.ANDROID, PhoneKind.IPHONE, PhoneKind.IPHONE))
+        assertEquals("the driver's answer stays", PhoneKind.ANDROID to false, SetupFlow.pairedKind(PhoneKind.UNKNOWN, PhoneKind.ANDROID, PhoneKind.IPHONE))
+        assertEquals("nothing known: setup asks", PhoneKind.UNKNOWN to false, SetupFlow.pairedKind(PhoneKind.UNKNOWN, null, PhoneKind.UNKNOWN))
+    }
+
+    @Test fun aCorrectedTypeConnectsAgainWithTheRightEngine() {
+        val carPlay = LinkState(LinkStage.CONNECTING, Engine.CARPLAY)
+        fun starts(kind: PhoneKind, started: Boolean, changed: Boolean, link: LinkState) = SetupFlow.startsConnection(kind, started, changed, link)
+        assertTrue(starts(PhoneKind.IPHONE, false, false, LinkState.Idle))
+        assertFalse(starts(PhoneKind.UNKNOWN, false, false, LinkState.Idle))
+        assertFalse("once per phone", starts(PhoneKind.IPHONE, true, false, carPlay))
+        assertTrue(starts(PhoneKind.ANDROID, true, true, carPlay))
+        assertFalse("the session switched by itself", starts(PhoneKind.ANDROID, true, true, carPlay.copy(engine = Engine.ANDROID_AUTO)))
+        assertFalse("never interrupts a picture", starts(PhoneKind.ANDROID, true, true, carPlay.copy(stage = LinkStage.CONNECTED)))
     }
 }

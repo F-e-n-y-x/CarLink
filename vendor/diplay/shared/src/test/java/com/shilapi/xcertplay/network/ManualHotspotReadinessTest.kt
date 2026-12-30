@@ -193,4 +193,49 @@ class ManualHotspotReadinessTest {
     @Test fun aFailedInterfaceListingNamesNoInterface() {
         assertNull(notReady("wlan9", snapshot(ap = setOf("wlan9"))).knownCause)
     }
+
+    // An Android without a Wi-Fi service (#294) reports no hotspot state and no tethered interface.
+    private fun withoutWifiService(vararg interfaces: HotspotInterfaceSnapshot, ap: Set<String>? = null) =
+        snapshot(*interfaces, ap = ap, wifi = emptySet()).copy(apEnabled = null)
+
+    private fun awaitWithoutWifiService(savedInterface: String?, sample: HotspotNetworkSnapshot): Result<HotspotSelection> {
+        now = 0
+        return runCatching {
+            ManualHotspotReadiness({ sample }, { false }, { now += it }, { now }, configuredInterface = savedInterface,
+                wifiServicePresent = false).await(1_500)
+        }
+    }
+
+    @Test fun withoutAWifiServiceAnEnteredInterfaceIsConfirmed() {
+        // #1392: the hotspot reaches Android on a VLAN that only the driver can name.
+        val vlan = iface("eth0.11", addresses = listOf(InetAddress.getByName("198.18.34.15")))
+        assertEquals("eth0.11", awaitWithoutWifiService("eth0.11", withoutWifiService(vlan, ap = setOf("eth0.11"))).getOrThrow().name)
+    }
+
+    @Test fun withoutAWifiServiceTheUsualSearchStillFindsAWirelessInterface() {
+        assertEquals("wlan0", awaitWithoutWifiService(null, withoutWifiService(iface("eth0"), iface())).getOrThrow().name)
+    }
+
+    @Test fun withoutAWifiServiceAndAnInterfaceATimeoutNamesTheField() {
+        for (saved in listOf(null, "", "  ")) {
+            val error = awaitWithoutWifiService(saved, withoutWifiService(iface("eth0"))).exceptionOrNull() as WirelessStartupException
+            assertEquals(WirelessStartupFailure.HOTSPOT_NOT_READY, error.reason)
+            assertEquals(ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED, error.knownCause)
+            assertEquals(ManualHotspotLines.interfaceRequired(), error.message)
+            assertTrue(error.message, "Hotspot interface (optional)" in error.message!!)
+        }
+    }
+
+    @Test fun withoutAWifiServiceAnEnteredInterfaceKeepsTheOldTimeout() {
+        val error = awaitWithoutWifiService("eth0.11", withoutWifiService(iface("eth0"), ap = setOf("eth0.11")))
+            .exceptionOrNull() as WirelessStartupException
+        assertEquals("Hotspot network is not ready", error.message)
+        assertNull(error.knownCause)
+    }
+
+    @Test fun aWifiServiceNeverNamesTheField() {
+        // The same sample as above, on a head unit that has the service: the timeout is what it always was.
+        val error = notReady(null, withoutWifiService(iface("eth0")))
+        assertNull(error.knownCause)
+    }
 }

@@ -14,6 +14,8 @@ data class CarPlayNowPlaying(
     val durationMillis: Long? = null,
     val elapsedMillis: Long? = null,
     val playing: Boolean = false,
+    /** CarLink: #97 the iPhone reported Paused (2), not Stopped (0) or seeking (3, 4): only then is music dropped. */
+    val paused: Boolean = false,
 )
 
 /**
@@ -27,12 +29,21 @@ class CarPlayPlaybackStatus {
 
     val playing: Boolean get() = nowPlaying.playing
 
+    /**
+     * CarLink: #97 the elapsed time the last frame itself carried, or null when it carried none, also when the
+     * retained state did not change: updates are incremental, so [CarPlayNowPlaying.elapsedMillis] may be old.
+     */
+    @Volatile var frameElapsedMillis: Long? = null
+        private set
+
     /** The complete new retained state when this frame changed it, otherwise null. */
     fun acceptUpdate(frame: Iap2Frame): CarPlayNowPlaying? {
+        frameElapsedMillis = null // CarLink: #97
         if (frame.messageId != NOW_PLAYING_UPDATE) return null
         val body = runCatching { Iap2BodyReader.of(frame) }.getOrNull() ?: return null
         val media = runCatching { body.optionalGroup(MEDIA_ITEM) }.getOrNull()
         val playback = runCatching { body.optionalGroup(PLAYBACK) }.getOrNull()
+        frameElapsedMillis = playback.updatedU32(ELAPSED, null) // CarLink: #97
         val previous = nowPlaying
         val next = previous.copy(
             title = media.updatedString(TITLE, previous.title),
@@ -43,6 +54,7 @@ class CarPlayPlaybackStatus {
             durationMillis = media.updatedU32(DURATION, previous.durationMillis),
             elapsedMillis = playback.updatedU32(ELAPSED, previous.elapsedMillis),
             playing = playback.updatedStatus(previous.playing),
+            paused = playback.updatedPaused(previous.paused), // CarLink: #97
         )
         if (next == previous) return null
         nowPlaying = next
@@ -85,6 +97,11 @@ class CarPlayPlaybackStatus {
         return runCatching { u8(id) }.getOrElse { previous }
     }
 
+    private fun Iap2BodyReader?.updatedPaused(previous: Boolean): Boolean { // CarLink: #97 only Paused (2) drops music
+        if (this == null || !has(STATUS)) return previous
+        return runCatching { u8(STATUS) == STATUS_PAUSED }.getOrElse { previous }
+    }
+
     private fun Iap2BodyReader?.updatedStatus(previous: Boolean): Boolean {
         if (this == null || !has(STATUS)) return previous
         return runCatching { u8(STATUS) == STATUS_PLAYING }.getOrElse { previous }
@@ -105,5 +122,6 @@ class CarPlayPlaybackStatus {
         private const val ELAPSED = 1
         private const val SOURCE_APP = 7
         private const val STATUS_PLAYING = 1
+        private const val STATUS_PAUSED = 2 // CarLink: #97
     }
 }

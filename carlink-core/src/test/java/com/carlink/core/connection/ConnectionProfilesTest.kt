@@ -62,7 +62,7 @@ class ConnectionProfilesTest {
         assertEquals("the path's own samples win, above the floor", 15_000,
             p.deadline(iphone, WirelessPath.CAR_HOTSPOT, ProgressStage.JOINING_WIFI))
         repeat(3) { p.recordStage(iphone, wd, ProgressStage.HANDSHAKE, 1_000) }
-        assertEquals(6_000, p.deadline(iphone, WirelessPath.CAR_HOTSPOT, ProgressStage.HANDSHAKE))
+        assertEquals(13_000, p.deadline(iphone, WirelessPath.CAR_HOTSPOT, ProgressStage.HANDSHAKE))
         assertEquals("USB never borrows wireless timings", 12_000,
             p.deadline(iphone.copy(transport = Transport.USB), null, ProgressStage.HANDSHAKE))
     }
@@ -133,7 +133,7 @@ class ConnectionProfilesTest {
         first.recordFailure(s25Usb, null, FailureReason.USB.name, ProgressStage.HANDSHAKE, "unplug the phone\tand\nplug it in again")
         val second = store()
         assertEquals(first.health.value, second.health.value)
-        assertEquals(6_000, second.deadline(iphone, wd, ProgressStage.HANDSHAKE))
+        assertEquals(13_000, second.deadline(iphone, wd, ProgressStage.HANDSHAKE))
         assertEquals("unplug the phone and plug it in again", second.health.value.single { it.engine == Engine.ANDROID_AUTO }.lastProblems.single().detail)
     }
 

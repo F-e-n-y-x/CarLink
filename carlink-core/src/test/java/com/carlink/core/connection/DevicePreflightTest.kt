@@ -79,6 +79,22 @@ class DevicePreflightTest {
             wifi = onHome.copy(joinedOpen = true)))
     }
 
+    // Android 11 and older never say whether the joined network is open: what the driver saved decides.
+    @Test fun anOpenNetworkSavedWithoutAPasswordStartsWhereAndroidDoesNotSayItIsOpen() {
+        val open = com.carlink.core.settings.SameWifiNetworks.add(UnifiedSettings(), WifiDetails("Home", ""))
+        fun sameWifi(settings: UnifiedSettings, joinedOpen: Boolean?) =
+            check(path = WirelessPath.SAME_WIFI, settings = settings, wifi = onHome.copy(joinedOpen = joinedOpen))
+        assertEquals(emptyList<Problem>(), sameWifi(open, null))
+        assertEquals(emptyList<Problem>(), sameWifi(open, true))
+        assertEquals("Android knows it is secured", listOf(Problem.SAME_WIFI_DETAILS), sameWifi(open, false))
+        // Never confirmed by the driver (a restored backup has no passwords): ask.
+        assertEquals(listOf(Problem.SAME_WIFI_DETAILS), sameWifi(UnifiedSettings(homeWifi = WifiDetails("Home", "")), null))
+        // The password added later ends "open".
+        val secured = com.carlink.core.settings.SameWifiNetworks.add(open, WifiDetails("Home", "homepassword"))
+        assertEquals("", secured.homeWifi.security)
+        assertEquals(emptyList<Problem>(), sameWifi(secured, false))
+    }
+
     // CarLink 1.0.0 (tablet, 2026-10-20): the password was saved, yet Home said "Add your Wi-Fi password".
     @Test fun sameWifiWithTheRightPasswordNamesWhatIsActuallyWrong() {
         val saved = UnifiedSettings(homeWifi = WifiDetails("Home", "homepassword"))

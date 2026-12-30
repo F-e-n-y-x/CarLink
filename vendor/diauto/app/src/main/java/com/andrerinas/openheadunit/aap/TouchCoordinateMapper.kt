@@ -8,6 +8,14 @@ data class TouchCoordinate(
 )
 
 object TouchCoordinateMapper {
+    /**
+     * CarLink (#174): whether the phone's canvas is drawn stretched over the whole view, the mapping [map]
+     * needs as `stretchToFill`. The scaled view (HeadUnitScreenConfig.getScaleX/Y) always fills the view
+     * with the canvas; only the legacy forced-scale SurfaceView inverts the setting (aspect-centered when on).
+     */
+    fun canvasFillsView(forcedScale: Boolean, stretchToFill: Boolean): Boolean = // CarLink
+        if (forcedScale) !stretchToFill else true // CarLink
+
     fun map(
         rawX: Float,
         rawY: Float,

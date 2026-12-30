@@ -52,7 +52,8 @@ class DiPlaySessionService : Service() {
                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
             }
-            startForeground(1, notification, types)
+            held = startWithTypes(types, held) { startForeground(1, notification, it) } // CarLink
+            missingTypes = types and held.inv() != 0 // CarLink
         } else startForeground(1, notification)
         foreground = true
         // CarLink (from the j0hann3sk/CarLink-ZLINK_fix fork): the session ended before this service
@@ -66,6 +67,8 @@ class DiPlaySessionService : Service() {
 
     override fun onDestroy() {
         foreground = false
+        held = 0 // CarLink
+        missingTypes = false // CarLink
         super.onDestroy()
     }
 
@@ -80,6 +83,9 @@ class DiPlaySessionService : Service() {
     companion object {
         @Volatile private var requested = false
         @Volatile private var foreground = false
+        /** CarLink: the types the running service holds, and whether Android refused some of those it asked for. */
+        @Volatile private var held = 0
+        @Volatile private var missingTypes = false
 
         /** CarLink: starts the service; pairs with [stop]. */
         fun start(context: Context) {
@@ -87,10 +93,38 @@ class DiPlaySessionService : Service() {
             ContextCompat.startForegroundService(context, Intent(context, DiPlaySessionService::class.java))
         }
 
+        /**
+         * CarLink: CarPlay's screen is in front again, so Android may now grant the types it refused.
+         * A new start is needed: it is what makes Android look at the app's visibility again.
+         */
+        fun onScreenShown(context: Context) {
+            if (!requested || !foreground || !missingTypes) return
+            runCatching { context.startService(Intent(context, DiPlaySessionService::class.java)) }
+                .onFailure { android.util.Log.w("DiPlaySessionService", "could not ask for the microphone again: $it") }
+        }
+
         /** Stops it, or, when it has not reached startForeground yet, lets it stop itself right after. */
         fun stop(context: Context) {
             requested = false
             if (foreground) context.stopService(Intent(context, DiPlaySessionService::class.java))
+        }
+
+        /**
+         * CarLink: enters the foreground with [types] and returns what the service then holds. Android 14+
+         * refuses the microphone and location types to a service started just after the app left the screen:
+         * a new service then runs with the connected-device type alone instead of crashing the app, and a
+         * running one keeps what it already holds ([held]), which a call may be using.
+         */
+        internal fun startWithTypes(types: Int, held: Int, enter: (Int) -> Unit): Int = try {
+            enter(types)
+            types
+        } catch (e: SecurityException) {
+            if (types == ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) throw e
+            android.util.Log.w("DiPlaySessionService", "refused the microphone or location type: ${e.message}")
+            if (held != 0) held else {
+                enter(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            }
         }
 
         const val ACTION_STOP = "com.shihab.diplay.DISCONNECT"

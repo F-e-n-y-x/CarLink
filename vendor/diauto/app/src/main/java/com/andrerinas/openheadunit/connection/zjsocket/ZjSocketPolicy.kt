@@ -55,6 +55,22 @@ object ZjSocketPolicy {
     fun cancellationEndsCarrier(stopped: Boolean, carrierActive: Boolean): Boolean =
         stopped || !carrierActive
 
+    /** CarLink (#154): the gap before redialling a link whose write broke; the daemon reopens at once. */
+    const val REDIAL_AFTER_BROKEN_PIPE_MS = 200L
+
+    /** CarLink (#154): a failed write that means the channel is gone (EPIPE), so the attempt ends now. */
+    fun writeEndsAttempt(message: String?): Boolean =
+        message?.let { it.contains("Broken pipe", ignoreCase = true) || it.contains("EPIPE") } == true
+
+    /**
+     * CarLink (#154): the gap after a served link. At once only when its pipe broke after a write
+     * had gone through (the channel carried data, then the phone's side went away) and the link
+     * before it did not break too; a daemon that accepts and closes keeps the base gap.
+     */
+    fun servedRetryDelayMs(pipeBroke: Boolean, wroteBeforeBreak: Boolean, previousBroke: Boolean): Long =
+        if (pipeBroke && wroteBeforeBreak && !previousBroke) REDIAL_AFTER_BROKEN_PIPE_MS
+        else retryDelayMs(afterServed = true, count = 0)
+
     /** The gap before the next dial; [count] is the refused connects in a row. */
     fun retryDelayMs(afterServed: Boolean, count: Int): Long =
         if (afterServed) BASE_RETRY_MS

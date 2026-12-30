@@ -39,6 +39,18 @@ class CarMusicLinkGuardTest {
         override fun bonded(address: String): Boolean? = paired
     }
 
+    /** CarLink: #202 */
+    @Test
+    fun aLinkToKeepOffIsForgottenSoNothingConnectsItLater() {
+        val journal = FakeJournal(phone)
+        assertTrue(CarMusicLinkGuard(journal).keepOff()!!.contains("left disconnected"))
+        assertNull(journal.address)
+        val link = FakeLink()
+        assertNull(CarMusicLinkGuard(journal).restore(link))
+        assertTrue(link.connectedAgain.isEmpty())
+        assertNull(CarMusicLinkGuard(journal).keepOff())
+    }
+
     @Test
     fun onlyThisSessionsIphoneCountsAsItsLinkComingUp() {
         assertTrue(CarMusicLinkGuard.linkUp(BluetoothProfile.STATE_CONNECTED, phone, phone))
@@ -58,6 +70,16 @@ class CarMusicLinkGuardTest {
         assertTrue(CarMusicLinkGuard.skipReason(enabled = true, carBluetoothAudio = false, address = null)!!
             .contains("no iPhone known"))
         assertNull(CarMusicLinkGuard.skipReason(enabled = true, carBluetoothAudio = false, address = phone))
+    }
+
+    /** CarLink: #202 the iPhone plays over the car's own Bluetooth, and this screen's link must stay down. */
+    @Test
+    fun keepOffDropsThisScreensLinkAlsoWithCarBluetoothAudio() {
+        fun skip(enabled: Boolean = true, address: String? = phone) =
+            CarMusicLinkGuard.skipReason(enabled, carBluetoothAudio = true, address = address, keepOff = true)
+        assertNull(skip())
+        assertEquals("off in Settings", skip(enabled = false))
+        assertTrue(skip(address = null)!!.contains("no iPhone known"))
     }
 
     @Test

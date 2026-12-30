@@ -13,6 +13,9 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.carlink.app.R
+import com.carlink.app.ui.HomeRequests
+import com.carlink.app.ui.home.HomeMessage
+import com.carlink.app.ui.home.HomeMessages
 import com.carlink.app.ui.HomeActivity
 import com.carlink.core.connection.CarLinkHost
 import com.carlink.core.connection.CarLinkHost.OpenReason
@@ -25,14 +28,11 @@ import com.carlink.core.core.PhoneKind
  */
 object HomeLauncher : CarLinkHost {
     override fun openHome(context: Context, reason: OpenReason, address: String?, kind: PhoneKind?, name: String?) {
-        val intent = HomeActivity.intent(context).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            if (reason == OpenReason.PHONE && kind != null) {
-                putExtra(HomeActivity.EXTRA_AUTO_PHONE_ADDRESS, address)
-                putExtra(HomeActivity.EXTRA_AUTO_PHONE_KIND, kind.name)
-                putExtra(HomeActivity.EXTRA_AUTO_PHONE_NAME, name)
-            }
-        }
+        // A phone to connect goes through CarLink's non-exported HomeActionActivity: HomeActivity is
+        // exported and ignores that request from anywhere else (HomeRequests).
+        val intent = (if (reason == OpenReason.PHONE && kind != null && address != null) HomeRequests.autoPhoneIntent(context, address, kind, name)
+            else HomeActivity.intent(context))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val canStartDirectly = Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(context)
         if (canStartDirectly) {
             runCatching { context.startActivity(intent) }
@@ -49,7 +49,15 @@ object HomeLauncher : CarLinkHost {
         }
     }
 
-    private fun notify(context: Context, intent: Intent, phoneName: String?) {
+    override fun onEngineHint(context: Context, hint: String) {
+        HomeMessage.entries.firstOrNull { it.name == hint }?.let {
+            HomeMessages.postOrToast(context, it, com.carlink.core.connection.Connection.get(context).state.value)
+        }
+    }
+
+    /** [receiver]: often a broadcast's context, which has the system's language; the application has the driver's. */
+    private fun notify(receiver: Context, intent: Intent, phoneName: String?) {
+        val context = receiver.applicationContext
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.notification_channel_launch),
@@ -60,7 +68,7 @@ object HomeLauncher : CarLinkHost {
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_carlink)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(phoneName?.let { context.getString(R.string.notification_phone_ready, it) }
+            .setContentText(phoneName?.let { context.getString(R.string.notification_phone_ready, com.carlink.core.detect.PhoneIdentity.shown(context, it)) }
                 ?: context.getString(R.string.notification_open))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)

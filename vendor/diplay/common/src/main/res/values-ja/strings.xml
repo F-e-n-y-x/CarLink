@@ -1047,6 +1047,8 @@
     <string name="connection_help_existing_wifi_needs_password">iPhoneはパスワード付きのWi-FiでしかワイヤレスCarPlayを開始しません。「接続設定」にルーターのWPA2パスワードを入力してください。ルーターにパスワードがない場合は設定し、車載端末とiPhoneを接続し直してください。その後、再試行してください。</string>
     <string name="hotspot_interface_not_found">DiPlayに保存されたホットスポットのインターフェースがこの車にありません</string>
     <string name="connection_help_hotspot_interface_not_found">「接続設定」で「保存済みのホットスポットを編集」をタップし、「ホットスポットのインターフェース（任意）」を空欄にしてから再試行してください。</string>
+    <string name="settings_hotspot_interface_needed">この車のAndroidにはWi-Fiサービスがなく、DiPlayはホットスポットのインターフェースを見つけられませんでした</string>
+    <string name="settings_hotspot_interface_needed_help">「接続設定」で「保存済みのホットスポットを編集」をタップし、「ホットスポットのインターフェース（任意）」に車載ホットスポットのネットワークインターフェースを入力してから再試行してください。</string>
     <string name="connection_help_car_hotspot_off">車の設定で車載ホットスポットをオンにしてから再試行してください。</string>
     <string name="last_connection_attempt">前回の接続試行（%1$s）：%2$s</string>
     <string name="last_carplay_connection_problem">前回のCarPlay接続（%1$s）：%2$s</string>

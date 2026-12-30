@@ -119,7 +119,23 @@ internal object CarPlayMediaKeys {
 
     /** Called when CarPlay music starts or stops; may run on any thread. */
     fun onMediaAudioChanged(active: Boolean) {
-        mainHandler.post { synchronized(this) { updateLocked(active) } }
+        mainHandler.post {
+            synchronized(this) {
+                // CarLink: a stream that closes again within the host's delay never takes the focus.
+                cancelDelayedMediaLocked()
+                val delay = com.shilapi.xcertplay.media.HostAudio.mediaFocusDelayMillis
+                if (!active || delay <= 0) updateLocked(active)
+                else delayedMedia = Runnable { synchronized(this) { delayedMedia = null; updateLocked(true) } }
+                    .also { mainHandler.postDelayed(it, delay) }
+            }
+        }
+    }
+
+    private var delayedMedia: Runnable? = null // CarLink
+
+    private fun cancelDelayedMediaLocked() { // CarLink
+        delayedMedia?.let(mainHandler::removeCallbacks)
+        delayedMedia = null
     }
 
     /** The iPhone started or stopped playing; may run on any thread. */
@@ -417,6 +433,7 @@ internal object CarPlayMediaKeys {
     }
 
     private fun releaseLocked() {
+        cancelDelayedMediaLocked() // CarLink
         focusOwner = null
         controller?.let(com.shilapi.xcertplay.media.AmbientMusicController::releasePlaybackOwner)
         artworkOwner = null

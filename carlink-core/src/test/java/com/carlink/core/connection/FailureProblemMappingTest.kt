@@ -23,8 +23,9 @@ class FailureProblemMappingTest {
         assertEquals(LinkProblem.WIFI_OFF, FailureReason.WIFI_OFF.toLinkProblem())
     }
 
-    @Test fun onlyTheEngineReasonReadsAsAnEngineProblem() {
-        FailureReason.values().filter { it != FailureReason.ENGINE }.forEach {
+    @Test fun onlyTheEngineReasonsReadAsAnEngineProblem() {
+        assertEquals(LinkProblem.ENGINE, FailureReason.ENGINE_STOPPED.toLinkProblem())
+        FailureReason.values().filter { it != FailureReason.ENGINE && it != FailureReason.ENGINE_STOPPED }.forEach {
             assertTrue("$it", it.toLinkProblem() != LinkProblem.ENGINE)
         }
     }

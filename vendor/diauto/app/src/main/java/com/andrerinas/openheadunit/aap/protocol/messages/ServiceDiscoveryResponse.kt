@@ -111,13 +111,21 @@ class ServiceDiscoveryResponse(private val context: Context)
                     logNegotiatedCodecCapability(effectiveCodec, settings)
                     AppLog.i("[ServiceDiscovery] Margins are: ${phoneWidthMargin}x${phoneHeightMargin}")
 
+                    // CarLink (#174): asked once, logged, then announced. At 730 dp or less in portrait Android Auto
+                    // draws its narrow layout (open-headunit #1117), so the log names the area in dp.
+                    val announcedDensity = HeadUnitScreenConfig.getDensityDpi() // CarLink
+                    AppLog.i("[ServiceDiscovery] Density is: $announcedDensity, area " + // CarLink
+                        "${HeadUnitScreenConfig.getNegotiatedWidth() - phoneWidthMargin}x${HeadUnitScreenConfig.getNegotiatedHeight() - phoneHeightMargin} px = " +
+                        "${(HeadUnitScreenConfig.getNegotiatedWidth() - phoneWidthMargin) * 160 / announcedDensity.coerceAtLeast(1)}x" +
+                        "${(HeadUnitScreenConfig.getNegotiatedHeight() - phoneHeightMargin) * 160 / announcedDensity.coerceAtLeast(1)} dp")
+
                     mediaSinkServiceBuilder.addVideoConfigs(Control.Service.MediaSinkService.VideoConfiguration.newBuilder().apply {
                         codecResolution = negotiatedResolution
                         frameRate = when (settings.fpsLimit) {
                             30 -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._30
                             else -> Control.Service.MediaSinkService.VideoConfiguration.VideoFrameRateType._60
                         }
-                        setDensity(HeadUnitScreenConfig.getDensityDpi()) // Use actual densityDpi
+                        setDensity(announcedDensity) // Use actual densityDpi; CarLink: read above, for the log
                         setPixelAspectRatioE4(HeadUnitScreenConfig.getPixelAspectRatioE4())
                         setMarginWidth(phoneWidthMargin)
                         setMarginHeight(phoneHeightMargin)

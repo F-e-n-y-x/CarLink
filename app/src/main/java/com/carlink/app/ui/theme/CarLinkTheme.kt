@@ -10,6 +10,8 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
@@ -18,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.carlink.core.connection.HeadUnitSignals
 import kotlin.math.min
 
 enum class ThemeMode { FOLLOW_SYSTEM, DARK, LIGHT }
@@ -41,7 +44,7 @@ val LocalWindowLayout = staticCompositionLocalOf {
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
 /**
- * Root of every CarLink screen: colors (following the car or system day/night by default),
+ * Root of every CarLink screen: colors (following the car's headlights, else the system's day/night, by default),
  * profile-specific typography and sizes, the window size class, and, for [UiProfile.CAR], the
  * density that maps the screen's short side to an 810dp canvas (DESIGN_SPEC §5.0).
  *
@@ -56,8 +59,10 @@ fun CarLinkTheme(
     liteRendering: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    // The stereo's headlights, already settled; null where it reports none (#125).
+    val lights by HeadUnitSignals.night.collectAsState()
     val dark = when (themeMode) {
-        ThemeMode.FOLLOW_SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.FOLLOW_SYSTEM -> lights ?: isSystemInDarkTheme()
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
     }

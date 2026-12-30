@@ -236,6 +236,7 @@ class DiagnosticRedactorTest {
             "control probe stage=REQUEST_SENT attempt=1 family=IPv6",
             "airplay TCP accepted family=IPv6",
             "airplay control request method=POST route=pair-verify contentBytes=128",
+            "airplay control request method=SETUP route=other contentBytes=412 refused before pair-verify",
             "airplay control response status=200 contentBytes=32",
             "iap2 availability wired=unknown wireless=true themeAssets=unknown",
         )

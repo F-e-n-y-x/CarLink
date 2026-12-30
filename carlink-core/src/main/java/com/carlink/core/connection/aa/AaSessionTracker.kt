@@ -134,7 +134,7 @@ internal class AaSessionTracker(
         if (kind == EngineEvent.USB_PERMISSION_DENIED.name && wireless) return emptyList()
         return when (kind) {
             EngineEvent.WIFI_OFF.name -> fail(FailureReason.WIFI_OFF, "Wi-Fi is off")
-            EngineEvent.P2P_OWNED_BY_OTHER.name -> fail(FailureReason.WIFI_SETUP_FAILED, "Wi-Fi Direct is in use by another app")
+            EngineEvent.P2P_OWNED_BY_OTHER.name -> fail(FailureReason.WIFI_DIRECT_TAKEN, "Wi-Fi Direct is in use by another app")
             // Reported as "phone didn't answer" before: the phone was never given a network (#40).
             EngineEvent.WIFI_DIRECT_GROUP_FAILED.name -> fail(FailureReason.WIFI_SETUP_FAILED,
                 "this screen could not create its Wi-Fi Direct group" + (d["reason"]?.let { " ($it)" } ?: ""))
@@ -195,7 +195,8 @@ internal class AaSessionTracker(
                 "Android Auto's head unit server is not running (127.0.0.1:5277)")
             // Only Self Mode and the Head unit server path dial 5277. A server that took the connection
             // and stayed silent will not answer again until it is restarted, so stop and say how.
-            EngineEvent.HEAD_UNIT_SERVER_STUCK.name -> if (sessionLive) emptyList() else fail(FailureReason.HEAD_UNIT_SERVER_STUCK,
+            // The engine reports CONNECTING before the handshake, so only a picture means it answered (#162).
+            EngineEvent.HEAD_UNIT_SERVER_STUCK.name -> if (connected) emptyList() else fail(FailureReason.HEAD_UNIT_SERVER_STUCK,
                 "Android Auto's head unit server took the connection and never answered (${d["endpoint"] ?: "5277"})")
             EngineEvent.ORIENTATION_CHANGED.name -> if (sessionLive) listOf(AdapterEvent.Restart(
                 if (d["cause"] == "window-shape") "the projection window changed shape"
@@ -247,12 +248,17 @@ internal class AaSessionTracker(
         return true
     }
 
+    /** The phone is being woken now ([com.carlink.core.connection.RecoveryAction.NUDGE]): the next repoke must not cut that wake short. */
+    fun onWoken(now: Long) {
+        nextRepokeAt = nextRepokeAt?.let { maxOf(it, now + limits.acceptHintMillis) }
+    }
+
     /** True once after a stale USB accessory was found: the adapter sends the accessory switch again. */
     fun takeReswitchRequest(): Boolean = reswitchRequested.also { reswitchRequested = false }
 
     /** ":aa" died under the session (crash or low-memory kill; the service is not sticky). */
     fun onProcessDied(): List<AdapterEvent> =
-        if (terminal) emptyList() else fail(FailureReason.ENGINE, "the Android Auto process stopped")
+        if (terminal) emptyList() else fail(FailureReason.ENGINE_STOPPED, "the Android Auto process stopped")
 
     /** The adapter is stopping the session; nothing more is reported. */
     fun close() {

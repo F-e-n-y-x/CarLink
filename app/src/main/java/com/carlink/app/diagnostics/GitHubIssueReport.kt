@@ -2,6 +2,7 @@ package com.carlink.app.diagnostics
 
 import com.carlink.core.connection.DeviceSignals
 import com.carlink.core.connection.FailureReason
+import com.carlink.core.connection.TryRecord
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkProblem
 import com.carlink.core.core.Transport
@@ -196,8 +197,10 @@ object GitHubIssueReport {
     fun sentRecently(key: String, sentKey: String?, sentAtMillis: Long, nowMillis: Long): Boolean =
         key == sentKey && nowMillis - sentAtMillis in 0 until RESEND_WINDOW_MILLIS
 
-    fun build(facts: Facts): Report {
-        val title = title(facts)
+    fun build(all: Facts): Report {
+        // The try records repeat the session's own lines; in a report every character counts.
+        val facts = all.copy(log = all.log.filterNot { it.source == LogSource.CARLINK && TryRecord.parse(it.text.removePrefix("CarLink: ")) != null })
+        val title = clean(title(facts), facts.secrets)
         val head = linkedMapOf("title" to title, "version" to version(facts), "screen" to screen(facts.device))
         phone(facts.session)?.let { head["phone"] = it }
         projection(facts.session)?.let { head["projection"] = it }
@@ -416,7 +419,7 @@ object GitHubIssueReport {
             (s.phoneModel ?: s.phoneOs)?.let { "Phone: " + listOfNotNull(s.phoneModel, s.phoneOs?.let { v -> "OS $v" }).joinToString(", ") },
             s.problem?.let { "LinkProblem: $it" },
             s.reason?.let { "FailureReason: $it" },
-            s.detail?.takeIf { it.isNotBlank() }?.let { "Engine detail: " + (if (short) it.take(120) else it.take(600)) },
+            s.detail?.takeIf { it.isNotBlank() }?.let { "Engine detail: " + com.carlink.core.diagnostics.LogcatRedaction.numbers(it).take(if (short) 120 else 600) },
             if (short) null else s.engine?.let { timeline(facts.log, it) }?.let { "Timeline: $it" },
         )
         return (listOf(header) + lines.map { "- $it" }).joinToString("\n")
@@ -437,13 +440,21 @@ object GitHubIssueReport {
     fun timeline(log: List<LogLine>, engine: Engine): String? {
         val start = lastStart(log, engine) ?: return null
         val tag = Regex("#s${sessionNumber(start) ?: return null}\\b")
-        val end = log.filter { it.source == LogSource.CARLINK && it.timeMillis > start.timeMillis && START.containsMatchIn(it.text) }
+        // An earlier process's lines can carry later dates (the clock went back): they stand after the start in this newest-first list.
+        val since = log.subList(0, log.indexOf(start) + 1)
+        val end = since.filter { it.source == LogSource.CARLINK && it.timeMillis > start.timeMillis && START.containsMatchIn(it.text) }
             .minOfOrNull { it.timeMillis } ?: Long.MAX_VALUE
         val engineSource = if (engine == Engine.CARPLAY) LogSource.CARPLAY else LogSource.ANDROID_AUTO
-        val steps = log.asReversed().filter { it.timeMillis >= start.timeMillis && it.timeMillis < end }.mapNotNull { line ->
+        val steps = since.asReversed().filter { it.timeMillis >= start.timeMillis && it.timeMillis < end }.mapNotNull { line ->
             val name = when {
                 line.source == LogSource.CARLINK && tag.containsMatchIn(line.text) ->
-                    line.text.removePrefix("CarLink: ").replace(tag, "").trim().let { if (it.length > 48) it.take(47) + "…" else it }
+                    com.carlink.core.diagnostics.LogcatRedaction.numbers(line.text.removePrefix("CarLink: ").replace(tag, "").trim()).let { text ->
+                        // What failed is what a report is for (six reports lost the reason to the cut).
+                        val most = if (" failed: " in text || "stall:" in text) 160 else 48
+                        if (text.length > most) text.take(most - 1) + "…" else text
+                    }
+                line.source == LogSource.CARLINK && com.carlink.core.connection.CarPlayAdapter.ENGINE_RETRY_PREFIX in line.text ->
+                    line.text.removePrefix("CarLink: ").trim().take(120)
                 line.source == engineSource -> TIMING_STEP.find(line.text)?.groupValues?.get(2) ?: return@mapNotNull null
                 else -> return@mapNotNull null
             }
@@ -626,7 +637,7 @@ object GitHubIssueReport {
      * before anything leaves the stereo.
      */
     fun clean(text: String, secrets: List<String>): String {
-        var out = LogMasking.mask(text).replace(POSSESSIVE, "").replace(SERIAL) { "${it.groupValues[1]}${it.groupValues[2]}[hidden]" }
+        var out = com.carlink.core.diagnostics.LogcatRedaction.numbers(LogMasking.mask(text)).replace(POSSESSIVE, "").replace(SERIAL) { "${it.groupValues[1]}${it.groupValues[2]}[hidden]" }
         secrets.filter { it.length >= 4 }.sortedByDescending { it.length }.forEach { out = out.replace(it, "[hidden]") }
         return out.replace("\r", "")
     }

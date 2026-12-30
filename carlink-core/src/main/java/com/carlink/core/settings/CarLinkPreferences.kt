@@ -19,6 +19,11 @@ class CarLinkPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_BLUETOOTH, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_BLUETOOTH, value).apply()
 
+    /** Turn this screen's Bluetooth on as the stereo wakes or CarLink opens (connection/BluetoothPower, #255). */
+    var turnBluetoothOn: Boolean
+        get() = prefs.getBoolean(KEY_TURN_BLUETOOTH_ON, false)
+        set(value) = prefs.edit().putBoolean(KEY_TURN_BLUETOOTH_ON, value).apply()
+
     /** Open the host's main screen when the car starts. */
     var startOnBoot: Boolean
         get() = prefs.getBoolean(KEY_START_ON_BOOT, false)
@@ -45,6 +50,32 @@ class CarLinkPreferences(context: Context) {
     var androidAutoOnScreen: Boolean
         get() = prefs.getBoolean(KEY_AA_ON_SCREEN, false)
         set(value) = prefs.edit().putBoolean(KEY_AA_ON_SCREEN, value).apply()
+
+    /**
+     * Settings › Connection › "Pause the stereo's zLink" (connection/ZLinkPause). Off until the driver
+     * turns it on there or with Setup's or Diagnostics' Turn off: pausing changes another app's state.
+     */
+    var pauseZLink: Boolean
+        get() = prefs.getBoolean(KEY_PAUSE_ZLINK, false)
+        set(value) = prefs.edit().putBoolean(KEY_PAUSE_ZLINK, value).apply()
+
+    /** The driver switched the stereo's own Car Link 2.0 off here (connection/StereoCarLink): its coming back is worth telling. */
+    var stereoCarLinkOff: Boolean
+        get() = prefs.getBoolean(KEY_STEREO_CAR_LINK_OFF, false)
+        set(value) = prefs.edit().putBoolean(KEY_STEREO_CAR_LINK_OFF, value).apply()
+
+    /** Settings › Connection › "Act as zLink for the stereo" (FYT units only, connection/FytZLinkBridge). */
+    var actAsZLink: Boolean
+        get() = prefs.getBoolean(KEY_ACT_AS_ZLINK, true)
+        set(value) = prefs.edit().putBoolean(KEY_ACT_AS_ZLINK, value).apply()
+
+    /**
+     * CarLink cut the FYT stereo's own Bluetooth phone link and still owes the restore
+     * (connection/FytPhoneLinkCut). Written with commit(): a kill right after the cut must find it.
+     */
+    var fytPhoneLinkCut: Boolean
+        get() = prefs.getBoolean(KEY_FYT_LINK_CUT, false)
+        set(value) { prefs.edit().putBoolean(KEY_FYT_LINK_CUT, value).commit() }
 
     // On by default (2026-11-04): a stereo with an external module connects wirelessly through it
     // out of the box, CarPlay included; the driver can still turn it off (Settings › Connection).
@@ -88,12 +119,17 @@ class CarLinkPreferences(context: Context) {
         private const val KEY_AUTO_USB = "auto_connect_usb"
         private const val KEY_AUTO_BLUETOOTH = "auto_connect_bluetooth"
         private const val KEY_START_ON_BOOT = "start_on_boot"
+        private const val KEY_TURN_BLUETOOTH_ON = "turn_bluetooth_on"
         private const val KEY_WIRELESS_EXTERNAL_BT = "wireless_on_external_bluetooth"
         private const val KEY_USE_ANDROID_BT = "use_android_bluetooth"
         private const val KEY_USE_STEREO_BT = "use_stereo_bluetooth"
         private const val KEY_ROOT_MODE = "root_mode"
         private const val KEY_AUTO_CAR_HOTSPOT = "auto_car_hotspot"
         private const val KEY_AA_ON_SCREEN = "android_auto_on_screen"
+        private const val KEY_PAUSE_ZLINK = "pause_zlink"
+        private const val KEY_STEREO_CAR_LINK_OFF = "stereo_car_link_off"
+        private const val KEY_ACT_AS_ZLINK = "act_as_zlink"
+        private const val KEY_FYT_LINK_CUT = "fyt_phone_link_cut"
         private const val KEY_PAUSED_AT = "auto_connect_paused_at"
         const val PAUSE_MILLIS = 10 * 60_000L
         private const val KEY_PAUSED = "auto_connect_paused"

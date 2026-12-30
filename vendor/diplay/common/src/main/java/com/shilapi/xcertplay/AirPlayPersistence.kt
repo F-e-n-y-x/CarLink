@@ -87,6 +87,7 @@ object AirPlayPersistence {
     private const val KEY_CAR_BLUETOOTH_AUDIO = "car_bluetooth_audio"
     /** Read by CarPlayController under the same name. */
     private const val KEY_CAR_MUSIC_LINK_DROP = "car_music_link_drop"
+    private const val KEY_CAR_MUSIC_LINK_KEEP_OFF = "car_music_link_keep_off" // CarLink: #202
     private const val KEY_CALL_ECHO_CANCELLATION = "call_echo_cancellation"
     private const val KEY_CALL_VOICE_FILTER = "call_voice_filter"
     private const val KEY_CALL_SPEAKERPHONE = "call_speakerphone"
@@ -833,6 +834,14 @@ object AirPlayPersistence {
 
     fun saveCarMusicLinkDrop(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CAR_MUSIC_LINK_DROP, enabled).apply()
+    }
+
+    /** CarLink: #202 leave that link down when CarPlay ends, instead of connecting it again. */
+    fun loadCarMusicLinkKeepOff(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CAR_MUSIC_LINK_KEEP_OFF, false)
+
+    fun saveCarMusicLinkKeepOff(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CAR_MUSIC_LINK_KEEP_OFF, enabled).apply()
     }
 
     fun loadSmoothVideo(context: Context): Boolean =

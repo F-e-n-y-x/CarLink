@@ -16,9 +16,12 @@ import com.carlink.app.ui.NetworkPreview
 import com.carlink.core.core.LinkProblem
 import com.carlink.core.detect.PhonesRepository
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.carlink.core.settings.CarLinkPreferences
+import com.carlink.core.settings.Picture
+import com.carlink.core.settings.UnifiedSettingsStore
 import com.carlink.app.ui.UiPreferences
 import com.carlink.app.ui.ConnectionPrefs
 import com.carlink.app.ui.HomeActivity
@@ -41,21 +44,30 @@ object CarPlayWaitingContent {
         val connectionPrefs = CarLinkPreferences(context)
         val actions = object : HomeActions {
             override fun disconnect() = session.disconnect()
-            override fun retry() = session.retry()
+            override fun retry() { HomeMessages.onDriverRequest(); session.retry() }
             override fun dismissFailure() { session.dismissFailure(); openHome(context) }
+            override fun connectDirectOnce() { HomeMessages.onDriverRequest(); session.connectDirectOnce() }
+            override fun retryUsualWay() { HomeMessages.onDriverRequest(); session.retryUsualWay() }
+            override fun openHome() = openHome(context)
+            override fun connect(phone: PairedPhone) = openHome(context)
+            override fun connectAs(phone: PairedPhone, kind: PhoneKind) = openHome(context)
             override fun navigate(route: Route) { context.startActivity(homeIntent(context, route)) }
             override fun fix(problem: LinkProblem) = openHome(context)
-            override fun openBluetoothSettings() = openHome(context)
-            override fun openPhones() = openHome(context)
+            override fun openBluetoothSettings() = openSheet(context, HomeSheet.BLUETOOTH)
+            override fun openPhones() = openSheet(context, HomeSheet.PHONES)
+            override fun openNetwork() = openSheet(context, HomeSheet.NETWORK)
             // No report is built here; Home has it.
             override fun reportProblem() = openHome(context)
             override fun turnOnDirectVideo() {
                 AirPlayPersistence.saveDirectVideoOutput(context, true)
+                HomeMessages.post(HomeMessage.DIRECT_VIDEO_ON)
                 session.retry()
             }
         }
+        HomeMessages.onSession(session.state.value)
         setContent {
             val state by session.state.collectAsStateWithLifecycle()
+            LaunchedEffect(state) { HomeMessages.onSession(state) }
             // The real Bluetooth state and phones for the strip and the dock, while the view is shown.
             val repository = remember { PhonesRepository(context) }
             DisposableEffect(repository) {
@@ -67,6 +79,7 @@ object CarPlayWaitingContent {
             val profile = UiProfileDetector.detect(context, preferences.uiProfileMode)
             CarLinkTheme(profile, preferences.themeMode, preferences.interfaceScale,
                 com.carlink.app.ui.theme.RenderingPolicy.lite(context, preferences.renderingMode)) {
+                val settings = remember(state) { UnifiedSettingsStore(context).load() }
                 val link = state.toLinkState(AirPlayPersistence.loadDirectVideoOutput(context))
                 // The session's own phone: the paired one, or (USB has no Bluetooth address) one named by the session.
                 val active = state as? SessionState.Active
@@ -80,8 +93,11 @@ object CarPlayWaitingContent {
                         home = HomeState(link, phones, bluetooth, phone, null),
                         connection = ConnectionPrefs(connectionPrefs.autoConnectUsb, connectionPrefs.autoConnectBluetooth,
                             connectionPrefs.startOnBoot, connectionPrefs.autoConnectPaused),
-                        network = active?.path?.let { NetworkPreview(path = it, ssid = null) },
+                        network = (link.path ?: active?.path)?.let { NetworkPreview(path = it, ssid = null, method = settings.connectionMethod) },
                         permissionsNeeded = false,
+                        message = HomeMessages.current.collectAsStateWithLifecycle().value,
+                        lightPicture = settings.picture == Picture.LIGHT,
+                        carLinkApp = remember(state) { link.problem == LinkProblem.EXTERNAL_MODULE && carLinkAppEnabled(context) },
                     ),
                     actions,
                     ownSheets = false,
@@ -97,6 +113,11 @@ object CarPlayWaitingContent {
     internal fun homeIntent(context: Context, route: Route = Route.HOME): Intent =
         (if (route == Route.SETTINGS) HomeActivity.carSettingsIntent(context)
         else HomeActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+
+    /** Home with the tapped status's own sheet open, so a tap on Phones shows the phones. */
+    internal fun sheetIntent(context: Context, sheet: HomeSheet): Intent = homeIntent(context).putExtra("page", sheet.page)
+
+    private fun openSheet(context: Context, sheet: HomeSheet) = context.startActivity(sheetIntent(context, sheet))
 
     private fun openHome(context: Context) = context.startActivity(homeIntent(context))
 }

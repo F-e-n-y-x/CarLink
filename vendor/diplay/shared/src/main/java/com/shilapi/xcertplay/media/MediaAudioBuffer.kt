@@ -12,7 +12,12 @@ package com.shilapi.xcertplay.media
 object MediaAudioBuffer {
     const val DEFAULT_MILLIS = 300
     const val MOST_STABLE_MILLIS = 1000
-    val wirelessPresets = listOf(DEFAULT_MILLIS, 500, MOST_STABLE_MILLIS)
+    /**
+     * CarLink: #97 for Wi-Fi that stops for more than a second: a Ford/ZLink stereo's own scans stopped it for up
+     * to 2.6 s. Music starts this much later; a pause the iPhone reports drops it at once ([PhonePausedMusic]).
+     */
+    const val VERY_HIGH_MILLIS = 3000
+    val wirelessPresets = listOf(DEFAULT_MILLIS, 500, MOST_STABLE_MILLIS, VERY_HIGH_MILLIS) // CarLink: #97 VERY_HIGH_MILLIS
     val wiredPresets = listOf(50, 100, 150, 200) + (DEFAULT_MILLIS..MOST_STABLE_MILLIS step 100)
     /** Every delay a session can use; [plan] accepts any of them. */
     val presets = (wiredPresets + wirelessPresets).distinct().sorted()

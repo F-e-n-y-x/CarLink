@@ -74,6 +74,8 @@ class StallPlaybookTest {
         assertEquals(10_000, AdaptiveDeadlines.bounds(ProgressStage.WAITING_FOR_PHONE, wireless).default)
         assertEquals(10_000L, AdaptiveDeadlines.HINT_MILLIS)
         assertEquals(20_000, AdaptiveDeadlines.bounds(ProgressStage.STARTING_PROJECTION, usb).default)
+        assertTrue("a wake answered at its end leaves time to connect",
+            AdaptiveDeadlines.bounds(null, wireless, Engine.ANDROID_AUTO).min >= 10_000 + 2 * SessionManager.WAKE_MILLIS + 30_000)
         assertTrue(AdaptiveDeadlines.bounds(null, wireless).min >= 27_700) // the slowest successful wireless start
     }
 }

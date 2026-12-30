@@ -35,9 +35,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // CarLink: Gradle's 512 MB default ran out in the 16 MB plist and artwork tests, a different one each time.
+    testOptions { unitTests.all { it.maxHeapSize = '2g' } } // CarLink
 }
 dependencies {
-    implementation libs.androidx.app
+    // CarLink: no androidx.car.app; its only users, the MyCarApp* placeholders, are removed
     implementation libs.bouncycastle
     implementation libs.jmdns
     testImplementation libs.junit

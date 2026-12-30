@@ -57,7 +57,7 @@ object RtspMessage {
         200 to "OK",
         400 to "Bad Request",
         404 to "Not Found",
-        470 to "Connection Authorization Required", // CarLink: upstream PR #1124
+        470 to "Connection Authorization Required", // CarLink: upstream PR #1425
         500 to "Internal Server Error",
     )
 

@@ -27,24 +27,36 @@ class ExistingWifiManager(
     private val onDiagnostic: (String) -> Unit = {},
     private val onNetworkChanged: () -> Unit = {},
     private val preferredInterface: String? = null,
+    private val lostGraceMillis: Long = LOST_GRACE_MILLIS, // CarLink: upstream PR #1479
+    private val lostPollMillis: Long = LOST_POLL_MILLIS, // CarLink: upstream PR #1479
 ) : WirelessHotspotManager {
+    companion object { // CarLink: upstream PR #1479
+        /** How long a lost network may come back on the same link before the session restarts. */
+        const val LOST_GRACE_MILLIS = 3_000L
+        /** Poll interval while waiting for the lost network to come back. */
+        const val LOST_POLL_MILLIS = 200L
+    }
     private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
         ?: throw IllegalStateException("ConnectivityManager is unavailable")
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
         ?: throw IllegalStateException("WifiManager is unavailable")
     private val lock = Any()
     private val invalidated = AtomicBoolean()
+    private val lossGracePending = AtomicBoolean() // CarLink: upstream PR #1479
+    @Volatile private var confirmed = false // CarLink: CarPlay's picture is up on this network
     @Volatile private var closed = false
     @Volatile private var selected: Network? = null
     @Volatile private var host: InetAddress? = null
     @Volatile private var hosts: List<InetAddress> = emptyList()
     private var interfaceIndex = 0
     @Volatile private var interfaceName: String? = null
+    @Volatile private var matchByInterfaceOnly = false // CarLink: upstream PR #1479
     private var callbackRegistered = false
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onLost(network: Network) {
-            if (network == selected) invalidate("network lost")
+            if (network != selected) return // CarLink: upstream PR #1479
+            if (confirmed) onSelectedNetworkLost(network) else invalidate("network lost") // CarLink: no wait while connecting
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
@@ -135,8 +147,10 @@ class ExistingWifiManager(
                             WifiInfo.SECURITY_TYPE_UNKNOWN -> "UNKNOWN"
                             else -> throw IOException("Existing Wi-Fi uses an unsupported security type ($type); use a WPA2 or WPA3 personal network")
                         }
-                        // CarLink: tell the iPhone the real security (it joined "WPA2" blindly before and left a WPA3 router).
-                        iap2Security = existingWifiIap2Security(type)
+                        // CarLink: a WPA3-only router is not WPA2 for the iPhone; every other one is.
+                        val offered = joinedCapabilities(info.bssid) ?: "[RSN-SAE-CCMP]".takeIf { (frequency ?: 0) >= FIRST_6_GHZ }
+                        if (offered == null && type == WifiInfo.SECURITY_TYPE_SAE) observedSecurity += "(not scanned)"
+                        iap2Security = existingWifiIap2Security(type, offered)
                     }
                 }
                 synchronized(lock) {
@@ -146,6 +160,7 @@ class ExistingWifiManager(
                     hosts = addresses
                     interfaceIndex = iface.index
                     interfaceName = name
+                    matchByInterfaceOnly = configured != null // CarLink: upstream PR #1479
                     // With an explicit interface the network may lack the Wi-Fi transport (or not be
                     // visible at all), so the request drops the transport and matches by name.
                     val request = requestWithoutDefaultCapabilities()
@@ -204,6 +219,14 @@ class ExistingWifiManager(
     private fun readableSsid(info: WifiInfo?): String? = info?.ssid?.removeSurrounding("\"")
         ?.takeUnless { it == WifiManager.UNKNOWN_SSID || it.isEmpty() }
 
+    // CarLink: what the joined access point offers, from the last scan; null when it is not there or may not be read.
+    @Suppress("DEPRECATION")
+    private fun joinedCapabilities(bssid: String?): String? = try {
+        wifi.scanResults.firstOrNull { it.BSSID.equals(bssid, ignoreCase = true) }?.capabilities
+    } catch (_: SecurityException) {
+        null
+    }
+
     private fun accessPointAddress(text: String?): ByteArray? {
         if (text == null || !text.matches(Regex("(?i)[0-9a-f]{2}(:[0-9a-f]{2}){5}"))) return null
         val bytes = text.split(':').map { it.toInt(16).toByte() }.toByteArray()
@@ -212,12 +235,69 @@ class ExistingWifiManager(
         return bytes
     }
 
+    /**
+     * CarLink: upstream PR #1479, with two changes marked below. A lost network is not always a dead LAN. A portable
+     * hotspot, USB-shared or wired network can drop and recreate its [Network] object transiently while
+     * the iPhone never leaves the LAN and the head unit keeps the same address,
+     * so restarting the session on the first loss turns a sub-second blip into
+     * a visible CarPlay drop and a reconnect loop. Wait out a short grace period
+     * and re-check: when the same link (interface, host address and address set)
+     * is back, adopt the replacement network and keep the session; only a loss
+     * that outlasts the grace restarts it.
+     */
+    private fun onSelectedNetworkLost(lost: Network) {
+        if (closed || invalidated.get() || !lossGracePending.compareAndSet(false, true)) return
+        Thread({
+            val replacement = awaitEquivalentLink(lost)
+            // CarLink: cleared before the replacement is adopted, so its own loss starts a new wait.
+            lossGracePending.set(false)
+            if (replacement == null) {
+                invalidate("network lost")
+                return@Thread
+            }
+            selected = replacement
+            // CarLink: lost again before it was adopted, so onLost did not know it yet.
+            if (!isEquivalentLink(replacement)) {
+                onSelectedNetworkLost(replacement)
+                return@Thread
+            }
+            onDiagnostic("Existing Wi-Fi transient loss recovered iface=$interfaceName; same link returned, session kept")
+        }, "diplay-existing-wifi-loss-grace").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * CarLink: the network that replaces [lost] on the same link, or null after the grace. [lost] itself never counts:
+     * Android can still list it right after onLost, and no second loss would follow. A network that comes back
+     * is always a new one.
+     */
+    private fun awaitEquivalentLink(lost: Network): Network? {
+        val deadlineNs = System.nanoTime() + lostGraceMillis * 1_000_000L
+        while (!closed && !invalidated.get()) {
+            val networks = runCatching { connectivity.allNetworks }.getOrNull().orEmpty()
+            networks.firstOrNull { it != lost && isEquivalentLink(it) }?.let { return it }
+            if (System.nanoTime() >= deadlineNs) return null
+            Thread.sleep(lostPollMillis)
+        }
+        return null
+    }
+
+    /** CarLink: upstream PR #1479: a live network on the same transport whose link matches the attached one. */
+    private fun isEquivalentLink(network: Network): Boolean = runCatching {
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return false
+        if (!matchByInterfaceOnly && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return false
+        connectivity.getLinkProperties(network)?.let(::sameLink) == true
+    }.getOrDefault(false)
+
     private fun invalidate(reason: String) {
         if (!closed && invalidated.compareAndSet(false, true)) {
             onDiagnostic("Existing Wi-Fi $reason; restarting wireless session")
             onNetworkChanged()
         }
     }
+
+    // CarLink
+    override fun onCarPlayConfirmed() { confirmed = true }
 
     override fun connectionDiagnosticSnapshot(): String =
         "existingWifiLink=${if (closed || invalidated.get()) "lost" else "attached"}"
@@ -244,9 +324,16 @@ class ExistingWifiManager(
         }
 }
 
-// CarLink: Android reports SAE both on WPA3-only and on WPA2/WPA3 transition routers and the scan
-// capabilities need the location permission, so SAE maps to transition (iOS prefers SAE, and the
-// tablet's own SAE join proves the router accepts it). Anything not SAE keeps the old WPA2 value.
-fun existingWifiIap2Security(currentSecurityType: Int): Iap2WirelessSecurity =
-    if (currentSecurityType == WifiInfo.SECURITY_TYPE_SAE) Iap2WirelessSecurity.WPA3_TRANSITION
-    else Iap2WirelessSecurity.WPA_WPA2
+// CarLink
+private const val FIRST_6_GHZ = 5925
+
+// CarLink: Android reports SAE both on WPA3-only and on WPA2/WPA3 routers; the router's scan entry tells them apart.
+// An iPhone told "WPA3 transition" about a WPA2/WPA3 router never opened the AirPlay connection, told "WPA2" it did in
+// 1.3 s (Tbox Ambient, 2026-12-23); told "WPA2" about a WPA3 one it left (Tab S9). Not scanned: WPA2, as routers
+// that offer both are far more common; 6 GHz has no WPA2, so there it needs no scan.
+fun existingWifiIap2Security(currentSecurityType: Int, capabilities: String?): Iap2WirelessSecurity =
+    if (currentSecurityType == WifiInfo.SECURITY_TYPE_SAE && capabilities != null && "PSK" !in capabilities) {
+        Iap2WirelessSecurity.WPA3_TRANSITION
+    } else {
+        Iap2WirelessSecurity.WPA_WPA2
+    }

@@ -37,6 +37,10 @@ object AppLocale {
 
     private const val KEY_MIGRATED = "app_language_platform_migrated"
 
+    /** CarLink: before Android 13, the host app's own language choice (a BCP 47 tag, empty for the system's). Null: DiPlay's setting. */
+    @Volatile
+    var hostLanguage: ((Context) -> String)? = null
+
     fun preference(context: Context): String {
         if (Build.VERSION.SDK_INT >= 33) {
             val locales = context.getSystemService(LocaleManager::class.java).applicationLocales
@@ -55,6 +59,7 @@ object AppLocale {
                 }
             }
         }
+        hostLanguage?.let { return it(context).ifEmpty { SYSTEM } } // CarLink
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_LANGUAGE, SYSTEM)?.takeIf { it in ALL } ?: SYSTEM
     }
@@ -169,6 +174,6 @@ object AppLocale {
         VIETNAMESE -> Locale("vi")
         FRENCH -> Locale.FRENCH
         PORTUGUESE_BR -> Locale("pt", "BR")
-        else -> null
+        else -> if (hostLanguage == null || language == SYSTEM) null else Locale.forLanguageTag(language) // CarLink
     }
 }

@@ -46,17 +46,8 @@ object LocaleHelper {
     private fun parseLocale(localeString: String): Locale? {
         if (localeString.isBlank()) return null
 
-        // Android resource locales use format like "pt-rBR" for regional variants
-        // Convert to standard format: "pt-rBR" -> "pt-BR"
-        val normalized = localeString.replace("-r", "-")
-        val parts = normalized.split("-", "_")
-
-        return when (parts.size) {
-            1 -> Locale(parts[0])
-            2 -> Locale(parts[0], parts[1])
-            3 -> Locale(parts[0], parts[1], parts[2])
-            else -> null
-        }
+        // CarLink: read as a language tag; the split took a script for a country (sr-Latn, zh-Hant).
+        return Locale.forLanguageTag(localeString.replace("-r", "-").replace('_', '-')).takeIf { it.language.isNotEmpty() }
     }
 
     /**

@@ -55,6 +55,7 @@ object WheelMediaLearning {
         val broadcasts = WheelKeyBroadcasts.listen(app) { code, down ->
             broadcastPress.handle(KeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code))
         }
+        WheelKeyBroadcasts.learning = true
 
         val press = MediaPress(::accept)
         val session = runCatching { MediaSession(app, "CarLink Wheel Learn") }.getOrNull()
@@ -79,6 +80,7 @@ object WheelMediaLearning {
             tellEngine(0L)
             app.unregisterReceiver(result)
             broadcasts.close()
+            WheelKeyBroadcasts.learning = false
             runCatching { session?.release() }
         }
     }

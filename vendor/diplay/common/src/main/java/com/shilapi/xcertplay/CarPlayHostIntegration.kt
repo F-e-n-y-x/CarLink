@@ -17,6 +17,14 @@ object CarPlayHostIntegration {
     @JvmStatic
     var homeActivity: Class<out Activity> = DiPlayActivity::class.java
 
+    /**
+     * CarLink: the host's private (not exported) entry for requests other apps must not send, such as
+     * "wireless-recovery". Null sends every page to [homeActivity].
+     */
+    @Volatile
+    @JvmStatic
+    var homeRequestActivity: Class<out Activity>? = null
+
     /** Title of the connection notification. */
     @Volatile
     @JvmStatic
@@ -100,7 +108,20 @@ object CarPlayHostIntegration {
 
     /** [page] is DiPlay's page name ("home", "settings", …); other hosts may ignore it. */
     fun homeIntent(context: Context, page: String? = null): Intent =
-        Intent(context, homeActivity).apply { page?.let { putExtra("page", it) } }
+        Intent(context, if (page == "wireless-recovery") homeRequestActivity ?: homeActivity else homeActivity) // CarLink
+            .apply { page?.let { putExtra("page", it) } }
+
+    /**
+     * CarLink (#126): opens the CarPlay screen for an iPhone on USB, like the USB attach action but without the
+     * device: some stereos refuse every activity start with that action. Only CarLink can open the screen.
+     */
+    const val ACTION_WIRED_IPHONE = "com.shilapi.xcertplay.WIRED_IPHONE"
+
+    /** CarLink (#244): the CarPlay screen to open, in the app's own task with "Keep CarPlay in the launcher card" on. */
+    fun screenIntent(context: Context): Intent = CarPlayScreen.intent(context)
+
+    /** CarLink (#244): opens [intent] from [activity], so it stays on that activity's display (a launcher card is one of its own). */
+    fun openScreen(activity: android.app.Activity, intent: Intent): Boolean = OwnScreenStart.start(activity, intent)
 
     /** The iPhone wireless CarPlay connects to (DiPlay's "Choose iPhone"). */
     fun selectPhone(context: Context, address: String, name: String) = DiPlayPreferences.savePhone(context, address, name)
@@ -110,6 +131,10 @@ object CarPlayHostIntegration {
     /** Null when CarPlay authentication is ready; otherwise why it is not (DiPlay's setup check). */
     fun authenticationError(context: Context): Throwable? =
         runCatching { DiPlayBootstrap.ensure(context, AirPlayPersistence.loadMfiTarget(context)) }.exceptionOrNull()
+
+    /** CarLink (#39): installs the bundled offline identity although a chip is chosen; false where the build has none. */
+    fun installOfflineIdentity(context: Context): Boolean =
+        runCatching { DiPlayBootstrap.ensure(context, com.shilapi.xcertplay.orchestration.MfiTarget.LOCAL) }.isSuccess
 
     // ---------------------------------------------------------------- CarLink: session lifecycle
 
@@ -236,6 +261,25 @@ object CarPlayHostIntegration {
     var liveSizeWidthsMm: List<Int> = emptyList()
 
     /**
+     * CarLink: this session's picture where the host cut the saved one to what the screen's decoder
+     * carries (#126). The host reads it in place of the saved size, frame rate and HEVC switch; null
+     * fields (or a null value) keep the saved ones, which it never changes. Set before each start.
+     */
+    data class SessionPicture(val scalePercent: Int? = null, val fps: Int? = null, val hevc: Boolean? = null)
+
+    @Volatile
+    @JvmStatic
+    var sessionPicture: SessionPicture? = null
+
+    /** CarLink: #175. True when a session with this HEVC choice (null: the stored one) offers the iPhone HEVC. */
+    @JvmStatic
+    fun offersHevc(context: android.content.Context, hevc: Boolean?): Boolean = HevcSupport.usable(
+        hevc ?: AirPlayPersistence.loadHevcEnabled(context),
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && AirPlayPersistence.loadHevcSoftwareDecoderEnabled(context),
+        HevcSupport.decoders(),
+    )
+
+    /**
      * CarLink: shows CarPlay as if the screen were [widthMm] wide, without reconnecting, by moving it to
      * the matching area of [liveSizeWidthsMm] (or back to the session's own). False when the session cannot
      * (a width above the session's, no such area, CarPlay in split screen or beside the side panel, no
@@ -253,11 +297,27 @@ object CarPlayHostIntegration {
     @Volatile
     var stereoNight: Boolean? = null
         set(value) { field = value; stereoNightChanged?.invoke() }
+    /** CarLink: false while the driver chose Android's own dark theme ("System"): [stereoNight] is not asked then. */
+    @Volatile
+    var followStereoNight: Boolean = true
+        set(value) { field = value; stereoNightChanged?.invoke() }
     @Volatile
     internal var stereoNightChanged: (() -> Unit)? = null
 
     /** CarLink: opens Siri on the running session's iPhone (the stereo's voice key); false without one. */
     fun requestSiri(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.requestSiri() == true
+
+    /**
+     * CarLink: a full window that grows taller by at most a fifth keeps the session and scales
+     * ([fullWindowGrewByStereoBars]; FYT stereos' bars). Default false: such a window reconnects for a
+     * full-size canvas, as after a camera window.
+     */
+    @Volatile
+    var keepSessionOnStereoBars: Boolean = false
+
+    /** CarLink: answers / ends the running session's call (the stereo's wheel call keys); false without one. */
+    fun answerCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.answerCall() == true
+    fun endCall(): Boolean = CarPlayBackgroundSession.snapshot()?.controller?.endCall() == true // CarLink
 
     /** CarLink: an explicit play press (not the toggle) on the running session; false without one. */
     fun pressPlay(): Boolean = CarPlayBackgroundSession.snapshot()?.controller

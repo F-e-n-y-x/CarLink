@@ -24,12 +24,15 @@ object AdaptiveDeadlines {
 
     data class Bounds(val default: Long, val min: Long, val max: Long)
 
-    fun bounds(stage: ProgressStage?, transport: Transport): Bounds {
+    fun bounds(stage: ProgressStage?, transport: Transport, engine: Engine? = null): Bounds {
         val wireless = transport == Transport.WIRELESS
         return when (stage) {
             ProgressStage.WAITING_FOR_PHONE, ProgressStage.PHONE_NOT_ANSWERING ->
                 if (wireless) Bounds(10_000, 8_000, 20_000) else Bounds(15_000, 8_000, 25_000)
-            ProgressStage.HANDSHAKE -> Bounds(12_000, 6_000, 25_000)
+            // Wireless CarPlay: iAP2 stayed silent past 6 s on a cold stereo and the restart began it all again (#132);
+            // the check for a Bluetooth that only pretends to be connected needs 12 s of that silence.
+            ProgressStage.HANDSHAKE ->
+                if (wireless && engine == Engine.CARPLAY) Bounds(15_000, 13_000, 25_000) else Bounds(12_000, 6_000, 25_000)
             // Never under 15 s: StartSession → first TCP took 14.7 s once when the iPhone missed the
             // first DHCP offers, and that start then worked (VENDOR_CHANGES, IPv6-first experiment).
             ProgressStage.JOINING_WIFI -> Bounds(20_000, 15_000, 30_000)
@@ -37,7 +40,8 @@ object AdaptiveDeadlines {
             ProgressStage.STARTING_PROJECTION -> Bounds(20_000, 15_000, 30_000)
             // A backstop for engines that loop between phases (each change restarts the phase
             // clocks); never earlier than the phase playbooks below can end on their own.
-            null -> if (wireless) Bounds(90_000, 60_000, 120_000) else Bounds(75_000, 60_000, 120_000)
+            // Waiting for an Android phone alone can take 54 s (SessionManager.WAKE_MILLIS), and it may answer at the end.
+            null -> if (wireless) Bounds(90_000, if (engine == Engine.ANDROID_AUTO) 90_000 else 60_000, 120_000) else Bounds(75_000, 60_000, 120_000)
         }
     }
 
@@ -129,6 +133,14 @@ object StallPlaybook {
                 "no picture after $s s"
         }
     }
+
+    /**
+     * The picture step's failure when the screen's video decoder failed [failures] times and no
+     * frame came (#126): the picture asked for is more than the decoder opens, not a weak link.
+     */
+    fun decoderFailure(failures: Int, waitedMillis: Long): Pair<FailureReason, String> =
+        FailureReason.PICTURE_DECODER to "no picture ${waitedMillis / 1000} s after the iPhone connected: " +
+            "this screen's video decoder failed $failures times (try Picture: Automatic)"
 
     /** A phase before the phone uses the Wi-Fi link: a stall there does not put the network in doubt. */
     fun beforeNetwork(stage: ProgressStage?): Boolean = stage == ProgressStage.WAITING_FOR_PHONE ||

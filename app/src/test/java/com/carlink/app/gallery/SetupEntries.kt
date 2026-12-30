@@ -37,7 +37,7 @@ internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
     val connecting = LinkState(LinkStage.CONNECTING, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 3, 4, notice = LinkNotice(LinkNoticeKind.SLOW))
     val pairedIphone = PairingSession.State.Paired(iphone.address, iphone.name, PhoneKind.IPHONE)
     listOf(
-        entry("hello") { ui(SetupStep.HELLO) },
+        entry("hello") { ui(SetupStep.HELLO).copy(languages = listOf("en", "sl")) },
         entry("device-car") { ui(SetupStep.DEVICE, brand = CarBrand.HYUNDAI) },
         entry("device-byd-detected") { ui(SetupStep.DEVICE, detected = CarBrand.BYD) },
         entry("device-two-wheeler") { ui(SetupStep.DEVICE, device = DeviceType.TWO_WHEELER, brand = CarBrand.TVS) },
@@ -53,7 +53,7 @@ internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
         },
         entry("pair-iphone") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE) },
         entry("pair-none-yet") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(noPhoneYet = true) },
-        entry("pair-zlink") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(otherApps = listOf("ZLink")) },
+        entry("pair-zlink") { ui(SetupStep.PAIR, kind = PhoneKind.IPHONE).copy(otherApps = listOf("ZLink"), otherAppPausesZLink = true) },
         entry("pair-bluetooth-off") { ui(SetupStep.PAIR, PairingSession.State.BluetoothOff) },
         entry("pair-external-bluetooth") { ui(SetupStep.PAIR, cable = true).copy(wirelessUnavailable = true) },
         entry("pair-cable") { ui(SetupStep.PAIR, cable = true) },
@@ -64,6 +64,16 @@ internal fun setupEntries(): List<GalleryEntry> = with(HomeFakes) {
         },
         entry("connect-failed-location") {
             ui(SetupStep.CONNECT, pairedIphone, failed(com.carlink.core.core.LinkProblem.LOCATION_OFF), iphone, perms = granted)
+        },
+        entry("connect-failed-direct-taken") {
+            ui(SetupStep.CONNECT, pairedIphone, failed(com.carlink.core.core.LinkProblem.WIFI_DIRECT_TAKEN), iphone, perms = granted)
+        },
+        entry("connect-failed-wrong-type") {
+            ui(SetupStep.CONNECT, pairedIphone, failed(com.carlink.core.core.LinkProblem.WRONG_PHONE_TYPE)
+                .copy(phoneAddress = iphone.address, likelyKind = PhoneKind.ANDROID), iphone.copy(name = "Galaxy S25"), perms = granted)
+        },
+        entry("connect-failed-wifi-password") {
+            ui(SetupStep.CONNECT, pairedIphone, failed(com.carlink.core.core.LinkProblem.CAR_HOTSPOT_DETAILS_MISSING), iphone, perms = granted)
         },
         entry("done") {
             ui(SetupStep.DONE, pairedIphone, LinkState(LinkStage.CONNECTED, Engine.CARPLAY, Transport.WIRELESS, iphone.name, 4, 4), iphone,

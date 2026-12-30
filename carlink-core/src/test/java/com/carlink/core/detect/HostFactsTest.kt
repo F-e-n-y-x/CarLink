@@ -1,18 +1,17 @@
 package com.carlink.core.detect
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HostFactsTest {
     private fun kind(e: HostEvidence) = HostFacts.classify(e).kind
 
     @Test fun automotiveAndKnownStereosAreHeadUnitsWithHighConfidence() {
-        assertEquals(HostFacts(HostKind.HEAD_UNIT, Confidence.HIGH, listOf("Android Automotive feature")),
+        assertEquals(HostFacts(HostKind.HEAD_UNIT, Confidence.HIGH, listOf(HostReason(HostSign.AUTOMOTIVE))),
             HostFacts.classify(HostEvidence(automotive = true)))
         val fyt = HostFacts.classify(HostEvidence(stereoMarker = "FYT", telephony = true, smallestWidthDp = 720))
         assertEquals(HostKind.HEAD_UNIT, fyt.kind)
-        assertTrue(fyt.evidence.single().contains("FYT"))
+        assertEquals(HostReason(HostSign.STEREO_FIRMWARE, "FYT"), fyt.evidence.single())
     }
 
     @Test fun noBatteryAndNoRadioIsAHeadUnit() {

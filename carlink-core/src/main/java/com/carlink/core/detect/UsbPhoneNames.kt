@@ -36,9 +36,8 @@ object UsbPhoneNames {
     }
 
     internal fun fallback(kind: PhoneKind, manufacturer: String?): String = when (kind) {
-        PhoneKind.IPHONE -> "iPhone"
-        else -> manufacturer?.takeIf { it.isNotBlank() }
-            ?.lowercase(Locale.ROOT)?.replaceFirstChar { it.titlecase(Locale.ROOT) }?.let { "$it phone" }
-            ?: "Android phone"
+        PhoneKind.IPHONE -> PhoneIdentity.unnamed(kind)
+        else -> PhoneIdentity.unnamed(kind, manufacturer?.takeIf { it.isNotBlank() }
+            ?.lowercase(Locale.ROOT)?.replaceFirstChar { it.titlecase(Locale.ROOT) })
     }
 }

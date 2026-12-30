@@ -8,7 +8,9 @@ internal class AapReadSingleMessage(
         ssl: AapSsl,
         handler: AapMessageHandler,
         onVideoRunHoled: () -> Unit = {},
-        faultInjector: VideoFaultInjector? = null)
+        faultInjector: VideoFaultInjector? = null,
+        /** CarLink: ping and last-message fields for the read timeout's log line and event. */
+        private val idleTimeoutDetail: () -> String = { "" })
     : AapRead.Base(connection, ssl, handler, onVideoRunHoled, faultInjector) {
 
     private val recvHeader = AapMessageIncoming.EncryptedHeader()
@@ -19,9 +21,9 @@ internal class AapReadSingleMessage(
     override fun doRead(connection: AccessoryConnection): Int {
         try {
             // Step 1: Read the encrypted header.
-            // No timeout limit (0 = infinite) because this waits for the
-            // NEXT message — the phone can be idle for minutes and that's normal.
-            // TCP keepAlive will detect a truly dead connection.
+            // CarLink: a socket session waits 15 s for the next message and then ends; USB waits
+            // without a limit (0). The phone can be idle for minutes, so the head unit pings it
+            // every 5 s (HeadUnitPingPolicy) and every answer restarts this wait.
             val isSocket = connection is com.andrerinas.openheadunit.connection.SocketAccessoryConnection
             val timeout = if (isSocket) 15000 else 0
             val headerSize = connection.recvBlocking(recvHeader.buf, recvHeader.buf.size, timeout, true)
@@ -36,9 +38,11 @@ internal class AapReadSingleMessage(
                     return -1
                 }
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_IDLE -> {
-                    AppLog.w("AapRead: WiFi read timeout (${timeout}ms) - connection lost.")
+                    val idle = idleTimeoutDetail() // CarLink
+                    AppLog.w("AapRead: WiFi read timeout (${timeout}ms) - connection lost. $idle")
                     com.andrerinas.openheadunit.HostIntegration.engineEvent(null, // CarLink
-                        com.andrerinas.openheadunit.HostIntegration.EngineEvent.LINK_READ_TIMEOUT, "millis=$timeout")
+                        com.andrerinas.openheadunit.HostIntegration.EngineEvent.LINK_READ_TIMEOUT,
+                        "millis=$timeout" + (if (idle.isEmpty()) "" else ";$idle"))
                     return -1
                 }
                 AapReadRecoveryPolicy.Outcome.DISCONNECT_DESYNC -> {

@@ -53,4 +53,28 @@ class MediaPacketLagGuardTest {
         assertEquals(0, g.recover(q, 1000, Packet::sample, 9_000_000_000L))
         assertEquals(1, q.size)
     }
+
+    /** The lag guard keeps [lagMs] of queue steady for [seconds] and returns how many packets it dropped. */
+    private fun steadyLag(guard: MediaPacketLagGuard, lagMs: Int, seconds: Int): Int {
+        val queue = java.util.ArrayDeque<Packet>()
+        val lagPackets = lagMs * 48 / 1024
+        var dropped = 0
+        var nowNs = 1_000_000_000L
+        for (n in 0 until seconds * 47) {
+            queue.addLast(Packet(n * 1024))
+            if (queue.size > lagPackets) queue.pollFirst() // the track takes one as one arrives
+            dropped += guard.recover(queue, n * 1024, Packet::sample, nowNs)
+            nowNs += 21_333_333L
+        }
+        return dropped
+    }
+
+    @Test fun theLagKeptMusicAddsIsNotABacklog() { // CarLink: #97 (#190 tablet test)
+        val guard = MediaPacketLagGuard(48_000)
+        guard.allowanceNs = 3_300_000_000L
+        assertEquals("the stream's lead after 3.3 s of kept music", 0, steadyLag(guard, 2_800, 20))
+        assertTrue("a real backlog on top is still recovered", steadyLag(MediaPacketLagGuard(48_000).apply {
+            allowanceNs = 1_000_000_000L
+        }, 2_800, 20) > 0)
+    }
 }

@@ -509,6 +509,7 @@ class AirPlaySession(
         )
         val buffer = ByteArray(READ_CHUNK_BYTES)
         var closeReason = "session closed"
+        var refusalReported = false // CarLink: upstream PR #1425
         try {
             while (!closed.get()) {
                 val count = input.read(buffer)
@@ -553,12 +554,15 @@ class AirPlaySession(
                         }
                         val requestNanos = System.nanoTime() // CarLink
                         val response = try {
-                            if (cipher == null && !allowedBeforePairVerify(request)) { // CarLink: upstream PR #1124
+                            // CarLink: upstream PR #1425. activeCipher, not cipher: a request read together with pair-verify M3 also arrived in clear.
+                            if (activeCipher == null && needsPairVerify(request)) { // CarLink: upstream PR #1425
+                                // CarLink: upstream PR #1425. The report gets the first one only, so a peer that keeps asking cannot fill it.
                                 debugLog(
                                     AirPlayControlDiagnostics.request(request.method, request.path, request.body.size) +
                                         " refused before pair-verify",
-                                    false,
+                                    !refusalReported, // CarLink: upstream PR #1425
                                 )
+                                refusalReported = true // CarLink: upstream PR #1425
                                 RtspMessage.Response(status = STATUS_AUTHORIZATION_REQUIRED)
                             } else {
                                 handle(request)
@@ -600,6 +604,8 @@ class AirPlaySession(
                             val keys = pairVerify.controlKeys!!
                             cipher = ControlCipher(keys.readKey, keys.writeKey)
                             debugLog("airplay control encryption enabled")
+                            // CarLink: upstream PR #1425. Drops a request that began in clear. The iPhone's encrypted bytes must not finish it.
+                            controlReader.close() // CarLink: upstream PR #1425
                         }
                     }
                 } finally { requests.forEach { it.close() } }
@@ -618,16 +624,21 @@ class AirPlaySession(
 
     /**
      * The control cipher exists only after the controller proved its key in pair-verify M3, so a request
-     * that arrives without it comes from a peer nobody has authenticated. Only pairing and the static
-     * device info may be answered then. A real iPhone sends nothing else before it is encrypted.
+     * that arrives in clear comes from a peer nobody has authenticated. Everything that changes the session
+     * needs that proof. An iPhone sends all of it encrypted: the event channel and every media stream take
+     * their keys from pair-verify, so no session works without it.
+     *
+     * Pairing, the static device info and auth-setup are answered in clear. auth-setup proves this accessory
+     * to the iPhone and changes nothing in the session. Reports show it encrypted from iOS 15 on, but none
+     * shows when iOS 14 and older send it, and iOS 12 is known to connect over Wi-Fi (#509). A request that
+     * [handle] ignores keeps its empty 200 for the same reason.
+     *
+     * Add every request that [handle] learns to act on here.
      */
-    private fun allowedBeforePairVerify(request: RtspMessage.Request): Boolean { // CarLink: upstream PR #1124
+    private fun needsPairVerify(request: RtspMessage.Request): Boolean { // CarLink: upstream PR #1425
         val path = request.path.lowercase()
-        return when (request.method) {
-            "POST" -> path.endsWith("/pair-setup") || path.endsWith("/pair-verify")
-            "GET" -> path.endsWith("/info")
-            else -> false
-        }
+        return request.method in SESSION_METHODS || request.method in BUFFERED_AUDIO_METHODS ||
+            path.endsWith("/feedback") || RtspMessage.isCommandPath(request.path)
     }
 
     private fun handle(request: RtspMessage.Request): RtspMessage.Response {
@@ -1132,7 +1143,7 @@ class AirPlaySession(
         const val PLIST_CONTENT_TYPE = "application/x-apple-binary-plist"
         const val PAIRING_CONTENT_TYPE = "application/pairing+tlv8"
         const val OCTET_CONTENT_TYPE = "application/octet-stream"
-        const val STATUS_AUTHORIZATION_REQUIRED = 470 // CarLink: upstream PR #1124
+        const val STATUS_AUTHORIZATION_REQUIRED = 470 // CarLink: upstream PR #1425
 
         const val STREAM_TYPE_MAIN_SCREEN = 110
         const val STREAM_TYPE_ALT_SCREEN = 111
@@ -1141,6 +1152,7 @@ class AirPlaySession(
         const val STREAM_TYPE_MAIN_HIGH_AUDIO = 102
         const val STREAM_TYPE_DATA = 130
         const val STREAM_TYPE_MAIN_BUFFERED_AUDIO = 103
+        private val SESSION_METHODS = setOf("SETUP", "RECORD", "TEARDOWN", "SET_PARAMETER") // CarLink: upstream PR #1425
         private val BUFFERED_AUDIO_METHODS = setOf("SETRATE", "SETRATEANCHORTIME", "GETANCHOR", "FLUSHBUFFERED")
 
         const val READ_CHUNK_BYTES = 16 * 1024

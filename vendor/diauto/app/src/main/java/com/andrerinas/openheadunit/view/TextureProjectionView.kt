@@ -83,6 +83,7 @@ class TextureProjectionView @JvmOverloads constructor(
 
     override fun onSurfaceTextureSizeChanged(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
         AppLog.i("TextureProjectionView: Surface size changed: ${width}x$height")
+        callbacks.forEach { cb -> cb.onSurfaceResized(width, height) } // CarLink: #174
         ProjectionViewScaler.updateScale(this, videoWidth, videoHeight)
     }
 

@@ -22,4 +22,12 @@ class P2pOwnershipTest {
         assertFalse(P2pOwnership.canReclaim(true, prefix + "", null, prefix))
         assertFalse(P2pOwnership.canReclaim(true, prefix + "aB23-extra", null, prefix))
     }
+
+    /** CarLink: #167 the log says whose group blocks the start, never its name. */
+    @Test fun aRefusedGroupIsDescribedWithoutItsName() {
+        assertEquals("owner=true clients=1 name=direct", P2pOwnership.describe(true, "DIRECT-xy-Anna", 1))
+        assertEquals("owner=true clients=0 name=blank", P2pOwnership.describe(true, null, 0))
+        assertEquals("owner=false clients=0 name=custom", P2pOwnership.describe(false, "Anna", 0))
+        assertEquals("owner=true clients=0 name=another_diplay", P2pOwnership.describe(true, P2pOwnership.prefix("app", "id") + "aB23", 0))
+    }
 }

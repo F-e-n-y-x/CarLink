@@ -1,6 +1,7 @@
 // CarLink: new file (see docs/VENDOR_CHANGES.md). Wireless CarPlay's iAP2 Bluetooth link carried by
 // a stereo's external Bluetooth module: through the ZLink-type daemon DiAuto's ZBT route also uses,
-// or (FytRfSerialIap2Link) through an FYT module's /dev/rf_serial.
+// (FytRfSerialIap2Link) through an FYT module's /dev/rf_serial, or (ZjSocketIap2Link) through a ZJ
+// daemon's /dev/socket/zj_bt_socket.
 package com.shilapi.xcertplay.transport
 
 import java.io.ByteArrayOutputStream
@@ -24,20 +25,21 @@ object ModuleIap2Route {
     var enabled: Boolean = false
 
     /** Which module carries the link. */
-    enum class Kind { ZBT_DAEMON, FYT_RF_SERIAL }
+    enum class Kind { ZBT_DAEMON, FYT_RF_SERIAL, ZJ_SOCKET }
 
     @Volatile
     var kind: Kind = Kind.ZBT_DAEMON
 
-    /** Set by the host when the module must not be opened this session (another app holds it); [open] fails with it. */
+    /** Set by the host: why the module must not be opened now (another app holds it), or null. Asked at each [open], which fails with it. */
     @Volatile
-    var refusal: String? = null
+    var refusal: (() -> String?)? = null
 
     internal fun open(): ModuleIap2Link {
-        refusal?.let { throw IOException(it) }
+        refusal?.invoke()?.let { throw IOException(it) }
         return when (kind) {
             Kind.ZBT_DAEMON -> ZbtIap2Link.open()
             Kind.FYT_RF_SERIAL -> FytRfSerialIap2Link.open()
+            Kind.ZJ_SOCKET -> ZjSocketIap2Link.open()
         }
     }
 

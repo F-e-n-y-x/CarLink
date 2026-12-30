@@ -37,6 +37,9 @@ class Android7UsbReadTest {
         val ncm = NcmUsbBridge(connection(), endpoint(0x06), endpoint(0x85), null, emptyList(), null, diagnostics::add)
         try {
             repeat(2) { assertEquals(UsbReadQueueCompatibilityTest.payload.size, readChunk(ncm)) }
+            // CarLink: the reaper enters its next wait on its own thread, which may take a moment on a busy machine.
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (UsbQueueReplay.untimedWaits < 3 && System.nanoTime() < deadline) Thread.sleep(5)
         } finally { ncm.close() }
         assertEquals(listOf(32_768, 16_384, 16_384, 16_384), UsbQueueReplay.sizes) // CarLink: + the bulk-IN re-arm after the last completion
         assertEquals(3, UsbQueueReplay.untimedWaits) // CarLink: the reaper also waits on the re-armed read

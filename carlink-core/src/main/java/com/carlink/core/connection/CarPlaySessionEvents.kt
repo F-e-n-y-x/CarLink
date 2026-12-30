@@ -26,6 +26,8 @@ data class CarPlayFailure(
     val wifiResetRequired: Boolean = false,
     /** The last stage DiPlay reported before the failure. */
     val stage: String? = null,
+    /** DiPlay's named cause, when it gave one (WifiDirectSupport learns from it). */
+    val knownCause: ConnectionFailureCause? = null,
 )
 
 /**
@@ -95,6 +97,15 @@ object CarPlayEventMapping {
         message.contains("socket might closed", ignoreCase = true) || message.contains("RFCOMM", ignoreCase = true) ||
             message.contains("Bluetooth connect", ignoreCase = true))
 
+    /**
+     * The board's own MFi chip answered the search and failed later, reading the certificate or signing (#39). CarLink
+     * uses I2C for nothing else (`I2cTransportException`). A chip lost while it signs is only noticed when the wait ends,
+     * and then has no error code (`MfiAuthenticationFailedException`); one that gives a code did answer. A bus that
+     * returns only ones or zeros shows as an impossible length (`MfiInvalidDataException`).
+     */
+    private val BOARD_CHIP = listOf("I2C", "MFi authentication failed (error code unavailable)", "Certificate length ", "Invalid signature length")
+    private fun isBoardChipFailure(message: String): Boolean = BOARD_CHIP.any { message.contains(it, ignoreCase = true) }
+
     /** DiPlay messages (CarPlayController.kt, ExistingWifiManager.kt) that no retry can fix. */
     private val HARD_BLUETOOTH = listOf(
         "Bluetooth is not enabled", "Bluetooth adapter is unavailable", "no longer paired",
@@ -108,13 +119,13 @@ object CarPlayEventMapping {
     private val HARD_SAME_WIFI = listOf(
         "Multiple Wi-Fi networks are active", "Configured Wi-Fi does not match", "Connected Wi-Fi is open",
         "Connected Wi-Fi is secured", "requires an open or WPA2",
-        // #11: no Wi-Fi Direct on this screen; no retry can change it, another path can.
-        WifiDirectSupport.UNSUPPORTED_TEXT,
     )
 
     /**
      * Classifies a failure from DiPlay's startup category, its message and the stage it happened
      * in. [failure] is null for losses of an established session (AirPlay ended, transport error).
+     * [boardChip] is true when this session signs with the device's own MFi chip ([BoardMfi]): only then can a failure
+     * be that chip's, whatever the message says.
      * [externalBluetooth] is true when detect/ExternalBluetoothProbe found signs of an external
      * Bluetooth module on this stereo: DiPlay's "Android's Bluetooth is unusable" is then that.
      */
@@ -123,6 +134,7 @@ object CarPlayEventMapping {
         lastStage: CarPlayStatus?,
         transport: Transport,
         externalBluetooth: Boolean = false,
+        boardChip: Boolean = false,
     ): CarPlayFailure {
         val stageName = lastStage?.javaClass?.simpleName
         if (failure == null) {
@@ -131,16 +143,17 @@ object CarPlayEventMapping {
         }
         val message = failure.message
         fun result(reason: FailureReason, hard: Boolean) = CarPlayFailure(
-            reason, hard, message, failure.startupFailure, failure.wifiResetRequired, stageName,
+            reason, hard, message, failure.startupFailure, failure.wifiResetRequired, stageName, failure.knownCause,
         )
         // A stale P2P group: DiPlay shows "Reset CarPlay Wi-Fi" and does not retry (§2.3).
-        if (failure.wifiResetRequired) return result(FailureReason.WIFI_SETUP_FAILED, hard = true)
+        if (failure.wifiResetRequired) return result(FailureReason.WIFI_DIRECT_TAKEN, hard = true)
         // DiPlay's named causes (#1058, #1062): pairing and hotspot settings no retry can change.
         when (failure.knownCause) {
             ConnectionFailureCause.CHOSEN_IPHONE_NOT_PAIRED, ConnectionFailureCause.NO_PAIRED_IPHONE,
             ConnectionFailureCause.IPHONE_NOT_CHOSEN -> return result(FailureReason.NOT_PAIRED, hard = true)
             ConnectionFailureCause.CAR_HOTSPOT_OFF, ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER,
             ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND,
+            ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED, // no Wi-Fi service in Android, and no hotspot interface found
             // DiPlay 76562fe2f: an open shared Wi-Fi (iPhones never use one) and a screen without Wi-Fi Direct.
             ConnectionFailureCause.EXISTING_WIFI_NEEDS_PASSWORD, ConnectionFailureCause.WIFI_DIRECT_UNSUPPORTED,
             -> return result(FailureReason.WIFI_SETUP_FAILED, hard = true)
@@ -165,6 +178,8 @@ object CarPlayEventMapping {
         }
         if (HARD_MODULE.any { message.contains(it, ignoreCase = true) }) return result(FailureReason.EXTERNAL_MODULE, hard = true)
         if (HARD_BLUETOOTH.any { message.contains(it, ignoreCase = true) }) return result(FailureReason.BLUETOOTH, hard = true)
+        // Soft: the next try asks the chip again, and one that stays silent ends at WaitingForMfi or on the offline files.
+        if (boardChip && isBoardChipFailure(message)) return result(FailureReason.MFI_CHIP, hard = false)
         if (message.contains("MFi", ignoreCase = true) || message.contains("CH341", ignoreCase = true)) {
             return result(FailureReason.AUTHENTICATION, hard = message.contains("permission", ignoreCase = true))
         }
@@ -222,7 +237,12 @@ class CarPlaySessionTracker(
     private val maxDialFailures: Int = MAX_DIAL_FAILURES,
     /** Signs of an external Bluetooth module on this stereo ([CarPlayEventMapping.classify]). */
     private val externalBluetooth: Boolean = false,
+    /** This session was started on the device's own MFi chip ([BoardMfi]). */
+    private val boardChip: Boolean = false,
+    /** Milliseconds, any origin. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
+    private val createdAt = clock()
     private val stages = CarPlayEventMapping.stages(transport)
     private var lastStage: CarPlayStatus? = null
     private var lastProgress: ProgressStage? = null
@@ -256,13 +276,18 @@ class CarPlaySessionTracker(
 
     fun onStatus(status: CarPlayStatus?): List<AdapterEvent> {
         if (finished) return emptyList()
+        // The board's own chip is silent: not the iPhone's fault, and DiPlay would look for it for ever.
+        if (boardChip && status == CarPlayStatus.WaitingForMfi) {
+            return finish(failed(CarPlayFailure(FailureReason.MFI_CHIP, hard = true,
+                message = "the MFi chip does not answer", stage = status.javaClass.simpleName)))
+        }
         return when (status) {
             // F13: null is published at the start of every internal restart and before a
             // controller exists. It never means "no session"; HostState.Closed does.
             null -> emptyList()
             is CarPlayStatus.Failed -> if (status.wifiResetRequired) {
                 // No host state follows: DiPlay waits for "Reset CarPlay Wi-Fi" (§2.3).
-                finish(failed(CarPlayEventMapping.classify(status, lastStage, transport, externalBluetooth)))
+                finish(failed(CarPlayEventMapping.classify(status, lastStage, transport, externalBluetooth, boardChip)))
             } else emptyList() // decided by the HostState that preceded it
             // DiPlay does not retry ControlEnded (F10). Wireless, it only comes when the Bluetooth
             // bootstrap timed out without CarPlay going active (CarPlayController ~1433).
@@ -286,7 +311,7 @@ class CarPlaySessionTracker(
             is HostState.Retrying -> onRetrying(state)
             is HostState.RetriesStopped -> {
                 // F1: only now is FIRST_TCP_TIMEOUT a failure (DiPlay's own budget is spent).
-                val failure = CarPlayEventMapping.classify(state.failure, lastStage, transport, externalBluetooth)
+                val failure = CarPlayEventMapping.classify(state.failure, lastStage, transport, externalBluetooth, boardChip)
                     .let { if (state.failure == null) it.copy(startupFailure = state.startupFailure) else it }
                 finish(failed(failure))
             }
@@ -313,6 +338,13 @@ class CarPlaySessionTracker(
         }
     }
 
+    /**
+     * DiPlay's main-screen decoder failed ([com.shilapi.xcertplay.media.HostVideo]). Before the first
+     * frame it may be why no picture comes (#126); once projecting, DiPlay's own recovery handles it.
+     */
+    fun onDecoderFailed(detail: String): List<AdapterEvent> =
+        if (finished || projecting) emptyList() else listOf(AdapterEvent.PictureDecoderFailed(detail))
+
     /** CarLink itself found the session cannot work ([CarPlayLinkWatch]): no retry can fix [reason]. */
     fun fail(reason: FailureReason, detail: String): List<AdapterEvent> =
         if (finished) emptyList() else finish(failed(CarPlayFailure(reason, hard = true, message = detail)))
@@ -323,7 +355,7 @@ class CarPlaySessionTracker(
     private fun onRetrying(state: HostState.Retrying): List<AdapterEvent> {
         projecting = false
         lastProgress = null
-        val failure = CarPlayEventMapping.classify(state.failure, lastStage, transport, externalBluetooth)
+        val failure = CarPlayEventMapping.classify(state.failure, lastStage, transport, externalBluetooth, boardChip)
         lastFailure = failure
         val dialMissed = transport == Transport.WIRELESS && failure.reason == FailureReason.BLUETOOTH &&
             (lastStage == CarPlayStatus.ConnectingBluetooth || CarPlayEventMapping.isDialFailure(state.reason) ||
@@ -333,7 +365,7 @@ class CarPlaySessionTracker(
         if (failure.hard) return finish(failed(failure))
         if (dialMissed && !everConnected) {
             dialFailures += 1
-            if (dialFailures >= maxDialFailures) {
+            if (dialFailures >= maxDialFailures && clock() - createdAt >= MIN_DIAL_MILLIS) {
                 return finish(failed(failure.copy(hard = true, message = NOT_REACHABLE_OVER_BLUETOOTH)))
             }
         }
@@ -345,7 +377,9 @@ class CarPlaySessionTracker(
         // A phone that was projecting and is now unreachable has left (§4: DiPlay has no
         // auto-reconnect beyond its own loop); anything else is a failure.
         val phoneGone = everConnected && failure.reason in setOf(FailureReason.BLUETOOTH, FailureReason.USB, FailureReason.LINK_TOO_WEAK)
-        return finish(if (phoneGone) AdapterEvent.Ended(byUser = false) else failed(failure))
+        // Refused at once, too often to reach MIN_DIAL_MILLIS: the same advice as a silent iPhone.
+        return finish(if (phoneGone) AdapterEvent.Ended(byUser = false)
+            else failed(if (dialMissed && !everConnected) failure.copy(message = NOT_REACHABLE_OVER_BLUETOOTH) else failure))
     }
 
     private fun progress(stage: ProgressStage): AdapterEvent? {
@@ -369,6 +403,8 @@ class CarPlaySessionTracker(
 
     companion object {
         const val MAX_DIAL_FAILURES = 2
+        /** Dials that fail at once are no page timeouts: two were over in 4.8 s (#165) and 8.2 s (#156), and a cold stereo answered after three (#132). */
+        const val MIN_DIAL_MILLIS = 12_000L
         const val NOT_REACHABLE_OVER_BLUETOOTH =
             "iPhone not reachable over Bluetooth: unlock it, check that its Bluetooth is on, or plug in a cable; " +
                 "on the iPhone, this car must not be forgotten in Settings › General › CarPlay and Screen Time must allow CarPlay"

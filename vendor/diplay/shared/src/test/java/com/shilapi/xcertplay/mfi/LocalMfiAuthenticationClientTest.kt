@@ -26,7 +26,11 @@ import org.junit.rules.TemporaryFolder
 class LocalMfiAuthenticationClientTest {
     @get:Rule val temporary = TemporaryFolder()
 
-    private fun identity(): File = temporary.newFolder().also { directory ->
+    private fun identity(): File = temporary.newFolder().also(::write)
+
+    companion object {
+    /** Also used by BoardMfiFallbackTest (CarLink). */
+    internal fun write(directory: File) {
         // Fresh self-signed test material for each test. No stored accessory identity.
         val generator = KeyPairGenerator.getInstance("EC")
         generator.initialize(ECGenParameterSpec("secp256r1"))
@@ -50,6 +54,7 @@ class LocalMfiAuthenticationClientTest {
         )).encoded
         File(directory, "identity.pk8").writeBytes(pair.private.encoded)
         File(directory, "certificate.p7b").writeBytes(certificate)
+    }
     }
 
     @Test fun freshDigestsVerifyWithoutDoubleHashingAndRejectReplay() {

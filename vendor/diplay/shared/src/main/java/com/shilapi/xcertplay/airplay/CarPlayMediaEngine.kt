@@ -70,6 +70,8 @@ class CarPlayMediaEngine(
     private val sink: MediaSink,
     private val microphoneEnabled: Boolean = false,
     private val audioCaptureDirectory: File? = null,
+    /** CarLink: #97 ask again for music lost on the way; only Wi-Fi loses any, so not over the cable. */
+    private val resendLostMusic: Boolean = false,
 ) : AirPlayMediaHandler {
     internal data class StreamKey(
         val session: AirPlaySession,
@@ -171,6 +173,9 @@ class CarPlayMediaEngine(
             if (type == STREAM_TYPE_MAIN_SCREEN && streams[streamKey] === screen && it == "first frame rendered") {
                 session.videoFrameRendered()
             }
+            if (type == STREAM_TYPE_MAIN_SCREEN && streams[streamKey] === screen && com.shilapi.xcertplay.media.HostVideo.isDecoderFailure(it)) { // CarLink: #126
+                com.shilapi.xcertplay.media.HostVideo.mainDecoderFailed?.invoke(it) // CarLink: #126
+            } // CarLink: #126
             session.logDebug("Video: $it")
         }
         sink.setVideoRecoveryHandler(type) {
@@ -223,11 +228,14 @@ class CarPlayMediaEngine(
         sink.onAudioStopped(streamId)
 
         val key = outputKey(session, stream) ?: return null
+        // CarLink: #97 music lost on Wi-Fi is asked for again on the iPhone's control port (AudioResendTracker).
+        val resendPort = if (resendLostMusic && type == STREAM_TYPE_MAIN_HIGH_AUDIO) (stream["controlPort"] as? Number)?.toInt() ?: 0 else 0
+        val audio = AudioStream(key, type, session::logDebug, resendPort) // CarLink: made before the format, which carries its resends
         val format = AudioStreamCodec.fromFormatBits(
             (stream["audioFormat"] as? Number)?.toLong() ?: 0L,
             type,
             audioType,
-        )
+        ).copy(resends = audio.resends) // CarLink: #97
         Log.i(
             TAG,
             "airplay audio format type=$type audioType=$audioType codec=${format.codec} " +
@@ -254,7 +262,8 @@ class CarPlayMediaEngine(
         if (capture != null) audioCaptures[streamKey] = capture
         val clockProbe = RtpClockProbe()
         val microphoneStart = microphone?.let { config -> MicrophoneStart { sink.onMicrophoneStarted(streamId, config) } }
-        val audio = AudioStream(key, type, session::logDebug)
+        // CarLink: #97
+        if (resendLostMusic && type == STREAM_TYPE_MAIN_HIGH_AUDIO) session.logDebug("Audio resend type=$type phoneControlPort=$resendPort")
         val (dataPort, controlPort) = audio.listen(bindAddress = session.mediaBindAddress, listener = // CarLink: #93
             object : AudioStream.Listener {
                 override fun onStarted(firstSample: Int) {

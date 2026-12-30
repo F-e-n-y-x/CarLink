@@ -149,10 +149,11 @@ internal class AaCommandHandler(
         engine.setUsbOnlySession(true)
         engine.setClaimHiddenBottomStrip(profile == VehicleProfile.BYD_DILINK)
         if (address != null) engine.setPokeTargets(address)
-        // A phone already in accessory mode that this process never switched is still in the session
-        // of a CarLink that is gone (restart, update, crash): its handshake can only fail on the old
+        // A phone already in accessory mode at start is still in an earlier session: one of a CarLink
+        // that is gone (restart, update, crash), or this process's own last session (a restart for the
+        // interface size or Try again, tablet 2026-11-11). Its handshake can only fail on the old
         // stream (2 s, tablet 2026-10-20). Reset it before the engine starts, then switch it fresh.
-        if (device != null && engine.isAccessory(device) && !switchedHere) {
+        if (device != null && engine.isAccessory(device)) {
             Log.i(TAG, "phone already an accessory at start; resetting its USB link first")
             emit(AaProtocol.KIND_AOA_RESWITCH, "result=reset=${resetUsb(device)};device=${engine.deviceName(device)}")
             if (!engine.isServiceRunning()) {
@@ -285,12 +286,8 @@ internal class AaCommandHandler(
         }
     }
 
-    /** This process switched a phone to accessory mode (its accessory is ours, not a stale one). */
-    private var switchedHere = false
-
     private fun switchToAccessory(device: UsbDevice) {
         if (cancelled()) { Log.i(TAG, "a stop was asked for; not switching the phone to accessory mode"); return }
-        switchedHere = true
         if (engine.isAccessory(device)) {
             start(AapService.ACTION_CHECK_USB)
             return

@@ -16,6 +16,7 @@ import com.carlink.core.connection.ProgressStage
 import com.carlink.core.connection.RecoveryAction
 import com.carlink.core.connection.SessionRequest
 import com.carlink.core.connection.SessionState
+import com.carlink.core.connection.WiredDrops
 import com.carlink.core.connection.toLinkState
 import com.carlink.core.core.Engine
 import com.carlink.core.core.LinkNotice
@@ -98,6 +99,27 @@ class LinkNoticeMappingTest {
             .toLinkState(directVideoOutput = false).notice?.kind)
         assertEquals(LinkNoticeKind.SLOW, slow.copy(request = request.copy(engine = Engine.ANDROID_AUTO))
             .toLinkState(directVideoOutput = false).notice?.kind)
+    }
+
+    @Test fun aWiredIphoneThatKeepsDroppingSuggestsSlowerCharging() { // #97
+        val wired = request.copy(transport = Transport.USB, phoneAddress = null)
+        val connecting = SessionState.Active(wired, null, 1, SessionState.Phase.Progress(2, 3, ProgressStage.HANDSHAKE))
+        val retry = connecting.copy(phase = SessionState.Phase.Retrying(1, FailureReason.USB, ProgressStage.STARTING_PROJECTION))
+        WiredDrops.clear()
+        assertNull(connecting.toLinkState().notice)
+        try {
+            repeat(2) { WiredDrops.note() }
+            assertEquals(LinkNoticeKind.USB_DROPPING, connecting.toLinkState().notice?.kind)
+            assertEquals(LinkNoticeKind.USB_DROPPING, retry.toLinkState().notice?.kind)
+            assertNull("the picture is back", connecting.copy(phase = SessionState.Phase.Connected).toLinkState().notice)
+            assertNull("the setting is CarPlay's", connecting.copy(request = wired.copy(engine = Engine.ANDROID_AUTO)).toLinkState().notice)
+            assertNull("no cable", active(linking).toLinkState().notice)
+            // A phone that does not answer, or a recovery that asks for something, says more.
+            val replug = Notice(Notice.Kind.RECOVERING, ProgressStage.HANDSHAKE, "x", RecoveryAction.ASK_REPLUG)
+            assertEquals(LinkNoticeKind.RECOVERING, connecting.copy(notice = replug).toLinkState().notice?.kind)
+        } finally {
+            WiredDrops.clear()
+        }
     }
 
     @Test fun aSilentPhoneIsNotAnswering() {

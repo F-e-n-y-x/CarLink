@@ -547,6 +547,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
     }
     private var activeDisplaySize: DisplaySize? = null
+    /** CarLink: upstream #1468. The full-screen window DiPlay last had in front, for a start while it is covered (see [startWindow]). */
+    private var frontWindow: CarPlayFrontWindow? = null
     private var pendingDisplaySize: DisplaySize? = null
     private var sessionDisplay: CarPlaySessionDisplay? = null
     private var touchOutsideContent = false
@@ -1003,11 +1005,12 @@ open class CarPlayHostActivity : ComponentActivity() {
             nightSchedule,
         )
         gestureFingerCount = AirPlayPersistence.loadSettingsGestureFingers(this)
-        displayScalePercent = AirPlayPersistence.loadDisplayScalePercent(this)
+        displayScalePercent = CarPlayHostIntegration.sessionPicture?.scalePercent // CarLink: #126 session cut
+            ?: AirPlayPersistence.loadDisplayScalePercent(this)
         displayScaleTenths = CarPlayDisplayScale.sanitize((displayScalePercent + 5) / 10)
         // Size is now chosen only through CarPlaySize; ignore the canvas scale older builds stored.
         uiScalePercent = CarPlayUiScale.DEFAULT
-        hevcEnabled = AirPlayPersistence.loadHevcEnabled(this)
+        hevcEnabled = CarPlayHostIntegration.sessionPicture?.hevc ?: AirPlayPersistence.loadHevcEnabled(this) // CarLink
         hevcSoftwareDecoderEnabled =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                 AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)
@@ -1020,7 +1023,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         manufacturer = AirPlayPersistence.loadManufacturer(this)
         model = AirPlayPersistence.loadModel(this)
         oemLabel = AirPlayPersistence.loadOemLabel(this)
-        fps = AirPlayPersistence.loadFps(this)
+        fps = CarPlayHostIntegration.sessionPicture?.fps ?: AirPlayPersistence.loadFps(this) // CarLink
         widthPhysicalMm = AirPlayPersistence.loadWidthPhysicalMm(this)
         physicalSizeBasis = AirPlayPersistence.loadPhysicalSizeBasis(this)
         AirPlayPersistence.loadMaximumDetectedDisplay(this).let { (width, height) ->
@@ -1254,6 +1257,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun isIphoneUsbAttachment(intent: Intent): Boolean {
+        if (intent.action == CarPlayHostIntegration.ACTION_WIRED_IPHONE) return true // CarLink
         if (intent.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return false
         val device = androidx.core.content.IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
         return device?.vendorId == IphoneUsbMatcher.APPLE_VENDOR_ID
@@ -1279,6 +1283,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        DiPlaySessionService.onScreenShown(this) // CarLink: the microphone type, if it was refused
         WheelKeyServiceReset.cancelPendingRestart()
         WheelKeyService.restoreIfNeeded(this)
         hostAppearanceResumed = true
@@ -1302,7 +1307,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         AppAppearanceRuntime.publishHost(this, darkMode)
         refreshAppAppearance()
         if (!menuOpen) {
-            displayScalePercent = AirPlayPersistence.loadDisplayScalePercent(this)
+            displayScalePercent = CarPlayHostIntegration.sessionPicture?.scalePercent // CarLink
+                ?: AirPlayPersistence.loadDisplayScalePercent(this)
             displayScaleTenths = CarPlayDisplayScale.sanitize((displayScalePercent + 5) / 10)
             updateResolutionMenu()
         }
@@ -1311,7 +1317,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             openPicturePanel()
         }
         val languagePreference = AppLocale.preference(this)
-        if (Build.VERSION.SDK_INT < 33 && languagePreference != languagePreferenceAtCreate) {
+        // CarLink: a host's language change waits for the next CarPlay screen; recreating this one would interrupt CarPlay.
+        if (Build.VERSION.SDK_INT < 33 && AppLocale.hostLanguage == null && languagePreference != languagePreferenceAtCreate) {
             languagePreferenceAtCreate = languagePreference
             recreate()
             return
@@ -2839,7 +2846,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun showSidePanel(show: Boolean) {
         val areas = sessionDisplay?.viewAreas ?: return
         val view = videoView ?: return
-        val split = isMultiWindowActive()
+        val split = inSplitWindow(DisplaySize(view.width, view.height)) // CarLink: #244
         val portrait = if (split) screenPortrait() else view.height > view.width
         val target = if (show) areas.sidePanel(portrait, SidePanelSettings.sixths(this)) else areas.indexFor(view.width, view.height, split, portrait)
         val sent = target != null && controller?.showViewArea(target) == true
@@ -3682,11 +3689,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         AirPlayPersistence.saveAutoStartOnBoot(this, autoStartOnBoot)
         AirPlayPersistence.saveAdvancedAudioChannelMapping(this, advancedAudioChannelMapping)
         AirPlayPersistence.saveDisplayScaleTenths(this, displayScaleTenths)
-        AirPlayPersistence.saveDisplayScalePercent(this, displayScalePercent)
-        AirPlayPersistence.saveFps(this, fps)
+        val sessionCut = CarPlayHostIntegration.sessionPicture // CarLink: #126 a session cut is never saved as the driver's values
+        if (sessionCut?.scalePercent == null) AirPlayPersistence.saveDisplayScalePercent(this, displayScalePercent) // CarLink: #126
+        if (sessionCut?.fps == null) AirPlayPersistence.saveFps(this, fps) // CarLink: #126
         AirPlayPersistence.saveWidthPhysicalMm(this, widthPhysicalMm)
         AirPlayPersistence.savePhysicalSizeBasis(this, physicalSizeBasis)
-        AirPlayPersistence.saveHevcEnabled(this, hevcEnabled)
+        if (sessionCut?.hevc == null) AirPlayPersistence.saveHevcEnabled(this, hevcEnabled) // CarLink: #126
         AirPlayPersistence.saveHevcSoftwareDecoderEnabled(this, hevcSoftwareDecoderEnabled)
         AirPlayPersistence.saveManufacturer(this, manufacturer)
         AirPlayPersistence.saveModel(this, model)
@@ -5165,11 +5173,14 @@ open class CarPlayHostActivity : ComponentActivity() {
         // A fixed dock, split-screen support or a turning screen declares several areas the car switches
         // between live. A session that starts in split screen sizes its canvas to that window, so it keeps
         // the plain canvas and one area for it.
-        val inSplitScreen = isMultiWindowActive()
+        // CarLink: #244 a start in the launcher card for the whole screen (launcherCardStart) is none, in multi-window too.
+        val cardStart = activeDisplaySize?.takeIf { it != size && inLauncherCard(it) }
+        val inSplitScreen = cardStart == null && inSplitWindow(size) // CarLink: #244
+        val splitAreas = SplitScreenSettings.enabled(this) || LauncherCardWindow.enabled(this) // CarLink: #244
         val dock = CarPlayDock.load(this).also { sessionDock = it }
         // The whole screen and CarPlay's full window in each orientation: the system bars take their
         // place in both, so a remembered split window is sized against the window of its orientation.
-        val screen = android.util.DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+        val screen = wholeScreen() // CarLink: #244
         val screenLong = maxOf(screen.widthPixels, screen.heightPixels)
         val screenShort = minOf(screen.widthPixels, screen.heightPixels)
         val (landscapeWindow, portraitWindow) = CarPlayRotation.turnedWindows(size.width, size.height,
@@ -5180,7 +5191,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val divider = (systemDimension("docked_stack_divider_thickness") -
             2 * systemDimension("docked_stack_divider_insets")).coerceAtLeast(0)
         val splitWindow: (Boolean) -> Pair<Float, Float>? = { portrait ->
-            if (SplitScreenSettings.enabled(this) && !inSplitScreen) {
+            if (splitAreas && !inSplitScreen) { // CarLink: splitAreas
                 val window = if (portrait) portraitWindow else landscapeWindow
                 val expected = SplitScreenSettings.expectedWindow(portrait, screenLong, screenShort,
                     statusBar, navigationBar, divider)
@@ -5226,6 +5237,10 @@ open class CarPlayHostActivity : ComponentActivity() {
             ), dock, splitWindow, startPortrait = size.height > size.width, sidePanel = SidePanelSettings.enabled(this),
                 rightHandDrive = rightHandDrive, sizeWidthsMm = sizeWidthsMm, sessionWidthMm = liveBaseMm) // CarLink
                 ?.also { areas -> areas.sizeVariant(widthPhysicalMm)?.let(areas::use) } // CarLink: start at the chosen size
+        }
+        // CarLink: #244 a session that starts in the launcher card has the whole screen's canvas and begins on the card's area.
+        cardStart?.let { card ->
+            viewAreas?.indexFor(card.width, card.height, splitScreen = true, portrait = screenPortrait())?.let(viewAreas::use)
         }
         pendingViewAreas = viewAreas
         val declared = if (viewAreas == null) canvas else canvas.copy(viewAreas = viewAreas.areas, initialViewArea = viewAreas.current)
@@ -5531,11 +5546,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         )
     }
 
-    private fun createMediaEngine(sink: AndroidMediaSink): CarPlayMediaEngine =
+    private fun createMediaEngine(sink: AndroidMediaSink, wireless: Boolean): CarPlayMediaEngine = // CarLink: wireless
         CarPlayMediaEngine(
             sink = sink,
             microphoneEnabled = microphoneAvailable,
             audioCaptureDirectory = audioCaptureDirectory(),
+            resendLostMusic = wireless, // CarLink: #97
         )
 
     private fun createSessionListener(controllerGeneration: Int): AirPlaySessionListener =
@@ -5559,6 +5575,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     activeAirPlaySession = session
+                    // CarLink: #244 the window changed while this session was still connecting, longer than the retries lasted.
+                    pendingViewArea?.let { area -> sessionDisplay?.viewAreas?.let { retryViewArea(area, it) } }
                     if (!session.hasRenderedMainFrame) clusterSurface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
                     val pending = pendingIphoneCornerMask
                     if (pending?.first === session) {
@@ -5894,7 +5912,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         sink = renderer
         currentSurface?.let(::attachSurface)
         MapMirrors.reapply()
-        val media = createMediaEngine(renderer)
+        val media = createMediaEngine(renderer, wireless = config.transport == CarPlayTransport.WIRELESS) // CarLink: wireless
         val pairings = AirPlayPersistence.loadPairings(this) { id, key ->
             AirPlayPersistence.savePairing(this, id, key)
         }
@@ -5951,7 +5969,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     // CarLink: the stereo's day/night (CarPlayHostIntegration.stereoNight) stands in for Android's.
     private fun systemNight(configuration: Configuration = resources.configuration): Boolean? =
-        CarPlayHostIntegration.stereoNight ?: nightModeOrNull(configuration.uiMode)
+        CarPlayHostIntegration.stereoNight?.takeIf { CarPlayHostIntegration.followStereoNight } ?: nightModeOrNull(configuration.uiMode)
 
     private fun refreshConfiguration(
         newConfig: Configuration = resources.configuration,
@@ -6016,7 +6034,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val size = DisplaySize(width, height)
         if (size == pendingDisplaySize) return
         mainHandler.removeCallbacks(applyDisplaySize)
-        if (size == activeDisplaySize && !displayLayoutChanged()) {
+        if (size == activeDisplaySize && !displayLayoutChanged() && !launcherCardAreaStale(size)) { // CarLink: #244
             pendingDisplaySize = null
             // A rotation back can cancel the last pending resize after teardown has finished.
             maybeStartCarPlay()
@@ -6066,6 +6084,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             return
         }
         activeDisplaySize = size
+        noteFrontWindow(size) // CarLink: upstream #1468
         recordDetectedMaximum(size)
         updateResolutionMenu()
         if (previous == null) {
@@ -6089,8 +6108,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             appendLog(message)
             Log.i(TAG, message)
             videoView?.let { updateVideoLayout(it.width, it.height) }
-        } else if (display != null && !layoutChanged &&
-            size.width <= display.windowWidth && size.height <= display.windowHeight) {
+        } else if (display != null && !layoutChanged && size.width <= display.windowWidth &&
+            (size.height <= display.windowHeight || CarPlayHostIntegration.keepSessionOnStereoBars && // CarLink: FYT bars
+                fullWindowGrewByStereoBars(display, size.height, sharedWindowPlace() != null))) {
             // Keep camera shrink/restore cycles within the original window connected. If the
             // session started in a camera window, growth beyond it needs a full-size canvas.
             val message = "Display changed ${previous.width}x${previous.height} -> ${size.width}x${size.height}; " +
@@ -6125,7 +6145,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun applyViewArea(size: DisplaySize, display: CarPlaySessionDisplay): Boolean {
         val areas = display.viewAreas ?: return false
         if (controller == null || menuOpen || handshakeResetInProgress || shuttingDown.get()) return false
-        val split = isMultiWindowActive()
+        val split = inSplitWindow(size) // CarLink: #244
         // A full window's own shape tells the screen's orientation; during a turn the display metrics and
         // rotation can lag behind the window. A split-screen window can have either shape, so it asks the
         // display, which is settled then.
@@ -6144,7 +6164,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (turned && !areas.turnsWithScreen) return false
         if (split) {
             // Against the whole screen, which the system bars (shown in BYD's split screen) do not change.
-            val screen = android.util.DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+            val screen = wholeScreen() // CarLink: #244
             val screenLong = maxOf(screen.widthPixels, screen.heightPixels).toFloat()
             val screenShort = minOf(screen.widthPixels, screen.heightPixels).toFloat()
             if (screenLong > 0 && screenShort > 0) {
@@ -6165,6 +6185,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         // The same whole-screen area without a turn (a camera window, say) keeps the usual handling.
         if (!turned && target == areas.current && areas.kindOf(target) == CarPlayViewAreas.Kind.FULL_SCREEN) return false
         activeDisplaySize = size
+        noteFrontWindow(size) // CarLink: upstream #1468
         sessionDisplay = display.copy(rotation = displayRotation())
         val sent = if (target == areas.current) true else controller?.showViewArea(target) == true
         if (sent) areas.use(target)
@@ -6222,9 +6243,70 @@ open class CarPlayHostActivity : ComponentActivity() {
     /** Whether the screen itself is portrait now (DiPlay's own window may be a split-screen part of it). */
     @Suppress("DEPRECATION")
     private fun screenPortrait(): Boolean {
-        val metrics = android.util.DisplayMetrics()
-        windowManager.defaultDisplay.getRealMetrics(metrics)
+        val metrics = wholeScreen() // CarLink: #244
         return metrics.heightPixels > metrics.widthPixels
+    }
+
+    /** CarLink: #244 the screen this window is on; for a launcher card, which can be on a display of the launcher's own, the stereo's. */
+    @Suppress("DEPRECATION")
+    private fun wholeScreen(): android.util.DisplayMetrics {
+        val stereo = if (LauncherCardWindow.enabled(this)) {
+            getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        } else null
+        return android.util.DisplayMetrics().also { (stereo ?: windowManager.defaultDisplay).getRealMetrics(it) }
+    }
+
+    /** CarLink: #244 whether [size] is a launcher card's window (LauncherCardWindow), which some launchers report as multi-window. */
+    private fun inLauncherCard(size: DisplaySize): Boolean {
+        if (!LauncherCardWindow.enabled(this)) return false
+        val screen = wholeScreen()
+        return LauncherCardWindow.isCard(size.width, size.height, screen.widthPixels, screen.heightPixels)
+    }
+
+    /**
+     * CarLink: #244 whether a [size] window shares the screen: Android's multi-window, or a launcher's card. With the card
+     * settings on, a window that fills the screen shares nothing, also where the launcher keeps calling it multi-window.
+     */
+    private fun inSplitWindow(size: DisplaySize): Boolean {
+        if (inLauncherCard(size)) return true
+        if (!isMultiWindowActive()) return false
+        return !LauncherCardWindow.enabled(this) ||
+            wholeScreen().let { !LauncherCardWindow.isFull(size.width, size.height, it.widthPixels, it.heightPixels) }
+    }
+
+    /**
+     * CarLink: #244 the session is still on the other area than this window needs: a host that adopts a session
+     * started in the card opens with the whole screen's size noted, so an unchanged size must not end the check.
+     */
+    private fun launcherCardAreaStale(size: DisplaySize): Boolean {
+        if (!LauncherCardWindow.enabled(this) || pendingViewArea != null) return false
+        val areas = sessionDisplay?.viewAreas ?: return false
+        return areas.kindOf(areas.current) == CarPlayViewAreas.Kind.SPLIT_SCREEN && !inSplitWindow(size)
+    }
+
+    /** CarLink: #244 what this start's window is measured against, for a card that is not taken as one. */
+    private fun logLauncherCard(size: DisplaySize) {
+        if (!LauncherCardWindow.enabled(this)) return
+        val screen = wholeScreen()
+        appendLog("Launcher card check: window=${size.width}x${size.height} screen=${screen.widthPixels}x${screen.heightPixels} " +
+            "place=${sharedWindowPlace() ?: "main display"} card=${inLauncherCard(size)} " +
+            "fullWindow=${LauncherCardWindow.fullWindow(this, screen.heightPixels > screen.widthPixels)?.let { "${it.first}x${it.second}" } ?: "unknown"}")
+    }
+
+    /** CarLink: #244 the window a start in the launcher card makes its canvas for: the whole screen's, once CarPlay has filled it. */
+    private fun launcherCardStart(card: DisplaySize): DisplaySize {
+        val screen = wholeScreen()
+        val portrait = screen.heightPixels > screen.widthPixels
+        SplitScreenSettings.saveWindow(this, portrait, card.width / screen.widthPixels.toFloat(), card.height / screen.heightPixels.toFloat())
+        val (width, height) = LauncherCardWindow.fullWindow(this, portrait)
+            ?: AirPlayPersistence.loadMaximumDetectedDisplay(this).takeIf { (width, height) -> // full before the settings were on
+                width <= screen.widthPixels && height <= screen.heightPixels &&
+                    LauncherCardWindow.isFull(width, height, screen.widthPixels, screen.heightPixels)
+            } ?: return card
+        val message = "Launcher card ${card.width}x${card.height}; starting for the whole screen ${width}x$height"
+        appendLog(message)
+        Log.i(TAG, message)
+        return DisplaySize(width, height)
     }
 
     @Suppress("DEPRECATION")
@@ -6362,7 +6444,44 @@ open class CarPlayHostActivity : ComponentActivity() {
         ) {
             return
         }
-        startCarPlay(size)
+        startCarPlay(startWindow(size)) // CarLink: upstream #1468
+    }
+
+    /** CarLink: upstream #1468. Remembers [size] as DiPlay's full-screen window when DiPlay is in front on the main display. */
+    private fun noteFrontWindow(size: DisplaySize) {
+        if (!hostAppearanceResumed || temporarySystemBarsVisible) return
+        if (inLauncherCard(size)) return // CarLink: #244
+        if (LauncherCardWindow.enabled(this) &&
+            wholeScreen().let { LauncherCardWindow.isFull(size.width, size.height, it.widthPixels, it.heightPixels) }) // CarLink: #244
+            LauncherCardWindow.saveFullWindow(this, size.height > size.width, size.width, size.height)
+        if (sharedWindowPlace() != null) return
+        frontWindow = CarPlayFrontWindow(size.width, size.height, displayRotation(), hideTopBar, hideBottomBar)
+    }
+
+    // CarLink: upstream #1429's helper, with the conditions [fittedSafeArea] has here.
+    private fun fitsScreenShape(): Boolean = AirPlayPersistence.loadFitScreenShape(this) &&
+        blackCornerRadiusDp != CarPlayBlackCornerOverlay.IPHONE_MASK
+
+    /**
+     * CarLink: upstream #1468. The window a new session starts in. Covered by another app or off screen, DiPlay's full-screen window
+     * shrinks as the system bars come back for the app in front (DiLink 2.0: 1920x1080 -> 1920x952). A start
+     * then, a wireless reconnect for example, takes the window DiPlay last had in front instead, or the
+     * driver's return reconnects once more only to grow the canvas (#1219). In front, in multi-window or in a
+     * launcher's window on another display, the window is used as it is, and nothing waits.
+     */
+    private fun startWindow(size: DisplaySize): DisplaySize {
+        logLauncherCard(size) // CarLink: #244
+        if (inLauncherCard(size)) return launcherCardStart(size) // CarLink: #244
+        if (hostAppearanceResumed || sharedWindowPlace() != null) return size
+        // The screen-shape fit measures the window on screen, which a covered window cannot give for another size.
+        if (fitsScreenShape()) return size
+        val front = frontWindow ?: return size
+        if (!front.replaces(size.width, size.height, displayRotation(), hideTopBar, hideBottomBar)) return size
+        val message = "DiPlay is not in front; starting at its full window ${front.width}x${front.height}, " +
+            "not the covered ${size.width}x${size.height}"
+        appendLog(message)
+        Log.i(TAG, message)
+        return DisplaySize(front.width, front.height)
     }
 
     /** CarLink: an RFCOMM dial to the iPhone that got no answer (see [reconnectAfterLoss]). */
@@ -6414,7 +6533,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val generation = restartGeneration
         val delayMillis = if (startupDelay != null) {
             startupDelay
-        } else if (reason.contains("AirPlay iAP tunnel", ignoreCase = true)) {
+        } else if (englishReason.contains("AirPlay iAP tunnel", ignoreCase = true)) { // CarLink: not the translated reason
             IAP_TUNNEL_RECONNECT_DELAY_MILLIS
         } else if (isBluetoothDialFailure(englishReason) && reconnectAttempts < BLUETOOTH_QUICK_RETRIES) {
             // CarLink: the iPhone not answering the RFCOMM dial ("read failed, socket might
@@ -6425,7 +6544,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             (RECONNECT_DELAY_MILLIS * (1L shl reconnectAttempts.coerceAtMost(4))).coerceAtMost(30_000L)
         }
         reconnectAttempts += 1
-        appendLog("$reason; retrying in ${delayMillis}ms generation=$generation startupFailure=$startupFailure startupRetries=${startupRetryBudget.retries}")
+        // CarLink: englishReason in the log, here and below
+        appendLog("$englishReason; retrying in ${delayMillis}ms generation=$generation startupFailure=$startupFailure startupRetries=${startupRetryBudget.retries}")
         CarPlayHostIntegration.publishHostState(CarPlayHostIntegration.HostState.Retrying( // CarLink
             attempt = if (startupDelay != null) startupRetryBudget.retries else reconnectAttempts,
             maxAttempts = if (startupDelay != null) WirelessStartupPolicy.MAX_STARTUP_RETRIES else null,
@@ -6448,10 +6568,10 @@ open class CarPlayHostActivity : ComponentActivity() {
             // failed while the iPhone was already switching, and the switch then completed (#873).
             // Leave it alone only if it is still running; a loss after its recovery still restarts.
             if (controlRunningCount != controlRunsAtFailure && !lossSinceControlRunning) {
-                appendLog("Not reconnecting after $reason: the same attempt is running again")
+                appendLog("Not reconnecting after $englishReason: the same attempt is running again")
                 return@Runnable
             }
-            restartCarPlay("Reconnecting after $reason")
+            restartCarPlay("Reconnecting after $reason", "Reconnecting after $englishReason") // CarLink: the log stays English
         }
         pendingReconnect = retry
         reconnectWaitsForBluetooth = englishReason.contains(BluetoothRadioCheck.RADIO_OFF_MARK, true)
@@ -6508,7 +6628,10 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     /** Full-stack fallback when an AirPlay-only reconnect is unavailable. */
-    private fun restartCarPlay(reason: String) {
+    private fun restartCarPlay(reason: String) = restartCarPlay(reason, reason)
+
+    // CarLink: englishReason for the log
+    private fun restartCarPlay(reason: String, englishReason: String) {
         if (!CarPlayBackgroundSession.isOwner(this)) return
         if (shuttingDown.get() || menuOpen || handshakeResetInProgress) return
         val size = activeDisplaySize ?: return
@@ -6523,11 +6646,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         reconnectScheduled = false
         reconnectWaitsForBluetooth = false
         startupRetryButton?.visibility = View.GONE
-        appendLog(reason)
+        appendLog(englishReason)
         activeScreenStreamTypes.clear()
         ClusterActivityOutput.setStreamActive(false)
-        setConnectionStage(reason)
-        Log.i(TAG, "$reason; rebuilding stack at ${size.width}x${size.height}")
+        setConnectionStage(reason, englishReason)
+        Log.i(TAG, "$englishReason; rebuilding stack at ${size.width}x${size.height}")
         val generation = ++restartGeneration
         handshakeResetInProgress = true
         callPopupSessionReady = false
@@ -7213,12 +7336,20 @@ open class CarPlayHostActivity : ComponentActivity() {
         updateDebugOverlays()
     }
 
+    /** CarLink: #244 the waiting screen's last logged state. */
+    private var waitingLogged: Boolean? = null
+
     private fun updateDebugOverlays() {
         statusScrollView?.visibility = View.GONE
         // A session's end clears the streams and sets its own stage line before the next check clears the flag.
         val noPicture = noPictureShown && SCREEN_TYPE_MAIN in activeScreenStreamTypes
         if (noPicture) stageStatusView?.text = getString(R.string.iphone_sent_no_picture)
-        connectionPanel?.visibility = if (activeScreenStreamTypes.isEmpty() || noPicture) View.VISIBLE else View.GONE
+        val waiting = activeScreenStreamTypes.isEmpty() || noPicture // CarLink: named for the log line
+        connectionPanel?.visibility = if (waiting) View.VISIBLE else View.GONE
+        if (waiting != waitingLogged && LauncherCardWindow.enabled(this)) { // CarLink: #244
+            waitingLogged = waiting
+            appendLog("Waiting screen ${if (waiting) "shown" else "hidden"}: streams=$activeScreenStreamTypes noPicture=$noPicture")
+        }
     }
 
     // The keywords are English; matching the English text keeps the result the same in every UI language.
@@ -7490,6 +7621,26 @@ internal data class CarPlaySessionDisplay(
     val statusBarShown: Boolean? = null,
 )
 
+/** CarLink: upstream #1468. DiPlay's full-screen window on the main display as it was last in front, with the screen turn and bars then. */
+internal data class CarPlayFrontWindow(
+    val width: Int,
+    val height: Int,
+    val rotation: Int,
+    val hideTopBar: Boolean,
+    val hideBottomBar: Boolean,
+) {
+    /**
+     * Whether a session that starts while DiPlay is not in front should use this window rather than the
+     * [width]x[height] one it has now: the screen has not turned and the saved bars are the same, so the
+     * smaller window is only the system bars shown for the app in front (#1219). A window that grew, or a
+     * turned screen, keeps its own size.
+     */
+    fun replaces(width: Int, height: Int, rotation: Int, hideTopBar: Boolean, hideBottomBar: Boolean): Boolean =
+        width > 0 && height > 0 && rotation == this.rotation &&
+            hideTopBar == this.hideTopBar && hideBottomBar == this.hideBottomBar &&
+            width <= this.width && height <= this.height && (width < this.width || height < this.height)
+}
+
 /**
  * The driver keeps the status bar, and another window (the head unit's reversing camera) hid it: the window
  * grew by the bar only for a while. A new session at that size stayed scaled down below the returning bar (#643).
@@ -7498,6 +7649,15 @@ internal fun statusBarHiddenByAnotherWindow(display: CarPlaySessionDisplay, widt
     statusBarShown: Boolean?): Boolean =
     !display.hideTopBar && display.statusBarShown == true && statusBarShown == false &&
         width == display.windowWidth && height > display.windowHeight
+
+/**
+ * CarLink (from the j0hann3sk/CarLink-ZLINK_fix fork): FYT stereos show or hide their own bars when the driver
+ * comes back from the stereo's home screen, so a full window grows by up to ~15 % in height and a running session
+ * was torn down. Where the host sets [CarPlayHostIntegration.keepSessionOnStereoBars], such a window keeps the
+ * session and scales. A window shared with another app, or one more than a fifth taller, still reconnects.
+ */
+internal fun fullWindowGrewByStereoBars(display: CarPlaySessionDisplay, height: Int, sharedWindow: Boolean): Boolean =
+    !sharedWindow && height > display.windowHeight && height * 5L <= display.windowHeight * 6L
 
 /** Process-local hand-off for keeping the CarPlay session alive while no Activity is visible. */
 internal object CarPlayBackgroundSession {

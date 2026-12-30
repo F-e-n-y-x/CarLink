@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.carlink.core.core.PhoneKind
 import com.carlink.core.detect.KnownPhones
 import com.carlink.core.detect.PhoneClassifier
+import com.carlink.core.detect.PhoneFacts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,17 +101,15 @@ class PairingSession(context: Context) {
     @SuppressLint("MissingPermission")
     private fun classify(device: BluetoothDevice, uuids: Set<java.util.UUID>) {
         val name = runCatching { device.name }.getOrNull()
-        val kind = PhoneClassifier.classifyBluetooth(
+        val decision = PhoneClassifier.decideBluetooth(
             PhoneClassifier.BluetoothDeviceInfo(device.address, name, uuids,
                 runCatching { device.bluetoothClass?.majorDeviceClass }.getOrNull()),
-            remembered = null,
+            knownPhones.kindFactOf(device.address),
         )
-        // Keep only proof (an iPhone's iAP2 or name, Android Auto's UUID). "Has SDP records but no
-        // iAP2" is a guess: an iPhone whose iAP2 record was not cached yet looks the same, and a
-        // remembered kind outranks later evidence, so the guess is re-made from fresh records instead.
-        val proof = kind == PhoneKind.IPHONE || PhoneClassifier.ANDROID_AUTO_BLUETOOTH_UUID in uuids
-        if (proof) knownPhones.remember(device.address, kind)
-        _state.value = State.Paired(device.address, name, kind)
+        com.carlink.core.diagnostics.EventLog.add("CarLink", "phone paired; type: ${decision.describe()}")
+        // Kept with its real source (a service record or a name guess), so later, stronger evidence still wins.
+        knownPhones.learn(device.address, PhoneFacts.fromBluetooth(name, uuids))
+        _state.value = State.Paired(device.address, name, decision.kind)
     }
 
     companion object {

@@ -38,6 +38,8 @@ ICONS = {
     "android": False, "power_settings_new": False, "p2p": False, "bluetooth_searching": False,
     # Home and Connecting (DESIGN_SPEC §6.1, §6.2)
     "expand_more": False, "expand_less": False, "pause_circle": False,
+    # Phones list: change a phone's type
+    "edit": False,
     # Diagnostics and About
     "gavel": False, "groups": False, "description": False, "bug_report": False, "content_copy": False,
     # Updates (update/UpdateDialog.kt)

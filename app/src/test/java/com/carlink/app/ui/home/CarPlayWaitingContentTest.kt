@@ -25,6 +25,17 @@ class CarPlayWaitingContentTest {
         assertEquals("settings", intent.getStringExtra("page"))
     }
 
+    @Test fun aTappedStatusOpensItsOwnSheetInHome() {
+        HomeSheet.entries.forEach { sheet ->
+            val intent = CarPlayWaitingContent.sheetIntent(context, sheet)
+            assertEquals(HomeActivity::class.java.name, intent.component?.className)
+            assertEquals(sheet, HomeSheet.of(intent.getStringExtra("page")))
+            assertTrue(intent.flags and Intent.FLAG_ACTIVITY_REORDER_TO_FRONT != 0)
+        }
+        assertNull(HomeSheet.of("settings"))
+        assertNull(HomeSheet.of(null))
+    }
+
     @Test fun otherRoutesOpenHomeItselfInFront() {
         val intent = CarPlayWaitingContent.homeIntent(context, Route.HOME)
         assertEquals(HomeActivity::class.java.name, intent.component?.className)

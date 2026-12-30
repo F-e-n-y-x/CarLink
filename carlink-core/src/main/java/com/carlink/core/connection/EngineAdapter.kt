@@ -147,6 +147,9 @@ sealed interface AdapterEvent {
      */
     data class HostDeferred(val waiting: Boolean) : AdapterEvent
 
+    /** CarPlay: the screen's video decoder failed (configure or a frame) before the first picture; [detail] is DiPlay's report. */
+    data class PictureDecoderFailed(val detail: String) : AdapterEvent
+
     /** Terminal for this session: the engine stopped trying. */
     data class Failed(val reason: FailureReason, val detail: String? = null) : AdapterEvent
 }
@@ -176,10 +179,14 @@ enum class FailureReason(val pathRelated: Boolean) {
     PHONE_NEVER_REACHED_CAR(true),
     /** Video stalled or never arrived on an established link. */
     LINK_TOO_WEAK(true),
-    /** The Wi-Fi Direct group or hotspot could not be created or is owned by another app. */
+    /** The Wi-Fi Direct group or hotspot could not be created. */
     WIFI_SETUP_FAILED(true),
+    /** A Wi-Fi Direct group CarLink did not make is still up here and blocks its own (#97); removing it is the driver's choice. */
+    WIFI_DIRECT_TAKEN(true),
     /** Bluetooth: phone not reachable / not paired / RFCOMM failed. */
     BLUETOOTH(false),
+    /** The phone's own signals say it is the other kind (detect/KindEvidence.wrongType): this engine can never reach it. */
+    WRONG_PHONE_TYPE(false),
     /**
      * This head unit's Bluetooth is an external module the app cannot reach
      * (detect/ExternalBluetoothProbe); no wireless path can work until a module route is ported.
@@ -217,10 +224,19 @@ enum class FailureReason(val pathRelated: Boolean) {
     BLOCKED(false),
     /** CarPlay authentication (MFi) failed. */
     AUTHENTICATION(false),
+    /** CarPlay: this device's own MFi chip, which the driver chose to sign with ([BoardMfi]), does not answer. */
+    MFI_CHIP(false),
+    /**
+     * CarPlay: this screen's video decoder failed again and again and no picture came (#126: a
+     * Picture size the decoder cannot open). Not the link: another path has the same decoder.
+     */
+    PICTURE_DECODER(false),
     /** Android Auto on this screen: Android Auto's head unit server (developer settings) is not running. */
     HEAD_UNIT_SERVER_OFF(false),
     /** Android Auto's head unit server runs but is stuck on an earlier connection; it needs a restart. */
     HEAD_UNIT_SERVER_STUCK(false),
+    /** The engine's own process died (a crash, or Android took its memory) or no longer answers. A new start gets a new process. */
+    ENGINE_STOPPED(false),
     /** Anything else the engine reported. */
     ENGINE(false),
 }

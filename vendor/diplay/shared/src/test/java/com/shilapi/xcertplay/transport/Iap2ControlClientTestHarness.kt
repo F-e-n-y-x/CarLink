@@ -28,6 +28,10 @@ internal object Iap2ControlClientTestHarness {
         return Iap2Session.wrap(reflectiveChannel(reflectiveLink(), frames), "test", onTrace)
     }
 
+    /** CarLink: a session whose iPhone sends just these empty messages, in this order. */
+    fun sessionOf(vararg messageIds: Int): Iap2Session =
+        Iap2Session.wrap(reflectiveChannel(reflectiveLink(), messageIds.map { Iap2Frame(it, byteArrayOf()) }), "test") {}
+
     fun fakeMfi(): Iap2MfiAuthenticationClient =
         Iap2MfiAuthenticationClient(object : MfiAuthenticator {
             override fun protocolMajor(): Int = 1

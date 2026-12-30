@@ -81,6 +81,35 @@ object SwitcherRules {
 /** The parts of the screen covered by system bars and cut-outs, in pixels. */
 data class SafeInsets(val left: Int = 0, val top: Int = 0, val right: Int = 0, val bottom: Int = 0)
 
+/**
+ * The screen's system bars and cut-out, each in pixels whether shown or not, and whether each bar is
+ * on screen right now (a full-screen projection hides them).
+ */
+data class ScreenBars(
+    val statusBar: SafeInsets = SafeInsets(),
+    val navigationBar: SafeInsets = SafeInsets(),
+    val cutout: SafeInsets = SafeInsets(),
+    val statusBarShown: Boolean = true,
+    val navigationBarShown: Boolean = true,
+) {
+    /**
+     * What the floating button and its panel keep clear of. Over CarLink's screens: every bar, shown
+     * or not (a swipe brings them back over the button). Over a projection: only the bars on screen,
+     * so over a full-screen CarPlay or Android Auto the button goes up to the very top (#130). The
+     * cut-out always counts: nothing can be tapped under a camera hole.
+     */
+    fun keepClear(projectionInFront: Boolean): SafeInsets {
+        val status = if (statusBarShown || !projectionInFront) statusBar else SafeInsets()
+        val navigation = if (navigationBarShown || !projectionInFront) navigationBar else SafeInsets()
+        return SafeInsets(
+            left = maxOf(status.left, navigation.left, cutout.left),
+            top = maxOf(status.top, navigation.top, cutout.top),
+            right = maxOf(status.right, navigation.right, cutout.right),
+            bottom = maxOf(status.bottom, navigation.bottom, cutout.bottom),
+        )
+    }
+}
+
 /** A window's top-left corner in screen pixels. */
 data class Spot(val x: Int, val y: Int)
 
@@ -88,7 +117,8 @@ data class Spot(val x: Int, val y: Int)
  * The floating button's geometry. All values are pixels; the button's touch window is [button] ×
  * [button] with its top-left corner at (x, y) on a [screenWidth] × [screenHeight] screen.
  *
- * It rests where the driver lets go, only kept clear of the system bars and [edge] from every side.
+ * It rests where the driver lets go, only kept clear of [insets] (the bars it must not sit under,
+ * [ScreenBars.keepClear]) and [edge] from every side.
  * It may cover CarPlay's dock or Android Auto's rail if the driver puts it there (#130); only the
  * first spot keeps to the passenger's side.
  * The spot is stored as fractions of the free area, so it survives a change of screen size or bars.

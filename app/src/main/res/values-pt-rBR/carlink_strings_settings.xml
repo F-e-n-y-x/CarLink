@@ -1,0 +1,444 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CarLink Settings (design/RESEARCH_PREMIUM_UX.md §8). -->
+<resources>
+    <!-- Screen -->
+    <string name="carlink_settings_title">Configurações</string>
+    <string name="carlink_settings_about">Sobre</string>
+
+    <!-- Categories -->
+    <string name="carlink_settings_cat_connection">Conexão</string>
+    <string name="carlink_settings_cat_display">Tela</string>
+    <string name="carlink_settings_cat_sound">Som e voz</string>
+    <string name="carlink_settings_cat_navigation">Navegação</string>
+    <string name="carlink_settings_cat_car">Carro</string>
+    <string name="carlink_settings_cat_general">Geral</string>
+    <string name="carlink_settings_cat_connection_summary">Início automático, Wi-Fi e hotspot</string>
+    <string name="carlink_settings_cat_display_summary">Imagem, tamanho, dia e noite</string>
+    <string name="carlink_settings_cat_sound_summary">Onde tocam a música e as ligações</string>
+    <string name="carlink_settings_cat_navigation_summary">Localização do carro e trajetos</string>
+    <string name="carlink_settings_cat_car_summary">Lado do volante e controles</string>
+    <string name="carlink_settings_cat_general_summary">Aparência, ajuda e versão do CarLink</string>
+
+    <!-- Shared -->
+    <string name="carlink_settings_custom">Personalizado (definido em Avançado)</string>
+    <string name="carlink_settings_custom_detail">Os valores exatos ficam em Tela › Resolução, taxa de quadros e vídeo.</string>
+    <string name="carlink_settings_applies_next">Vale a partir da próxima conexão</string>
+    <string name="carlink_settings_loading">Carregando…</string>
+    <string name="carlink_settings_not_set">Não definido</string>
+    <string name="carlink_settings_done">Concluir</string>
+
+    <!-- Connection -->
+    <string name="carlink_settings_group_start">Início</string>
+    <string name="carlink_settings_auto_bluetooth">Conectar automaticamente</string>
+    <string name="carlink_settings_auto_bluetooth_detail">Celulares conhecidos conectam por Bluetooth quando se aproximam</string>
+    <string name="carlink_settings_auto_usb">Conectar por USB automaticamente</string>
+    <string name="carlink_settings_auto_usb_detail">Inicia assim que um celular é conectado com um cabo USB</string>
+    <string name="carlink_settings_start_boot">Iniciar quando o carro ligar</string>
+    <string name="carlink_settings_start_boot_detail">Abre o CarLink quando a central liga. Em algumas centrais, também é preciso permitir o CarLink na lista de início automático delas.</string>
+    <string name="carlink_settings_paused_title">A conexão automática está pausada</string>
+    <string name="carlink_settings_paused_body">Você desconectou, então o CarLink não reconecta sozinho até você conectar de novo.</string>
+    <string name="carlink_settings_resume">Retomar</string>
+
+    <string name="carlink_settings_group_wireless">Sem fio</string>
+    <string name="carlink_settings_root">Modo root</string>
+    <string name="carlink_settings_root_detail">Para centrais com root. Permite tudo o que a configuração pede, sem janelas, e mantém o Wi-Fi em modo de baixa latência enquanto um celular está conectado. Em centrais com Android 7, também adiciona a rota de rede de que algumas precisam para o CarPlay por USB. O gerenciador de root pergunta uma vez.</string>
+    <string name="carlink_settings_root_unavailable">O root não está disponível ou foi recusado, então o Modo root continua desativado.</string>
+    <string name="carlink_settings_auto_hotspot">Ativar o hotspot do carro</string>
+    <string name="carlink_settings_auto_hotspot_detail">Quando uma conexão sem fio precisa do hotspot da central e ele está desativado, o CarLink tenta ativá-lo. Precisa de “Modificar configurações do sistema” para o CarLink; algumas centrais só permitem com a depuração aprovada.</string>
+    <string name="carlink_settings_auto_hotspot_permission">Permitir “Modificar configurações do sistema”</string>
+    <string name="carlink_settings_auto_hotspot_permission_detail">Ainda não permitido, então o CarLink não pode ativar o hotspot</string>
+    <!-- On an engine setting whose edit also leaves the chosen preset (core settings Overrides). -->
+    <string name="carlink_settings_overrides_picture">Se você mudar, a Imagem passa para Personalizado.</string>
+    <string name="carlink_settings_overrides_size">Se você mudar, o tamanho em Tela passa para Personalizado.</string>
+    <string name="carlink_settings_external_bt">Sem fio pelo módulo Bluetooth da central (experimental)</string>
+    <string name="carlink_settings_external_bt_detail">O Bluetooth desta central é um módulo separado. O Android Auto e o CarPlay sem fio chegam ao celular por ele; vem ativado. Desative se a conexão sem fio falhar nesta central; o USB continua funcionando. Vale a partir da próxima conexão.</string>
+    <string name="carlink_settings_use_stereo_bt">Sempre usar o Bluetooth da central</string>
+    <string name="carlink_settings_use_stereo_bt_detail">O CarPlay e o Android Auto sem fio sempre chegam ao celular pelo módulo Bluetooth da central, mesmo quando ele também está pareado com esta tela. Desativado: o CarLink decide. Vale a partir da próxima conexão.</string>
+    <string name="carlink_settings_external_bt_overridden">O Início está definido para usar o Bluetooth desta tela, então isto não tem efeito. Mude em Início › Bluetooth.</string>
+    <string name="carlink_settings_external_bt_fyt_note">Antes, desative o app “Car Link” da própria central (com.syu.carlink) em Configurações do Android › Apps. Se não houver o botão Desativar, tente Forçar parada, mas algumas centrais abrem o app de novo sozinhas.</string>
+    <!-- How the phone and this screen reach each other. -->
+    <string name="carlink_settings_method">Método de conexão</string>
+    <string name="carlink_settings_method_auto">Automático</string>
+    <string name="carlink_settings_method_same_wifi">Mesmo Wi-Fi</string>
+    <string name="carlink_settings_method_hotspot">Hotspot do carro</string>
+    <string name="carlink_settings_method_auto_detail">Wi-Fi Direct, ou o hotspot do carro quando os dados dele estão salvos. Nunca Mesmo Wi-Fi.</string>
+    <string name="carlink_settings_method_same_wifi_detail">Celular e carro no mesmo roteador, o caminho mais rápido. Precisa da senha do Wi-Fi uma vez.</string>
+    <string name="carlink_settings_method_hotspot_detail">O celular entra no hotspot Wi-Fi criado pelo carro. Funciona com qualquer celular.</string>
+    <string name="carlink_settings_method_direct_detail">Uma conexão direta entre o celular e o carro. Não precisa de rede.</string>
+    <string name="carlink_settings_method_server">Servidor da unidade principal</string>
+    <string name="carlink_settings_method_server_detail">Alternativa para o Android Auto: esta tela entra no hotspot do celular. No celular, ative Iniciar servidor da unidade principal.</string>
+    <string name="carlink_settings_method_sheet_body">O Bluetooth inicia a conexão (menos com Servidor da unidade principal); depois, a imagem e o som vão por Wi-Fi.</string>
+
+    <string name="carlink_settings_hotspot">Hotspot do carro</string>
+    <string name="carlink_settings_hotspot_detail">Nome e senha do hotspot do próprio carro</string>
+    <string name="carlink_settings_hotspot_sheet_body">O CarLink lê esses dados do carro quando consegue e os envia ao celular. Se você mudar aqui, o CarLink também muda o hotspot do carro, quando o Android permite.</string>
+    <string name="carlink_settings_hotspot_read">Ler do carro</string>
+    <string name="carlink_settings_hotspot_reading">Lendo o hotspot do carro…</string>
+    <string name="carlink_settings_hotspot_unreadable">Esta central não deixa o CarLink ler o hotspot dela. Digite o nome e a senha exatamente como aparecem nas configurações de hotspot do carro.</string>
+    <string name="carlink_settings_hotspot_applied">O hotspot do carro agora usa este nome e esta senha</string>
+    <string name="carlink_settings_hotspot_not_applied">Salvo no CarLink. Esta central não deixa o CarLink mudar o hotspot dela: defina o mesmo nome e a mesma senha nas configurações de hotspot do carro.</string>
+    <string name="carlink_settings_same_wifi">Rede do Mesmo Wi-Fi</string>
+    <string name="carlink_settings_same_wifi_detail">O roteador em que o carro e o celular entram</string>
+    <string name="carlink_settings_same_wifi_wired">Por rede com fio (Ethernet)</string>
+    <string name="carlink_settings_same_wifi_wired_detail">Só para o CarPlay. Esta tela está ligada ao roteador por cabo (um adaptador USB Ethernet); o iPhone continua entrando no Wi-Fi acima.</string>
+    <string name="carlink_settings_same_wifi_sheet_body">O carro já precisa estar neste Wi-Fi. O CarLink usa o Bluetooth para dizer ao celular que entre nele.</string>
+    <string name="carlink_settings_wifi_connected_now">Conectado agora</string>
+    <string name="carlink_settings_wifi_saved">Salvo</string>
+    <string name="carlink_settings_wifi_add">Adicionar rede</string>
+    <string name="carlink_settings_wifi_name">Nome da rede</string>
+    <string name="carlink_settings_wifi_password">Senha</string>
+    <string name="carlink_settings_wifi_name_error">Digite um nome de até 32 caracteres</string>
+    <string name="carlink_settings_wifi_password_error">Use de 8 a 63 caracteres ou deixe em branco para uma rede aberta</string>
+    <string name="carlink_settings_wifi_show">Mostrar</string>
+    <string name="carlink_settings_wifi_hide">Ocultar</string>
+    <string name="carlink_settings_wifi_save">Salvar</string>
+    <!-- Button: remove the saved network. -->
+    <string name="carlink_settings_wifi_forget">Esquecer</string>
+    <!-- %1$s = the Wi-Fi network's name -->
+    <string name="carlink_settings_wifi_use_current">Usar “%1$s”</string>
+
+    <string name="carlink_settings_group_phones">Celulares e permissões</string>
+    <string name="carlink_settings_bluetooth">Parear um celular</string>
+    <string name="carlink_settings_pair_detail">Passo a passo, com o celular na mão</string>
+    <string name="carlink_settings_bluetooth_screen">Configurações de Bluetooth</string>
+    <string name="carlink_settings_bluetooth_detail">Abre as configurações de Bluetooth do Android</string>
+    <string name="carlink_settings_permissions">Permissões do app</string>
+    <string name="carlink_settings_permissions_detail">Veja o que o CarLink pode usar</string>
+
+    <!-- Display -->
+    <string name="carlink_settings_group_projection">CarPlay e Android Auto</string>
+    <!-- The quality of the picture CarPlay and Android Auto show. -->
+    <string name="carlink_settings_picture">Imagem</string>
+    <string name="carlink_settings_picture_detail">Nitidez e fluidez da imagem</string>
+    <string name="carlink_settings_picture_auto">Automática</string>
+    <string name="carlink_settings_picture_best">Melhor</string>
+    <string name="carlink_settings_picture_balanced">Equilibrada</string>
+    <!-- Light work for a slow head unit (not a colour). -->
+    <string name="carlink_settings_picture_light">Leve</string>
+    <string name="carlink_settings_picture_auto_detail">Recomendada para esta central</string>
+    <string name="carlink_settings_picture_best_detail">A mais nítida, a 60 quadros por segundo. Precisa de uma central rápida.</string>
+    <string name="carlink_settings_picture_balanced_detail">Nítida, a 30 quadros por segundo. Boa para centrais mais antigas.</string>
+    <string name="carlink_settings_picture_light_detail">Resolução menor, para Wi-Fi lento ou equipamento mais antigo.</string>
+    <string name="carlink_settings_carplay_size">Tamanho do CarPlay</string>
+    <string name="carlink_settings_carplay_size_detail">Tamanho dos ícones e do texto no CarPlay</string>
+    <string name="carlink_settings_android_auto_size">Tamanho do Android Auto</string>
+    <string name="carlink_settings_android_auto_size_detail">Tamanho dos ícones e do texto no Android Auto</string>
+    <string name="carlink_settings_size_small">Pequeno</string>
+    <string name="carlink_settings_size_medium">Médio</string>
+    <string name="carlink_settings_size_large">Grande</string>
+    <string name="carlink_settings_size_default">Padrão</string>
+    <string name="carlink_settings_size_extra_large">Extragrande</string>
+    <string name="carlink_settings_size_small_detail">Cabe mais na tela</string>
+    <string name="carlink_settings_size_medium_detail">Recomendado</string>
+    <string name="carlink_settings_size_large_detail">Mais fácil de ler e tocar</string>
+    <string name="carlink_settings_size_extra_large_detail">Para telas longe do motorista</string>
+    <string name="carlink_settings_daynight">Dia e noite</string>
+    <string name="carlink_settings_daynight_auto">Automático</string>
+    <!-- Short for Automatic: one of four choices side by side, about 10 letters. -->
+    <string name="carlink_settings_daynight_auto_short">Auto</string>
+    <!-- One of five short choices side by side: Android's own theme. -->
+    <string name="carlink_settings_daynight_system">Sistema</string>
+    <string name="carlink_settings_daynight_day">Dia</string>
+    <string name="carlink_settings_daynight_night">Noite</string>
+    <string name="carlink_settings_daynight_schedule">Horário</string>
+    <string name="carlink_settings_daynight_auto_detail">Acompanha o carro e o pôr do sol</string>
+    <string name="carlink_settings_daynight_system_detail">Acompanha o tema escuro do Android, que muitas centrais mudam junto com os faróis</string>
+    <string name="carlink_settings_daynight_day_detail">Sempre claro</string>
+    <string name="carlink_settings_daynight_night_detail">Sempre escuro</string>
+    <string name="carlink_settings_daynight_schedule_detail">Escuro entre dois horários que você escolhe</string>
+    <string name="carlink_settings_night_start">Início da noite</string>
+    <string name="carlink_settings_night_end">Fim da noite</string>
+    <string name="carlink_settings_time_earlier">15 min mais cedo</string>
+    <string name="carlink_settings_time_later">15 min mais tarde</string>
+
+    <!-- Sound -->
+    <string name="carlink_settings_group_sound">Som</string>
+    <string name="carlink_settings_sound">O som sai</string>
+    <string name="carlink_settings_sound_carlink">Pelo CarLink</string>
+    <string name="carlink_settings_sound_bluetooth">Pelo Bluetooth do carro</string>
+    <string name="carlink_settings_sound_carlink_detail">A central toca todos os sons. Recomendado.</string>
+    <string name="carlink_settings_sound_bluetooth_detail">A música sai pelo áudio Bluetooth do próprio carro.</string>
+    <string name="carlink_settings_audio_delay">Atraso do áudio do CarPlay</string>
+    <!-- A short delay. -->
+    <string name="carlink_settings_audio_delay_low">Baixo</string>
+    <string name="carlink_settings_audio_delay_normal">Normal</string>
+    <string name="carlink_settings_audio_delay_high">Alto</string>
+    <string name="carlink_settings_audio_delay_very_high">Muito alto</string>
+    <string name="carlink_settings_audio_delay_low_detail">O som mais próximo da imagem: cerca de 0,1\u00A0s por USB. Sem fio, continua em 0,3\u00A0s. Tente Normal se a música falhar.</string>
+    <string name="carlink_settings_audio_delay_normal_detail">Cerca de 0,3\u00A0s por USB e sem fio. Recomendado.</string>
+    <string name="carlink_settings_audio_delay_high_detail">A música mais estável em uma conexão fraca: cerca de 0,5\u00A0s por USB e 1\u00A0s sem fio.</string>
+    <string name="carlink_settings_audio_delay_very_high_detail">Para um Wi-Fi que para por mais de um segundo: cerca de 3\u00A0s sem fio e 0,5\u00A0s por USB. O som pode atrasar em relação à imagem.</string>
+    <string name="carlink_settings_group_levels">Níveis</string>
+    <string name="carlink_settings_level_media">Mídia</string>
+    <string name="carlink_settings_level_media_detail">Música, podcasts e outras mídias</string>
+    <string name="carlink_settings_level_navigation">Navegação</string>
+    <string name="carlink_settings_level_navigation_detail">Instruções por voz e o assistente de voz</string>
+    <string name="carlink_settings_level_calls">Ligações</string>
+    <string name="carlink_settings_level_calls_detail">Ligações do CarPlay. As do Android Auto usam o viva-voz Bluetooth do carro.</string>
+    <string name="carlink_settings_level_sheet_body">Mais alto ou mais baixo do que o celular envia, tanto no CarPlay quanto no Android Auto. Acima de Normal, os picos mais altos são suavizados para o som não estourar.</string>
+    <!-- The volume as the phone sends it. -->
+    <string name="carlink_settings_level_normal">Normal</string>
+    <string name="carlink_settings_call_stream">O áudio das ligações toca como</string>
+    <string name="carlink_settings_call_stream_detail">Como a central toca as ligações do CarPlay</string>
+    <string name="carlink_settings_call_stream_phone">Ligação telefônica</string>
+    <string name="carlink_settings_call_stream_media">Mídia</string>
+    <string name="carlink_settings_call_stream_media_detail">Para centrais em que as ligações tocam baixo demais ou não tocam. A outra pessoa pode ouvir eco: nesse caso, ative Cancelamento de eco nas ligações em Som e voz › Avançado ou volte para Ligação telefônica.</string>
+    <string name="carlink_settings_resume_music">Retomar a música ao reconectar</string>
+    <string name="carlink_settings_resume_music_detail">Se havia música tocando quando o celular desconectou, ela volta a tocar quando ele reconectar</string>
+    <string name="carlink_settings_aa_back">O botão Voltar volta no Android Auto</string>
+    <string name="carlink_settings_aa_back_detail">Desativado: o Voltar abre o menu para sair do Android Auto. Nos dois casos, deslize com dois dedos a partir da borda esquerda para abrir esse menu.</string>
+    <string name="carlink_settings_duck_directions">Baixar a música do CarPlay nas instruções</string>
+    <string name="carlink_settings_duck_directions_detail">A música dele fica mais baixa enquanto a navegação fala</string>
+    <string name="carlink_settings_mic_gain">Nível do microfone</string>
+    <string name="carlink_settings_mic_gain_detail">Volume da sua voz nas ligações e no assistente de voz</string>
+    <string name="carlink_settings_mic_gain_sheet_body">Aumente se disserem que você parece longe; diminua se a voz sair distorcida. Teste com Testar áudio de ligação no Diagnóstico.</string>
+
+    <!-- Navigation -->
+    <string name="carlink_settings_group_location">Localização</string>
+    <string name="carlink_settings_location">Enviar localização do carro</string>
+    <string name="carlink_settings_location_detail">Compartilha o GPS do carro com o celular para uma navegação mais estável</string>
+    <string name="carlink_settings_byd">Instruções no HUD e no painel</string>
+    <string name="carlink_settings_byd_detail">Mostra a próxima curva no painel de instrumentos e no head-up display do BYD</string>
+    <!-- Share battery (issue #115) -->
+    <string name="carlink_settings_group_battery">Bateria</string>
+    <string name="carlink_settings_share_battery">Compartilhar a bateria com o celular</string>
+    <string name="carlink_settings_share_battery_detail">O Apple Maps no CarPlay avisa quando a carga está baixa e sugere carregadores. O Google Maps no Android Auto planeja paradas para recarga. O Google Maps recebe o nível e o tamanho da bateria e a temperatura externa</string>
+    <string name="carlink_settings_battery_check">Leitura da bateria</string>
+    <string name="carlink_settings_battery_check_detail">Toque para verificar. O carro pode pedir para permitir o CarLink: escolha Permitir na tela do carro</string>
+    <!-- Button: read the car's battery now. -->
+    <string name="carlink_settings_battery_check_tap">Verificar</string>
+    <string name="carlink_settings_battery_checking">Verificando…</string>
+    <string name="carlink_settings_battery_ready">Pronto: %1$d%%</string>
+    <string name="carlink_settings_battery_no_reading">Conectado, ainda sem leitura</string>
+    <string name="carlink_settings_battery_approve">Permita o CarLink na tela do carro</string>
+    <string name="carlink_settings_battery_adb_off">Ative o ADB pela rede</string>
+    <string name="carlink_settings_battery_pairing">Este carro precisa de pareamento ADB</string>
+    <string name="carlink_settings_battery_failed">Não foi possível verificar</string>
+    <string name="carlink_settings_ev_model">Modelo do carro</string>
+    <string name="carlink_settings_ev_model_detail">Define o tamanho da bateria e quanta energia o carro usa, para as paradas de recarga do Google Maps</string>
+    <string name="carlink_settings_ev_model_unknown_detail">Escolha seu carro; senão, o Android Auto só o mostra como elétrico depois que o CarLink ler uma carga de 50% ou mais</string>
+    <string name="carlink_settings_ev_model_sheet_body">O Google Maps usa o tamanho da bateria e o peso e o formato do carro para prever a carga na chegada. Escolha a bateria do seu carro.</string>
+    <string name="carlink_settings_ev_model_automatic">Automático</string>
+    <string name="carlink_settings_ev_model_automatic_detail">Aprende com o carro o tamanho da bateria</string>
+    <!-- %1$s = the battery size in kWh -->
+    <string name="carlink_settings_ev_model_learned">Automático (%1$s kWh)</string>
+    <string name="carlink_settings_charging_plugs">Conectores de recarga</string>
+    <string name="carlink_settings_charging_plugs_detail">Os carregadores que o celular sugere</string>
+    <string name="carlink_settings_plugs_ccs2">CCS2 e Tipo&#160;2</string>
+    <string name="carlink_settings_plugs_ccs1">CCS1 e J1772</string>
+
+    <!-- Car -->
+    <string name="carlink_settings_group_car">Seu carro</string>
+    <string name="carlink_settings_driving_side">Lado do volante</string>
+    <string name="carlink_settings_driving_side_detail">Mantém os controles do CarPlay e do Android Auto perto do motorista</string>
+    <string name="carlink_settings_drive_left">Volante à esquerda</string>
+    <string name="carlink_settings_drive_right">Volante à direita</string>
+
+    <!-- General -->
+    <string name="carlink_settings_appearance">Aparência</string>
+    <string name="carlink_settings_appearance_detail">Cores das telas do próprio CarLink</string>
+    <string name="carlink_settings_appearance_follow">Acompanhar o carro</string>
+    <string name="carlink_settings_appearance_dark">Escura</string>
+    <!-- Light colours. -->
+    <string name="carlink_settings_appearance_light">Clara</string>
+    <string name="carlink_settings_layout">Tipo de tela</string>
+    <string name="carlink_settings_layout_auto">Automático</string>
+    <string name="carlink_settings_layout_car">Central multimídia</string>
+    <string name="carlink_settings_layout_handheld">Celular ou tablet</string>
+    <string name="carlink_settings_layout_auto_detail">Detecta este dispositivo. Escolha manualmente se o CarPlay mostrar faixas pretas ou se a imagem girar quando não deveria</string>
+    <string name="carlink_settings_layout_car_detail">Uma tela fixa no carro: controles grandes, a imagem nunca gira</string>
+    <string name="carlink_settings_layout_handheld_detail">Um celular ou tablet como tela: tamanhos comuns, a imagem gira com a tela</string>
+    <string name="carlink_settings_rendering">Efeitos visuais</string>
+    <string name="carlink_settings_rendering_detail">Luz, brilho e animação nas telas do CarLink</string>
+    <string name="carlink_settings_rendering_auto">Automático</string>
+    <!-- All visual effects. -->
+    <string name="carlink_settings_rendering_full">Completo</string>
+    <!-- Fewer visual effects, for a slow head unit. -->
+    <string name="carlink_settings_rendering_lite">Leve</string>
+    <!-- %1$s = Full or Lite -->
+    <string name="carlink_settings_rendering_auto_value">Automático · %1$s</string>
+    <string name="carlink_settings_rendering_auto_detail_lite">Leve neste dispositivo, que tem pouca memória ou pouco processamento</string>
+    <string name="carlink_settings_rendering_auto_detail_full">Completo neste dispositivo</string>
+    <string name="carlink_settings_carlink_size">Tamanho do texto do CarLink</string>
+    <string name="carlink_settings_carlink_size_detail">Tamanho das telas do próprio CarLink</string>
+    <string name="carlink_settings_group_help">Ajuda</string>
+    <string name="carlink_settings_diagnostics">Diagnóstico</string>
+    <plurals name="carlink_settings_lab_taps">
+        <item quantity="one">Toque mais %1$d vez para mostrar o Lab</item>
+        <item quantity="other">Toque mais %1$d vezes para mostrar o Lab</item>
+    </plurals>
+    <string name="carlink_settings_lab_toggle">Mostrar configurações do Lab</string>
+    <string name="carlink_settings_lab_toggle_detail">Opções experimentais e de depuração, no fim de cada tela Avançado</string>
+
+    <!-- Advanced and Lab -->
+    <string name="carlink_settings_advanced">Avançado</string>
+    <string name="carlink_settings_lab_detail">Opções experimentais e de depuração. Se uma conexão parar de funcionar, desative-as primeiro.</string>
+    <string name="carlink_settings_floating_switcher">Botão flutuante</string>
+    <string name="carlink_settings_floating_switcher_detail">Um botão pequeno sobre o CarPlay e o Android Auto para trocar de celular, abrir o CarLink ou desconectar</string>
+    <string name="carlink_settings_floating_switcher_permission">Permitir sobreposição a outros apps</string>
+    <string name="carlink_settings_floating_switcher_permission_detail">O Android exige isso para o CarLink poder mostrar o botão</string>
+    <!-- Settings › Car › Car brand (core settings/CarBrand), also the setup's car step. Brand names come from CarBrand.displayName. -->
+    <string name="carlink_settings_car_brand">Marca do carro</string>
+    <string name="carlink_settings_car_brand_detail">A BYD adiciona os extras do DiLink; as outras marcas só identificam este carro</string>
+    <string name="carlink_settings_car_brand_sheet_body">Escolha a marca deste carro. O CarPlay e o Android Auto funcionam igual em todos os carros.</string>
+    <!-- What the detection found: a generic screen, or a BYD DiLink unit. -->
+    <string name="carlink_settings_car_generic">Genérico</string>
+    <string name="carlink_settings_car_byd">BYD (DiLink)</string>
+    <!-- %1$s = a car brand, or Generic -->
+    <string name="carlink_settings_car_detected">Detectado: %1$s</string>
+    <!-- The car brand when the driver never chose one and the screen is not a BYD. -->
+    <string name="carlink_settings_car_not_chosen">Outra / Genérico</string>
+    <string name="carlink_settings_car_other">Outra / fora da lista</string>
+    <string name="carlink_settings_car_popular">Populares na Índia</string>
+    <string name="carlink_settings_car_luxury">Luxo</string>
+    <string name="carlink_settings_car_motorcycles">Motos</string>
+    <string name="carlink_settings_car_byd_extras">Extras do DiLink</string>
+    <string name="carlink_settings_car_byd_not_dilink">Esta tela não é uma unidade BYD DiLink, então os extras da BYD não funcionam aqui. Escolha a marca do seu carro ou Outra.</string>
+    <string name="carlink_settings_car_explain_byd">A BYD adiciona os extras do DiLink: instruções no HUD e no painel de instrumentos, e os botões do volante BYD.</string>
+    <string name="carlink_settings_car_explain_other">O CarPlay e o Android Auto funcionam como em qualquer carro. A marca só identifica este carro no CarLink.</string>
+    <!-- Settings › Car › Steering-wheel buttons (core settings/WheelKeys). -->
+    <string name="carlink_wheel_keys">Botões do volante</string>
+    <string name="carlink_wheel_keys_detail">Ensine ao CarLink os botões do volante para voz, ligações e música no CarPlay e no Android Auto</string>
+    <!-- How many buttons are set. -->
+    <plurals name="carlink_wheel_keys_value">
+        <item quantity="one">%1$d definido</item>
+        <item quantity="other">%1$d definidos</item>
+    </plurals>
+    <string name="carlink_wheel_keys_sheet_body">Toque em Aprender e aperte o botão no volante. Os botões que a central reserva para si nunca chegam ao CarLink e não podem ser aprendidos.</string>
+    <string name="carlink_wheel_action_voice">Assistente de voz</string>
+    <string name="carlink_wheel_action_voice_detail">Siri ou Google Assistente</string>
+    <string name="carlink_wheel_action_answer">Atender ligação</string>
+    <string name="carlink_wheel_action_hang_up">Desligar</string>
+    <string name="carlink_wheel_action_play_pause">Tocar / Pausar</string>
+    <!-- Next track. -->
+    <string name="carlink_wheel_action_next">Próxima</string>
+    <!-- Previous track. -->
+    <string name="carlink_wheel_action_previous">Anterior</string>
+    <string name="carlink_wheel_action_left">Esquerda (girar à esquerda)</string>
+    <string name="carlink_wheel_action_left_detail">Move o foco na tela do CarPlay ou do Android Auto</string>
+    <string name="carlink_wheel_action_right">Direita (girar à direita)</string>
+    <string name="carlink_wheel_action_right_detail">Move o foco na tela do CarPlay ou do Android Auto</string>
+    <string name="carlink_wheel_action_up">Para cima</string>
+    <string name="carlink_wheel_action_down">Para baixo</string>
+    <string name="carlink_wheel_action_select">Selecionar / OK</string>
+    <string name="carlink_wheel_action_back">Voltar</string>
+    <string name="carlink_wheel_action_back_detail">Aperte o botão Voltar do carro para ensiná-lo; depois, ele age no celular, não no CarLink</string>
+    <!-- The Home screen of CarPlay or Android Auto. -->
+    <string name="carlink_wheel_action_home">Tela inicial</string>
+    <string name="carlink_wheel_action_carlink">Controles do CarLink</string>
+    <string name="carlink_wheel_action_carlink_detail">Abre e fecha o painel do CarLink sobre o CarPlay ou o Android Auto; não chega ao celular</string>
+    <string name="carlink_wheel_action_home_detail">O botão Início do CarPlay; a tela inicial do Android Auto</string>
+    <!-- %1$d = the button's number in Android -->
+    <string name="carlink_wheel_key_unnamed">Botão %1$d</string>
+    <!-- Button: CarLink waits for a press on the steering wheel and remembers it. -->
+    <string name="carlink_wheel_key_learn">Aprender</string>
+    <!-- A row below the actions: buttons that do nothing in CarPlay and Android Auto (#245). -->
+    <string name="carlink_wheel_ignore">Ignorar um botão</string>
+    <string name="carlink_wheel_ignore_detail">Para um botão que já tem uma função no próprio carro: ensine-o aqui, e ele não faz nada no CarPlay nem no Android Auto. Ensine mais de um, se precisar.</string>
+    <string name="carlink_wheel_key_reset">Redefinir todos</string>
+    <string name="carlink_wheel_key_waiting">Aperte um botão no volante…</string>
+    <!-- %1$s = what the button will do ("Next") -->
+    <string name="carlink_wheel_key_waiting_for">Para: %1$s</string>
+    <plurals name="carlink_wheel_key_seconds">
+        <item quantity="one">Aguardando %1$d segundo</item>
+        <item quantity="other">Aguardando %1$d segundos</item>
+    </plurals>
+    <string name="carlink_wheel_key_waiting_note">Os botões de volume e Início não podem ser usados. Voltar cancela, exceto ao ensinar o botão Voltar.</string>
+    <string name="carlink_wheel_key_timed_out">Nenhum botão chegou. A central pode reservar esse para si.</string>
+    <string name="carlink_wheel_key_cancel">Cancelar</string>
+    <string name="carlink_settings_setup_again">Configurar de novo</string>
+    <string name="carlink_settings_setup_again_detail">Permissões, marca do carro e pareamento de um celular, passo a passo</string>
+    <string name="carlink_settings_aa_on_screen">Android Auto nesta tela (experimental)</string>
+    <string name="carlink_settings_aa_on_screen_detail">Adiciona ao Início um botão que usa o Android Auto neste próprio dispositivo, sem celular. Precisa do Android Auto 17.4 ou mais recente, com o servidor da unidade principal iniciado nas configurações do desenvolvedor do Android Auto; o Início mostra como.</string>
+    <!-- Settings › General › Back up and Restore (ui/settings/SettingsBackup.kt). -->
+    <string name="carlink_backup_action">Fazer backup das configurações</string>
+    <string name="carlink_backup_detail">Salva as configurações do CarLink em um arquivo, para restaurar depois ou em outra tela</string>
+    <string name="carlink_restore_action">Restaurar configurações</string>
+    <string name="carlink_restore_detail">Carrega as configurações de um arquivo de backup</string>
+    <string name="carlink_backup_passwords_title">Incluir as senhas de Wi-Fi?</string>
+    <string name="carlink_backup_passwords_body">Quem tiver o arquivo poderá lê-las. As senhas do hotspot do carro e do Mesmo Wi-Fi ficam de fora, a menos que você as inclua.</string>
+    <string name="carlink_backup_without_passwords">Sem as senhas</string>
+    <string name="carlink_backup_with_passwords">Incluir senhas</string>
+    <string name="carlink_backup_done">Backup das configurações feito</string>
+    <string name="carlink_backup_failed">Não foi possível salvar o backup</string>
+    <string name="carlink_restore_title">Restaurar configurações?</string>
+    <plurals name="carlink_restore_body">
+        <item quantity="one">As configurações do CarLink serão substituídas por %1$d configuração deste backup. Seus celulares e o pareamento deles continuam como estão.</item>
+        <item quantity="other">As configurações do CarLink serão substituídas pelas %1$d configurações deste backup. Seus celulares e o pareamento deles continuam como estão.</item>
+    </plurals>
+    <!-- %2$s = the backup's date and time -->
+    <plurals name="carlink_restore_body_dated">
+        <item quantity="one">As configurações do CarLink serão substituídas por %1$d configuração do backup de %2$s. Seus celulares e o pareamento deles continuam como estão.</item>
+        <item quantity="other">As configurações do CarLink serão substituídas pelas %1$d configurações do backup de %2$s. Seus celulares e o pareamento deles continuam como estão.</item>
+    </plurals>
+    <string name="carlink_restore_passwords_kept">O backup não tem senhas de Wi-Fi: uma rede salva aqui mantém a senha; uma nova vai pedi-la.</string>
+    <string name="carlink_restore_confirm">Restaurar</string>
+    <string name="carlink_restore_done">Configurações restauradas</string>
+    <string name="carlink_restore_error_title">Não é possível restaurar este arquivo</string>
+    <string name="carlink_restore_error_body">Ele não é um backup das configurações do CarLink ou foi alterado (%1$s). Nada foi mudado.</string>
+    <!-- The reason, inserted in brackets in carlink_restore_error_body. -->
+    <string name="carlink_restore_problem_not_json">não é JSON</string>
+    <string name="carlink_restore_problem_not_carlink">não é um backup das configurações do CarLink</string>
+    <!-- %1$s = the backup's version number -->
+    <string name="carlink_restore_problem_newer">a versão %1$s do backup é mais nova que este CarLink</string>
+    <!-- %1$s = a technical name in the file -->
+    <string name="carlink_restore_problem_section">seção %1$s inválida</string>
+    <string name="carlink_restore_problem_large">arquivo grande demais</string>
+    <string name="carlink_restore_error_ok">OK</string>
+    <!-- Concept E Settings (ui/settings/SettingsPages.kt). -->
+    <string name="carlink_settings_applies_now">Vale agora</string>
+    <string name="carlink_settings_advanced_intro">Para motoristas experientes. As mudanças valem a partir da próxima conexão, a menos que esteja escrito Vale agora. Um valor de imagem ou tamanho definido aqui muda Imagem, Tamanho do CarPlay ou Tamanho do Android Auto para Personalizado.</string>
+    <string name="carlink_settings_advanced_connection">Canal do Wi-Fi Direct, carregamento do iPhone, hotspot do carro, chip MFi, modo root</string>
+    <string name="carlink_settings_advanced_sound">Atraso do áudio, áudio das ligações, canais de áudio, buffer, microfone</string>
+    <string name="carlink_settings_advanced_car">Gesto do menu da sessão, controle giratório, botões de mídia, botão Voltar</string>
+    <string name="carlink_settings_advanced_general">Logs de depuração e contador de quadros</string>
+    <string name="carlink_settings_experimental">Experimental</string>
+    <string name="carlink_settings_board_mfi">Usar o chip MFi deste dispositivo</string>
+    <string name="carlink_settings_board_mfi_off">Para dispositivos com o chip de autenticação da Apple na placa, como alguns AI boxes. Desativado: o CarPlay se autentica com os arquivos do próprio CarLink.</string>
+    <string name="carlink_settings_board_mfi_searching">Procurando o chip…</string>
+    <string name="carlink_settings_board_mfi_not_found">Nenhum chip respondeu nos barramentos I2C que o CarLink pode abrir, então o CarPlay só pode se autenticar com os arquivos do próprio CarLink. Desative e reative esta opção para procurar de novo.</string>
+    <string name="carlink_settings_board_mfi_no_access">O CarLink não consegue abrir os barramentos I2C deste dispositivo (/dev/i2c-N), então o CarPlay só pode se autenticar com os arquivos do próprio CarLink. O app precisa de acesso de leitura e gravação a eles.</string>
+    <string name="carlink_settings_board_mfi_found">Chip encontrado em %1$s. O CarPlay se autentica com ele.</string>
+    <string name="carlink_settings_group_this_stereo">Esta central</string>
+    <string name="carlink_settings_picture_more">Resolução, taxa de quadros e vídeo</string>
+    <string name="carlink_settings_picture_more_detail">Nitidez, 60 fps, HEVC e a largura da interface, para o CarPlay e o Android Auto</string>
+    <string name="carlink_settings_group_other_apps">Outros apps de projeção</string>
+    <!-- %1$s = one or more app names -->
+    <string name="carlink_settings_other_apps_title">Desativar %1$s</string>
+    <string name="carlink_settings_pause_zlink">Pausar o zLink da central</string>
+    <string name="carlink_settings_pause_zlink_detail">O zLink ocupa a porta USB quando um celular é conectado, e o CarPlay por cabo cai. Esta opção envia ao zLink o comando de pausa dele, que continua valendo depois de reiniciar. Se quiser o zLink de volta, desative-a antes de desinstalar o CarLink. Vale agora.</string>
+    <string name="carlink_settings_act_as_zlink">Agir como o zLink para a central</string>
+    <string name="carlink_settings_act_as_zlink_detail">Durante o CarPlay, o CarLink desconecta o Bluetooth da central com o celular, para a tela de ligações dela não cobrir o CarPlay, e reconecta quando o CarPlay termina. Se a central tiver o zLink instalado, também informa a ela que o CarPlay está em uso, como o zLink faz, o que pode enviar ao CarPlay os botões de voz e de ligação do volante. Vale agora.</string>
+    <string name="carlink_settings_other_apps_detail">Ele pega o celular antes do CarLink. Nas informações do app, escolha Desativar ou Forçar parada.</string>
+    <!-- FYT stereos: their own app "Car Link 2.0" (com.syu.carlink), switched off and on through the stereo's own ADB or root (connection/StereoCarLink). -->
+    <string name="carlink_settings_stereo_car_link">Desativar o Car Link 2.0 da central</string>
+    <string name="carlink_settings_stereo_car_link_detail">Quando está ativado, ele usa o módulo Bluetooth da central, e o CarLink não consegue conectar sem fio por esse módulo. Quando está desativado, o CarPlay e o Android Auto dele não funcionam. A central pode pedir para permitir a depuração. Reative o Car Link 2.0 antes de desinstalar o CarLink.</string>
+    <string name="carlink_stereo_car_link_restart_title">Reinicie a central</string>
+    <string name="carlink_stereo_car_link_restart">O Car Link 2.0 está desativado, mas continua funcionando até a central reiniciar.</string>
+    <string name="carlink_stereo_car_link_approve_title">Permita a depuração</string>
+    <string name="carlink_stereo_car_link_by_hand_title">O CarLink não consegue mudar isso aqui</string>
+    <!-- %1$s: a command to type on a computer. Disable, Enable and Force stop are Android's own buttons. -->
+    <string name="carlink_stereo_car_link_by_hand_off">Esta central não deixa o CarLink fazer isso, mas você pode fazer na página do app:\n\n• Escolha Desativar.\n• Não há o botão Desativar? Tente Forçar parada, depois volte e toque em Conectar. Algumas centrais abrem o Car Link 2.0 de novo em segundos. Nesse caso, só o comando abaixo resolve.\n\nCom um computador e o ADB:\n%1$s</string>
+    <string name="carlink_stereo_car_link_by_hand_on">Esta central não deixa o CarLink fazer isso. Na página do app, escolha Ativar.\n\nOu com um computador e o ADB:\n%1$s</string>
+    <string name="carlink_stereo_car_link_open">Abrir a página do app</string>
+    <string name="carlink_settings_daynight_projection">CarPlay e Android Auto</string>
+    <string name="carlink_settings_appearance_carlink">Telas do próprio CarLink</string>
+    <string name="carlink_settings_group_size">Tamanho</string>
+    <string name="carlink_settings_sound_bluetooth_short">Bluetooth do carro</string>
+    <string name="carlink_settings_levels">Níveis de volume</string>
+    <string name="carlink_settings_levels_detail">Mídia, navegação e ligações, mais alto ou mais baixo</string>
+    <!-- How many levels are not Normal. -->
+    <plurals name="carlink_settings_levels_changed">
+        <item quantity="one">%1$d alterado</item>
+        <item quantity="other">%1$d alterados</item>
+    </plurals>
+    <string name="carlink_settings_level_quieter">Mais baixo</string>
+    <string name="carlink_settings_level_louder">Mais alto</string>
+    <string name="carlink_settings_backup_restore">Backup e restauração</string>
+    <string name="carlink_settings_backup_restore_detail">Salve estas configurações em um arquivo ou carregue-as de um arquivo</string>
+    <!-- General › Language: shown only when CarLink has more than one language. -->
+    <string name="carlink_settings_language">Idioma</string>
+    <string name="carlink_settings_language_detail">Para as telas do próprio CarLink. O CarPlay e o Android Auto mantêm o idioma do celular.</string>
+    <!-- The first choice: CarLink follows the language of this screen's Android. -->
+    <string name="carlink_settings_language_system">Igual ao do sistema</string>
+</resources>

@@ -67,6 +67,14 @@ class GitHubIssueReportTest {
         assertTrue(log, log.contains("-- last session #s7, CarLink --\n") && log.contains("SessionManager: ANDROID_AUTO failed #s7"))
     }
 
+    /** They repeat the session's own lines; the shared log's summary is their only reader. */
+    @Test fun leavesTheTryRecordsOut() {
+        val failed = line(1_000, LogSource.CARLINK, "CarLink: ANDROID_AUTO failed: PHONE_DID_NOT_ANSWER (no answer) #s7")
+        val record = line(1_000, LogSource.CARLINK, "CarLink: try ANDROID_AUTO WIRELESS WIFI_DIRECT stage=WAITING_FOR_PHONE ms=30000 " +
+            "picture=none result=FAILED reason=PHONE_DID_NOT_ANSWER detail=no answer #s7")
+        assertEquals(GitHubIssueReport.build(facts(log = listOf(failed))), GitHubIssueReport.build(facts(log = listOf(record, failed))))
+    }
+
     @Test fun titleWithoutAFailureSaysDiagnostics() {
         assertEquals("Report from Diagnostics", GitHubIssueReport.title(facts(session = null)))
         assertEquals("Report from Diagnostics", GitHubIssueReport.title(facts(session = failedSession.copy(failed = false))))
@@ -340,6 +348,26 @@ class GitHubIssueReportTest {
         // The CarPlay session started later: only its own line; the earlier CarPlay milestone is not part of it.
         assertEquals("start CARPLAY USB known=true +0ms", GitHubIssueReport.timeline(log, Engine.CARPLAY))
         assertNull(GitHubIssueReport.timeline(emptyList(), Engine.CARPLAY))
+    }
+
+    @Test fun aFailuresReasonIsKeptInTheTimelineWithoutItsAddresses() {
+        val text = GitHubIssueReport.timeline(listOf(
+            line(1_000, LogSource.CARLINK, "CarLink: CARPLAY failed: WIFI_SETUP_FAILED (the car's network did not answer: failed to connect to /192.168.49.23 (port 7000) from fe80::1c2b:3aff:fe4d:5e6f) #s9"),
+            line(3_000, LogSource.CARLINK, "CarLink: start CARPLAY WIRELESS known=true #s9")), Engine.CARPLAY)!!
+        assertTrue(text, text.contains("failed to connect to /[ip] (port 7000)"))
+        assertFalse(text, text.contains("192.168") || text.contains("fe80"))
+    }
+
+    @Test fun noPartOfAReportCarriesAnAddress() {
+        val why = "failed to connect to /192.168.49.23 (port 7000) from fe80::1c2b:3aff:fe4d:5e6f"
+        val report = GitHubIssueReport.build(facts(session = failedSession.copy(detail = why), title = why, log = listOf(
+            line(1_000, LogSource.ANDROID_AUTO, why, 'E'),
+            line(2_000, LogSource.CARLINK, "CarLink: ANDROID_AUTO failed: WIFI_SETUP_FAILED ($why) #s7"),
+            line(3_000, LogSource.CARLINK, "CarLink: start ANDROID_AUTO WIRELESS known=true #s7"))))
+        val everything = report.fields.values + report.logLines + report.qrText +
+            listOf(report.url, report.mediumUrl, report.shortUrl, report.quickUrl).flatMap { params(it).values } + report.title
+        assertTrue(report.fields.getValue("log").contains("[ip]"))
+        everything.forEach { assertFalse(it, it.contains("192.168.49") || it.contains("fe80")) }
     }
 
     @Test fun labelsEachEnginesSessionAndKeepsThePromptWithinBudget() {

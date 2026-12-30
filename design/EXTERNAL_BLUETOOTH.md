@@ -37,7 +37,7 @@ open-headunit 3.5.0-beta4 ([releases](https://github.com/andreknieriem/open-head
   [#1031](https://github.com/andreknieriem/open-headunit/pull/1031),
   [#1051](https://github.com/andreknieriem/open-headunit/pull/1051).
 - **BLINK** (FYT's DUDUAUTO module): talks to the module over `/dev/auto_serial`, signalled by
-  `sys.fyt.bluetooth_type` > 0. The stock FYT app `com.syu.carlink` must be disabled, because it
+  `sys.fyt.bluetooth_type` > 0. The stock FYT app `com.syu.carlink` must be disabled or force-stopped, because it
   owns the same serial port. PR [#1027](https://github.com/andreknieriem/open-headunit/pull/1027).
 
 Background and reports: issue [#1005](https://github.com/andreknieriem/open-headunit/issues/1005).
@@ -97,14 +97,90 @@ launcher apps).
 | Classification | Rule (in this order) | Wireless | Future port |
 |---|---|---|---|
 | `NONE` | no signal | normal | nothing |
-| `LIKELY_FALSE_POSITIVE` | a signal, but a known phone is bonded to Android's adapter and that adapter has a real address | not blocked; Diagnostics warns "may" | none needed if wireless works; else treat as below |
+| `LIKELY_FALSE_POSITIVE` | a signal, but a known phone is bonded to Android's adapter and that adapter has a real address; a phone that last connected through the module does not count | not blocked; Diagnostics warns "may" | none needed if wireless works; else treat as below |
 | `ZLINK_DAEMON` | 127.0.0.1:3152 accepts a connection | blocked | **ZBT** |
-| `FYT_MODULE` | `sys.fyt.bluetooth_type` > 0 or `/dev/auto_serial` | blocked | **BLINK** (and disable `com.syu.carlink`) |
+| `FYT_MODULE` | `sys.fyt.bluetooth_type` > 0 or `/dev/auto_serial` | blocked | **BLINK** (and disable or force-stop `com.syu.carlink`) |
 | `EXTERNAL_UNKNOWN` | ZLink markers, no daemon | blocked | unknown: the log decides (a daemon on another port, or a new route) |
 
 Android 6+ gives apps the placeholder address, so `LIKELY_FALSE_POSITIVE` mostly fires on firmware
 that still exposes the real one (`Settings.Secure` `bluetooth_address`). That is deliberate: the
 classification blocks only on positive evidence and never guesses that a module is unused.
+
+## Which Bluetooth a session uses
+
+`LIKELY_FALSE_POSITIVE` is a guess made without a report of a unit that needs it: a stereo may carry
+the markers of a second, unused module. It was wrong on a ZLink-type unit whose phone was on the
+module and also paired with Android (#183). What sessions prove therefore comes first
+(`DeviceEnvironment.effective`, per engine and phone), in this order:
+
+1. The driver's choice (Home's Bluetooth chip, or "Always use the stereo's Bluetooth").
+2. The Bluetooth over which this phone last connected; for a phone without a record, the one this engine last
+   connected over (`BluetoothRouteMemory`). Recorded only once the session is really connected. Not for USB,
+   this screen itself or the head unit server, which need no Bluetooth.
+   - Module: used although a phone is paired with Android, unless the probe is final and nothing of
+     the module answers any more, or the module's route is off for this engine (the module switch; CarPlay
+     always needs it, Android Auto not with a ZLink daemon).
+   - Neither, for a phone that is not paired with this screen while another known phone is: its own Bluetooth
+     cannot reach it (pre-flight stops at "not paired"), so the module is used at once where the one try below
+     would be allowed. Only for a start somebody asked for: Home does not start such a phone by itself (#18).
+     With Android's Bluetooth off no pairing is known, and this does not apply.
+   - This screen's own: used although the probe says "module", while Android's Bluetooth is still
+     starting or a known phone may still be paired with it.
+3. The probe's classification.
+
+| Stereo | Evidence | Bluetooth used | Unanswered: the one try |
+|---|---|---|---|
+| No module | any | this screen's own | none |
+| Module answers, no known phone paired with Android | none | the module | none |
+| ZLink or ZJ module answers and shows in a property or node, a known phone paired with Android (real address) | none | this screen's own | the module |
+| Only the port answers, a known phone paired with Android | none | this screen's own | none |
+| FYT module, a known phone paired with Android | none | this screen's own | none |
+| Any of these three | this phone last connected over the module | the module | this screen's own, if this phone is paired with it |
+| Any of these three | this phone last connected over this screen's own | this screen's own | none |
+| Any of these three | no record of this phone; the engine last connected over the module | the module | this screen's own, if this phone is paired with it |
+| Any of these three | no record of this phone; the engine last connected over this screen's own | this screen's own | the module, where allowed above |
+| ZLink or ZJ module that shows in a property or node | this phone is not paired with Android, another known phone is | the module | none |
+| Module route off for the engine, a known phone paired with Android | last session over the module | this screen's own | none |
+| Markers only, a known phone paired with Android | none, or a module that is gone | this screen's own | none |
+| Any | the driver chose one | the chosen one | none |
+
+**Which phone.** The module connects whichever phone is there, so a phone is recorded for it only when the
+module or the phone itself said which it was (an address, or `ModulePhone`'s make and model key). This screen's
+own Bluetooth records the iPhone it dialled, and an Android phone only while it is linked here, because any
+paired phone may call back. Without a certain phone only the engine's route is recorded, and the requested
+phone loses a record the session contradicts. Forgetting a phone clears its record and an engine's route that
+came from it. Switching "Always use the stereo's Bluetooth" off clears everything learned.
+
+**The one try** (`SessionManager.triedOtherBluetooth`). A request that did not reach its phone goes on over the
+other Bluetooth once.
+
+- To the module an answering port is not enough: any app can listen on it, and it would be handed the Wi-Fi
+  name and password. The module's own system property (`rw.zlink.bt.type`, `rw.zj.bt.type`) or device node
+  (`/dev/rf_serial`, `/dev/zj_bt_serial`) must show it too; FYT's signs belong to another module.
+- It has one deadline while the phone is silent, restarts included: 30 s over the module (the ZLink and ZJ
+  modules answered within 9.3 s in the logs, a cold page took 25 s against the emulated one) and 20 s over this
+  screen's own (slowest page 6.7 s). A phone that answers gets the usual time for the steps after that.
+- During an unanswered module try CarLink looks every 5 s whether the requested phone is linked with this
+  screen. A link seen twice in a row, or one that is up when the try would fail, sends the request back to this
+  screen's own Bluetooth. A link that was already up when the failed first attempt started does not count: that
+  attempt had it and got no answer. This return is the only case where a request changes twice; there is never
+  a second try.
+- A try blocked midway (Same Wi-Fi drops) gets its full time again when it goes on.
+- If the session connects, the route is recorded and the try is over. If not, the failure that came first is
+  shown, and the next start begins where this one did.
+
+**Limits that remain.**
+
+- A phone that moved from this screen's own Bluetooth to the module but is still paired here stays on this
+  screen's own: it looks like a phone that is away. Unpair it here, forget it in CarLink or choose the
+  stereo's Bluetooth on Home.
+- Over the module an Android phone started by its address reports none. With one Android phone on the module and
+  another on this screen, the first follows the engine's last route and may need the try at each change.
+- A phone that is not paired here and not on the module either waits for the module before it fails, where it
+  used to say "not paired" at once.
+- FYT modules and modules seen only by their port are never tried by themselves; the driver has to choose them.
+- The try makes a failing start up to 30 s longer.
+- All of this is tested with fake engines only, not on a stereo with a module.
 
 ## What CarLink does today
 
@@ -210,14 +286,68 @@ FYT's own Wi-Fi is a hostapd SoftAP (5 GHz channel 36 or 2.4 GHz channel 1); Car
 own paths. Open on a unit: whether an ordinary app may open `/dev/rf_serial` (FYT's app runs with
 the platform signature; `/dev/auto_serial` needs root on some units), whether `QI` replays a phone
 that is already connected, and what the module sends when `SP` fails. `com.syu.carlink` must be
-disabled first (CarLink refuses the route while it is enabled).
+disabled or force-stopped first (CarLink refuses the route while it may run). Android keeps a force-stopped
+app from running until something opens it, and FYT's own `com.syu.ms` does: the version read (static) keeps
+`com.syu.carlink` bound and binds it again 0.5 to 1.5 s after it dies. So Force stop is only worth a try, and
+Disable is the reliable way. Not checked on a unit: the log's `stereo's Car Link:` line shows it (#126).
+
+### CarPlay through a ZJ socket (`/dev/socket/zj_bt_socket`, verified on one stereo, 2026-12-11)
+
+Seen on issue #97's stereo (Topway, Unisoc ums512, Android 10, ZLink 5.4.95): the Bluetooth chip is
+driven by the daemon `gocsdk` (module `CQ2161_V5.0`), which runs in a "zj 5.0" mode made for ZLink 5.
+Its log (tags `blink`/`gocsdk`) shows:
+
+- on every serial (SPP/RFCOMM) channel a phone opens, `send_zj50_carplay_connected` and a status line
+  `IS<phone mac>1AIE` to its "CarPlay" control channel (`/dev/zj_bt_serial`, a pty);
+- the channel's bytes on `/dev/socket/zj_bt_socket` with no framing (`send_zj50carplay_data`); this is
+  what DiAuto's ZJ_SOCKET route reads, and Android Auto connected through it (2026-12-05);
+- in zj 5.0 mode the classic `IB`/`JH`/`SA`/`SS` lines are not sent (`cur zj 5.0. so skip send`).
+
+ZLink's own native library (`libzjL10001.so`) knows both this socket and the `AT#` serial protocol
+of the FYT section above. `ZjSocketIap2Link` carries the iPhone's iAP2 over the socket like any
+other module link: it sends the iAP2 detect marker until the phone answers, refuses a channel whose
+first bytes are not iAP2, and announces the module address from `persist.zj.BTmac`.
+
+Verified on the unit (2026-12-11, iPhone 16 on iOS 27, TLink5 disabled): wireless CarPlay
+connected through the socket three times in a row, in 7 to 11 s, and played music and video. The
+module offers the iPhone CarPlay with ZLink disabled; no command on `/dev/zj_bt_serial` was needed.
+ZLink's native `zlink5` service kept running and did not take the iPhone's bytes (it only tries to
+wake its disabled app). The iPhone often took the Wi-Fi details but opened no CarPlay connection
+until a second `0x4301` start; the engine's existing resend covers that.
+
+The unit's Wi-Fi stays on a 2.4 GHz hotspot when the driver uses one, and CarPlay's group then
+shares that channel; music arrived in bursts up to 480 ms apart, which the 300 ms wireless buffer
+did not cover. CarPlay audio delay High (1 s) played without a gap.
+
+### HCT/Microntek with a GOC module (issue #258, not supported yet)
+
+A Witson PX5 (rk3368, Android 10, Hal9k mod) has none of the markers above, so the probe says `NONE`,
+yet its Android Bluetooth is a front for the module. Its logcat, from CarLink's own process:
+`goc: BluetoothSocket connect::<mac>`, `goc: bluetooth send addr:<mac>`, then exactly 1.00 s later
+`goc: set SocketState.CONNECTED`. The bond state of the "bonded" iPhone reads `NONE`. Every dial in the
+log "connects" in about 1.0 s, and nearly all of them are closed by the stereo's side without a byte.
+The engine's unreal-link check does not see it (it looks for connects under 50 ms), and must not call
+it unreal: some links do carry a whole CarPlay session.
+
+Other projects' findings, on other firmware: HCT's framework adds `BluetoothSocket.connectRfcom()` and
+an exported service `android.microntek.mtcser.BlueToothService` (open-headunit
+[PR #1106](https://github.com/andreknieriem/open-headunit/pull/1106), Android Auto only, socket
+`goc_rfcom`); the ordinary `connect()` uses the socket `goc_spp` whatever UUID was asked for. In one
+`gocsdk`, an address with no open channel makes the daemon dial the plain serial UUID (0x1101), not
+iAP2's (CarConnect's static analysis); on an ECarX E02, `AT#SP` + address + the iAP2 UUID on the
+module's serial line opened the right channel and wireless CarPlay worked over `goc_spp`
+([DiPlay #916](https://github.com/shihabal3amri/DiPlay/issues/916)). Whether this unit's daemon does
+the same is not known. The probe records `/dev/goc_serial`, the two sockets, the daemon's state and the
+HCT markers (`vendor Bluetooth:` line); they decide nothing. The sockets serve one client, so they are
+never connected to as a test.
 
 ### Trying it on a stereo, step by step
 
 1. Install CarLink, open Diagnostics and check **Car stereo Bluetooth**: it should name the module
    (the full probe block is in **Share log**, right after the header).
 2. On an FYT stereo (probe `FYT_MODULE`): Android Settings › Apps › Car Link (`com.syu.carlink`) ›
-   **Disable**. CarLink never disables it itself. Calls keep going through the module.
+   **Disable** (or **Force stop** where Disable is missing), or CarLink's own switch for it (Settings › Connection, `connection/StereoCarLink`: adb
+   on the stereo's own address, else `su`; only on the driver's tap). Calls keep going through the module.
 3. Pair the phone with the stereo as usual (the stereo's own Bluetooth screen, i.e. the module).
 4. CarLink › Settings › Connection › **Show advanced** › turn on **Wireless through the stereo's
    Bluetooth module (experimental)**.
@@ -264,3 +394,14 @@ disabled first (CarLink refuses the route while it is enabled).
   handshake. The vendored engine already has this client mode (`NetworkDiscovery`, `CommManager`).
   Android Auto only, the phone and stereo must share a Wi-Fi network, and the driver has to start the
   server on the phone for every drive. Not yet exposed or evaluated in CarLink.
+
+## Stereos confirmed on a module route
+
+Reported by testers on real units. "Rooted" means the tester's unit was rooted; CarLink's root
+mode was off in every row unless it says otherwise.
+
+| Stereo | Android | Route | Android Auto | CarPlay | Notes | Reported |
+|---|---|---|---|---|---|---|
+| Topway, Allwinner T3-P1 (sun8iw11p1), external OEM Bluetooth module (gocsdk) | 8.1 (API 27) | `ZJ_SOCKET` (`/dev/socket/zj_bt_socket`), stereo link mode 2 (`persist.sys.tw.link=2`) | wireless works | wireless works | One mode serves both phones; no `/dev/auto_serial` alias needed. Unit rooted, SELinux permissive; a stock unrooted unit is not yet confirmed. Test build 2026-12-20. | BARDIA156, #154 |
+| Ford-type head unit, Topway/Unisoc ums512, ZLink 5 | – | `ZJ_SOCKET` | wireless works | wireless works | Android phones saved by model (#171); lost-music re-asks (#172). | thehijacker, #97 |
+

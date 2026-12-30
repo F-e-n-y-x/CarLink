@@ -44,8 +44,8 @@ class ExistingWifiManagerTest {
     private val iface = NetworkInterface.getNetworkInterfaces().toList().first { !it.isLoopback }
     private lateinit var properties: LinkProperties
     private lateinit var callback: ConnectivityManager.NetworkCallback
-    private var changes = 0
-    private val diagnostics = mutableListOf<String>()
+    @Volatile private var changes = 0 // CarLink: upstream PR #1479, also written by the waiting thread
+    private val diagnostics = java.util.concurrent.CopyOnWriteArrayList<String>() // CarLink: as above
 
     @Before fun setup() {
         `when`(context.applicationContext).thenReturn(context)
@@ -165,16 +165,40 @@ class ExistingWifiManagerTest {
         assertTrue(diagnostics.single { it.contains("Existing Wi-Fi attached") }.contains("security=PSK"))
     }
 
-    // CarLink: the iPhone was always told WPA2, so on a WPA3 router it left its network and never came back.
-    @Test fun saeIsSentAsWpa3AndEverythingElseAsWpa2() {
-        assertEquals(Iap2WirelessSecurity.WPA3_TRANSITION, existingWifiIap2Security(WifiInfo.SECURITY_TYPE_SAE))
+    // CarLink: WPA3 is named only for a router that offers nothing else. An iPhone told "WPA3" about a router that also
+    // takes WPA2 stayed on that network but never opened the AirPlay connection; told "WPA2" it did so in 1.3 s
+    // (Tbox Ambient, 2026-12-23). Told "WPA2" about a WPA3 router it left and never came back (Tab S9).
+    @Test fun onlyARouterWithoutWpa2IsSentAsWpa3() {
+        fun sent(type: Int, capabilities: String?) = existingWifiIap2Security(type, capabilities)
+        assertEquals(Iap2WirelessSecurity.WPA3_TRANSITION, sent(WifiInfo.SECURITY_TYPE_SAE, "[RSN-SAE-CCMP][ESS][MFPR][MFPC]"))
+        assertEquals(Iap2WirelessSecurity.WPA_WPA2, sent(WifiInfo.SECURITY_TYPE_SAE, "[WPA2-PSK-CCMP][RSN-PSK+SAE-CCMP][ESS][WPS][MFPC]"))
+        assertEquals("not scanned", Iap2WirelessSecurity.WPA_WPA2, sent(WifiInfo.SECURITY_TYPE_SAE, null))
         for (type in listOf(WifiInfo.SECURITY_TYPE_PSK, WifiInfo.SECURITY_TYPE_UNKNOWN)) {
-            assertEquals(Iap2WirelessSecurity.WPA_WPA2, existingWifiIap2Security(type))
+            assertEquals(Iap2WirelessSecurity.WPA_WPA2, sent(type, "[RSN-SAE-CCMP][ESS]"))
         }
     }
 
-    @Test @Config(sdk = [33]) fun anObservedSaeNetworkIsReportedAsWpa3() {
+    @Test @Config(sdk = [33]) fun theJoinedRoutersOwnScanEntryDecides() {
         `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_SAE)
+        `when`(wifi.scanResults).thenReturn(listOf(
+            scanned("11:22:33:44:55:66", "[WPA2-PSK-CCMP][RSN-PSK+SAE-CCMP][ESS]"), scanned("AA:BB:CC:DD:EE:FF", "[RSN-SAE-CCMP][ESS]")))
+        manager().use { assertEquals(Iap2WirelessSecurity.WPA3_TRANSITION, start(it).security) }
+        `when`(wifi.scanResults).thenReturn(listOf(scanned("aa:bb:cc:dd:ee:ff", "[RSN-PSK+SAE-CCMP][ESS]")))
+        manager().use { assertEquals(Iap2WirelessSecurity.WPA_WPA2, start(it).security) }
+        assertTrue(diagnostics.last { it.contains("Existing Wi-Fi attached") }.contains("security=SAE"))
+    }
+
+    @Test @Config(sdk = [33]) fun scanResultsThatMayNotBeReadDoNotStopTheConnection() {
+        `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_SAE)
+        `when`(wifi.scanResults).thenThrow(SecurityException("location"))
+        manager().use { assertEquals(Iap2WirelessSecurity.WPA_WPA2, start(it).security) }
+        assertTrue(diagnostics.last { it.contains("Existing Wi-Fi attached") }.contains("security=SAE(not scanned)"))
+    }
+
+    /** WPA2 does not exist on 6 GHz, so no scan entry is needed there. */
+    @Test @Config(sdk = [33]) fun a6GhzNetworkIsAlwaysWpa3() {
+        `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_SAE)
+        `when`(info.frequency).thenReturn(5955)
         manager().use { assertEquals(Iap2WirelessSecurity.WPA3_TRANSITION, start(it).security) }
     }
 
@@ -240,6 +264,107 @@ class ExistingWifiManagerTest {
         assertTrue(diagnostics.any { it.contains("address changed") })
     }
 
+    // CarLink: upstream PR #1479, down to lossWithoutReplacementRestartsAfterTheGrace
+    @Test fun transientLossWithSameLinkReturningKeepsSession() {
+        val replacement = mock(Network::class.java)
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity)
+            .getNetworkCapabilities(replacement)
+        `when`(connectivity.getLinkProperties(replacement)).thenAnswer { properties }
+        manager().use {
+            start(it)
+            it.onCarPlayConfirmed() // CarLink
+            `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
+            callback.onLost(network)
+            awaitRecovery()
+            assertEquals(0, changes)
+            assertTrue(diagnostics.any { line -> line.contains("transient loss recovered") })
+            // The replacement is adopted: losing it restarts the session.
+            `when`(connectivity.allNetworks).thenReturn(emptyArray())
+            callback.onLost(replacement)
+            awaitChanges(1)
+        }
+    }
+
+    @Test fun lossWithDifferentLinkReturningRestartsSession() {
+        val replacement = mock(Network::class.java)
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity)
+            .getNetworkCapabilities(replacement)
+        val otherLink = link("192.0.2.99/24")
+        `when`(connectivity.getLinkProperties(replacement)).thenReturn(otherLink)
+        manager().use {
+            start(it)
+            it.onCarPlayConfirmed() // CarLink
+            `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
+            callback.onLost(network)
+            awaitChanges(1)
+        }
+    }
+
+    @Test fun lossWithoutReplacementRestartsAfterTheGrace() {
+        manager().use {
+            start(it)
+            it.onCarPlayConfirmed() // CarLink
+            `when`(connectivity.allNetworks).thenReturn(emptyArray())
+            callback.onLost(network)
+            awaitChanges(1)
+            assertTrue(diagnostics.any { line -> line.contains("network lost") })
+        }
+    }
+
+    // CarLink: there is no session to save yet, so the attempt must not wait.
+    @Test fun aLossWhileConnectingRestartsAtOnce() {
+        val replacement = mock(Network::class.java)
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity)
+            .getNetworkCapabilities(replacement)
+        `when`(connectivity.getLinkProperties(replacement)).thenAnswer { properties }
+        manager().use {
+            start(it)
+            `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
+            callback.onLost(network)
+            assertEquals(1, changes)
+        }
+    }
+
+    // CarLink: Android may still list the network it just reported lost, and no second loss follows.
+    @Test fun theLostNetworkStillListedIsNoRecovery() {
+        manager().use {
+            start(it)
+            it.onCarPlayConfirmed() // CarLink
+            callback.onLost(network)
+            awaitChanges(1)
+            assertTrue(diagnostics.none { line -> line.contains("transient loss recovered") })
+        }
+    }
+
+    // CarLink: the replacement can go before it is adopted, when its onLost is not ours yet.
+    @Test fun aReplacementLostBeforeItIsAdoptedRestartsSession() {
+        val replacement = mock(Network::class.java)
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity)
+            .getNetworkCapabilities(replacement)
+        // Matches while the wait looks at it, gone at the check after it is adopted.
+        `when`(connectivity.getLinkProperties(replacement)).thenReturn(properties).thenReturn(null)
+        manager().use {
+            start(it)
+            it.onCarPlayConfirmed() // CarLink
+            `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
+            callback.onLost(network)
+            awaitChanges(1)
+            assertTrue(diagnostics.none { line -> line.contains("transient loss recovered") })
+        }
+    }
+
+    // CarLink: a session ended by the driver during the wait is not restarted.
+    @Test fun closingDuringTheWaitRestartsNothing() {
+        manager().use {
+            start(it)
+            it.onCarPlayConfirmed() // CarLink
+            `when`(connectivity.allNetworks).thenReturn(emptyArray())
+            callback.onLost(network)
+        }
+        Thread.sleep(200)
+        assertEquals(0, changes)
+    }
+
     @Test fun refusesAmbiguousWifiNetworksAndInvalidCredentials() {
         val other = mock(Network::class.java)
         `when`(connectivity.allNetworks).thenReturn(arrayOf(network, other))
@@ -274,11 +399,31 @@ class ExistingWifiManagerTest {
     }
 
     private fun manager(password: String = "pocket-password", preferredInterface: String? = null) =
-        ExistingWifiManager(context, "Pocket Wi-Fi", password, diagnostics::add, { changes++ }, preferredInterface)
+        ExistingWifiManager(context, "Pocket Wi-Fi", password, diagnostics::add, { changes++ }, preferredInterface,
+            lostGraceMillis = 60, lostPollMillis = 10) // CarLink: upstream PR #1479
+
+    private fun awaitChanges(expected: Int, timeoutMillis: Long = 2000) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (changes != expected && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(expected, changes)
+    }
+
+    private fun awaitRecovery(timeoutMillis: Long = 2000) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (diagnostics.none { it.contains("transient loss recovered") } &&
+            System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertTrue(diagnostics.any { it.contains("transient loss recovered") })
+    }
 
     private fun link(address: String) = LinkProperties().apply {
         interfaceName = iface.name
         setLinkAddresses(listOf(linkAddress(address)))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun scanned(bssid: String, capabilities: String) = android.net.wifi.ScanResult().also {
+        it.BSSID = bssid
+        it.capabilities = capabilities
     }
 
     private fun linkAddress(address: String): LinkAddress = mock(LinkAddress::class.java).also {

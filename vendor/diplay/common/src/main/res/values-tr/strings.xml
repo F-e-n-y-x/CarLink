@@ -1060,6 +1060,8 @@
     <string name="connection_help_choose_iphone">Araçla birden fazla cihaz eşleştirilmiş. DiPlay\'e dönün, iPhone seç\'e dokunup kendinizinkini seçin, ardından tekrar deneyin.</string>
     <string name="connection_help_chosen_iphone_not_paired">iPhone\'u tekrar aracın Bluetooth\'u ile eşleştirin veya DiPlay\'e dönüp başka bir tane seçmek için iPhone seç\'e dokunun. Ardından tekrar deneyin.</string>
     <string name="connection_help_hotspot_interface_not_found">Bağlantı kurulumunda, Kaydedilen erişim noktasını düzenle\'ye dokunun, Erişim noktası arayüzünü (isteğe bağlı) temizleyin ve tekrar deneyin.</string>
+    <string name="settings_hotspot_interface_needed">Bu araçtaki Android\'de Wi-Fi hizmeti yok ve DiPlay erişim noktası arayüzünü bulamadı</string>
+    <string name="settings_hotspot_interface_needed_help">Bağlantı kurulumunda, Kaydedilen erişim noktasını düzenle\'ye dokunun, aracın erişim noktasının ağ arayüzünü Erişim noktası arayüzü (isteğe bağlı) alanına girin ve tekrar deneyin.</string>
     <string name="connection_help_no_usb_device">Bir USB veri kablosu kullanın (bazı kablolar yalnızca şarj eder), aracın veri veya CarPlay USB bağlantı noktasına takın ve iPhone\'un kilidini açın.</string>
     <string name="connection_help_usb_device_not_iphone">USB veri bağlantı noktasındaki USB bellekleri, hub\'ları veya adaptörleri çıkarın, iPhone\'u doğrudan bağlayın ve kilidini açın.</string>
     <string name="connection_help_wifi_direct_channel">Bağlantı kurulumunda, Tercih edilen Wi-Fi Direct kanalına dokunup başka bir kanal deneyin veya Otomatik\'i seçin. Ardından tekrar deneyin.</string>

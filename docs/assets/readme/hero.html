@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- Source of the README's hero pictures and download button. build.sh renders it.
+     ?layout=wide|phone|button
+     A drawn dashboard at dusk with the app's real rendered screen on the stereo. The phone layout is
+     a close-up of the same scene. It has its own background, so it suits GitHub's light and dark pages. -->
+<meta charset="utf-8">
+<title>CarLink README hero</title>
+<style>
+  @font-face { font-family: Geist; font-weight: 300; src: url(../../../app/src/main/res/font/carlink_geist_light.ttf); }
+  @font-face { font-family: Geist; font-weight: 400; src: url(../../../app/src/main/res/font/carlink_geist_regular.ttf); }
+  @font-face { font-family: Geist; font-weight: 500; src: url(../../../app/src/main/res/font/carlink_geist_medium.ttf); }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Geist; background: transparent; overflow: hidden; }
+  .view { position: relative; overflow: hidden; border-radius: 28px; }
+  .wide { width: 1680px; height: 880px; }
+  .narrow { width: 1080px; height: 836px; }
+  .scene { position: absolute; left: 0; top: 0; width: 1680px; height: 880px; }
+  /* The stereo and a hand's width around it. */
+  .narrow .scene { transform-origin: 0 0; transform: translate(-344px, -44px); }
+  .scene svg { position: absolute; inset: 0; }
+  .stereo { position: absolute; left: 356px; top: 112px; width: 1056px; height: 654px; border-radius: 30px;
+    background: linear-gradient(#383b42, #0d0e10 4%, #0a0b0c 95%, #1d2024);
+    box-shadow: 0 30px 54px #000c, 0 0 0 2px #4b4f57; }
+  .stereo img { position: absolute; left: 20px; top: 20px; width: 1016px; height: 571px; border-radius: 12px; }
+  .button { width: 900px; height: 160px; background: #3E6AE1; color: #fff; border-radius: 28px; font-weight: 500; font-size: 60px;
+    display: flex; align-items: center; justify-content: center; gap: 28px; }
+  .button svg { width: 56px; height: 56px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<body>
+<script>
+  const layout = new URLSearchParams(location.search).get('layout') || 'wide';
+  const screen = '../../screenshots/home/home_ready-phone_car-landscape_dark.webp';
+
+  const vent = (x, y, w, h) => {
+    let s = `<g transform="translate(${x} ${y})"><rect x="-7" y="-7" width="${w + 14}" height="${h + 14}" rx="32" fill="#25282d"/>
+      <rect width="${w}" height="${h}" rx="26" fill="#08090a"/>`;
+    for (let i = 0; i < 6; i++) {
+      const top = 20 + i * (h - 54) / 5;
+      s += `<rect x="12" y="${top}" width="${w - 24}" height="15" rx="4" fill="#1b1d21"/>
+        <rect x="12" y="${top}" width="${w - 24}" height="2.5" rx="1" fill="#555a64"/>`;
+    }
+    return s + `<rect x="${w / 2 - 10}" y="${h / 2 - 28}" width="20" height="52" rx="7" fill="#31353b"/>
+      <rect x="${w / 2 - 10}" y="${h / 2 - 28}" width="20" height="3" rx="1.5" fill="#7a808b"/></g>`;
+  };
+  const knob = (x, turn) => `<g transform="translate(${x} 838)"><circle cy="9" r="48" fill="#000" opacity=".5"/>
+    <circle r="45" fill="url(#knob)" stroke="#464a52" stroke-width="2"/><circle r="33" fill="#15171a"/>
+    <path d="M0 -32V-17" stroke="#ecece8" stroke-width="5" stroke-linecap="round" transform="rotate(${turn})"/></g>`;
+
+  const behind = `<svg viewBox="0 0 1680 880"><defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27364f"/><stop offset=".45" stop-color="#6b7488"/>
+        <stop offset=".75" stop-color="#c79a7c"/><stop offset="1" stop-color="#eec08d"/></linearGradient>
+      <linearGradient id="dash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34373d"/><stop offset=".12" stop-color="#212328"/>
+        <stop offset="1" stop-color="#121316"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#7d97dd" stop-opacity=".2"/><stop offset="1" stop-color="#7d97dd" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1680" height="215" fill="url(#sky)"/>
+    <path d="M0 138C120 118 220 126 330 140S1330 150 1440 128S1600 118 1680 132V260H0Z" fill="#5a5f74"/>
+    <path d="M0 160C160 150 260 158 380 162S1380 166 1480 154S1620 150 1680 156V260H0Z" fill="#2f3850"/>
+    <path d="M0 212Q420 160 840 160T1680 212V880H0Z" fill="url(#dash)"/>
+    <path d="M0 213Q420 161 840 161T1680 213" fill="none" stroke="#8d7c70" stroke-width="3"/>
+    <path d="M0 256Q420 204 840 204T1680 256" fill="none" stroke="#575b64" stroke-width="3" stroke-dasharray="13 9"/>
+    <ellipse cx="884" cy="460" rx="840" ry="430" fill="url(#glow)"/>
+    ${vent(1464, 330, 176, 240)}${vent(132, 330, 176, 240)}
+    <path d="M236 880Q296 792 420 792H1348Q1472 792 1532 880Z" fill="#0b0c0e"/></svg>`;
+  const keys = [['M12 3v8M6.5 6.5a8 8 0 1 0 11 0', 712], ['M4 11l8-7 8 7v9H4z', 802], ['M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', 892],
+    ['M5 12h14', 982], ['M12 5v14M5 12h14', 1068]].map(([d, x]) => `<path d="${d}" transform="translate(${x - 12} 720)"/>`).join('');
+  const front = `<svg viewBox="0 0 1680 880"><defs>
+      <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#444850"/><stop offset="1" stop-color="#17191c"/></linearGradient>
+      <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#17191c"/><stop offset=".6" stop-color="#2a2d33"/><stop offset="1" stop-color="#474b54"/></linearGradient>
+    </defs>
+    <g fill="none" stroke="#adaea9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${keys}</g>
+    ${knob(640, -40)}${knob(884, 0)}${knob(1128, 55)}
+    <g transform="translate(-86 842)">
+      <circle cy="14" r="366" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="62"/>
+      <path d="M0 -104C120 -112 230 -84 350 -86V-10C270 -8 232 30 214 90H0Z" fill="#1a1c20" stroke="#383b42" stroke-width="2"/>
+      <circle r="366" fill="none" stroke="url(#rim)" stroke-width="54"/>
+      <path d="M0 -392A392 392 0 0 1 392 0" fill="none" stroke="#6a6f7a" stroke-width="2"/>
+      <path d="M0 -348A348 348 0 0 1 348 0" fill="none" stroke="#5c5047" stroke-width="2.5" stroke-dasharray="9 7"/>
+      <rect x="180" y="-70" width="124" height="46" rx="23" fill="#26292e" stroke="#50545d" stroke-width="2"/>
+      <path d="M203 -47h20M262 -47h20M272 -57v20" stroke="#d2d2cd" stroke-width="4" stroke-linecap="round"/>
+    </g></svg>`;
+  document.body.innerHTML = layout === 'button'
+    ? '<div class="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download for your stereo</div>'
+    : `<div class="view ${layout === 'phone' ? 'narrow' : 'wide'}"><div class="scene">${behind}<div class="stereo"><img src="${screen}"></div>${front}</div></div>`;
+</script>

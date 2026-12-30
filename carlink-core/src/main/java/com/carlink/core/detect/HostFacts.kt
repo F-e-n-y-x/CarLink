@@ -26,15 +26,24 @@ data class HostEvidence(
     val forcedHandheld: Boolean? = null,
 )
 
+/** One observation [HostFacts] rests on; Diagnostics puts it in words. */
+enum class HostSign {
+    SMALLEST_WIDTH, SET_TO_CAR, SET_TO_HANDHELD, AUTOMOTIVE, STEREO_FIRMWARE, NO_BATTERY_NO_RADIO, NO_ACCELEROMETER, CAR_UI_MODE,
+    BATTERY, PHONE_RADIO,
+}
+
+/** [value] is the screen's width in dp for [HostSign.SMALLEST_WIDTH] and the maker for [HostSign.STEREO_FIRMWARE]. */
+data class HostReason(val sign: HostSign, val value: String = "")
+
 /** This device as head unit, tablet or phone, with how sure that is and the facts it rests on. */
-data class HostFacts(val kind: HostKind, val confidence: Confidence, val evidence: List<String>) {
+data class HostFacts(val kind: HostKind, val confidence: Confidence, val evidence: List<HostReason>) {
     companion object {
         fun classify(e: HostEvidence): HostFacts {
-            val why = mutableListOf<String>()
+            val why = mutableListOf<HostReason>()
             fun car(c: Confidence) = HostFacts(HostKind.HEAD_UNIT, c, why)
             // A cellular tablet has a modem too, so the screen decides between phone and tablet.
             fun handheld(): HostFacts {
-                why += "smallest width ${e.smallestWidthDp} dp"
+                why += HostReason(HostSign.SMALLEST_WIDTH, e.smallestWidthDp.toString())
                 return when {
                     e.smallestWidthDp in 1..599 -> HostFacts(HostKind.PHONE, Confidence.HIGH, why)
                     e.smallestWidthDp >= 600 -> HostFacts(HostKind.TABLET, Confidence.HIGH, why)
@@ -42,22 +51,22 @@ data class HostFacts(val kind: HostKind, val confidence: Confidence, val evidenc
                 }
             }
             when (e.forcedHandheld) {
-                false -> { why += "Screen type set to Car"; return car(Confidence.HIGH) }
-                true -> { why += "Screen type set to a phone or tablet"; return handheld() }
+                false -> { why += HostReason(HostSign.SET_TO_CAR); return car(Confidence.HIGH) }
+                true -> { why += HostReason(HostSign.SET_TO_HANDHELD); return handheld() }
                 null -> Unit
             }
-            if (e.automotive) { why += "Android Automotive feature"; return car(Confidence.HIGH) }
-            e.stereoMarker?.let { why += "$it stereo firmware"; return car(Confidence.HIGH) }
+            if (e.automotive) { why += HostReason(HostSign.AUTOMOTIVE); return car(Confidence.HIGH) }
+            e.stereoMarker?.let { why += HostReason(HostSign.STEREO_FIRMWARE, it); return car(Confidence.HIGH) }
             if (!e.battery && !e.telephony) {
-                why += "no battery and no phone radio"
-                if (!e.accelerometer) why += "no accelerometer"
-                if (e.carUiMode) why += "car UI mode"
+                why += HostReason(HostSign.NO_BATTERY_NO_RADIO)
+                if (!e.accelerometer) why += HostReason(HostSign.NO_ACCELEROMETER)
+                if (e.carUiMode) why += HostReason(HostSign.CAR_UI_MODE)
                 return car(if (!e.accelerometer || e.carUiMode) Confidence.HIGH else Confidence.MEDIUM)
             }
             // Car UI mode alone is weak: a phone enters it while plugged in (Galaxy S25, 2026-11-10).
-            if (e.carUiMode && !e.accelerometer) { why += "car UI mode"; why += "no accelerometer"; return car(Confidence.MEDIUM) }
-            if (e.battery) why += "has a battery"
-            if (e.telephony) why += "has a phone radio"
+            if (e.carUiMode && !e.accelerometer) { why += HostReason(HostSign.CAR_UI_MODE); why += HostReason(HostSign.NO_ACCELEROMETER); return car(Confidence.MEDIUM) }
+            if (e.battery) why += HostReason(HostSign.BATTERY)
+            if (e.telephony) why += HostReason(HostSign.PHONE_RADIO)
             return handheld()
         }
 

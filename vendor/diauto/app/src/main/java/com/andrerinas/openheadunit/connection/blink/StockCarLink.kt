@@ -14,6 +14,9 @@ import android.content.pm.PackageManager
  * An app cannot see another app's processes, so anything short of "disabled and not persistent"
  * goes to the root bridge, whose guard checks the process itself.
  *
+ * CarLink: a force-stopped app does not run either: Android marks it stopped before it kills it, and takes the
+ * mark away before any part of it runs again. Every stereo has Force stop; Disable is greyed out on some (#126).
+ *
  * On Android 11 and later the package is only visible through the manifest's `<queries>` entry.
  */
 object StockCarLink {
@@ -22,6 +25,9 @@ object StockCarLink {
     enum class State {
         /** Installed and enabled: it may be reading the port. */
         ENABLED,
+
+        /** CarLink: enabled, but force-stopped and not persistent: not running until something opens it. */
+        STOPPED,
 
         /** Disabled and not persistent, so it cannot be running. */
         DISABLED,
@@ -36,11 +42,11 @@ object StockCarLink {
         UNKNOWN;
 
         /** Whether this app may open the port itself without the root guard. */
-        val allowsDirectOpen: Boolean get() = this == DISABLED
+        val allowsDirectOpen: Boolean get() = this == DISABLED || this == STOPPED // CarLink: STOPPED
     }
 
     /** What the package manager says about the package. */
-    internal data class Info(val enabled: Boolean, val persistent: Boolean)
+    internal data class Info(val enabled: Boolean, val persistent: Boolean, val stopped: Boolean = false) // CarLink: stopped
 
     @Suppress("DEPRECATION")
     fun state(packageManager: PackageManager): State = state {
@@ -55,7 +61,8 @@ object StockCarLink {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
                 else -> info.enabled
             }
-            Info(enabled, (info.flags and ApplicationInfo.FLAG_PERSISTENT) != 0)
+            Info(enabled, (info.flags and ApplicationInfo.FLAG_PERSISTENT) != 0,
+                stopped = (info.flags and ApplicationInfo.FLAG_STOPPED) != 0) // CarLink
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }
@@ -66,6 +73,7 @@ object StockCarLink {
         val info = read()
         when {
             info == null -> State.ABSENT
+            info.enabled && info.stopped && !info.persistent -> State.STOPPED // CarLink
             info.enabled -> State.ENABLED
             info.persistent -> State.DISABLED_PERSISTENT
             else -> State.DISABLED

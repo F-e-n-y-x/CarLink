@@ -1,6 +1,5 @@
 package com.carlink.core.entry
 
-import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -152,10 +151,7 @@ class UsbWatcher private constructor(context: Context) {
         android.widget.Toast.makeText(app, com.carlink.core.R.string.carlink_core_usb_always_hint, android.widget.Toast.LENGTH_LONG).show()
     }
 
-    // Only the caller's own processes are listed; IMPORTANCE_FOREGROUND is a resumed activity (Android 10+).
-    private fun carLinkInFront(): Boolean = Build.VERSION.SDK_INT < 29 ||
-        app.getSystemService(ActivityManager::class.java)?.runningAppProcesses.orEmpty()
-            .any { it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND }
+    private fun carLinkInFront(): Boolean = Build.VERSION.SDK_INT < 29 || com.carlink.core.connection.AppFront.inFront(app)
 
     /** True when this routed a phone for the first time. */
     private fun route(device: UsbDevice): Boolean {
@@ -168,6 +164,8 @@ class UsbWatcher private constructor(context: Context) {
         Log.i(TAG, "USB ${"%04x:%04x".format(device.vendorId, device.productId)} -> $kind")
         com.carlink.core.diagnostics.EventLog.add("USB", "${"%04x:%04x".format(device.vendorId, device.productId)} -> $kind")
         if (kind == PhoneKind.UNKNOWN) return false
+        // Inside the ~3 s before a paused zLink's daemon (if the firmware restarted it) takes the port.
+        com.carlink.core.connection.ZLinkPause.reassert(app)
         val attach = Intent(UsbManager.ACTION_USB_DEVICE_ATTACHED).putExtra(UsbManager.EXTRA_DEVICE, device)
         Connection.get(app).onUsbPhone(kind, com.carlink.core.detect.UsbPhoneNames.resolve(app, kind, device), attach)
         return true

@@ -39,7 +39,10 @@ object WirelessPolicy {
         return when (s.connectionMethod) {
             ConnectionMethod.SAME_WIFI -> listOf(WirelessPath.SAME_WIFI)
             ConnectionMethod.CAR_HOTSPOT -> listOf(WirelessPath.CAR_HOTSPOT)
-            ConnectionMethod.WIFI_DIRECT -> listOf(WirelessPath.WIFI_DIRECT)
+            // Picked by hand on a screen that has none (#179): still tried, then the hotspot, whose
+            // pre-flight asks for what is missing. ConnectionProfiles.rankPaths soon puts the hotspot first.
+            ConnectionMethod.WIFI_DIRECT -> if (inputs.wifiDirect) listOf(WirelessPath.WIFI_DIRECT)
+                else listOf(WirelessPath.WIFI_DIRECT, WirelessPath.CAR_HOTSPOT)
             ConnectionMethod.HEADUNIT_SERVER ->
                 if (inputs.engine == Engine.ANDROID_AUTO) listOf(WirelessPath.HEADUNIT_SERVER) else automatic(inputs)
             ConnectionMethod.AUTOMATIC -> automatic(inputs)

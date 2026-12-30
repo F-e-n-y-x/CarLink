@@ -20,7 +20,7 @@ import com.carlink.core.settings.WifiDetails
 /** Fake engine values: plausible defaults for every Advanced and Lab row. */
 internal val previewEngineValues: Map<String, String> = AdvancedSettings.all.associate { setting ->
     setting.id to when (val control = setting.control) {
-        is Control.Toggle -> (setting.id in setOf("cp_hevc", "cp_focus", "cp_echo", "aa_sink", "aa_stretch")).toString()
+        is Control.Toggle -> (setting.id in setOf("cp_hevc", "cp_focus", "cp_echo", "aa_sink")).toString()
         is Control.Choice -> control.options.getOrElse(if (control.options.size > 2) 2 else 0) { control.options.first() }.value
     }
 }
@@ -51,7 +51,8 @@ fun settingsPreviewUi(
         shareBattery = shareBattery,
         evModel = if (shareBattery) com.carlink.core.ev.EvCarModel.SEAL_82 else com.carlink.core.ev.EvCarModel.AUTOMATIC,
     ),
-    connection = ConnectionPrefs(autoConnectUsb = true, autoConnectBluetooth = true, startOnBoot = false, autoConnectPaused = paused),
+    connection = ConnectionPrefs(autoConnectUsb = true, autoConnectBluetooth = true, startOnBoot = false, autoConnectPaused = paused,
+        turnBluetoothOn = false),
     display = DisplayPrefs(ThemeMode.FOLLOW_SYSTEM, UiProfileMode.AUTO, 1f),
     joinedWifi = "Garage Wi-Fi",
     isByd = byd,

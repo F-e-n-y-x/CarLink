@@ -53,6 +53,9 @@ internal fun updateEntries(): List<GalleryEntry> = with(HomeFakes) {
             AboutContent(previewFacts, onBack = {}, updates = previewUpdates.copy(state = UpdateState.UpToDate,
                 lastCheck = previewUpdates.now - 20_000L))
         },
+        GalleryEntry("about", "updates-beta", configs = updateConfigs) {
+            AboutContent(previewFacts, onBack = {}, updates = previewUpdates.copy(testVersions = true))
+        },
     )
 }
 

@@ -38,10 +38,12 @@ enum class CarBrand(val displayName: String, val profile: VehicleProfile = Vehic
     CITROEN("Citroën"),
     JEEP("Jeep"),
     FORD("Ford"), // GitHub #33: sold in India until 2021, common elsewhere
+    MAZDA("Mazda"), // Global make; like every make but BYD it only labels this car
     BYD("BYD", VehicleProfile.BYD_DILINK),
     MERCEDES_BENZ("Mercedes-Benz", luxury = true),
     BMW("BMW", luxury = true),
     AUDI("Audi", luxury = true),
+    DS("DS", luxury = true), // DS Automobiles; its own make since 2014, common in Europe
     VOLVO("Volvo", luxury = true),
     LEXUS("Lexus", luxury = true),
 

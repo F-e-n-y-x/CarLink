@@ -41,6 +41,18 @@ class PlatformTetheringStartTest {
     }
 
     @Test
+    fun aStopIsCalledByItsOwnName() { // CarLink
+        val proxy = fakeProxy()
+        val log = mutableListOf<String>()
+        val stop = PlatformTetheringStart.Candidate(arrayOf(Int::class.javaPrimitiveType!!, String::class.java)) { _, name -> arrayOf(0, name) }
+
+        assertTrue(PlatformTetheringStart.invoke("stopTethering", proxy, listOf(FakeConnectivity::class.java), listOf(stop),
+            null, "com.example", mutableListOf(), log::add))
+        assertEquals(listOf(listOf(0, "com.example")), fakeCalls(proxy))
+        assertTrue(log.single().contains("FakeConnectivity.stopTethering/2"))
+    }
+
+    @Test
     fun theProxyClassIsUsedWithAccessWhenNoInterfaceIsAvailable() {
         val proxy = fakeProxy()
         val failures = mutableListOf<String>()

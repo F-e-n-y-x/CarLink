@@ -129,6 +129,13 @@ class SwitcherRulesTest {
         // USB sessions have no address: the name identifies the projecting phone.
         assertEquals(listOf(iphone), switchCandidates(all, null, "Pixel 8"))
         assertEquals(listOf(iphone, pixel), switchCandidates(all, null, null))
+        // Same-named phones are listed with an address ending; the cable session knows only "Pixel 8".
+        val listed = com.carlink.core.detect.PhonesRepository.distinguishSameNames(
+            listOf(pixel, iphone, PairedPhone("AA:BB:CC:00:00:04", "Pixel 8", PhoneKind.ANDROID, connected = false)))
+        assertEquals(listOf("Sara’s iPhone"), switchCandidates(listed, null, "Pixel 8", Engine.ANDROID_AUTO).map { it.name })
+        // Over wireless the address tells the two apart.
+        assertEquals(listOf("Pixel 8 · …00:04", "Sara’s iPhone"),
+            switchCandidates(listed, "AA:BB:CC:00:00:02", "Pixel 8", Engine.ANDROID_AUTO).map { it.name }.sorted())
     }
 
     @Test fun controlsKeyIsClaimedOnEveryDeliveryAndTogglesOnRelease() {

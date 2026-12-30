@@ -103,15 +103,25 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
         }
     }
 
+    /** CarLink: #202 the driver wants the link to stay down after CarPlay: forgets it instead of a [restore]. */
+    fun keepOff(): String? {
+        if (runCatching { journal.dropped() }.getOrNull() == null) return null
+        clear()
+        return "car Bluetooth music left disconnected after CarPlay, as set"
+    }
+
     private fun clear() {
         runCatching { journal.write(null) }
     }
 
     companion object {
-        /** Why this session leaves the car's music link alone, or null to drop it. */
-        fun skipReason(enabled: Boolean, carBluetoothAudio: Boolean, address: String?): String? = when {
+        /**
+         * Why this session leaves the car's music link alone, or null to drop it. CarLink: #202 with [keepOff] the
+         * driver wants this screen's link down for good: "the car's Bluetooth" is then the car's own, not this screen's.
+         */
+        fun skipReason(enabled: Boolean, carBluetoothAudio: Boolean, address: String?, keepOff: Boolean = false): String? = when {
             !enabled -> "off in Settings"
-            carBluetoothAudio -> "car Bluetooth music left on: CarPlay audio plays over the car's Bluetooth"
+            carBluetoothAudio && !keepOff -> "car Bluetooth music left on: CarPlay audio plays over the car's Bluetooth" // CarLink: keepOff
             address == null -> "car Bluetooth music left on: no iPhone known for this session"
             else -> null
         }
@@ -141,6 +151,8 @@ object CarMusicLinkDrop {
     private const val KEY_DROPPED = "dropped_address"
     /** BluetoothProfile.A2DP_SINK, hidden from the public SDK. */
     private const val PROFILE_A2DP_SINK = 11
+    /** CarLink: #202 BluetoothProfile.HEADSET_CLIENT, hidden from the public SDK. */
+    private const val PROFILE_HEADSET_CLIENT = 16
     /** BluetoothA2dpSink.ACTION_CONNECTION_STATE_CHANGED, hidden from the public SDK. */
     private const val ACTION_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
     /** The car may report the link several times in a row; one try per burst. */
@@ -196,7 +208,7 @@ object CarMusicLinkDrop {
             app = appContext
             // A late start behind its own stop must not leave a drop that nothing ends.
             if (!stillActive()) return@post
-            val skip = CarMusicLinkGuard.skipReason(enabled, carBluetoothAudio, address)
+            val skip = CarMusicLinkGuard.skipReason(enabled, carBluetoothAudio, address, keepOff(appContext)) // CarLink: keepOff
                 ?: if (unavailable) "car Bluetooth music drop unavailable on this head unit; CarPlay music may pause" else null
             if (skip != null) {
                 if (enabled) log(skip)
@@ -271,11 +283,20 @@ object CarMusicLinkDrop {
             closeProxyIfIdle() // nothing to hand back: release the session's proxy now
             return
         }
+        if (keepOff(appContext)) { // CarLink: #202
+            CarMusicLinkGuard(journal(appContext)).keepOff()?.let(log)
+            closeProxyIfIdle()
+            return
+        }
         main.removeCallbacks(restoreLater)
         restorePending = true
         restoreLog = log
         main.postDelayed(restoreLater, RESTORE_DELAY_MILLIS)
     }
+
+    /** CarLink: #202 AirPlayPersistence.loadCarMusicLinkKeepOff, asked when a session ends, so it applies at once. */
+    private fun keepOff(appContext: Context): Boolean =
+        appContext.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE).getBoolean("car_music_link_keep_off", false)
 
     private fun restore(log: (String) -> Unit) {
         restorePending = false
@@ -283,6 +304,11 @@ object CarMusicLinkDrop {
         val appContext = app ?: return
         if (owner != null) return // a new session took the link over meanwhile
         if (journal(appContext).dropped() == null) {
+            closeProxyIfIdle()
+            return
+        }
+        if (keepOff(appContext)) { // CarLink: #202 turned on during the wait
+            CarMusicLinkGuard(journal(appContext)).keepOff()?.let(log)
             closeProxyIfIdle()
             return
         }
@@ -303,9 +329,18 @@ object CarMusicLinkDrop {
         val guard = CarMusicLinkGuard(journal(appContext))
         val line = guard.drop(link, phone)
         if (link.missingDisconnect) unavailable = true
-        log(line)
+        log("$line; ${callsLink()}") // CarLink: #202
         if (guard.dropped) countDrop()
     }
+
+    /** CarLink: #202 the car's own calls link (hands-free client) to any phone, right after the request; while it is up the iPhone says "Connected". */
+    private fun callsLink(): String = "car Bluetooth calls link=" + runCatching {
+        when (BluetoothAdapter.getDefaultAdapter()?.getProfileConnectionState(PROFILE_HEADSET_CLIENT)) {
+            BluetoothProfile.STATE_CONNECTED -> "connected"
+            null -> "no Bluetooth"
+            else -> "not connected"
+        }
+    }.getOrDefault("unreadable")
 
     /** A car that keeps raising the link would flap Bluetooth next to HFP for a whole drive. */
     private fun countDrop() {

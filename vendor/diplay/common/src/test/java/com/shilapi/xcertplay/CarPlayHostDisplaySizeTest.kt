@@ -215,6 +215,19 @@ class CarPlayHostDisplaySizeTest {
         assertNull(getField("sessionDisplay"))
     }
 
+    // CarLink: on FYT stereos (keepSessionOnStereoBars) the same growth is their bars, and scales instead.
+    @Test fun withStereoBarsATallerFullWindowKeepsTheSession() {
+        CarPlayHostIntegration.keepSessionOnStereoBars = true
+        try {
+            val display = startSession(windowHeight = 942)
+            applySize(1920, 990)
+            assertSame(display, getField("sessionDisplay"))
+            assertEquals(0, getField("restartGeneration"))
+        } finally {
+            CarPlayHostIntegration.keepSessionOnStereoBars = false
+        }
+    }
+
     @Test fun aScaledDownCanvasKeepsTheSessionWhenTheOriginalWindowReturns() {
         val display = startSession(canvasWidth = 1536, canvasHeight = 792)
         applySize(700, 990)
@@ -289,6 +302,164 @@ class CarPlayHostDisplaySizeTest {
         assertEquals(size(2560, 1600), getField("activeDisplaySize"))
         assertEquals(0, getField("restartGeneration"))
         assertEquals(0, keepLogs())
+    }
+
+    // CarLink #244 (Topway TS18): the launcher shows CarPlay in an 825x488 card of the 1280x720 screen.
+    private fun cardSettings(on: Boolean = true) {
+        AirPlayPersistence.saveAdaptPipResolution(activity, on)
+        AirPlayPersistence.saveCarPlaySameTask(activity, true)
+    }
+
+    private fun cardSession(): Pair<CarPlayViewAreas, CarPlayController> {
+        val areas = CarPlayViewAreas.build(1280, 720, CarPlayDock.AUTOMATIC, 825f / 1280 to 488f / 720)!!
+        val controller = org.mockito.Mockito.mock(CarPlayController::class.java)
+        org.mockito.Mockito.`when`(controller.showViewArea(org.mockito.ArgumentMatchers.anyInt())).thenReturn(true)
+        setField("controller", controller)
+        setField("activeDisplaySize", size(1280, 720))
+        setField("sessionDisplay", CarPlaySessionDisplay(1280, 720, invoke("displayRotation") as Int, true, true, 1280, 720, areas))
+        return areas to controller
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun theLauncherCardGetsItsOwnAreaWithoutReconnecting() {
+        cardSettings()
+        val (areas, controller) = cardSession()
+        val card = areas.index(CarPlayViewAreas.Kind.SPLIT_SCREEN, false, null)!!
+
+        applySize(825, 488)
+        org.mockito.Mockito.verify(controller).showViewArea(card)
+        assertEquals(card, areas.current)
+
+        applySize(1280, 720)
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+    }
+
+    /** Started in the card, the screen closed, opened again full: the new host already notes the full size. */
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aSessionAdoptedFullScreenLeavesTheCardsArea() {
+        cardSettings()
+        val (areas, controller) = cardSession()
+        val card = areas.index(CarPlayViewAreas.Kind.SPLIT_SCREEN, false, null)!!
+        areas.use(card)
+
+        scheduleSize(1280, 720)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+        org.mockito.Mockito.verify(controller).showViewArea(areas.index(CarPlayViewAreas.Kind.FULL_SCREEN, false, null)!!)
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun withoutBothSettingsTheCardOnlyShrinksThePicture() {
+        cardSettings(on = false)
+        val (areas, _) = cardSession()
+        applySize(825, 488)
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+        assertEquals(1, keepLogs())
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aStartInTheCardUsesTheWholeScreensCanvasOnceItIsKnown() {
+        fun start(): Any = activity.javaClass.getDeclaredMethod("startWindow", sizeClass)
+            .apply { isAccessible = true }.invoke(activity, size(825, 488))!!
+        cardSettings()
+        assertEquals("not known yet: the card itself", size(825, 488), start())
+        LauncherCardWindow.saveFullWindow(activity, portrait = false, width = 1280, height = 720)
+        assertEquals(size(1280, 720), start())
+        val (width, height) = SplitScreenSettings.window(activity, portrait = false)
+        assertEquals(825f / 1280, width, 0.001f)
+        assertEquals(488f / 720, height, 0.001f)
+        cardSettings(on = false)
+        assertEquals(size(825, 488), start())
+    }
+
+    /** The Topway's launcher reports its card as multi-window; the first full screen, app drawer or camera then reconnected. */
+    @Test @Config(sdk = [30], qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aMultiWindowCardStartsForTheWholeScreenAndGrowsWithoutReconnecting() {
+        cardSettings()
+        LauncherCardWindow.saveFullWindow(activity, portrait = false, width = 1280, height = 720)
+        val areas = startInMultiWindowCard()!!
+        assertSessionSize(1280, 720)
+        assertEquals(CarPlayViewAreas.Kind.SPLIT_SCREEN, areas.kindOf(areas.current))
+        val controller = getField("controller") as CarPlayController
+        org.mockito.Mockito.`when`(controller.showViewArea(org.mockito.ArgumentMatchers.anyInt())).thenReturn(true)
+
+        shadowOf(activity).setInMultiWindowMode(false)
+        applySize(1280, 720)
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        shadowOf(activity).setInMultiWindowMode(true)
+        applySize(825, 488)
+        assertEquals(CarPlayViewAreas.Kind.SPLIT_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+    }
+
+    @Test @Config(sdk = [30], qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun withoutBothSettingsAMultiWindowCardStartsAsBefore() {
+        AirPlayPersistence.saveAdaptPipResolution(activity, true)
+        AirPlayPersistence.saveCarPlaySameTask(activity, false)
+        LauncherCardWindow.saveFullWindow(activity, portrait = false, width = 1280, height = 720)
+        assertNull(startInMultiWindowCard())
+        assertEquals(825, (getField("sessionDisplay") as CarPlaySessionDisplay).windowWidth)
+    }
+
+    /** A launcher that still says multi-window once its card fills the screen: the full layout, not the card's enlarged. */
+    @Test @Config(sdk = [30], qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aCardThatFillsTheScreenIsFullScreenAlsoInMultiWindow() {
+        cardSettings()
+        LauncherCardWindow.saveFullWindow(activity, portrait = false, width = 1280, height = 720)
+        val areas = startInMultiWindowCard()!!
+        val controller = getField("controller") as CarPlayController
+        org.mockito.Mockito.`when`(controller.showViewArea(org.mockito.ArgumentMatchers.anyInt())).thenReturn(true)
+
+        applySize(1280, 720) // the flag stays on
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals("the card stays remembered", 825f / 1280, SplitScreenSettings.window(activity, portrait = false).first, 0.001f)
+        applySize(825, 488)
+        assertEquals(CarPlayViewAreas.Kind.SPLIT_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+    }
+
+    private fun startInMultiWindowCard(): CarPlayViewAreas? {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        shadowOf(activity).setInMultiWindowMode(true)
+        applySize(825, 488)
+        return (getField("sessionDisplay") as CarPlaySessionDisplay).viewAreas
+    }
+
+    /** Full screen was used before the card settings were turned on: that window is known from then. */
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aStartInTheCardFallsBackToTheLargestWindowSeen() {
+        fun start(): Any = activity.javaClass.getDeclaredMethod("startWindow", sizeClass)
+            .apply { isAccessible = true }.invoke(activity, size(825, 488))!!
+        cardSettings()
+        AirPlayPersistence.saveMaximumDetectedDisplay(activity, 825, 488)
+        assertEquals("only ever in the card", size(825, 488), start())
+        AirPlayPersistence.saveMaximumDetectedDisplay(activity, 1280, 1280)
+        assertEquals("both turns of a turning screen", size(825, 488), start())
+        AirPlayPersistence.saveMaximumDetectedDisplay(activity, 1280, 720)
+        assertEquals(size(1280, 720), start())
+    }
+
+    /** CarLink #244 (Jetour): a new CarPlay screen over a running picture must not keep the waiting screen. */
+    @Test fun adoptingARunningPictureHidesTheWaitingScreen() {
+        val controller = org.mockito.Mockito.mock(CarPlayController::class.java)
+        org.mockito.Mockito.`when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
+        val panel = android.widget.FrameLayout(activity).also { setField("connectionPanel", it) }
+        val sink = AndroidMediaSink()
+        try {
+            sink.onScreenStreamActive(110, true)
+            CarPlayBackgroundSession.store(controller, sink, 1920, 990, Any(),
+                CarPlaySessionDisplay(1920, 990, Surface.ROTATION_0, true, true, 1920, 990)) {}
+            assertEquals(true, invoke("adoptBackgroundSession"))
+            assertEquals(View.GONE, panel.visibility)
+        } finally {
+            sink.close()
+        }
     }
 
     // #1180, DiLink 4.0 with the navigation bar shown: DiPlay's own video player hides the system bars and
@@ -909,6 +1080,112 @@ class CarPlayHostDisplaySizeTest {
         assertFalse(getField("handshakeResetInProgress") as Boolean)
     }
 
+    // #1219, DiLink 2.0 on the car's hotspot: another app covered DiPlay and the system bars came back
+    // (1920x1080 -> 1920x952). The iPhone dropped then, and the wireless reconnect negotiated 1920x952; back in
+    // DiPlay at 1920x1080 it reconnected a second time only to change size. A start while DiPlay is not in
+    // front takes the window DiPlay last had in front.
+    @Test @Config(sdk = [30]) fun aReconnectWhileAnotherAppCoversDiPlayStartsAtItsFullWindow() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        assertSessionSize(1920, 1080)
+
+        setField("hostAppearanceResumed", false) // another app opens over DiPlay
+        applySize(1920, 952)
+        assertEquals(1, keepLogs())
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 1080)
+        assertEquals(size(1920, 952), getField("activeDisplaySize"))
+        assertEquals(1, logsContaining("starting at its full window 1920x1080, not the covered 1920x952"))
+
+        setField("hostAppearanceResumed", true) // the driver comes back
+        applySize(1920, 1080)
+
+        assertSessionSize(1920, 1080)
+        assertEquals(1, getField("restartGeneration"))
+        assertFalse(getField("handshakeResetInProgress") as Boolean)
+        assertEquals(2, keepLogs())
+    }
+
+    // A size applied while DiPlay is covered is not its full window: a second reconnect, still covered, keeps it.
+    @Test @Config(sdk = [30]) fun aShrinkWhileCoveredIsNotTakenAsTheFullWindow() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        setField("hostAppearanceResumed", false)
+        applySize(1920, 952)
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+        applySize(1920, 900) // the bars change again while DiPlay is still covered
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 1080)
+        assertEquals(2, getField("restartGeneration"))
+    }
+
+    // Nothing waits in front: a reconnect there starts at once at the window DiPlay has.
+    @Test @Config(sdk = [30]) fun aReconnectInFrontStartsAtOnceAtTheWindowItHas() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        applySize(1920, 952)
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 952)
+        assertEquals(0, logsContaining("starting at its full window"))
+    }
+
+    // A split-screen window is really that small, also while the other half has the focus (Android 9 pauses
+    // DiPlay then): with "Adapt multi-window resolution" it reconnects at its own size, as before.
+    @Test @Config(sdk = [30]) fun aPausedSplitScreenWindowReconnectsAtItsOwnSize() {
+        AirPlayPersistence.saveAdaptPipResolution(activity, true)
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+
+        shadowOf(activity).setInMultiWindowMode(true)
+        setField("hostAppearanceResumed", false)
+        applySize(960, 1080)
+        assertEquals(1, getField("restartGeneration"))
+        finishTeardown()
+
+        assertSessionSize(960, 1080)
+        assertEquals(0, logsContaining("starting at its full window"))
+    }
+
+    // Without a window seen in front there is nothing to take: the start uses the window DiPlay has.
+    @Test @Config(sdk = [30]) fun aWindowFirstMeasuredWhileCoveredStartsAtThatWindow() {
+        allowStartup()
+        setField("activeDisplaySize", null)
+        applySize(1920, 952)
+
+        assertSessionSize(1920, 952)
+        assertEquals(0, logsContaining("starting at its full window"))
+    }
+
+    // The screen-shape fit is measured on the window as it is on screen, so it keeps the covered window.
+    @Test @Config(sdk = [30]) fun theScreenShapeFitKeepsTheCoveredWindow() {
+        AirPlayPersistence.saveFitScreenShape(activity, true)
+        allowStartup()
+        setField("activeDisplaySize", null)
+        setField("hostAppearanceResumed", true)
+        applySize(1920, 1080)
+        setField("hostAppearanceResumed", false)
+        applySize(1920, 952)
+        restart("Reconnecting after AirPlay session ended")
+        finishTeardown()
+
+        assertSessionSize(1920, 952)
+    }
+
     @Test fun initialSizeDetectionKeepsTheNormalStartupPath() {
         setField("activeDisplaySize", null)
         applySize(1920, 990)
@@ -1076,6 +1353,14 @@ class CarPlayHostDisplaySizeTest {
 
     private fun keepLogs(): Int = ShadowLog.getLogsForTag("xcertplay-usb").count {
         it.msg.contains("keeping CarPlay session")
+    }
+
+    private fun logsContaining(text: String): Int =
+        ShadowLog.getLogsForTag("xcertplay-usb").count { it.msg.contains(text) }
+
+    private fun restart(reason: String) {
+        activity.javaClass.getDeclaredMethod("restartCarPlay", String::class.java)
+            .apply { isAccessible = true }.invoke(activity, reason)
     }
 
     private fun restartLog(): String = ShadowLog.getLogsForTag("xcertplay-usb")

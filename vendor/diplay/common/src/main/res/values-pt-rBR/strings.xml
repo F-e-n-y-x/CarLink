@@ -1015,6 +1015,8 @@
     <string name="connection_help_car_hotspot_details_differ">Na Configuração de conexão, toque em Editar hotspot salvo e copie o nome e a senha das configurações de hotspot do carro, depois tente de novo.</string>
     <string name="hotspot_interface_not_found">A interface de hotspot salva no DiPlay não existe neste carro</string>
     <string name="connection_help_hotspot_interface_not_found">Na Configuração de conexão, toque em Editar hotspot salvo, limpe a Interface de hotspot (opcional), depois tente de novo.</string>
+    <string name="settings_hotspot_interface_needed">O Android deste carro não tem serviço de Wi-Fi, e o DiPlay não encontrou nenhuma interface de hotspot</string>
+    <string name="settings_hotspot_interface_needed_help">Na Configuração de conexão, toque em Editar hotspot salvo, digite a interface de rede do hotspot do carro em Interface de hotspot (opcional), depois tente de novo.</string>
     <string name="connection_help_car_hotspot_off">Ligue o hotspot do carro nas configurações do carro, depois tente de novo.</string>
     <string name="last_connection_attempt">Última tentativa de conexão (%1$s): %2$s</string>
     <string name="connection_help_hotspot">Verifique se o hotspot do carro está ligado e se o nome e a senha dele correspondem às configurações do DiPlay. Se disponível, use 5 GHz, depois tente de novo.</string>

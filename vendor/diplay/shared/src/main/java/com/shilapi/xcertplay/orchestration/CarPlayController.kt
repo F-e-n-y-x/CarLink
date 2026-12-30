@@ -43,6 +43,8 @@ import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.hud.CarMusicLinkDrop
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.iap2.session.Iap2Session
+import com.shilapi.xcertplay.mfi.BoardMfiScan // CarLink
+import com.shilapi.xcertplay.mfi.CachedCertificateAuthenticator // CarLink
 import com.shilapi.xcertplay.mfi.Iap2MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.RemoteMfiAuthenticationClient
@@ -255,6 +257,7 @@ class CarPlayController(
     }
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val touchExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val backAtTop = BackAtTop() // CarLink
     private val tunnelExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val hostId = UUID.randomUUID().toString().uppercase(Locale.US)
@@ -272,6 +275,8 @@ class CarPlayController(
     private val pendingUsbAdbGrants = mutableSetOf<String>()
     private var lastReportedStatus: CarPlayStatus? = null
     private var mfiResetLogged = false
+    /** CarLink (#39): opens the board's I2C bus; tests have none. */
+    internal var openBoardBus: (String) -> LinuxI2cTransport = LinuxI2cTransport::open
 
     @Volatile private var closed = false
     @Volatile private var phase = Phase.IDLE
@@ -291,6 +296,10 @@ class CarPlayController(
     @Volatile private var dashboardMapOutputVisible = false
     private val dashboardMapEpoch = AtomicInteger()
     private val playbackStatus = com.shilapi.xcertplay.media.CarPlayPlaybackStatus()
+    /** CarLink: #97 the iPhone's last reported position and when it came, to log skips. */
+    private var positionMillis: Long? = null
+    private var positionTitle: String? = null
+    private var positionAtMillis = 0L
 
     private val albumReplayLock = Any()
     private var initialArtworkReplay: com.shilapi.xcertplay.transport.Iap2ArtworkTransfer? = null
@@ -340,6 +349,7 @@ class CarPlayController(
     // CarLink: WiredStuckReset inputs.
     @Volatile private var wiredTcpAccepted = false
     @Volatile private var wiredNewPairing = false
+    @Volatile private var wiredNcm: NcmUsbBridge? = null // CarLink: #175, read by checkWiredStuck
     @Volatile private var wirelessPublishedAddress: InetAddress? = null
     @Volatile private var wirelessAlternateAddress: InetAddress? = null
     @Volatile private var wirelessAddressRecovery: HotspotAddressRecovery? = null
@@ -491,6 +501,9 @@ class CarPlayController(
                 com.shilapi.xcertplay.glance.CarPlayGlance.setConnected(false)
                 videoListener?.onVideoSessionEnded()
                 synchronized(playbackStatus) {
+                    positionMillis = null // CarLink: #97 the next session's first position is no skip
+                    com.shilapi.xcertplay.media.PhonePausedMusic.sessionEnded() // CarLink: #97 (#190 review)
+                    positionTitle = null
                     val wasPlaying = playbackStatus.playing
                     playbackStatus.clearAll()?.let { it to wasPlaying }
                 }?.let { (cleared, wasPlaying) ->
@@ -520,6 +533,10 @@ class CarPlayController(
         // The user tapped the car icon in CarPlay: show the head unit's own menu, like its Home button.
         // The session keeps running in the background, so returning to DiPlay resumes CarPlay.
         override fun onHostUiRequested(session: AirPlaySession) {
+            if (openCarScreen != null && backAtTop.answered()) { // CarLink
+                debugLog("CarPlay had nothing left to go back to; staying in CarPlay") // CarLink
+                return // CarLink
+            }
             debugLog("CarPlay requested the car UI; opening the head-unit home screen")
             runCatching {
                 val carScreen = openCarScreen // CarLink: a host shows its own screen instead
@@ -664,14 +681,14 @@ class CarPlayController(
     }
 
     /** Reopens the CH341/MFi path without restarting the app. */
-    fun reconnectMfi() = synchronized(lifecycleLock) {
+    fun reconnectMfi(): Unit = synchronized(lifecycleLock) { // CarLink: Unit, for Kotlin 2.5
         if (closed) return
         closeMfiSession()
         startMfi()
     }
 
     /** Re-runs iPhone discovery/bring-up using the already-open MFi session. */
-    fun reconnectIphone() = synchronized(lifecycleLock) {
+    fun reconnectIphone(): Unit = synchronized(lifecycleLock) { // CarLink: Unit, for Kotlin 2.5
         if (closed) return
         if (mfiSession == null) {
             startMfi()
@@ -698,6 +715,7 @@ class CarPlayController(
         val session = activeSession ?: return false
         return try {
             synchronized(touchLock) {
+                if (openCarScreen != null && contacts.any { it.down }) touchExecutor.execute { backAtTop.touched() } // CarLink
                 val isMove = contacts.isNotEmpty() && contacts.all { it.down } &&
                     lastTouch?.filter { it.down }?.map { it.id }?.toSet() == contacts.map { it.id }.toSet()
                 lastTouch = contacts
@@ -754,6 +772,7 @@ class CarPlayController(
         return try {
             touchExecutor.execute {
                 if (!closed && activeSession === session && session.mainScreenSessionToken() === token) {
+                    backAtTop.sent(state, momentary) // CarLink
                     session.sendKnob(state, momentary)
                 }
             }
@@ -1069,13 +1088,69 @@ class CarPlayController(
         routeGuidance.accept(frame.messageId, frame.payload)
         BydNavigationOutputs.onFrame(frame)
         com.shilapi.xcertplay.glance.CarPlayGlance.onFrame(frame)
+        var previousPaused = false // CarLink: #97
+        var framePosition: Long? = null // CarLink: #97 only what this frame carried
+        var title: String? = null
+        var statusChanged = false
         synchronized(playbackStatus) {
             val previousPlaying = playbackStatus.playing
-            playbackStatus.acceptUpdate(frame)?.let { it to (it.playing != previousPlaying) }
+            previousPaused = playbackStatus.nowPlaying.paused // CarLink: #97
+            playbackStatus.acceptUpdate(frame).also {
+                framePosition = playbackStatus.frameElapsedMillis
+                title = playbackStatus.nowPlaying.title
+                statusChanged = it != null && (it.playing != previousPlaying || (it.paused && !previousPaused))
+            }?.let { it to (it.playing != previousPlaying) }
+        }.also {
+            // CarLink: #97 a position in an update that changed no play or pause decides where a play went on.
+            val position = framePosition
+            com.shilapi.xcertplay.media.PhonePausedMusic.nowPlaying(title) // the title a closing stream keeps
+            if (!statusChanged && position != null) com.shilapi.xcertplay.media.PhonePausedMusic.position(title, position)
         }?.let { (update, playingChanged) ->
             nowPlayingListener?.invoke(update)
             if (playingChanged) playbackListener?.invoke(update.playing)
             if (playingChanged) onPhonePlaying?.invoke(update.playing) // CarLink
+            // CarLink: #97 only Paused drops a long music buffer: at Stopped (the end of a playlist or book) the
+            // last seconds still play out, and holding seek keeps its scan audio (#180 review).
+            if (playingChanged && update.playing) {
+                com.shilapi.xcertplay.media.PhonePausedMusic.playing(update.title, framePosition)
+                runCatching { sessionListener.onDebugLog("Audio: phone playing (NowPlaying) positionMs=$framePosition") }
+            }
+            if (update.paused && !previousPaused) {
+                com.shilapi.xcertplay.media.PhonePausedMusic.paused(update.title, framePosition)
+                runCatching { sessionListener.onDebugLog("Audio: phone paused (NowPlaying) positionMs=$framePosition") }
+            } else if (playingChanged && !update.playing && !update.paused) {
+                runCatching { sessionListener.onDebugLog("Audio: phone stopped or seeking (NowPlaying)") }
+            }
+            reportPositionJump(update, playingChanged) // CarLink: #97
+        }
+    }
+
+    /**
+     * CarLink: #97 logs a skip: the iPhone reports its position when it changes other than by playing on. A
+     * position that moved more than [POSITION_JUMP_MILLIS] from where playing on would put it is logged.
+     * Not logged: a paused position of 0, which the iPhone reports at connect before the real one, and the
+     * position a pause or play reports (Plappa steps back about 2 s at a pause), and a new title (the next
+     * track or chapter, #180 review).
+     */
+    private fun reportPositionJump(update: com.shilapi.xcertplay.media.CarPlayNowPlaying, playingChanged: Boolean) {
+        val position = update.elapsedMillis ?: return
+        if (position == 0L && !update.playing) return
+        val now = SystemClock.elapsedRealtime()
+        val previous = positionMillis
+        val previousAt = positionAtMillis
+        if (previous == position && !playingChanged) return
+        val previousTitle = positionTitle
+        positionMillis = position
+        positionAtMillis = now
+        positionTitle = update.title
+        if (previous == null || playingChanged || update.title != previousTitle) return
+        // Paused before this update: the position stood still; playing: it moved on with the clock.
+        val wasPlaying = update.playing != playingChanged
+        val expected = previous + if (wasPlaying) now - previousAt else 0L
+        val jump = position - expected
+        if (kotlin.math.abs(jump) < POSITION_JUMP_MILLIS) return
+        runCatching {
+            sessionListener.onDebugLog("Audio: phone position jumped jumpMs=$jump positionMs=$position playing=${update.playing}")
         }
     }
 
@@ -1224,10 +1299,22 @@ class CarPlayController(
     private fun openLinuxMfi() {
         executor.execute {
             try {
-                val transport = LinuxI2cTransport.open(config.linuxI2cPath!!)
+                val transport = openBoardBus(config.linuxI2cPath!!) // CarLink
                 try {
-                    mfiSession = MfiSession(MfiRuntime.scan(transport), transport)
+                    val client = BoardMfiScan.find(transport, BOARD_MFI_SCAN_MILLIS) // CarLink
+                        ?: throw MfiCoprocessorNotFoundException() // CarLink
+                    val chip = CachedCertificateAuthenticator(client, config.linuxI2cPath) // CarLink
+                    mfiSession = MfiSession(chip, transport) // CarLink
+                    // CarLink: closed during the search. Checked after the line above, so either close() saw the
+                    // session or this sees `closed`; closing the bus twice is harmless.
+                    if (closed) { // CarLink
+                        mfiSession = null // CarLink
+                        transport.close() // CarLink
+                        return@execute // CarLink
+                    } // CarLink
+                    chip.readEarly(::debugLog) // CarLink
                     debugLog("mfi Linux I2C coprocessor ready path=${config.linuxI2cPath}")
+                    onBoardMfi?.invoke(true) // CarLink
                     onStatus(CarPlayStatus.MfiReady)
                     startPhone()
                 } catch (error: Throwable) {
@@ -1236,10 +1323,26 @@ class CarPlayController(
                 }
             } catch (error: MfiCoprocessorNotFoundException) {
                 debugLog("mfi Linux discovery failed: ${error.message}")
-                waitForMfi()
+                boardMfiSilent() // CarLink
+            } catch (error: I2cTransportException) { // CarLink: the bus is gone or refused; the same to the driver
+                debugLog("mfi Linux I2C bus failed: ${error.message}") // CarLink
+                boardMfiSilent() // CarLink
             } catch (error: Throwable) {
                 fail(error)
             }
+        }
+    }
+
+    /** CarLink (#39): the board's chip does not answer. The offline identity signs instead where there is one. */
+    private fun boardMfiSilent() {
+        if (closed || phase != Phase.MFI) return
+        onBoardMfi?.invoke(false) // the host installs its offline identity here
+        val directory = java.io.File(appContext.noBackupFilesDir, LocalMfiAuthenticationClient.DIRECTORY)
+        val offline = runCatching { LocalMfiAuthenticationClient.load(directory) }.isSuccess
+        try {
+            if (offline && !closed) openLocalMfi(directory) else waitForMfi()
+        } catch (error: java.util.concurrent.RejectedExecutionException) {
+            debugLog("mfi offline identity not opened: the controller closed")
         }
     }
 
@@ -2823,6 +2926,7 @@ class CarPlayController(
                 is IphoneUsbHost.Iap2SessionResult.Connected -> {
                     try {
                         val ncm = openNcm(device)
+                        wiredNcm = ncm // CarLink: #175
                         runStack(result.session, ncm)
                     } catch (error: Throwable) {
                         result.session.close()
@@ -2865,7 +2969,8 @@ class CarPlayController(
             "ncm config=${configuration.id} control=${function.control.id}/${function.control.alternateSetting}" +
                 " data=${function.data.id}/${function.data.alternateSetting}" +
                 " status=${function.statusIn?.address?.let { "0x${it.toString(16)}" } ?: "none"}" +
-                " in=0x${function.bulkIn.address.toString(16)} out=0x${function.bulkOut.address.toString(16)}",
+                " in=0x${function.bulkIn.address.toString(16)} out=0x${function.bulkOut.address.toString(16)}" +
+                (if (function.statusIn == null) " controlEndpoints=${endpointList(function.control)}" else ""), // CarLink: #175
         )
         val connection = requireUsbManager().openDevice(device)
             ?: throw IphoneUsbException.DeviceUnavailable("Could not open the iPhone NCM connection")
@@ -3114,6 +3219,7 @@ class CarPlayController(
         if (resetWiredUsb == null) return
         wiredTcpAccepted = false
         wiredNewPairing = false
+        wiredNcm = null // CarLink: #175
         runCatching {
             startupTimer.schedule({ checkWiredStuck(device) }, WiredStuckReset.STUCK_AFTER_MILLIS, TimeUnit.MILLISECONDS)
         }
@@ -3127,10 +3233,35 @@ class CarPlayController(
             "wired start: no CarPlay session ${WiredStuckReset.STUCK_AFTER_MILLIS / 1000} s after the USB data paths " +
                 "opened (phase=$phase startSessionSent=${wiredStartSentAtNanos != null}); resetting the iPhone's USB once",
         )
+        logWiredStuckNcm(wiredNcm) // CarLink: #175 (read, never cleared here: an older attempt's check must not take a newer one's)
         val done = runCatching { reset(device) }.getOrDefault(false)
         debugLog("wired USB reset done=$done")
         if (done && !closed) fail(IphoneUsbException.TimedOut("The iPhone did not start CarPlay over USB; its USB was reset"))
     }
+
+    // CarLink: #175. The reset ends the attempt before WiredStartWatchdog's 30 s line, so name the NCM traffic,
+    // where the iPhone's connection attempts went and whether the status endpoint was read, as that line does.
+    private fun logWiredStuckNcm(ncm: NcmUsbBridge?) {
+        if (ncm == null) {
+            debugLog("wired start: NCM not open")
+            return
+        }
+        runCatching {
+            debugLog(
+                "wired start: NCM ${ncm.trafficSummary(vpnService?.boundPort() ?: airPlayConfig.port)} " +
+                    ncm.statusSummary(),
+            )
+            val advertised = runCatching { InetAddress.getByName(config.linkLocal).address }.getOrNull()
+            ncm.connectionAttemptSummary(advertised)?.let { debugLog("wired start: NCM connection attempts $it") }
+        }
+    }
+
+    // CarLink: #175. The control interface's endpoints when no status endpoint was found (address/type/direction).
+    private fun endpointList(usbInterface: android.hardware.usb.UsbInterface): String =
+        (0 until usbInterface.endpointCount).joinToString(",", "[", "]") {
+            val endpoint = usbInterface.getEndpoint(it)
+            "0x${endpoint.address.toString(16)}/t${endpoint.type}/${if (endpoint.direction == 0) "out" else "in"}"
+        }
 
     private fun rejectedPairRecordError(error: Throwable): String? {
         var cause: Throwable? = error
@@ -3185,6 +3316,9 @@ class CarPlayController(
         if (hotspotMode == WirelessHotspotMode.MANUAL) {
             val state = com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(appContext)
             if (com.shilapi.xcertplay.network.CarHotspotSettings.reportedOff(appContext, state)) {
+                // CarLink: off only until our own restart brings it back; this failure is tried again.
+                if (com.shilapi.xcertplay.network.CarHotspotRestart.running) throw WirelessStartupException(
+                    WirelessStartupFailure.HOTSPOT_NOT_READY, "The car hotspot is being restarted", null)
                 throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_CONFIGURATION,
                     "The car hotspot is off. Turn it on in the car settings and connect again.",
                     ConnectionFailureCause.CAR_HOTSPOT_OFF)
@@ -3228,6 +3362,7 @@ class CarPlayController(
                 onDiagnostic = { debugLog("generation=$generation $it") },
                 isCancelled = { isStaleWirelessRun(generation) },
                 preferredInterface = config.manualHotspotInterface,
+                restartStuck = restartStuckHotspot?.let { hook -> { hook { isStaleWirelessRun(generation) } } }, // CarLink
             )
         }
         synchronized(wirelessResourceLock) {
@@ -4000,6 +4135,14 @@ class CarPlayController(
     }
 
     companion object {
+        /** CarLink: #97 a smaller change of the iPhone's position is not logged as a skip. */
+        const val POSITION_JUMP_MILLIS = 2_000L
+        /** CarLink (#39): the chip was found before, so a silent one is reported soon. */
+        private const val BOARD_MFI_SCAN_MILLIS = 5_000L
+        /** CarLink (#39): told whether the board's chip answered, on the controller's executor. */
+        @Volatile
+        @JvmStatic
+        var onBoardMfi: ((answered: Boolean) -> Unit)? = null
         /** CarLink: opens the host's own screen when the iPhone's car tile asks for the car UI; null opens the launcher. */
         @Volatile
         @JvmStatic
@@ -4012,6 +4155,10 @@ class CarPlayController(
         @Volatile
         @JvmStatic
         var resetWiredUsb: ((UsbDevice) -> Boolean)? = null
+        /** CarLink: restarts a car hotspot Android calls on while nothing carries it; true when it is on again; null = never (upstream). */
+        @Volatile
+        @JvmStatic
+        var restartStuckHotspot: ((cancelled: () -> Boolean) -> Boolean)? = null
         /** CarLink: the iPhone's play state at each change it reports; null when the AirPlay session ended. */
         @Volatile
         @JvmStatic

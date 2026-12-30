@@ -68,6 +68,7 @@ import com.carlink.app.switcher.Spot
 import com.carlink.app.switcher.panelSpot
 import com.carlink.app.ui.components.engineName
 import com.carlink.app.ui.components.isolate
+import com.carlink.app.ui.components.phoneTitle
 import com.carlink.app.ui.components.phoneIcon
 import com.carlink.app.ui.components.rememberElapsedMillis
 import com.carlink.app.ui.flow.ButtonStyle
@@ -214,14 +215,14 @@ fun SwitcherPanel(ui: SwitcherUi, actions: SwitcherActions, modifier: Modifier =
                 SwitcherPage.CONFIRM_SWITCH -> ui.confirmPhone?.let { phone ->
                     val current = ui.link.engine?.let { engineName(it) }.orEmpty()
                     val next = phone.kind.engine?.let { engineName(it) }.orEmpty()
-                    Ask(null, stringResource(R.string.carlink_home_switch_title, isolate(phone.name)),
-                        stringResource(R.string.carlink_switcher_switch_body, current, next, isolate(phone.name)))
+                    Ask(null, stringResource(R.string.carlink_home_switch_title, isolate(phoneTitle(phone.name))),
+                        stringResource(R.string.carlink_switcher_switch_body, current, next, isolate(phoneTitle(phone.name))))
                     Buttons(stringResource(R.string.carlink_home_switch_action) to { actions.switchTo(phone) },
                         stringResource(R.string.carlink_home_cancel) to { actions.showPage(SwitcherPage.MAIN) })
                 }
                 SwitcherPage.CONFIRM_DISCONNECT -> {
                     Ask(null, stringResource(R.string.carlink_switcher_disconnect_title,
-                        ui.link.phoneName?.let(::isolate) ?: ui.link.engine?.let { engineName(it) }.orEmpty()),
+                        ui.link.phoneName?.let { isolate(phoneTitle(it)) } ?: ui.link.engine?.let { engineName(it) }.orEmpty()),
                         stringResource(R.string.carlink_switcher_disconnect_body))
                     // Cancel takes the wheel's focus: ending the drive's navigation is never one press away.
                     Buttons(stringResource(R.string.carlink_home_disconnect) to actions::disconnect,
@@ -301,7 +302,7 @@ private fun ColumnScope.SessionPage(ui: SwitcherUi, content: SwitcherContent, ac
     val minutes = (elapsed / 60_000).toInt()
     PanelHeader(stringResource(R.string.carlink_home_connection_title),
         ui.connectedSince?.let { pluralStringResource(R.plurals.carlink_home_connection_minutes, minutes, minutes) })
-    KvRow(R.string.carlink_home_kv_phone, link.phoneName?.let(::isolate) ?: "", first = true)
+    KvRow(R.string.carlink_home_kv_phone, link.phoneName?.let { isolate(phoneTitle(it)) } ?: "", first = true)
     KvRow(R.string.carlink_home_kv_running, link.engine?.let { engineName(it) } ?: "")
     sessionPath(link)?.let { KvRow(R.string.carlink_home_kv_path, it) }
     when (content.switchRow) {
@@ -310,7 +311,7 @@ private fun ColumnScope.SessionPage(ui: SwitcherUi, content: SwitcherContent, ac
             val phone = ui.otherPhones.first()
             Text(stringResource(R.string.carlink_home_switch_phone_heading), style = flowText(s.label), color = flowColors.dim,
                 modifier = Modifier.padding(start = 8.dp, top = s.gap * 0.6f, bottom = 2.dp))
-            PanelRow(phoneIcon(phone.kind), isolate(phone.name), phoneSub(phone, ui), { actions.askSwitch(phone) }, first = true) {
+            PanelRow(phoneIcon(phone.kind), isolate(phoneTitle(phone.name)), phoneSub(phone, ui), { actions.askSwitch(phone) }, first = true) {
                 SwitchMini()
             }
         }
@@ -451,7 +452,7 @@ private fun BackHeader(title: String, onBack: () -> Unit) {
 private fun ColumnScope.PhonesPage(ui: SwitcherUi, actions: SwitcherActions) {
     BackHeader(stringResource(R.string.carlink_home_switch_phone_heading)) { actions.showPage(SwitcherPage.MAIN) }
     ui.otherPhones.forEachIndexed { i, phone ->
-        PanelRow(phoneIcon(phone.kind), isolate(phone.name), phoneSub(phone, ui), { actions.askSwitch(phone) }, first = i == 0) {
+        PanelRow(phoneIcon(phone.kind), isolate(phoneTitle(phone.name)), phoneSub(phone, ui), { actions.askSwitch(phone) }, first = i == 0) {
             SwitchMini()
         }
     }
@@ -537,7 +538,7 @@ fun SwitchPromptCard(phoneName: String, newEngine: Engine, currentEngine: Engine
         val c = flowColors
         val s = flowSizes
         SwitcherCard(modifier.width(switcherPanelWidth(SwitcherPage.MAIN))) {
-            Ask(stringResource(R.string.carlink_switcher_plugged_in), stringResource(R.string.carlink_home_switch_title, isolate(phoneName)),
+            Ask(stringResource(R.string.carlink_switcher_plugged_in), stringResource(R.string.carlink_home_switch_title, isolate(phoneTitle(phoneName))),
                 stringResource(R.string.carlink_switcher_prompt_body, engineName(newEngine),
                     stringResource(if (newTransport == Transport.USB) R.string.carlink_transport_usb_cable else R.string.carlink_transport_wireless),
                     engineName(currentEngine)))
@@ -625,10 +626,9 @@ private fun statusColor(status: SwitcherStatus): Color = with(flowColors) {
 }
 
 /** The phones the panel offers: paired, of a known kind, and not the one projecting. */
-fun switchCandidates(phones: List<PairedPhone>, currentAddress: String?, currentName: String?): List<PairedPhone> =
+fun switchCandidates(phones: List<PairedPhone>, currentAddress: String?, currentName: String?, currentEngine: Engine? = null): List<PairedPhone> =
     phones.filter { phone ->
+        // USB sessions have no address; their name (before the list's address ending) is all CarLink knows.
         phone.kind != PhoneKind.UNKNOWN &&
-            !(currentAddress != null && phone.address.equals(currentAddress, ignoreCase = true)) &&
-            // USB sessions have no address; the name is all CarLink knows.
-            !(currentAddress == null && currentName != null && phone.name == currentName)
+            !com.carlink.core.detect.PhonesRepository.isSessionPhone(phone, currentAddress, currentName, currentEngine)
     }

@@ -22,6 +22,7 @@ class ExternalBluetoothProbeTest {
         val bonded: List<String>? = emptyList(),
         val known: Map<String, PhoneKind> = emptyMap(),
         val socket: PortState = PortState.CLOSED,
+        val vendor: () -> VendorBluetooth? = { null },
     ) {
         val portChecks = mutableListOf<String>()
         val socketChecks = mutableListOf<String>()
@@ -39,6 +40,7 @@ class ExternalBluetoothProbeTest {
             knownPhones = { known },
             ownPackages = setOf("com.carlink.app.hudtest"),
             zjSocket = { socketChecks += it; socket },
+            vendorBluetooth = { vendor() },
         )
 
         fun probe(complete: Boolean = true) = ExternalBluetoothProbe.probe(sources(), complete)
@@ -130,6 +132,27 @@ class ExternalBluetoothProbeTest {
         // A socket that refuses, or does not answer in time, leaves the markers unexplained.
         assertEquals(StereoBluetooth.EXTERNAL_UNKNOWN, Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.CLOSED).probe().classification)
         assertEquals(StereoBluetooth.EXTERNAL_UNKNOWN, Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.TIMEOUT).probe().classification)
+    }
+
+    /** #154: a socket that exists but SELinux keeps apps from is its own answer, not "refused". */
+    @Test fun aZjSocketThatAndroidBlocksIsReportedAsDenied() {
+        val report = Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.DENIED).probe()
+        assertEquals(PortState.DENIED, report.zjSocket)
+        assertTrue(report.socketDenied)
+        assertEquals(StereoBluetooth.EXTERNAL_UNKNOWN, report.classification)
+        assertTrue("socket /dev/socket/zj_bt_socket=DENIED" in report.format())
+        assertFalse(Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.CLOSED).probe().socketDenied)
+        assertFalse(Stereo(nodes = setOf("/dev/rf_serial"), socket = PortState.OPEN).probe().socketDenied)
+    }
+
+    /** The connector's outcomes as the probe reports them: a denied connect stays DENIED (it was CLOSED). */
+    @Test fun zjSocketOutcomesMapToPortStates() {
+        val o = com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.entries.associateWith(ExternalBluetoothProbe::zjSocketState)
+        assertEquals(PortState.OPEN, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.CONNECTS])
+        assertEquals(PortState.DENIED, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.DENIED])
+        assertEquals(PortState.TIMEOUT, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.TIMED_OUT])
+        assertEquals(PortState.CLOSED, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.REFUSED])
+        assertEquals(PortState.CLOSED, o[com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.Outcome.MISSING])
     }
 
     @Test fun theZjSocketIsAskedOnlyWhereZbtAndFytHaveNoAnswer() {
@@ -230,6 +253,38 @@ class ExternalBluetoothProbeTest {
             assertTrue("missing '$part' in\n$block", part in block)
         }
         assertFalse(phone in block)
+    }
+
+    /** #258: an HCT PX5 whose Android Bluetooth is a front for a GOC module. It is named and routes nothing. */
+    @Test fun anHctStereosModuleIsNamedAndChangesNothing() {
+        val hct = Stereo(nodes = ExternalBluetoothProbe.GOC_NODES.toSet(), props = mapOf("init.svc.gocsdk" to "running"),
+            vendor = { VendorBluetooth(socketBridge = true, hctService = "10 enabled=true exported=true permission=none") })
+        val report = hct.probe()
+        assertEquals(StereoBluetooth.NONE, report.classification)
+        assertTrue(report.signals.isEmpty())
+        assertFalse(report.provisional)
+        assertTrue(hct.socketChecks.isEmpty())
+        val block = report.format()
+        for (part in listOf("node /dev/goc_serial=exists", "node /dev/socket/goc_spp=exists", "prop init.svc.gocsdk=running",
+            "vendor Bluetooth: connectRfcom=true hctService=10 enabled=true exported=true permission=none")) {
+            assertTrue("missing '$part' in\n$block", part in block)
+        }
+        assertTrue("connectRfcom=false hctService=absent" in Stereo(vendor = { VendorBluetooth(false, null) }).probe().format())
+        assertTrue("vendor Bluetooth: not checked" in hct.probe(complete = false).format())
+        assertTrue("vendor Bluetooth: not checked" in Stereo(vendor = { error("no") }).probe().format())
+    }
+
+    @Test fun aVendorMethodIsFoundByName() {
+        assertEquals(true, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "close"))
+        assertEquals(false, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "connectRfcom", sdk = 27))
+        assertEquals("Android 9+ hides methods the same way", null, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "connectRfcom", sdk = 29))
+    }
+
+    @Test fun theAppsBuiltIntoAc8227lStereosAreNamedAndChangeNothingElse() {
+        val apps = listOf("com.google.android.projection.sink", "com.autochips.carplayapp", "com.google.android.projection.gearhead")
+            .map { InstalledApp(it, "1.0", 1) }
+        assertEquals(apps.take(2).map { it.packageName }.toSet(), ExternalBluetoothProbe.relevantPackages(apps, emptySet()).map { it.packageName }.toSet())
+        assertEquals(Stereo().probe().classification, Stereo(apps = apps).probe().classification)
     }
 
     @Test fun appsSayWhetherTheyAreEnabledAndTheLiveLineCarriesTheCheapFacts() {
