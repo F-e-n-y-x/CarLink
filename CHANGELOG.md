@@ -13,6 +13,7 @@ is what the in-app update popup shows.
 - **Calls on FYT stereos:** when the stereo's own Bluetooth phone link comes back during CarPlay, CarLink disconnects it again (up to three times), so the first call should stay in CarPlay. After a call, CarPlay no longer takes the sound for a music stream that never plays, which could keep the stereo's own music app silent. The log now shows the stereo's audio source and whether the stereo told CarLink that it started (#126).
 - **Shared logs** now say when a stereo's Bluetooth runs through the maker's own module behind Android (HCT/Microntek units), to find out why wireless CarPlay fails there (#258).
 - **"Smooth video" (experimental, CarPlay)** now says what it does: it shows frames at the iPhone's own pace, so moving the map can look more even, but touches respond a little later. It works as before and is still off by default.
+- **CarPlay on an upright phone or tablet:** a larger interface size no longer asks the iPhone for a picture so narrow that it answers "CarPlay does not support this display resolution". On a tall phone all sizes therefore look the same upright; in landscape nothing changes. By @layatai.
 
 ## [1.1.2] - 2026-12-28
 
