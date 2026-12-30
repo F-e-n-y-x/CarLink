@@ -2489,6 +2489,25 @@ class SessionManagerTest {
         assertEquals(listOf("ANDROID_AUTO stop", "CARPLAY start WIRELESS WIFI_DIRECT"), log.filter { "stop" in it || "start" in it })
     }
 
+    @Test fun aStartDuringTheOrphanCheckStopsTheOtherEnginesProjectionFirst() {
+        androidAuto.session = true
+        androidAuto.orphanProjecting = true
+        val m = manager()
+        m.connect("CC:DD", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(listOf("ANDROID_AUTO stop", "CARPLAY start WIRELESS WIFI_DIRECT"), log.filter { "stop" in it || "start" in it })
+    }
+
+    /** The main process restarted under wired Android Auto: its first USB scan reports that very phone. */
+    @Test fun theUsbScanAfterARestartLeavesTheKeptProjectionAlone() {
+        androidAuto.session = true
+        androidAuto.orphanProjecting = true
+        val m = manager()
+        m.onUsbPhone(PhoneKind.ANDROID, "Pixel", null); idle()
+        assertTrue("$log", log.none { "stop" in it || "start" in it })
+        m.onUsbPhone(PhoneKind.IPHONE, "iPhone", null); idle()
+        assertEquals("the other phone plugged in is the driver's choice", listOf("CARPLAY start USB null"), starts)
+    }
+
     @Test fun anAutomaticStartWaitingForTheOrphanCheckRunsWhenNothingWasKept() {
         androidAuto.session = true
         androidAuto.orphanIdle = true

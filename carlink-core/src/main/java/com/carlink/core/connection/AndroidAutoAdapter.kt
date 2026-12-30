@@ -223,7 +223,8 @@ class AndroidAutoAdapter internal constructor(
      * else every later start ran an extra Android Auto stop first for a group long gone.
      */
     private val graceOver = Runnable {
-        if (!sessionOpen && groupKept) {
+        // With ":aa" gone its timer went too, and the group may still be up: the next start cleans up then.
+        if (!sessionOpen && groupKept && processAlive()) {
             Log.i(TAG, "the Wi-Fi Direct group kept after Disconnect is released by now")
             groupKept = false
             keptFor = null

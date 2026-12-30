@@ -563,7 +563,9 @@ class SessionManager(
             adapter.whenOrphanKnown { projecting ->
                 main.post {
                     orphanChecks--
-                    if (projecting) {
+                    // A start the driver asked for meanwhile waits for this check: the projection it replaces goes first,
+                    // or both engines would run.
+                    if (projecting && !_state.value.isActive) {
                         note("kept a running ${adapter.engine} session after a restart of this process")
                         keptOrphan = adapter.engine
                         stopping--; drainAfterStop()
@@ -610,6 +612,9 @@ class SessionManager(
     fun onUsbPhone(kind: PhoneKind, phoneName: String?, attach: Intent?) {
         val engine = kind.engine ?: return
         if (!environment.autoConnectUsb) return note("USB $engine phone: automatic USB start is off")
+        // The first USB scan after a restart of this process finds the phone whose projection was kept.
+        if (waitsForOrphanCheck("USB $engine phone") { onUsbPhone(kind, phoneName, attach) }) return
+        if (keptProjectionRuns() && keptOrphan == engine) return note("USB $engine phone: its projection kept after a restart runs; not starting")
         val current = _state.value
         // Both engines re-enumerate the phone on purpose while connecting (CarPlay's
         // configuration switch, Android Auto's accessory switch); each is a new attach.
