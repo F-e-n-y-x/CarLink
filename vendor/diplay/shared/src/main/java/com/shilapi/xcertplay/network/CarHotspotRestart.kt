@@ -15,6 +15,14 @@ import java.util.concurrent.TimeoutException
  * which neither a cancelled connection nor a passed deadline ends.
  */
 object CarHotspotRestart {
+    /**
+     * A restart is under way, late watch included: a hotspot that reads off now is off because of it and comes back, so
+     * a retry in between is told "not ready" (tried again), not "the hotspot is off" (final).
+     */
+    @Volatile
+    var running = false
+        private set
+
     /** Whether an app-side start already worked on this firmware. Without that proof a stop could not be undone. */
     fun canStartAgain(context: Context): Boolean = prefs(context).getString(KEY_STARTED_ON, null) == Build.FINGERPRINT
 
@@ -45,10 +53,12 @@ object CarHotspotRestart {
     internal fun runDetached(cancelled: () -> Boolean, waitMillis: Long = CALLER_WAIT_MILLIS, work: ((Boolean) -> Unit) -> Unit): Boolean {
         if (cancelled()) return false
         val result = CompletableFuture<Boolean>()
+        running = true
         Thread({
             try {
                 work { result.complete(it) }
             } finally {
+                running = false
                 result.complete(false)
             }
         }, "carlink-hotspot-restart").start()
@@ -104,9 +114,12 @@ object CarHotspotRestart {
         }
         log("car hotspot restart: Android still calls the hotspot on")
         answer(false)
-        // A stop that takes effect only now would leave the hotspot off.
-        if (stopsWithin(LATE_STOP_MILLIS)) startAgain()
+        // A stop that takes effect only now would leave the hotspot off. One Android turned down never does: the driver did it.
+        if (!turnedDown(refused) && stopsWithin(LATE_STOP_MILLIS)) startAgain()
     }
+
+    private fun turnedDown(refused: Throwable?): Boolean =
+        generateSequence(refused) { it.cause }.take(8).any { it is SecurityException || it is ReflectiveOperationException && it !is java.lang.reflect.InvocationTargetException }
 
     private const val KEY_STARTED_ON = "app_start_worked_on"
     private const val POLL_MILLIS = 250L
@@ -117,6 +130,9 @@ object CarHotspotRestart {
     private const val START_RETRY_MILLIS = 2_000L
     private const val CALLER_WAIT_MILLIS = 10_000L
 }
+
+/** Unisoc's mobile data (seth_, sipa_eth), and IPv4 over an IPv6-only network (v4-rmnet_data0). */
+private val NEVER_THE_HOTSPOT = listOf("seth_", "sipa_eth", "v4-")
 
 /**
  * CarLink: Android calls the hotspot on, and nothing that could carry it has an IPv4 address, so no device can be using
@@ -129,7 +145,7 @@ internal fun hotspotStuck(snapshot: HotspotNetworkSnapshot, configuredInterface:
     if (!configuredInterface.isNullOrBlank() && !wirelessInterfaceName(configuredInterface.trim())) return false
     return snapshot.interfaces.none { iface ->
         iface.addresses.any { it is Inet4Address && publishesHotspotAddress(it) } &&
-            !mobileDataInterfaceName(iface.name) && !iface.name.startsWith("seth_") && // Unisoc's mobile data
+            !mobileDataInterfaceName(iface.name) && NEVER_THE_HOTSPOT.none(iface.name::startsWith) &&
             iface.name !in snapshot.wifiUpstreams && (iface.wireless || iface.name != snapshot.defaultInterface)
     }
 }

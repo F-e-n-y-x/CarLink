@@ -3316,6 +3316,9 @@ class CarPlayController(
         if (hotspotMode == WirelessHotspotMode.MANUAL) {
             val state = com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(appContext)
             if (com.shilapi.xcertplay.network.CarHotspotSettings.reportedOff(appContext, state)) {
+                // CarLink: off only until our own restart brings it back; this failure is tried again.
+                if (com.shilapi.xcertplay.network.CarHotspotRestart.running) throw WirelessStartupException(
+                    WirelessStartupFailure.HOTSPOT_NOT_READY, "The car hotspot is being restarted", null)
                 throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_CONFIGURATION,
                     "The car hotspot is off. Turn it on in the car settings and connect again.",
                     ConnectionFailureCause.CAR_HOTSPOT_OFF)

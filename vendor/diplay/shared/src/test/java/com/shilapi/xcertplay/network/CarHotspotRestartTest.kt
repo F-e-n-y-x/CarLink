@@ -36,6 +36,11 @@ class CarHotspotRestartTest {
         assertTrue(hotspotStuck(snapshot(iface("ap0"), iface("wlan0", ipv4), upstreams = setOf("wlan0"), default = "wlan0"), "ap0"))
     }
 
+    @Test fun mobileDataAddressesAreNotTheHotspots() {
+        val mobile = InetAddress.getByName("192.0.0.4")
+        assertTrue(hotspotStuck(snapshot(iface("wlan0"), iface("v4-rmnet_data0", mobile), iface("sipa_eth1", InetAddress.getByName("10.1.2.3"))), null))
+    }
+
     @Test fun offOrUnreadableIsNotStuck() {
         assertFalse(hotspotStuck(stuck.copy(apEnabled = false), null))
         assertFalse(hotspotStuck(stuck.copy(apEnabled = null), null))
@@ -126,6 +131,23 @@ class CarHotspotRestartTest {
         run(stop = {}, stopped = { ++polls > 30 })
         assertEquals(listOf("stop", "unlock", "start"), steps)
         assertEquals(listOf(false), answers)
+    }
+
+    @Test fun aHotspotTheDriverSwitchesOffAfterARefusedStopStaysOff() {
+        var polls = 0
+        var starts = 0
+        run(stop = { throw SecurityException("no") }, stopped = { ++polls > 3 }, start = { starts++; true })
+        assertEquals(0, starts)
+    }
+
+    @Test fun itCountsAsRunningUntilTheWorkEnds() {
+        val go = CountDownLatch(1)
+        assertFalse(CarHotspotRestart.running)
+        assertFalse("the caller gave up", CarHotspotRestart.runDetached({ false }, waitMillis = 50) { go.await(5, TimeUnit.SECONDS) })
+        assertTrue(CarHotspotRestart.running)
+        go.countDown()
+        repeat(100) { if (CarHotspotRestart.running) Thread.sleep(20) }
+        assertFalse(CarHotspotRestart.running)
     }
 
     @Test fun aHotspotBeingSwitchedAlreadyIsLeftAlone() {
