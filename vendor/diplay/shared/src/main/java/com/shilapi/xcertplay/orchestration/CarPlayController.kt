@@ -681,14 +681,14 @@ class CarPlayController(
     }
 
     /** Reopens the CH341/MFi path without restarting the app. */
-    fun reconnectMfi() = synchronized(lifecycleLock) {
+    fun reconnectMfi(): Unit = synchronized(lifecycleLock) { // CarLink: Unit, for Kotlin 2.5
         if (closed) return
         closeMfiSession()
         startMfi()
     }
 
     /** Re-runs iPhone discovery/bring-up using the already-open MFi session. */
-    fun reconnectIphone() = synchronized(lifecycleLock) {
+    fun reconnectIphone(): Unit = synchronized(lifecycleLock) { // CarLink: Unit, for Kotlin 2.5
         if (closed) return
         if (mfiSession == null) {
             startMfi()
