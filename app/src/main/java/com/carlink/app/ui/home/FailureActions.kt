@@ -134,7 +134,9 @@ internal fun failureActions(f: FailureFacts): List<FailureAction> {
             if (passwordMayBeMissing(problem, f.path, f.passwordUnsure)) of(password, direct) + retry + of(cable)
             else of(direct) + retry + of(password, cable)
         }
-        LinkProblem.CAR_WIFI_SETUP_FAILED -> of(direct, FailureAction.WIFI_SETTINGS) + retry + of(cable)
+        // No Wi-Fi Direct on this screen (#179): trying again goes on to the hotspot; its Wi-Fi settings cannot help.
+        LinkProblem.CAR_WIFI_SETUP_FAILED -> if (f.path == WirelessPath.WIFI_DIRECT && !f.wifiDirectHere && !f.directBlocked && !f.directOnce) retry + of(cable)
+            else of(direct, FailureAction.WIFI_SETTINGS) + retry + of(cable)
         LinkProblem.WIFI_DIRECT_TAKEN -> of(FailureAction.FREE_WIFI_DIRECT, FailureAction.WIFI_SETTINGS) + retry + of(cable)
         LinkProblem.LINK_TOO_WEAK -> of(FailureAction.LESS_CHARGING.takeIf { f.lessCharging }) + retry + of(wireless, direct, cable)
         LinkProblem.USB -> of(FailureAction.LESS_CHARGING.takeIf { f.lessCharging }) + retry + of(wireless, cable)

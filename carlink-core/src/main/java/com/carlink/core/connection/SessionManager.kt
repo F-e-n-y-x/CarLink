@@ -912,8 +912,17 @@ class SessionManager(
      * The stereo reported ACC on (HeadUnitSignals): the car did start, so the next Home-shown start
      * is not held back by the cooldowns, which only guess that (uptime stops while the stereo sleeps,
      * so the session that ended at ACC off still looks recent). The driver's pause still holds.
+     *
+     * A wireless session the parked car lost ends as a failure, and Home starts only from idle: the next
+     * drive then waited for a tap (#132). That failure is over; one the driver must act on stays.
      */
     fun onCarStarted() {
+        val failed = _state.value as? SessionState.Failed
+        if (failed != null && failed.reason in RECOVERABLE_WIRELESS_FAILURES && failed.request.transport == Transport.WIRELESS &&
+            !failed.request.selfMode && environment.autoConnectBluetooth && !environment.autoConnectPaused) {
+            note("the car started: the last drive's failure (${failed.reason}) no longer holds the automatic start back")
+            stop()
+        }
         lastHomeAutoStart = -HOME_AUTO_START_COOLDOWN_MILLIS
         lastSessionEndedAt = -HOME_AUTO_START_COOLDOWN_MILLIS
         note("the stereo reported ACC on")

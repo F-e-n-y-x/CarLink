@@ -46,8 +46,8 @@ class WirelessPolicyTest {
             WirelessPolicy.candidates(WirelessPolicy.Inputs(engine, s, onHome, headUnit = true, lastWorking = last, wifiDirect = false))
         Engine.entries.forEach { assertEquals(listOf(CAR_HOTSPOT), noP2p(it, UnifiedSettings())) }
         assertEquals(listOf(CAR_HOTSPOT), noP2p(Engine.CARPLAY, UnifiedSettings(carHotspot = hotspot), last = WIFI_DIRECT))
-        // The driver's explicit choice is still honoured.
-        assertEquals(listOf(WIFI_DIRECT), noP2p(Engine.CARPLAY, UnifiedSettings(connectionMethod = ConnectionMethod.WIFI_DIRECT)))
+        // The driver's explicit choice is still tried first, with the hotspot as the way out (#179).
+        assertEquals(listOf(WIFI_DIRECT, CAR_HOTSPOT), noP2p(Engine.CARPLAY, UnifiedSettings(connectionMethod = ConnectionMethod.WIFI_DIRECT)))
     }
 
     @Test fun whatWorkedLastGoesFirst() {
