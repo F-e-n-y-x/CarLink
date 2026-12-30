@@ -18,6 +18,13 @@ is what the in-app update popup shows.
 - **The next drive starts by itself again (FYT and Joying stereos):** when the last drive ended with "couldn't connect", for example because the parked car lost the phone, CarLink now connects when the car is switched on instead of waiting for a tap (#132).
 - **Stereos without Wi-Fi Direct:** with **Wi-Fi Direct** chosen as the connection method, CarLink now goes on to the car's hotspot and says that wireless needs it, instead of failing the same way every time (#179).
 - **Smaller app:** the unused Car App library is removed.
+- When CarLink restarts in the background while Android Auto keeps showing the picture (small stereos run out of memory), a phone's Bluetooth or opening CarLink no longer cuts that picture to start again. By @kthejoker20.
+- CarPlay over the car hotspot no longer asks you to type the hotspot's name and password when CarLink can read them from the stereo; it uses them, as Android Auto already did. By @kthejoker20.
+- A CarPlay session that was slow to close can no longer come back by itself after you press Disconnect. By @kthejoker20.
+- After you disconnect wireless Android Auto, plugging in a phone or connecting CarPlay no longer runs an extra Android Auto stop first for Wi-Fi it had already released. By @kthejoker20.
+- On stereos that stay in call mode after a hands-free call (MT8163), directions stay audible when Android Auto reconnects by itself after a very short wireless drop; before, they went silent until the next call. By @kthejoker20.
+- "Turning on the car hotspot…" is no longer cancelled when Bluetooth or Wi-Fi changes at the same moment, which left "the car hotspot is off" on Home. By @kthejoker20.
+- Removing a USB stick or dashcam no longer clears the "Switch to…?" offer for a phone that arrived over Bluetooth. By @kthejoker20.
 - **Libraries:** Conscrypt 2.10.0, Kotlin 2.5.0 and Guava 33.8.0. Conscrypt's fix for CVE-2026-132784 is included, but CarLink was not affected by it.
 
 ## [1.1.2] - 2026-12-28

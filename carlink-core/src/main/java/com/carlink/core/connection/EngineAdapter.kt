@@ -24,6 +24,12 @@ interface EngineAdapter {
     fun whenOrphanKnown(decide: (projecting: Boolean) -> Unit) = decide(false)
 
     /**
+     * A session [whenOrphanKnown] kept still shows a picture. False once it has ended by itself, even when
+     * [hasSession] stays true until a stop cleans up after it. Default: [hasSession].
+     */
+    fun keptSessionProjects(): Boolean = hasSession()
+
+    /**
      * Starts [plan]. Settings for the session were already written by [SessionManager]. Reports
      * through [listener] until [AdapterEvent.Ended] or a terminal [AdapterEvent.Failed].
      * Only called when [hasSession] is false (the previous session's stop completed).
