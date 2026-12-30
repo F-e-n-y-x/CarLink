@@ -44,6 +44,8 @@
         <package android:name="com.heytap.opluscarlink" />
         <package android:name="com.google.android.projection.sink" />
         <package android:name="com.autochips.carplayapp" />
+        <!-- HCT/Microntek's Bluetooth service, named in the shared log (#258): ExternalBluetoothProbe. -->
+        <package android:name="android.microntek.mtcser" />
         <!-- FYT's main service (toolkit binder) and floating button: FytHeadUnit. -->
         <package android:name="com.syu.ms" />
         <package android:name="com.fyt.screenbutton" />
