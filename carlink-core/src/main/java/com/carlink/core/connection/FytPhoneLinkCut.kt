@@ -128,7 +128,7 @@ internal class FytPhoneLinkCut(
     private fun considerRecut() {
         if (!relinked() || cancelRecut != null) return
         if (recuts >= RECUT_MILLIS.size) {
-            if (!gaveUp) log("FYT: the stereo's phone link came back again after $recuts more cuts; leaving it, calls may use the stereo's own phone")
+            if (!gaveUp) log("FYT: the stereo's phone link is up again, or still, after $recuts more cuts; leaving it, calls may use the stereo's own phone")
             gaveUp = true
             return
         }
@@ -136,7 +136,7 @@ internal class FytPhoneLinkCut(
             cancelRecut = null
             if (relinked()) {
                 recuts++
-                log("FYT: the stereo's phone link came back during CarPlay; cutting it again ($recuts of ${RECUT_MILLIS.size})")
+                log("FYT: the stereo's phone link is up during CarPlay; cutting it again ($recuts of ${RECUT_MILLIS.size})")
                 sendCut()
             }
         }

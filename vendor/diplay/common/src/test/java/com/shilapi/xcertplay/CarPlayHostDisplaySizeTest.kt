@@ -405,6 +405,23 @@ class CarPlayHostDisplaySizeTest {
         assertEquals(825, (getField("sessionDisplay") as CarPlaySessionDisplay).windowWidth)
     }
 
+    /** A launcher that still says multi-window once its card fills the screen: the full layout, not the card's enlarged. */
+    @Test @Config(sdk = [30], qualifiers = "w1280dp-h720dp-land-mdpi")
+    fun aCardThatFillsTheScreenIsFullScreenAlsoInMultiWindow() {
+        cardSettings()
+        LauncherCardWindow.saveFullWindow(activity, portrait = false, width = 1280, height = 720)
+        val areas = startInMultiWindowCard()!!
+        val controller = getField("controller") as CarPlayController
+        org.mockito.Mockito.`when`(controller.showViewArea(org.mockito.ArgumentMatchers.anyInt())).thenReturn(true)
+
+        applySize(1280, 720) // the flag stays on
+        assertEquals(CarPlayViewAreas.Kind.FULL_SCREEN, areas.kindOf(areas.current))
+        assertEquals("the card stays remembered", 825f / 1280, SplitScreenSettings.window(activity, portrait = false).first, 0.001f)
+        applySize(825, 488)
+        assertEquals(CarPlayViewAreas.Kind.SPLIT_SCREEN, areas.kindOf(areas.current))
+        assertEquals(0, getField("restartGeneration"))
+    }
+
     private fun startInMultiWindowCard(): CarPlayViewAreas? {
         allowStartup()
         setField("activeDisplaySize", null)

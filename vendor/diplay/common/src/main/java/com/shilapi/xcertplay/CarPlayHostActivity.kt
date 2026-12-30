@@ -2846,7 +2846,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun showSidePanel(show: Boolean) {
         val areas = sessionDisplay?.viewAreas ?: return
         val view = videoView ?: return
-        val split = isMultiWindowActive() || inLauncherCard(DisplaySize(view.width, view.height)) // CarLink: #244
+        val split = inSplitWindow(DisplaySize(view.width, view.height)) // CarLink: #244
         val portrait = if (split) screenPortrait() else view.height > view.width
         val target = if (show) areas.sidePanel(portrait, SidePanelSettings.sixths(this)) else areas.indexFor(view.width, view.height, split, portrait)
         val sent = target != null && controller?.showViewArea(target) == true
@@ -5175,7 +5175,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         // the plain canvas and one area for it.
         // CarLink: #244 a start in the launcher card for the whole screen (launcherCardStart) is none, in multi-window too.
         val cardStart = activeDisplaySize?.takeIf { it != size && inLauncherCard(it) }
-        val inSplitScreen = cardStart == null && (isMultiWindowActive() || inLauncherCard(size)) // CarLink: #244
+        val inSplitScreen = cardStart == null && inSplitWindow(size) // CarLink: #244
         val splitAreas = SplitScreenSettings.enabled(this) || LauncherCardWindow.enabled(this) // CarLink: #244
         val dock = CarPlayDock.load(this).also { sessionDock = it }
         // The whole screen and CarPlay's full window in each orientation: the system bars take their
@@ -6145,7 +6145,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun applyViewArea(size: DisplaySize, display: CarPlaySessionDisplay): Boolean {
         val areas = display.viewAreas ?: return false
         if (controller == null || menuOpen || handshakeResetInProgress || shuttingDown.get()) return false
-        val split = isMultiWindowActive() || inLauncherCard(size) // CarLink: #244
+        val split = inSplitWindow(size) // CarLink: #244
         // A full window's own shape tells the screen's orientation; during a turn the display metrics and
         // rotation can lag behind the window. A split-screen window can have either shape, so it asks the
         // display, which is settled then.
@@ -6264,13 +6264,24 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     /**
+     * CarLink: #244 whether a [size] window shares the screen: Android's multi-window, or a launcher's card. With the card
+     * settings on, a window that fills the screen shares nothing, also where the launcher keeps calling it multi-window.
+     */
+    private fun inSplitWindow(size: DisplaySize): Boolean {
+        if (inLauncherCard(size)) return true
+        if (!isMultiWindowActive()) return false
+        return !LauncherCardWindow.enabled(this) ||
+            wholeScreen().let { !LauncherCardWindow.isFull(size.width, size.height, it.widthPixels, it.heightPixels) }
+    }
+
+    /**
      * CarLink: #244 the session is still on the other area than this window needs: a host that adopts a session
      * started in the card opens with the whole screen's size noted, so an unchanged size must not end the check.
      */
     private fun launcherCardAreaStale(size: DisplaySize): Boolean {
-        if (!LauncherCardWindow.enabled(this) || isMultiWindowActive() || pendingViewArea != null) return false
+        if (!LauncherCardWindow.enabled(this) || pendingViewArea != null) return false
         val areas = sessionDisplay?.viewAreas ?: return false
-        return areas.kindOf(areas.current) == CarPlayViewAreas.Kind.SPLIT_SCREEN && !inLauncherCard(size)
+        return areas.kindOf(areas.current) == CarPlayViewAreas.Kind.SPLIT_SCREEN && !inSplitWindow(size)
     }
 
     /** CarLink: #244 what this start's window is measured against, for a card that is not taken as one. */
@@ -6440,7 +6451,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun noteFrontWindow(size: DisplaySize) {
         if (!hostAppearanceResumed || temporarySystemBarsVisible) return
         if (inLauncherCard(size)) return // CarLink: #244
-        if (LauncherCardWindow.enabled(this) && !isMultiWindowActive() &&
+        if (LauncherCardWindow.enabled(this) &&
             wholeScreen().let { LauncherCardWindow.isFull(size.width, size.height, it.widthPixels, it.heightPixels) }) // CarLink: #244
             LauncherCardWindow.saveFullWindow(this, size.height > size.width, size.width, size.height)
         if (sharedWindowPlace() != null) return
