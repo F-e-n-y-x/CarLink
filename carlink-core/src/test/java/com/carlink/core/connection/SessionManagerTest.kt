@@ -167,6 +167,8 @@ class SessionManagerTest {
         var hotspotTries = 0
         var hotspotDone: ((Boolean) -> Unit)? = null
         var hotspotAvailable = false
+        var newStarts = 0
+        override fun onNewStart() { newStarts++ }
         override fun turnOnCarHotspot(done: (Boolean) -> Unit): Boolean {
             if (!hotspotAvailable) return false
             hotspotTries++
@@ -772,6 +774,17 @@ class SessionManagerTest {
         problems = { _, _ -> emptyList() }
         env.hotspotDone!!(true); idle()
         assertEquals(1, starts.size)
+    }
+
+    @Test fun aRecoveryIsNotANewStart() { // a stuck car hotspot is restarted once per start (StuckHotspot)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(1, env.newStarts)
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_NEVER_REACHED_CAR, "no TCP")); idle() // the next path starts
+        assertEquals(2, starts.size)
+        assertEquals(1, env.newStarts)
+        m.disconnect(); idle(); m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(2, env.newStarts)
     }
 
     @Test fun anOffCarHotspotShowsTurningOnWhileTheSwitchRuns() {

@@ -140,6 +140,7 @@ The hooks CarLink sets (where):
 | DiPlay `CarPlayController` | `openCarScreen` (the iPhone's car tile → Settings) | `CarLinkApplication.brandEngines` |
 | | `usbAttachAgeMillis` (default-grant wait counted from the attach, `detect/UsbAttachTimes`) | `CarPlayAdapter.install` |
 | | `resetWiredUsb` (one USB reset of a wired start stuck 8 s after the data paths, `connection/UsbReset`) | `CarPlayAdapter.install` |
+| | `restartStuckHotspot` (one restart of a car hotspot that is on but carried by no interface, `connection/StuckHotspot`) | `CarPlayAdapter.install` |
 
 ## Build and test loop
 

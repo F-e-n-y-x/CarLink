@@ -3359,6 +3359,7 @@ class CarPlayController(
                 onDiagnostic = { debugLog("generation=$generation $it") },
                 isCancelled = { isStaleWirelessRun(generation) },
                 preferredInterface = config.manualHotspotInterface,
+                restartStuck = restartStuckHotspot?.let { hook -> { hook { isStaleWirelessRun(generation) } } }, // CarLink
             )
         }
         synchronized(wirelessResourceLock) {
@@ -4151,6 +4152,10 @@ class CarPlayController(
         @Volatile
         @JvmStatic
         var resetWiredUsb: ((UsbDevice) -> Boolean)? = null
+        /** CarLink: restarts a car hotspot Android calls on while nothing carries it; true when it is on again; null = never (upstream). */
+        @Volatile
+        @JvmStatic
+        var restartStuckHotspot: ((cancelled: () -> Boolean) -> Boolean)? = null
         /** CarLink: the iPhone's play state at each change it reports; null when the AirPlay session ended. */
         @Volatile
         @JvmStatic

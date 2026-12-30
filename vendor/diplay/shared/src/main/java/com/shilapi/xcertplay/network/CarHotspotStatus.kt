@@ -30,6 +30,15 @@ object CarHotspotStatus {
         )
     }
 
+    /** CarLink: the hotspot is fully off (disabled or failed), not still stopping; where only on/off can be read, off. */
+    fun isStopped(context: Context): Boolean {
+        val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
+        val state = runCatching { WifiManager::class.java.getMethod("getWifiApState").invoke(wifi) as? Int }.getOrNull()
+        return stateStopped(state) ?: (isEnabled(context) == false)
+    }
+
+    internal fun stateStopped(state: Int?): Boolean? = state?.takeIf { it in 10..14 }?.let { it == 11 || it == 14 } // CarLink
+
     internal fun stateEnabled(state: Int?): Boolean? = state?.takeIf { it in 10..14 }?.let { it == 13 }
 
     internal fun read(state: () -> Int?, enabled: () -> Boolean?, sticky: () -> Intent?): Boolean? {
