@@ -28,7 +28,7 @@
     <string name="carlink_engine_cp_hevc_sw">Software HEVC decoder</string>
     <string name="carlink_engine_cp_hevc_sw_detail">Decode HEVC on the processor instead of the video chip.</string>
     <string name="carlink_engine_cp_smooth">Smooth video (experimental)</string>
-    <string name="carlink_engine_cp_smooth_detail">Paces frames by their timestamps.</string>
+    <string name="carlink_engine_cp_smooth_detail">Shows each CarPlay frame at the time the iPhone gave it, so moving the map can look more even. Touches respond a little later.</string>
     <string name="carlink_engine_cp_media_stream">Media audio stream</string>
     <string name="carlink_engine_cp_media_stream_detail">Change this if CarPlay music plays too quietly or on the wrong channel.</string>
     <string name="carlink_engine_cp_nav_stream">Navigation audio stream</string>

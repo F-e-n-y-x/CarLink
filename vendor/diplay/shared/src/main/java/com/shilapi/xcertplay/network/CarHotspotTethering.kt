@@ -12,10 +12,15 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
-/** Uses the car's saved hotspot configuration. This never stops a running hotspot and never writes
+/** Uses the car's saved hotspot configuration. This never stops a running hotspot (CarLink: only [CarHotspotRestart] does) and never writes
  *  the saved configuration; writes happen once from the settings screen, after the driver confirms. */
 object CarHotspotTethering {
     private val startupLock = ReentrantLock()
+
+    // CarLink: [CarHotspotRestart] keeps other starts out between its stop and its start.
+    internal fun tryLock(): Boolean = startupLock.tryLock()
+    internal fun unlock() = startupLock.unlock()
+
     enum class Result(val diagnostic: String) {
         READY("Car hotspot is on"),
         PERMISSION_REQUIRED("Hotspot control permission is missing"),
@@ -39,9 +44,11 @@ object CarHotspotTethering {
     ): Result {
         val deadline = System.nanoTime() + timeoutMillis * 1_000_000L
         val observedAdbState = AtomicReference<Boolean?>()
+        var startedByApp = false // CarLink
         val startReflection: (ResultReceiver) -> Unit = { receiver ->
             try {
                 PlatformTetheringStart.start(context, receiver, log)
+                startedByApp = true // CarLink
             } catch (error: Exception) {
                 // #616: the report did not say which start path failed.
                 log("car hotspot: Android start request failed ${describe(error)}")
@@ -74,6 +81,7 @@ object CarHotspotTethering {
             startFallback = startAdb,
             start = startReflection,
         ).also {
+            if (it == Result.READY && startedByApp) CarHotspotRestart.rememberStart(context) // CarLink
             if (it != Result.READY && it != Result.CANCELLED)
                 log("car hotspot: Android state=${CarHotspotStatus.isEnabled(context) ?: "unknown"} writeSettings=${permitted(context)}")
             log("car hotspot auto-enable: ${it.diagnostic}")

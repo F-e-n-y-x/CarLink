@@ -681,14 +681,14 @@ class CarPlayController(
     }
 
     /** Reopens the CH341/MFi path without restarting the app. */
-    fun reconnectMfi() = synchronized(lifecycleLock) {
+    fun reconnectMfi(): Unit = synchronized(lifecycleLock) { // CarLink: Unit, for Kotlin 2.5
         if (closed) return
         closeMfiSession()
         startMfi()
     }
 
     /** Re-runs iPhone discovery/bring-up using the already-open MFi session. */
-    fun reconnectIphone() = synchronized(lifecycleLock) {
+    fun reconnectIphone(): Unit = synchronized(lifecycleLock) { // CarLink: Unit, for Kotlin 2.5
         if (closed) return
         if (mfiSession == null) {
             startMfi()
@@ -3316,6 +3316,9 @@ class CarPlayController(
         if (hotspotMode == WirelessHotspotMode.MANUAL) {
             val state = com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(appContext)
             if (com.shilapi.xcertplay.network.CarHotspotSettings.reportedOff(appContext, state)) {
+                // CarLink: off only until our own restart brings it back; this failure is tried again.
+                if (com.shilapi.xcertplay.network.CarHotspotRestart.running) throw WirelessStartupException(
+                    WirelessStartupFailure.HOTSPOT_NOT_READY, "The car hotspot is being restarted", null)
                 throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_CONFIGURATION,
                     "The car hotspot is off. Turn it on in the car settings and connect again.",
                     ConnectionFailureCause.CAR_HOTSPOT_OFF)
@@ -3359,6 +3362,7 @@ class CarPlayController(
                 onDiagnostic = { debugLog("generation=$generation $it") },
                 isCancelled = { isStaleWirelessRun(generation) },
                 preferredInterface = config.manualHotspotInterface,
+                restartStuck = restartStuckHotspot?.let { hook -> { hook { isStaleWirelessRun(generation) } } }, // CarLink
             )
         }
         synchronized(wirelessResourceLock) {
@@ -4151,6 +4155,10 @@ class CarPlayController(
         @Volatile
         @JvmStatic
         var resetWiredUsb: ((UsbDevice) -> Boolean)? = null
+        /** CarLink: restarts a car hotspot Android calls on while nothing carries it; true when it is on again; null = never (upstream). */
+        @Volatile
+        @JvmStatic
+        var restartStuckHotspot: ((cancelled: () -> Boolean) -> Boolean)? = null
         /** CarLink: the iPhone's play state at each change it reports; null when the AirPlay session ended. */
         @Volatile
         @JvmStatic

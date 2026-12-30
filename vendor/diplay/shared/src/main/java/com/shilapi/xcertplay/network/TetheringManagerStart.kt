@@ -25,6 +25,17 @@ internal object TetheringManagerStart {
         start({ answer -> refusalsOf { api.call(manager, answer) } }, ANSWER_MILLIS, { receiver.send(it, null) }, log)
     }
 
+    /** Android gives no answer to a stop; the caller watches the hotspot's own state. */
+    fun stop(context: Context, log: (String) -> Unit) {
+        val manager = context.applicationContext.getSystemService(TETHERING_SERVICE)
+            ?: throw NoSuchMethodException("no tethering service")
+        refusalsOf {
+            Class.forName("android.net.TetheringManager").getMethod("stopTethering", Int::class.javaPrimitiveType)
+                .invoke(manager, TETHERING_WIFI)
+        }
+        log("car hotspot stop: asked Android")
+    }
+
     /**
      * An error out of Android's own code arrives as [InvocationTargetException], after which [CarHotspotTethering] tries
      * the shell's start only for a [SecurityException]; any other one must leave that way open too.

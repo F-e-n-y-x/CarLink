@@ -43,6 +43,7 @@ class ManualHotspotManager(
     private val onDiagnostic: (String) -> Unit = {},
     private val isCancelled: () -> Boolean = { false },
     private val preferredInterface: String? = null,
+    private val restartStuck: (() -> Boolean)? = null, // CarLink
 ) : WirelessHotspotManager {
     private val appContext = context.applicationContext
     private val interfaces = ManualHotspotInterfaces(appContext, onDiagnostic, preferredInterface)
@@ -115,6 +116,7 @@ class ManualHotspotManager(
             log = {},
             configuredInterface = preferredInterface,
             wifiServicePresent = wifiManager != null, // CarLink: upstream #1400
+            restartStuck = restartStuck, // CarLink
         ).await(timeoutMillis)
         confirmed = selected
         onDiagnostic("hotspot interface confirmed iface=${selected.name} index=${selected.index} atNs=${System.nanoTime()}")
