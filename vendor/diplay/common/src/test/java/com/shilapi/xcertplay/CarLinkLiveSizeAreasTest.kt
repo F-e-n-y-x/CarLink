@@ -22,7 +22,7 @@ class CarLinkLiveSizeAreasTest {
     @Test
     fun aMediumSessionDeclaresALargeAreaPerScreenAfterItsOwn() {
         val areas = square()
-        assertEquals(listOf(1920 to 1200, 1200 to 1920, 1408 to 880, 880 to 1408), areas.areas.map { it.width to it.height })
+        assertEquals(listOf(1920 to 1200, 1200 to 1920, 1408 to 880, 892 to 1428), areas.areas.map { it.width to it.height })
         assertEquals(0, areas.current)
         assertEquals(1f, areas.sizeFactor)
     }
@@ -48,7 +48,7 @@ class CarLinkLiveSizeAreasTest {
         val areas = square()
         areas.use(areas.sizeVariant(220)!!)
         val portrait = areas.indexFor(1200, 1920, splitScreen = false, portrait = true)!!
-        assertEquals(880 to 1408, areas.areas[portrait].let { it.width to it.height })
+        assertEquals(892 to 1428, areas.areas[portrait].let { it.width to it.height })
         areas.use(portrait)
         assertEquals(1, areas.sizeVariant(300))
         areas.use(1)
@@ -84,5 +84,36 @@ class CarLinkLiveSizeAreasTest {
             sizeWidthsMm = widths, sessionWidthMm = 300)!!
         assertEquals(1, docked.current)
         assertEquals(1876 to 1056, docked.areas[docked.sizeVariant(220)!!].let { it.width to it.height })
+    }
+
+    @Test
+    fun anUprightSizeNeverGetsNarrowerThanTheIphoneAccepts() {
+        // The Samsung of 2026-12-30: Medium asked for 728x1570 and the iPhone showed no CarPlay.
+        val mm = listOf(220, 180, 150, 120)
+        val upright = CarPlayViewAreas.build(1920, 1920, listOf(
+            CarPlayViewAreas.Screen(1920, 800, portrait = false),
+            CarPlayViewAreas.Screen(892, 1920, portrait = true),
+        ), CarPlayDock.AUTOMATIC, splitWindow = { null }, startPortrait = true,
+            sizeWidthsMm = mm, sessionWidthMm = 220)!!
+        for (width in mm) {
+            assertEquals(892 to 1920, upright.areas[upright.sizeVariant(width)!!].let { it.width to it.height })
+        }
+        // The chosen size still counts once the screen turns, and landscape sizes are as before.
+        upright.use(upright.sizeVariant(180)!!)
+        val turned = upright.indexFor(1920, 800, splitScreen = false, portrait = false)!!
+        assertEquals(1570 to 654, upright.areas[turned].let { it.width to it.height })
+    }
+
+    @Test
+    fun aFixedUprightScreenReconnectsForASizeTheIphoneMightRefuse() {
+        val stereo = CarPlayViewAreas.build(1080, 1920, CarPlayDock.AUTOMATIC, splitWindow = null,
+            sizeWidthsMm = listOf(220, 180, 150, 120), sessionWidthMm = 180)!!
+        assertEquals(898 to 1598, stereo.areas[stereo.sizeVariant(150)!!].let { it.width to it.height })
+        assertNull(stereo.sizeVariant(120)) // 720 wide: null makes the caller reconnect
+        // Already narrower than the limit: its own area stays, and every other size reconnects.
+        val narrow = CarPlayViewAreas.build(768, 1024, CarPlayDock.AUTOMATIC, splitWindow = null,
+            sizeWidthsMm = listOf(220, 180, 150, 120), sessionWidthMm = 180)!!
+        assertEquals(listOf(768 to 1024), narrow.areas.map { it.width to it.height })
+        assertNull(narrow.sizeVariant(150))
     }
 }

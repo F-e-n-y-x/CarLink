@@ -143,6 +143,13 @@ class CarPlayViewAreas private constructor(
         /** CarLink: size factors closer than this are the same interface size. */
         private const val SIZE_FACTOR_TOLERANCE = 0.01f
 
+        /**
+         * CarLink: no upright size variant is narrower than this (pixels). iOS 27.0.1 answered 728x1570 with
+         * "CarPlay does not support this display resolution" and took 892x1920 (@layatai, a Samsung phone,
+         * 2026-12-30). The real limit is not measured; it may lie anywhere between the two.
+         */
+        private const val MIN_PORTRAIT_WIDTH = 892
+
         /** CarPlay's share of the screen beside the side panel, in sixths: two thirds, half, one third. */
         val SIDE_PANEL_SIXTHS = listOf(4, 3, 2)
         const val DEFAULT_SIDE_PANEL_SIXTHS = 4
@@ -202,8 +209,14 @@ class CarPlayViewAreas private constructor(
             // CarLink: interface-size variants of the whole screen, after the session's own (so the initial area is factor 1).
             val sizeFactors = sizeWidthsMm.filter { it in 1 until sessionWidthMm }.distinct().map { sessionWidthMm.toFloat() / it }
             for (factor in sizeFactors) for (screen in screens) for (edge in edges) {
-                areas += AirPlayViewArea((screen.width / factor).toInt().coerceAtLeast(2) and 1.inv(),
-                    (screen.height / factor).toInt().coerceAtLeast(2) and 1.inv(), dockEdge = edge)
+                // An upright area the iPhone might refuse (MIN_PORTRAIT_WIDTH): a turning canvas keeps it at the
+                // smallest known size under its own factor, so the chosen size still counts after a turn. A fixed
+                // upright screen leaves it out: the reconnect then tells the iPhone the new width on the whole screen.
+                val largest = if (screen.portrait) (screen.width / (MIN_PORTRAIT_WIDTH + 0.5f)).coerceAtLeast(1f) else factor
+                if (factor > largest && screens.size == 1) continue
+                val shrink = minOf(factor, largest)
+                areas += AirPlayViewArea((screen.width / shrink).toInt().coerceAtLeast(2) and 1.inv(),
+                    (screen.height / shrink).toInt().coerceAtLeast(2) and 1.inv(), dockEdge = edge)
                 slots += Slot(Kind.FULL_SCREEN, screen.portrait, sizeFactor = factor)
             }
             for (screen in screens) {

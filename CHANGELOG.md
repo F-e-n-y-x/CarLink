@@ -12,6 +12,7 @@ is what the in-app update popup shows.
 - **CarPlay in a launcher card (experimental):** with "Fit CarPlay to a split screen" on too, CarPlay fits the card and the full screen without reconnecting, once it has been in both. That now includes stereos whose home screen reports the card as a split screen, where it still reconnected after every start (#244).
 - **Calls on FYT stereos:** when the stereo's own Bluetooth phone link comes back during CarPlay, CarLink disconnects it again (up to three times), so the first call should stay in CarPlay. After a call, CarPlay no longer takes the sound for a music stream that never plays, which could keep the stereo's own music app silent. The log now shows the stereo's audio source and whether the stereo told CarLink that it started (#126).
 - **Shared logs** now say when a stereo's Bluetooth runs through the maker's own module behind Android (HCT/Microntek units), to find out why wireless CarPlay fails there (#258).
+- **CarPlay on an upright phone or tablet:** a larger interface size no longer asks the iPhone for a picture so narrow that it answers "CarPlay does not support this display resolution". On a tall phone all sizes therefore look the same upright; in landscape nothing changes. By @layatai.
 
 ## [1.1.2] - 2026-12-28
 
