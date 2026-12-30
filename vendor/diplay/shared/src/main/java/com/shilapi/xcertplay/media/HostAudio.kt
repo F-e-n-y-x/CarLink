@@ -31,4 +31,13 @@ object HostAudio {
     @Volatile
     @JvmStatic
     var duckMediaForPrompts: Boolean = false
+
+    /**
+     * How long a CarPlay music stream must stay open before the media keys take audio focus for it (CarLink #126).
+     * After a call the iPhone can open one for under 0.1 s without playing; the permanent focus taken for it
+     * can stop the stereo's own player for good. 0: at once, as upstream.
+     */
+    @Volatile
+    @JvmStatic
+    var mediaFocusDelayMillis: Long = 0L
 }
