@@ -330,6 +330,8 @@ class DeviceEnvironment(
         return true
     }
 
+    override fun onNewStart() = StuckHotspot.get(app).newStart()
+
     override fun returnHome() = CarLinkCore.config.host.openHome(app, CarLinkHost.OpenReason.UNPLUGGED)
 
     override fun screenOn(): Boolean = app.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false

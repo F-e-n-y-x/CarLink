@@ -336,6 +336,9 @@ class SessionManager(
          * false when it cannot try.
          */
         fun turnOnCarHotspot(done: (Boolean) -> Unit): Boolean = false
+
+        /** A new start, which may restart a stuck car hotspot once ([StuckHotspot]); retries and recoveries are not one. */
+        fun onNewStart() {}
     }
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
@@ -1145,6 +1148,7 @@ class SessionManager(
         note("Wi-Fi went off during the ${request.engine} session; holding it until Wi-Fi is back (not a failure)")
         sessionId++ // the restart is a new session in the log
         hotspotTriedFor = null // and gets its own automatic switch-on of the car hotspot
+        environment.onNewStart()
         unwatchNetwork()
         wirelessRecovery?.let(main::removeCallbacks)
         wirelessRecovery = null
@@ -1233,6 +1237,7 @@ class SessionManager(
         sessionId++
         WiredDrops.newSession()
         note("start ${request.engine} ${request.transport} known=${request.phoneAddress != null}")
+        environment.onNewStart()
         usbLeftWhileProjecting = false
         returnedUsbAttach = null
         stop()

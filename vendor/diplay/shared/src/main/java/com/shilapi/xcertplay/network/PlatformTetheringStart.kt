@@ -46,6 +46,23 @@ internal object PlatformTetheringStart {
 
     fun start(context: Context, receiver: ResultReceiver, log: (String) -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return TetheringManagerStart.start(context, receiver, log) // CarLink
+        call(context, "startTethering", candidates, receiver, log)
+    }
+
+    // CarLink: for [CarHotspotRestart]; the signatures are upstream PR #1501's.
+    private val stopCandidates = listOf(
+        Candidate(arrayOf(Int::class.javaPrimitiveType!!, String::class.java)) { _, packageName -> arrayOf(TETHERING_WIFI, packageName) },
+        Candidate(arrayOf(Int::class.javaPrimitiveType!!)) { _, _ -> arrayOf(TETHERING_WIFI) },
+    )
+
+    /** CarLink: stops the car's hotspot; returning means only that Android took the request. */
+    fun stop(context: Context, log: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return TetheringManagerStart.stop(context, log)
+        call(context, "stopTethering", stopCandidates, null) { log(it.replace("car hotspot start", "car hotspot stop")) }
+    }
+
+    // CarLink: was the rest of [start]; [methodName] is new.
+    private fun call(context: Context, methodName: String, candidates: List<Candidate>, receiver: ResultReceiver?, log: (String) -> Unit) {
         val failures = mutableListOf<String>()
         fun attempt(): Boolean {
             val service = connectivityService(context, failures) ?: return false
@@ -54,7 +71,7 @@ internal object PlatformTetheringStart {
                     .onFailure { failures += "IConnectivityManager: ${describe(it)}" }.getOrNull(),
                 service.javaClass,
             )
-            return invoke(service, owners, candidates, receiver, context.packageName, failures, log)
+            return invoke(methodName, service, owners, candidates, receiver, context.packageName, failures, log)
         }
         if (attempt()) return
         // Android 9 and 10 may hide these non-SDK members from apps that target a newer SDK.
@@ -63,7 +80,7 @@ internal object PlatformTetheringStart {
             if (attempt()) return
         }
         log("car hotspot start unavailable: ${failures.joinToString("; ")}")
-        throw NoSuchMethodException("startTethering unavailable: ${failures.joinToString("; ")}")
+        throw NoSuchMethodException("$methodName unavailable: ${failures.joinToString("; ")}")
     }
 
     /**
@@ -78,11 +95,23 @@ internal object PlatformTetheringStart {
         packageName: String,
         failures: MutableList<String>,
         log: (String) -> Unit,
+    ): Boolean = invoke("startTethering", service, owners, candidates, receiver, packageName, failures, log) // CarLink
+
+    // CarLink: was the body of [invoke]; [methodName] is new.
+    internal fun invoke(
+        methodName: String,
+        service: Any,
+        owners: List<Class<*>>,
+        candidates: List<Candidate>,
+        receiver: Any?,
+        packageName: String,
+        failures: MutableList<String>,
+        log: (String) -> Unit,
     ): Boolean {
         for (owner in owners) for (candidate in candidates) {
-            val label = "${owner.name}.startTethering/${candidate.types.size}"
+            val label = "${owner.name}.$methodName/${candidate.types.size}"
             val method: Method = try {
-                owner.getMethod("startTethering", *candidate.types)
+                owner.getMethod(methodName, *candidate.types)
             } catch (error: ReflectiveOperationException) {
                 failures += "$label: ${describe(error)}"
                 continue
