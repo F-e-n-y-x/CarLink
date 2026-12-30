@@ -182,6 +182,83 @@ class FytPhoneLinkCutTest {
         assertEquals(listOf(false, true), h.sent)
     }
 
+    /** #126's log, 2026-12-29 20:01:18: cut ok, state 0 after 3 s, 2 again after 2 s, then the call on the stereo's phone. */
+    @Test fun aLinkThatComesBackDuringCarPlayIsCutAgain() {
+        val h = Harness()
+        h.cut.onPhoneState(2)
+        h.cut.onState(connected, enabled = true)
+        h.cut.onPhoneState(2) // still the link just cut
+        assertTrue(h.timers.isEmpty())
+        h.cut.onPhoneState(0)
+        h.cut.onPhoneState(2)
+        assertEquals(listOf(1_000L), h.delays)
+        h.fireTimer()
+        assertEquals(listOf(true, true), h.sent)
+        h.cut.onPhoneState(0) // stays down
+        assertTrue(h.timers.isEmpty())
+        h.cut.onState(SessionState.Idle, enabled = true)
+        assertEquals(listOf(true, true, false), h.sent)
+        assertFalse(h.flag.cut)
+    }
+
+    @Test fun aLinkThatKeepsComingBackIsLeftAloneAfterThreeMoreCuts() {
+        val h = Harness()
+        h.cut.onState(connected, enabled = true)
+        repeat(3) { h.cut.onPhoneState(0); h.cut.onPhoneState(2); h.fireTimer() }
+        repeat(2) { h.cut.onPhoneState(0); h.cut.onPhoneState(2) }
+        assertEquals(listOf(1_000L, 5_000L, 15_000L), h.delays)
+        assertEquals(List(4) { true }, h.sent)
+        assertEquals(1, h.lines.count { "leaving it" in it })
+        // A new connection starts over.
+        h.cut.onState(retrying, enabled = true)
+        h.cut.onState(connected, enabled = true)
+        h.cut.onPhoneState(0); h.cut.onPhoneState(2)
+        assertEquals(1, h.timers.size)
+    }
+
+    @Test fun aFailedFurtherCutIsTriedAgainAndThenGivenUp() {
+        val h = Harness()
+        h.cut.onState(connected, enabled = true)
+        h.cut.onPhoneState(0)
+        h.answer = false
+        h.cut.onPhoneState(2) // the link stays up from here: no new state arrives
+        repeat(3) { h.fireTimer() }
+        assertEquals(listOf(1_000L, 5_000L, 15_000L), h.delays)
+        assertEquals(List(4) { true }, h.sent)
+        assertTrue(h.timers.isEmpty())
+        assertEquals(1, h.lines.count { "leaving it" in it })
+        assertTrue("the first cut is still owed back", h.flag.cut)
+    }
+
+    @Test fun aCallOnTheStereosPhoneIsNeverCut() {
+        val h = Harness()
+        h.cut.onState(connected, enabled = true)
+        h.cut.onPhoneState(0)
+        h.cut.onPhoneState(2)
+        h.cut.onPhoneState(3) // dialling before the cut went out
+        assertTrue(h.timers.isEmpty())
+        h.cut.onPhoneState(5)
+        assertEquals(listOf(true), h.sent)
+        h.cut.onPhoneState(2) // the call ended
+        h.fireTimer()
+        assertEquals(listOf(true, true), h.sent)
+    }
+
+    @Test fun noFurtherCutOnceCarPlayEndedOrTheSwitchIsOff() {
+        for ((state, enabled) in listOf(SessionState.Idle to true, retrying to true, connected to false)) {
+            val h = Harness()
+            h.cut.onState(connected, enabled = true)
+            h.cut.onPhoneState(0)
+            h.cut.onPhoneState(2)
+            h.cut.onState(state, enabled)
+            assertTrue(h.timers.isEmpty())
+            h.cut.onPhoneState(0)
+            h.cut.onPhoneState(2)
+            assertTrue(h.timers.isEmpty())
+            assertEquals(1, h.sent.count { it })
+        }
+    }
+
     @Test fun nonFytUnitsGetNoLinkCut() {
         assertNull(FytHeadUnit.phoneLinkCutIf(fyt = false, mainServer = true, flag = Stored(true), send = { _, _ -> error("sent") }))
         assertNull(FytHeadUnit.phoneLinkCutIf(fyt = true, mainServer = false, flag = Stored(true), send = { _, _ -> error("sent") }))

@@ -194,6 +194,41 @@ class CarPlayMediaFocusForwardingTest {
         verify(sink, never()).onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
     }
 
+    // CarLink: on FYT stereos (HostAudio.mediaFocusDelayMillis) the iPhone's empty stream after a call takes no focus.
+    @Test fun aMusicStreamShorterThanTheHostsDelayTakesNoFocus() {
+        com.shilapi.xcertplay.media.HostAudio.mediaFocusDelayMillis = 600
+        try {
+            val controller = mock(CarPlayController::class.java).also(controllers::add)
+            `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
+            CarPlayMediaKeys.attach(app, controller)
+            val main = shadowOf(Looper.getMainLooper())
+            fun request() = ReflectionHelpers.getField<Any?>(CarPlayMediaKeys, "focusRequest")
+
+            CarPlayMediaKeys.onMediaAudioChanged(true)
+            main.idleFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+            CarPlayMediaKeys.onMediaAudioChanged(false)
+            main.idleFor(2, java.util.concurrent.TimeUnit.SECONDS)
+            assertNull(request())
+
+            CarPlayMediaKeys.onMediaAudioChanged(true)
+            main.idleFor(500, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertNull(request())
+            main.idleFor(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertNotNull(request())
+
+            CarPlayMediaKeys.detach(controller)
+            CarPlayMediaKeys.attach(app, controller)
+            CarPlayMediaKeys.onMediaAudioChanged(true)
+            main.idle()
+            CarPlayMediaKeys.detach(controller) // the session ended first, and the next one has no music
+            CarPlayMediaKeys.attach(app, controller)
+            main.idleFor(2, java.util.concurrent.TimeUnit.SECONDS)
+            assertNull(request())
+        } finally {
+            com.shilapi.xcertplay.media.HostAudio.mediaFocusDelayMillis = 0
+        }
+    }
+
     private fun start(controller: CarPlayController, sink: AndroidMediaSink,
         clearInitialGrant: Boolean = true): AudioManager.OnAudioFocusChangeListener {
         `when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())

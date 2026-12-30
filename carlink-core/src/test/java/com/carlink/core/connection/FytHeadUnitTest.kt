@@ -35,8 +35,9 @@ class FytHeadUnitTest {
     }
 
     private val bt = FakeModule()
+    private val mainModule = FakeModule()
     private val toolkit = object : RemoteToolkit.Stub() {
-        override fun getRemoteModule(moduleCode: Int): RemoteModule? = if (moduleCode == 2) bt else null
+        override fun getRemoteModule(moduleCode: Int): RemoteModule? = when (moduleCode) { 0 -> mainModule; 2 -> bt; else -> null }
         override fun isMapApplication(moduleCode: Int) = 0
         override fun notify(moduleCode: Int, notification: String?) = Unit
         override fun procName(moduleCode: Int) = ""
@@ -71,6 +72,8 @@ class FytHeadUnitTest {
         main.idle()
         assertEquals(0, bound)
         assertEquals(listOf(9, 13), bt.unregistered)
+        assertEquals("the audio source (APPID) is watched too", listOf(0), mainModule.registered)
+        assertEquals(listOf(0), mainModule.unregistered)
     }
 
     /** #126: "disconnect" starts a service of the stereo's Car Link app, which would wake a force-stopped one. */

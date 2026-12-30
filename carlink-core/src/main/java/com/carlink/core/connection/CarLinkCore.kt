@@ -102,6 +102,7 @@ object CarLinkCore {
             AaEngineHooks.install(app)
         } else {
             EventLog.attachFile(java.io.File(app.filesDir, "logs"))
+            com.carlink.core.diagnostics.ProcessStartNote.log(app)
             // Did the stereo's system die under the last Wi-Fi Direct session (WifiDirectCrashGuard)?
             WifiDirectCrashGuard.checkAfterStart(app)
             // Before Home's automatic start reads a phone's type: old guessed types go (KnownPhones).

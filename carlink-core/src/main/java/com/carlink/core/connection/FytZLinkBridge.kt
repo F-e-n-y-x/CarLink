@@ -104,6 +104,11 @@ object FytZLinkBridge {
         linkCut?.retryNow()
     }
 
+    /** The stereo's Bluetooth phone state during a session ([FytHeadUnit]'s watch), main thread. */
+    internal fun onStereoPhoneState(state: Int) {
+        linkCut?.onPhoneState(state)
+    }
+
     private fun zLinkPresent(context: Context): Boolean =
         runCatching { context.packageManager.getApplicationInfo(ZLINK_PACKAGE, 0) }.isSuccess
 

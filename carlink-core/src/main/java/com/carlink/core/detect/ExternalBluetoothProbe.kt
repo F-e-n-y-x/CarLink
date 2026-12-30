@@ -93,6 +93,18 @@ data class AdapterFacts(
     val addressReal: Boolean?,
 )
 
+/**
+ * The stereo maker's own Bluetooth behind Android's (HCT/Microntek units with a GOC module, #258): there
+ * `BluetoothSocket.connect()` hands the phone's address to the module's daemon and reports success after a
+ * fixed second, whether or not the phone was reached. Report only; it changes no route.
+ */
+data class VendorBluetooth(
+    /** Android's `BluetoothSocket` carries HCT's extra `connectRfcom()` (null: could not be read, or hidden from apps, which Android 9+ answers like a missing one). */
+    val socketBridge: Boolean?,
+    /** HCT's Bluetooth service in a few words (version, enabled, exported, permission); null when it isn't there. */
+    val hctService: String?,
+)
+
 /** A phone CarLink knows, and whether Android's adapter lists it as bonded (null: unreadable). */
 data class KnownPhoneBond(val kind: PhoneKind?, val bondedToAndroid: Boolean?)
 
@@ -120,6 +132,8 @@ data class StereoBluetoothReport(
     val zjSocket: PortState = PortState.NOT_CHECKED,
     /** The probe's clock when it started (on a device [SystemClock.elapsedRealtime]), to say how old a cached report is. */
     val takenAtMillis: Long = 0,
+    /** Null in the quick version, or when it could not be read. */
+    val vendorBluetooth: VendorBluetooth? = null,
 ) {
     /**
      * Taken before the stereo finished starting: module markers but no daemon yet, or Android's
@@ -151,6 +165,9 @@ data class StereoBluetoothReport(
         nodes.forEach { (k, v) -> append("  node ").append(k).append('=').append(if (v) "exists" else "absent").append('\n') }
         append("  port 127.0.0.1:").append(ExternalBluetoothProbe.DAEMON_PORT).append('=').append(daemonPort).append('\n')
         append("  socket ").append(ExternalBluetoothProbe.ZJ_SOCKET_PATH).append('=').append(zjSocket).append('\n')
+        append("  vendor Bluetooth: ").append(vendorBluetooth?.let {
+            "connectRfcom=${it.socketBridge ?: "unknown"} hctService=${it.hctService ?: "absent"}"
+        } ?: "not checked").append('\n')
         append("  packages=").append(
             if (!complete) "not checked"
             else packages.joinToString(", ") { it.describe() }.ifEmpty { "none" },
@@ -188,9 +205,15 @@ object ExternalBluetoothProbe {
     const val ZJ_TYPE_PROPERTY = "rw.zj.bt.type"
     const val AUTO_SERIAL = "/dev/auto_serial"
     const val ZJ_SOCKET_PATH = com.andrerinas.openheadunit.connection.zjsocket.ZjSocketPolicy.SOCKET_PATH
-    val NODES = listOf(AUTO_SERIAL, "/dev/BT_serial", "/dev/rf_serial", "/dev/zj_bt_serial")
+    /** A GOC module's serial line and its daemon's sockets (HCT PX5, #258). Recorded, but decide nothing. */
+    val GOC_NODES = listOf("/dev/goc_serial", "/dev/socket/goc_spp", "/dev/socket/goc_rfcom")
+    val NODES = listOf(AUTO_SERIAL, "/dev/BT_serial", "/dev/rf_serial", "/dev/zj_bt_serial") + GOC_NODES
     private val ZLINK_NODES = setOf("/dev/rf_serial", "/dev/zj_bt_serial")
-    val PROPERTIES = listOf(FYT_TYPE_PROPERTY, ZLINK_TYPE_PROPERTY, ZJ_TYPE_PROPERTY)
+    /** Whether the module's daemon runs (`gocsdk`, or `sdsdk` on other HCT units). Recorded, but decide nothing. */
+    val DAEMON_PROPERTIES = listOf("init.svc.gocsdk", "init.svc.sdsdk")
+    val PROPERTIES = listOf(FYT_TYPE_PROPERTY, ZLINK_TYPE_PROPERTY, ZJ_TYPE_PROPERTY) + DAEMON_PROPERTIES
+    const val HCT_PACKAGE = "android.microntek.mtcser"
+    const val HCT_SERVICE = "android.microntek.mtcser.BlueToothService"
 
     /**
      * Apps named outright: FYT's stock projection app (BLINK must disable it), ZLink's, Car Link 2.0 (#109), and the
@@ -217,6 +240,7 @@ object ExternalBluetoothProbe {
         /** Addresses of Android's bonded devices; null when unreadable (no permission, no adapter). */
         fun bondedAddresses(): List<String>?
     }
+    fun interface VendorBluetoothSource { fun read(): VendorBluetooth? }
     fun interface KnownPhoneSource { fun phones(): Map<String, PhoneKind> }
 
     class Sources(
@@ -229,6 +253,7 @@ object ExternalBluetoothProbe {
         val hardware: String? = null,
         val ownPackages: Set<String> = emptySet(),
         val zjSocket: SocketCheck = SocketCheck { PortState.NOT_CHECKED },
+        val vendorBluetooth: VendorBluetoothSource = VendorBluetoothSource { null },
     )
 
     /** Collects the evidence. [complete] = false skips the port check and the package scan. */
@@ -256,6 +281,7 @@ object ExternalBluetoothProbe {
             signals = signals, diAutoEvidence = diAuto, properties = properties, nodes = nodes, daemonPort = port,
             packages = packages, adapter = adapter, bondedCount = bonded?.size, knownPhones = known,
             hardware = sources.hardware, tookMillis = clock() - started, complete = complete, takenAtMillis = started,
+            vendorBluetooth = if (complete) runCatching { sources.vendorBluetooth.read() }.getOrNull() else null,
         )
     }
 
@@ -404,8 +430,29 @@ object ExternalBluetoothProbe {
         hardware = "${Build.HARDWARE}/${Build.BOARD}",
         ownPackages = setOf(app.packageName),
         zjSocket = SocketCheck(::checkZjSocket),
+        vendorBluetooth = VendorBluetoothSource { vendorBluetooth(app) },
     )
 
+    /** Metadata only: nothing is called, bound or connected (the daemon's sockets serve one client at a time). */
+    private fun vendorBluetooth(app: Context) = VendorBluetooth(
+        socketBridge = hasMethod(android.bluetooth.BluetoothSocket::class.java, "connectRfcom"),
+        hctService = runCatching {
+            @Suppress("DEPRECATION")
+            val service = app.packageManager.getServiceInfo(android.content.ComponentName(HCT_PACKAGE, HCT_SERVICE), PackageManager.GET_DISABLED_COMPONENTS)
+            val version = runCatching { @Suppress("DEPRECATION") app.packageManager.getPackageInfo(HCT_PACKAGE, 0).versionName }.getOrNull()
+            "${version ?: "?"} enabled=${service.enabled && service.applicationInfo.enabled} exported=${service.exported} permission=${service.permission ?: "none"}"
+        }.getOrNull(),
+    )
+
+    /** Whether [type] has a public method [name] without arguments; null when Android does not say. */
+    internal fun hasMethod(type: Class<*>, name: String, sdk: Int = Build.VERSION.SDK_INT): Boolean? = try {
+        type.getMethod(name)
+        true
+    } catch (_: NoSuchMethodException) {
+        if (sdk >= 28) null else false
+    } catch (_: Throwable) {
+        null
+    }
 
     private fun checkPort(host: String, port: Int, timeoutMillis: Int): PortState = try {
         Socket().use { it.connect(InetSocketAddress(host, port), timeoutMillis) }

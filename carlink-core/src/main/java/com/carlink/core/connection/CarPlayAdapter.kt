@@ -306,6 +306,8 @@ class CarPlayAdapter internal constructor(
         /** The engine's own words for a failed try, in the log and in a report's timeline: the message shown replaces them. */
         const val ENGINE_RETRY_PREFIX = "CarPlay engine tries again: "
         private const val STOP_TIMEOUT_MILLIS = 20_000L
+        /** The empty streams in #126's log were open for 0.07 and 0.1 s. */
+        private const val FYT_MEDIA_FOCUS_DELAY_MILLIS = 600L
 
         /**
          * Installs CarLink's DiPlay hooks; call once from [CarLinkCore.install] in the main
@@ -329,6 +331,9 @@ class CarPlayAdapter internal constructor(
             CarPlayHostIntegration.vehicleIntegrations = profile == VehicleProfile.BYD_DILINK
             // FYT's bars make the full window up to ~15 % taller on return from its home screen: scale, keep the session.
             CarPlayHostIntegration.keepSessionOnStereoBars = com.carlink.core.detect.HeadUnitDetector.isFyt
+            // The iPhone's empty music stream after a call must not take the stereo's player's audio focus (#126).
+            com.shilapi.xcertplay.media.HostAudio.mediaFocusDelayMillis =
+                if (com.carlink.core.detect.HeadUnitDetector.isFyt) FYT_MEDIA_FOCUS_DELAY_MILLIS else 0L
             CarPlayHostIntegration.onHostState = HostStates::dispatch
             // The default-grant wait counts from the iPhone's attach (UsbAttachTimes).
             com.shilapi.xcertplay.orchestration.CarPlayController.usbAttachAgeMillis =
