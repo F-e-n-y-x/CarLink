@@ -104,9 +104,10 @@ object CarHotspotRestart {
             return isStopped()
         }
         if (!lock()) return log("car hotspot restart: the hotspot is being switched already; left alone")
+        val refused: Throwable?
         try {
             log("car hotspot restart: stopping the hotspot")
-            val refused = runCatching(stop).exceptionOrNull()
+            refused = runCatching(stop).exceptionOrNull()
             if (refused != null) log("car hotspot restart: stop refused ${CarHotspotTethering.describe(refused)}")
             if (stopsWithin(if (refused == null) STOP_WAIT_MILLIS else 0)) return answer(startAgain())
         } finally {
