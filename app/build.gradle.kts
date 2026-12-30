@@ -330,7 +330,6 @@ dependencies {
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.app.projected)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -348,9 +347,9 @@ dependencies {
     // Android Auto engine's own 3.5.3).
     implementation(libs.zxing.core)
     constraints {
-        // car-app and media3 bring Guava 31.1 / 33.3.1 (GHSA-xxph-c9ww-hj94, unbounded allocation
+        // media3 brings Guava 33.3.1 (GHSA-xxph-c9ww-hj94, unbounded allocation
         // when deserializing CompactHashMap and friends). CarLink never Java-deserializes, so this
-        // only keeps dependency scanners quiet; drop it once those libraries move past 33.7.2.
+        // only keeps dependency scanners quiet; drop it once it moves past 33.7.2.
         implementation(libs.guava) { because("GHSA-xxph-c9ww-hj94 is fixed in 33.7.2-android") }
     }
 

@@ -293,8 +293,8 @@ The library's manifest merges into the host's and declares:
   (`DeviceEnvironment.onEngaged` enables them per Android Auto session); DiAuto's
   `BootCompleteReceiver`, `AutoStartReceiver` and `WifiAutoStartReceiver` are removed.
 - **DiPlay**: `DiPlayActivity` and `CarPlayHostActivity` not exported and without intent filters
-  (no USB-attach meta-data on the host activity); `BootReceiver`, `MyCarAppService` and the
-  `androidx.car.app.minCarApiLevel` meta-data removed.
+  (no USB-attach meta-data on the host activity); `BootReceiver` removed. (The Car App
+  Library placeholder is deleted from the engine itself, `docs/VENDOR_CHANGES.md`.)
 
 Because `:carlink-core` depends on both engines, its `tools:` markers take priority over the
 engines' manifests. When the library was extracted, CarLink's merged debug and release manifests
