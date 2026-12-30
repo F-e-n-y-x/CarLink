@@ -10,6 +10,7 @@ is what the in-app update popup shows.
 - **New setting, "Turn on Bluetooth":** for stereos that start with Bluetooth off. It works up to Android 12L; newer versions don't let apps do this. Off by default (#255).
 - **"Keep Bluetooth music disconnected"** now also works when CarPlay's sound plays through the car's own Bluetooth. If you hear CarPlay through this stereo's Bluetooth, keep it off, or there is no sound (#202).
 - **CarPlay in a launcher card (experimental):** with "Fit CarPlay to a split screen" on too, CarPlay fits the card and the full screen without reconnecting, once it has been in both (#244).
+- **Calls on FYT stereos:** when the stereo's own Bluetooth phone link comes back during CarPlay, CarLink disconnects it again (up to three times), so the first call should stay in CarPlay. After a call, CarPlay no longer takes the sound for a music stream that never plays, which could keep the stereo's own music app silent. The log now shows the stereo's audio source and whether the stereo told CarLink that it started (#126).
 
 ## [1.1.2] - 2026-12-28
 

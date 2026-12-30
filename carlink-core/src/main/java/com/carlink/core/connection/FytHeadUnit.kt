@@ -28,7 +28,8 @@ import com.carlink.core.diagnostics.EventLog
  *   when the session ends (not for a wireless recovery pause) or once no projection is left;
  * - FYT's floating button covers the projection; `android.fyt.action.HIDE`/`SHOW` toggles it;
  * - module 2 (Bluetooth) cmd 13 cuts and restores the stereo's own phone link ([sendPhoneLinkCut],
- *   [FytPhoneLinkCut]); its updates 9 (phone state) and 13 (play state) are logged during sessions.
+ *   [FytPhoneLinkCut]); its updates 9 (phone state) and 13 (play state) are logged during sessions, and so is
+ *   module 0's update 0, the current audio source (APPID): whether a call moves it away from the radio (#126).
  * Every call is best effort: on other firmware the targets are missing and nothing happens.
  *
  * Toolkit bindings: each command (APPID, link cut, driver side) binds, sends and unbinds on its own. Only the
@@ -50,10 +51,14 @@ internal class FytHeadUnit(context: Context) {
     /** The Bluetooth watch's session-long toolkit binding; null when no session is engaged. */
     private var btBinding: ServiceConnection? = null
     private var btModule: RemoteModule? = null
+    private var mainModule: RemoteModule? = null
     private val btLog = BtUpdateLog { EventLog.add("CarLink", it) }
     private val btWatch = object : ModuleCallback.Stub() {
-        override fun update(updateCode: Int, ints: IntArray?, floats: FloatArray?, strings: Array<String>?) =
+        override fun update(updateCode: Int, ints: IntArray?, floats: FloatArray?, strings: Array<String>?) {
             btLog.update(updateCode, ints)
+            val state = ints?.firstOrNull()?.takeIf { updateCode == BtUpdateLog.PHONE_STATE } ?: return
+            Handler(Looper.getMainLooper()).post { FytZLinkBridge.onStereoPhoneState(state) } // binder thread here
+        }
     }
 
     /** [keepSource]: a wireless recovery pause, the session goes on and keeps the audio source. */
@@ -106,9 +111,13 @@ internal class FytHeadUnit(context: Context) {
                     BT_WATCHED.forEach { module.register(btWatch, it, 1) }
                     btModule = module
                 }.onFailure { Log.w(TAG, "Bluetooth module register failed", it) }
+                runCatching {
+                    mainModule = RemoteToolkit.Stub.asInterface(binder).getRemoteModule(MODULE_MAIN)
+                        ?.also { it.register(btWatch, BtUpdateLog.APP_ID, 1) }
+                }.onFailure { Log.w(TAG, "main module register failed", it) }
             }
             // ms died and took the registrations with it; a restarted ms connects again and is registered anew.
-            override fun onServiceDisconnected(name: ComponentName) { if (btBinding === this) btModule = null }
+            override fun onServiceDisconnected(name: ComponentName) { if (btBinding === this) { btModule = null; mainModule = null } }
         }
         val bound = runCatching {
             app.bindService(Intent().setClassName(MS_PACKAGE, MS_TOOLKIT), connection, Context.BIND_AUTO_CREATE)
@@ -119,6 +128,8 @@ internal class FytHeadUnit(context: Context) {
     private fun unwatchBluetooth() {
         btModule?.let { module -> BT_WATCHED.forEach { runCatching { module.unregister(btWatch, it) } } }
         btModule = null
+        mainModule?.let { runCatching { it.unregister(btWatch, BtUpdateLog.APP_ID) } }
+        mainModule = null
         btBinding?.let { runCatching { app.unbindService(it) } }
         btBinding = null
     }
@@ -309,8 +320,8 @@ internal class FytHeadUnit(context: Context) {
 }
 
 /**
- * Module 2 updates in the log, rate-limited: a value only when it changes, and at most [MAX_LINES] lines per
- * code per session (the play state can flicker).
+ * Module 2 updates and module 0's audio source in the log, rate-limited: a value only when it changes, and at most
+ * [MAX_LINES] lines per code per session (the play state can flicker).
  */
 internal class BtUpdateLog(private val log: (String) -> Unit) {
     private val last = HashMap<Int, String>()
@@ -328,15 +339,20 @@ internal class BtUpdateLog(private val log: (String) -> Unit) {
         val count = (lines[code] ?: 0) + 1
         lines[code] = count
         when {
-            count < MAX_LINES -> log("FYT: stereo Bluetooth $name (2/$code) = $value")
-            count == MAX_LINES -> log("FYT: stereo Bluetooth $name (2/$code) = $value; further changes not logged")
+            count < MAX_LINES -> log("FYT: $name = $value")
+            count == MAX_LINES -> log("FYT: $name = $value; further changes not logged")
         }
     }
 
     companion object {
+        const val APP_ID = 0
         const val PHONE_STATE = 9
         const val PLAY_STATE = 13
         const val MAX_LINES = 20
-        private val NAMES = mapOf(PHONE_STATE to "phone state", PLAY_STATE to "play state")
+        private val NAMES = mapOf(
+            APP_ID to "audio source APPID (0/$APP_ID)", // 1 radio, 2 phone, 3 Bluetooth music, 10 Android apps, 15 a projected call
+            PHONE_STATE to "stereo Bluetooth phone state (2/$PHONE_STATE)",
+            PLAY_STATE to "stereo Bluetooth play state (2/$PLAY_STATE)",
+        )
     }
 }

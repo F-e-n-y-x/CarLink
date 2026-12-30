@@ -24,6 +24,10 @@ import com.carlink.core.core.Engine
  *   tried again on a backoff ([RETRY_MILLIS]) or at once on ACC on ([retryNow]).
  * - [sentThisConnection], in memory: [1] went out since the session last entered Connected. Every new entry
  *   into Connected (a new session, or a reconnect after a link loss) sends [1] again; repeating it is harmless.
+ *
+ * The link can come back during the session: in #126's log of 2026-12-29 the stereo reported it up again after four
+ * of six cuts, 2-3 s after it went down, and in the last one a call then went to the stereo's own phone. Who links it again (the
+ * stereo or the iPhone) is not known. [onPhoneState] cuts it again, at most as often as [RECUT_MILLIS] lists per connection.
  */
 internal class FytPhoneLinkCut(
     private val flag: Flag,
@@ -45,26 +49,29 @@ internal class FytPhoneLinkCut(
     private var latest: Pair<SessionState, Boolean>? = null
     private var retries = 0
     private var cancelRetry: (() -> Unit)? = null
+    /** The stereo's last reported phone state (module 2 update 9); null until it reports one. */
+    private var phoneState: Int? = null
+    /** The link was seen down since the last cut, so a linked state now is a new link, not the one just cut. */
+    private var downSinceCut = false
+    private var recuts = 0
+    private var gaveUp = false
+    private var cancelRecut: (() -> Unit)? = null
 
     /** Every session state (main thread), and once at start-up; [enabled] is "Act as zLink for the stereo". */
     fun onState(state: SessionState, enabled: Boolean) {
         latest = state to enabled
-        if (!enabled || !connectedCarPlay(state)) sentThisConnection = false
+        if (!enabled || !connectedCarPlay(state)) {
+            sentThisConnection = false
+            cancelRecut()
+            recuts = 0
+            gaveUp = false
+        }
         if (sending) return
         when (decide(state, flag.cut, sentThisConnection, enabled)) {
             Command.CUT -> {
                 cancelRetries()
-                val wasOwed = flag.cut
-                flag.cut = true // first, so a kill between the send and its answer still owes a restore
                 sentThisConnection = true
-                sending = true
-                send(true) { ok ->
-                    sending = false
-                    // The stereo did not take it: nothing new is owed (an earlier cut still is).
-                    if (!ok && !wasOwed) flag.cut = false
-                    log("FYT: stereo phone link cut: ${if (ok) "ok" else "failed"}")
-                    again()
-                }
+                sendCut()
             }
             Command.RESTORE -> {
                 cancelRetries(keepCount = true)
@@ -92,6 +99,52 @@ internal class FytPhoneLinkCut(
         }
     }
 
+    private fun sendCut() {
+        val wasOwed = flag.cut
+        flag.cut = true // first, so a kill between the send and its answer still owes a restore
+        downSinceCut = phoneState == DISCONNECTED
+        sending = true
+        send(true) { ok ->
+            sending = false
+            // The stereo did not take it: nothing new is owed (an earlier cut still is).
+            if (!ok && !wasOwed) flag.cut = false
+            log("FYT: stereo phone link cut: ${if (ok) "ok" else "failed"}")
+            again()
+            considerRecut()
+        }
+    }
+
+    /** The stereo's phone state changed (main thread): a link that came back while CarPlay is connected is cut again. */
+    fun onPhoneState(state: Int) {
+        phoneState = state
+        if (state == DISCONNECTED) downSinceCut = true
+        if (state == LINKED) considerRecut() else cancelRecut() // dialling, ringing or talking: never cut a call
+    }
+
+    private fun relinked() = sentThisConnection && !sending && downSinceCut && phoneState == LINKED
+
+    private fun considerRecut() {
+        if (!relinked() || cancelRecut != null) return
+        if (recuts >= RECUT_MILLIS.size) {
+            if (!gaveUp) log("FYT: the stereo's phone link came back again after $recuts more cuts; leaving it, calls may use the stereo's own phone")
+            gaveUp = true
+            return
+        }
+        cancelRecut = schedule(RECUT_MILLIS[recuts]) {
+            cancelRecut = null
+            if (relinked()) {
+                recuts++
+                log("FYT: the stereo's phone link came back during CarPlay; cutting it again ($recuts of ${RECUT_MILLIS.size})")
+                sendCut()
+            }
+        }
+    }
+
+    private fun cancelRecut() {
+        cancelRecut?.invoke()
+        cancelRecut = null
+    }
+
     /** ACC on: an owed restore is tried at once instead of waiting for its timer. */
     fun retryNow() {
         if (cancelRetry == null) return
@@ -113,6 +166,13 @@ internal class FytPhoneLinkCut(
     companion object {
         /** Backoff for a failed restore: 10 s, 30 s, then every 60 s while it is owed. */
         val RETRY_MILLIS = longArrayOf(10_000, 30_000, 60_000)
+
+        /** How long a link that came back is left before each further cut; no more cuts after the last. */
+        val RECUT_MILLIS = longArrayOf(1_000, 5_000, 15_000)
+
+        /** com.syu.ps phone states (FinalBt PHONE_STATE_*): 0 not linked, 2 linked and idle; 3 dial, 4 ring, 5 talk. */
+        private const val DISCONNECTED = 0
+        private const val LINKED = 2
 
         private fun carPlay(state: SessionState) =
             (state as? SessionState.Active)?.takeIf { it.request.engine == Engine.CARPLAY }
