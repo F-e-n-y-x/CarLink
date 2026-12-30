@@ -31,6 +31,8 @@ object WirelessPolicy {
         val lastWorking: WirelessPath? = null,
         /** False when this screen has no Wi-Fi Direct (WifiDirectSupport). */
         val wifiDirect: Boolean = true,
+        /** This screen cannot do Wi-Fi Direct at all ([WifiDirectSupport.missing]), so not even by hand. */
+        val wifiDirectMissing: Boolean = false,
     )
 
     /** The paths to try in order; never empty. */
@@ -39,7 +41,10 @@ object WirelessPolicy {
         return when (s.connectionMethod) {
             ConnectionMethod.SAME_WIFI -> listOf(WirelessPath.SAME_WIFI)
             ConnectionMethod.CAR_HOTSPOT -> listOf(WirelessPath.CAR_HOTSPOT)
-            ConnectionMethod.WIFI_DIRECT -> listOf(WirelessPath.WIFI_DIRECT)
+            // Picked by hand on a screen that has none (#179): the hotspot, whose pre-flight asks for what is
+            // missing. First, since a pre-flight block (Wi-Fi off while the hotspot runs) never moves on.
+            ConnectionMethod.WIFI_DIRECT -> if (inputs.wifiDirectMissing) listOf(WirelessPath.CAR_HOTSPOT, WirelessPath.WIFI_DIRECT)
+                else listOf(WirelessPath.WIFI_DIRECT)
             ConnectionMethod.HEADUNIT_SERVER ->
                 if (inputs.engine == Engine.ANDROID_AUTO) listOf(WirelessPath.HEADUNIT_SERVER) else automatic(inputs)
             ConnectionMethod.AUTOMATIC -> automatic(inputs)

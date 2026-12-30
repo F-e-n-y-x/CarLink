@@ -118,6 +118,8 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
     // a vendor projection app that takes the phone first is named with the way to turn it off.
     var rootAvailable by remember { mutableStateOf(false) }
     var i2cBusOpen by remember { mutableStateOf(false) }
+    val settingsContext = androidx.compose.ui.platform.LocalContext.current
+    val wifiDirectMissing = remember { com.carlink.core.connection.WifiDirectSupport.missing(settingsContext) }
     val boardMfi by com.carlink.core.connection.BoardMfi.search.collectAsStateWithLifecycle()
     var otherApps by remember { mutableStateOf<com.carlink.app.diagnostics.CheckResult?>(null) }
     // Re-read on every resume too: the driver turns the other app off in Android's app info.
@@ -265,6 +267,7 @@ fun SettingsScreen(vm: CarLinkViewModel, onBack: () -> Unit, navigate: (Route) -
         phones = home.phones,
         rootAvailable = rootAvailable,
         i2cBusOpen = i2cBusOpen,
+        wifiDirectMissing = wifiDirectMissing,
         boardMfi = boardMfi,
         // zLink has its own switch (ConnectionPrefs.pauseZLink); the app-info row is for the others.
         otherProjectionApps = otherApps?.takeIf { it.fix is CheckFix.OpenAppDetails }?.apps.orEmpty(),

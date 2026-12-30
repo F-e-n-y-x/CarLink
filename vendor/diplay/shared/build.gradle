@@ -39,7 +39,7 @@ android {
     testOptions { unitTests.all { it.maxHeapSize = '2g' } } // CarLink
 }
 dependencies {
-    implementation libs.androidx.app
+    implementation libs.androidx.annotation // CarLink: instead of androidx.car.app, whose only users (MyCarApp*) are removed; it brought this one along
     implementation libs.bouncycastle
     implementation libs.jmdns
     testImplementation libs.junit

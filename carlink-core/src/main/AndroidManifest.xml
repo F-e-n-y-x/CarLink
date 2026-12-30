@@ -8,7 +8,7 @@
   1. declares the backend's USB-attach, boot and Bluetooth entry points;
   2. pins every Android Auto component to the ":aa" process;
   3. ships DiAuto's key/media receivers disabled (connection/DeviceEnvironment enables them per Android Auto session);
-  4. removes the engines' own launcher, USB, boot and car-app entry points.
+  4. removes the engines' own launcher, USB and boot entry points.
   The host keeps its Application class (extending DiAuto's App), its launcher activity and its UI.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -150,8 +150,6 @@
         <service android:name="com.shilapi.xcertplay.MapEmbedService" android:exported="false" tools:node="merge" tools:replace="android:exported">
             <intent-filter tools:node="removeAll" />
         </service>
-        <service android:name="com.shilapi.xcertplay.shared.MyCarAppService" tools:node="remove" />
-        <meta-data android:name="androidx.car.app.minCarApiLevel" tools:node="remove" />
 
         <!-- ============================== Android Auto engine (DiAuto), ":aa" process ============================== -->
 

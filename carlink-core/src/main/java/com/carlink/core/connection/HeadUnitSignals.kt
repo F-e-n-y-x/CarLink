@@ -98,7 +98,8 @@ object HeadUnitSignals {
      * ACC on as the car starting: FYT's `com.fyt.boot.ACCON` (com.syu.ms, fyt-system-apps.md §1) and
      * Joying's `com.zjinnova.zlink.action.POWER_ON` (CarService, MCU ACC). Both are implicit
      * broadcasts with no permission, so only a runtime receiver hears them; this one lives while the
-     * main process does. A spoofed broadcast can only cause what showing Home causes.
+     * main process does. A spoofed broadcast can cause what showing Home causes,
+     * and at most once a minute a new try after a failure.
      */
     private fun followAcc(app: Context) {
         val filter = IntentFilter()

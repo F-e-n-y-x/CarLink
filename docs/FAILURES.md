@@ -64,3 +64,5 @@ current one to `app/build/failures-table.md`.
 | (none): Android Auto on this screen | Couldn’t connect | Android Auto stopped unexpectedly. If it keeps happening, send a report. | **Try again** | Another phone |
 | PHONE_REFUSED_WIFI: car hotspot, after Wi-Fi Direct failed too | Your phone couldn’t join the Wi-Fi | On the phone, turn Wi-Fi off and on, then try again. If that fails, check the Wi-Fi password. | **Try again** | Check the Wi-Fi password; Use a USB cable |
 | PHONE_NEVER_REACHED_CAR: car hotspot, after Wi-Fi Direct failed too | Couldn’t connect over Wi-Fi | Your phone got the Wi-Fi details but never opened CarPlay. Turn its Wi-Fi off and on, then try again. | **Try again** | Check the Wi-Fi password; Use a USB cable |
+
+On a stereo that has no Wi-Fi Direct at all, `CAR_WIFI_SETUP_FAILED: Wi-Fi Direct` says “This screen has no Wi-Fi Direct, so wireless needs its hotspot.” instead, without **Open Wi-Fi**: **Try again** goes to the car’s hotspot.

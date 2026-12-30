@@ -1733,6 +1733,56 @@ class SessionManagerTest {
         assertEquals("paused by the driver", 2, starts.size)
     }
 
+    /** #132: the parked car lost the iPhone, so the drive ended as a failure; the next ACC on started nothing. */
+    @Test fun accOnStartsAgainAfterTheLastDriveEndedAsAFailure() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER)); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+        m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals("Home alone leaves the failure on screen", 1, starts.size)
+        m.onCarStarted(); m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals("a failure from this moment is no last drive's", 1, starts.size)
+        sleptMillis += SessionManager.QUIET_AFTER_FAILURE_MILLIS // the parked stereo sleeps: uptime stands still
+        m.onCarStarted(); idle()
+        m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals("the car started", 2, starts.size)
+        assertTrue("${m.state.value}", m.state.value is SessionState.Active)
+    }
+
+    /** The whole of #132: a drive that worked, the phone out of reach, the recoveries used up, then the next drive. */
+    @Test fun accOnStartsAgainAfterAWorkingDriveRanOutOfRecoveries() {
+        paths = listOf(WirelessPath.WIFI_DIRECT)
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Connected); idle()
+        repeat(5) { carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER)); idle(); advance(10_000) }
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+        val before = starts.size
+        sleptMillis += 20 * 60_000L
+        m.onCarStarted(); m.onHomeShown("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        assertEquals(before + 1, starts.size)
+    }
+
+    @Test fun accOnKeepsAFailureTheDriverMustActOn() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.VPN_CONSENT_DENIED)); idle()
+        sleptMillis += 20 * 60_000L
+        m.onCarStarted(); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
+    @Test fun accOnKeepsTheFailureWhileTheDriverPausedAutomaticStarts() {
+        val m = manager()
+        m.connect("AA:BB", PhoneKind.IPHONE, "iPhone"); idle()
+        carPlay.emit(AdapterEvent.Failed(FailureReason.PHONE_DID_NOT_ANSWER)); idle()
+        env.autoConnectPaused = true
+        sleptMillis += 20 * 60_000L
+        m.onCarStarted(); idle()
+        assertTrue("${m.state.value}", m.state.value is SessionState.Failed)
+    }
+
     @Test fun unpluggingAUsbPhoneNeverStartsTheLastWirelessPhone() {
         val m = manager()
         m.onUsbPhone(PhoneKind.ANDROID, "S25", null); idle()

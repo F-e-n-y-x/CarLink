@@ -18,6 +18,9 @@ class SettingsVisibilityTest {
         val uses = ConnectionMethod.entries.filter { SettingsVisibility.carHotspotSwitch(it) }
         assertEquals(listOf(ConnectionMethod.AUTOMATIC, ConnectionMethod.CAR_HOTSPOT), uses)
         assertEquals(uses, ConnectionMethod.entries.filter { SettingsVisibility.hotspotDetails(it) })
+        // #179: Wi-Fi Direct chosen on a stereo that has none goes to the hotspot.
+        assertEquals(uses + ConnectionMethod.WIFI_DIRECT, ConnectionMethod.entries.filter { SettingsVisibility.hotspotDetails(it, wifiDirectMissing = true) }
+            .sortedBy { it == ConnectionMethod.WIFI_DIRECT })
     }
 
     @Test

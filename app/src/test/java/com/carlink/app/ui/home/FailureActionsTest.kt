@@ -91,6 +91,14 @@ class FailureActionsTest {
             assertEquals("$problem", FailureAction.RETRY, actions(problem, WirelessPath.CAR_HOTSPOT) { copy(tried = tried) }.first())
     }
 
+    /** #179: Wi-Fi Direct picked by hand on a stereo that has none. */
+    @Test fun aScreenWithoutWifiDirectIsNotSentToItsWifiSettings() {
+        val none = actions(LinkProblem.CAR_WIFI_SETUP_FAILED, WirelessPath.WIFI_DIRECT) { copy(wifiDirectHere = false) }
+        assertEquals("the next try goes on to the hotspot", FailureAction.RETRY, none.first())
+        assertFalse(FailureAction.WIFI_SETTINGS in none)
+        assertEquals(FailureAction.WIFI_SETTINGS, actions(LinkProblem.CAR_WIFI_SETUP_FAILED, WirelessPath.WIFI_DIRECT).first())
+    }
+
     @Test fun afterWifiDirectOnceTheUsualWayIsOffered() {
         for (problem in listOf(LinkProblem.PHONE_REFUSED_WIFI, LinkProblem.PHONE_DID_NOT_ANSWER, LinkProblem.CAR_WIFI_SETUP_FAILED, LinkProblem.WIFI_OFF, null))
             assertTrue("$problem", FailureAction.USUAL_WAY in actions(problem, WirelessPath.WIFI_DIRECT) { copy(directOnce = true) })

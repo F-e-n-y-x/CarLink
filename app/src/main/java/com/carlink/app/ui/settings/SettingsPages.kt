@@ -142,7 +142,7 @@ private fun LazyListScope.connectionPage(ui: SettingsUi, actions: SettingsAction
         SettingsGroup(stringResource(R.string.carlink_settings_group_wireless)) {
             ChoiceRow(stringResource(R.string.carlink_settings_method), connectionMethodLabel(method),
                 { openSheet(SheetKey.of(EssentialSheet.CONNECTION_METHOD)) }, description = stringResource(methodDetail(method)))
-            if (SettingsVisibility.hotspotDetails(method)) {
+            if (SettingsVisibility.hotspotDetails(method, ui.wifiDirectMissing)) {
                 GroupDivider()
                 ChoiceRow(stringResource(R.string.carlink_settings_hotspot),
                     ui.unified.carHotspot.ssid.ifEmpty { stringResource(R.string.carlink_settings_not_set) },
@@ -481,7 +481,7 @@ internal fun LazyListScope.advancedPage(category: SettingsCategory, engine: Engi
     if (page == SettingsCategory.CONNECTION) {
         val method = u.connectionMethod
         val rootShown = SettingsVisibility.rootMode(c.rootMode, ui.rootAvailable)
-        val hotspotShown = SettingsVisibility.carHotspotSwitch(method)
+        val hotspotShown = SettingsVisibility.carHotspotSwitch(method, ui.wifiDirectMissing)
         val aaShown = SettingsVisibility.androidAutoOnScreen(c.androidAutoInstalled, c.androidAutoCanRunCar)
         val wiredShown = method == ConnectionMethod.SAME_WIFI
         val mfiShown = SettingsVisibility.boardMfi(u.useBoardMfi, ui.i2cBusOpen)
@@ -610,13 +610,14 @@ internal fun overrideNote(setting: AdvancedSetting, u: com.carlink.core.settings
 /** Which rows apply on this stereo with these choices: hidden rows are only hidden, never deleted. */
 internal object SettingsVisibility {
     /** The car hotspot's name and password: the methods that can use it. */
-    fun hotspotDetails(method: ConnectionMethod) = method == ConnectionMethod.AUTOMATIC || method == ConnectionMethod.CAR_HOTSPOT
+    fun hotspotDetails(method: ConnectionMethod, wifiDirectMissing: Boolean = false) = method == ConnectionMethod.AUTOMATIC ||
+        method == ConnectionMethod.CAR_HOTSPOT || wifiDirectMissing && method == ConnectionMethod.WIFI_DIRECT // #179
 
     /** Same Wi-Fi's network: only when chosen (Automatic never picks it). */
     fun sameWifiDetails(method: ConnectionMethod) = method == ConnectionMethod.SAME_WIFI
 
     /** "Switch the car hotspot on" (#36): only for the methods that use the hotspot. */
-    fun carHotspotSwitch(method: ConnectionMethod) = hotspotDetails(method)
+    fun carHotspotSwitch(method: ConnectionMethod, wifiDirectMissing: Boolean = false) = hotspotDetails(method, wifiDirectMissing)
 
     /** Root mode: where an `su` binary exists, or while it is on (so it can be turned off). */
     fun rootMode(on: Boolean, suPresent: Boolean) = on || suPresent
