@@ -76,6 +76,8 @@ data class SettingsUi(
     val rootAvailable: Boolean = false,
     /** CarLink may open an I2C bus of this device, so its own MFi chip can be offered (#39). */
     val i2cBusOpen: Boolean = false,
+    /** This screen has no Wi-Fi Direct (WifiDirectSupport.missing): choosing it uses the car hotspot. */
+    val wifiDirectMissing: Boolean = false,
     /** What the search for that chip came to. */
     val boardMfi: com.carlink.core.connection.BoardMfi.Search = com.carlink.core.connection.BoardMfi.Search.NotDone,
     /** Enabled vendor projection apps that take the phone first (ZLink, FYT's Car Link), by name. */

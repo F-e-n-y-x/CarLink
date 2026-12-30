@@ -126,6 +126,7 @@ class DeviceEnvironment(
             headUnit = HeadUnitDetector.looksLikeCarDisplay(app),
             lastWorking = request.phoneAddress?.let { paths.lastWorking(request.engine, it) },
             wifiDirect = WifiDirectSupport.supported(app),
+            wifiDirectMissing = WifiDirectSupport.missing(app),
         ))
     }
 

@@ -98,6 +98,15 @@ class FailureScreenTest {
         assertTrue("docs/FAILURES.md differs from build/failures-table.md", docs != null && table in docs.readText())
     }
 
+    /** #179: turning Wi-Fi off and on cannot help a stereo without Wi-Fi Direct. */
+    @Test fun aStereoWithoutWifiDirectIsToldToUseItsHotspot() {
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_WIFI_DIRECT, false)
+        var body = ""
+        show { body = heroCopy(HomeMode.FAILED, ui(LinkProblem.CAR_WIFI_SETUP_FAILED, "Wi-Fi Direct")).second }
+        rule.waitForIdle()
+        assertEquals("This screen has no Wi-Fi Direct, so wireless needs its hotspot.", body)
+    }
+
     @Test fun theWordsStayShort() {
         val words = mutableListOf<Pair<String, String>>()
         show { for (case in FailureCases.all) words += heroCopy(HomeMode.FAILED, case.ui) }
