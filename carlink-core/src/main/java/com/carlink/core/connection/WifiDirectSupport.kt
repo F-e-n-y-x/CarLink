@@ -16,9 +16,11 @@ object WifiDirectSupport {
 
     private fun prefs(context: Context) = context.getSharedPreferences("carlink_wifi_direct", Context.MODE_PRIVATE)
 
-    fun supported(context: Context): Boolean =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) && !prefs(context).getBoolean(KEY, false) &&
-            !WifiDirectCrashGuard.blocks(context)
+    fun supported(context: Context): Boolean = !missing(context) && !WifiDirectCrashGuard.blocks(context)
+
+    /** This screen has no Wi-Fi Direct at all; not merely one whose firmware dies of it, where the driver may still pick it. */
+    fun missing(context: Context): Boolean =
+        !context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) || prefs(context).getBoolean(KEY, false)
 
     /** CarPlay: DiPlay names the cause (its wording changed once); a busy or failed group has another cause or none. */
     fun noteFailure(context: Context, failure: CarPlayFailure?) {

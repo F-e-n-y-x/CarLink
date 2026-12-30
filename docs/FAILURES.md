@@ -37,7 +37,6 @@ current one to `app/build/failures-table.md`.
 | PHONE_NEVER_REACHED_CAR: Same Wi-Fi saved without a password | Couldn’t connect over Wi-Fi | This Wi-Fi is saved without a password. If it has one, add it. | **Add password** | Use Wi-Fi Direct once; Try again; Use a USB cable |
 | PHONE_DID_NOT_JOIN: car hotspot | Your iPhone didn’t join the car’s Wi-Fi | It got the Wi-Fi details but stayed off that Wi-Fi. Wi-Fi Direct is another link to try. | **Use Wi-Fi Direct once** | Try again; Check the Wi-Fi password; Use a USB cable |
 | CAR_WIFI_SETUP_FAILED: Wi-Fi Direct | This screen couldn’t start its Wi-Fi link | Turn Wi-Fi off and on here. CarLink tries again when you come back. | **Open Wi-Fi** | Try again; Use a USB cable |
-| CAR_WIFI_SETUP_FAILED: Wi-Fi Direct, this screen has none | This screen couldn’t start its Wi-Fi link | This screen has no Wi-Fi Direct, so wireless needs its hotspot. | **Try again** (goes on to the car’s hotspot) | Use a USB cable |
 | CAR_WIFI_SETUP_FAILED: car hotspot | This screen couldn’t start its Wi-Fi link | Its hotspot didn’t start. Wi-Fi Direct works without the hotspot. | **Use Wi-Fi Direct once** | Open Wi-Fi; Try again; Use a USB cable |
 | WIFI_DIRECT_TAKEN | Another Wi-Fi Direct link is still open | Close it to connect. If that doesn’t help, restart the stereo. | **Close it and try again** | Open Wi-Fi; Try again; Use a USB cable |
 | WIFI_OFF | Wi-Fi is off | The picture travels over Wi-Fi. This screen doesn’t need to be on a network. | **Turn on** | Use a USB cable; Try again |
@@ -65,3 +64,5 @@ current one to `app/build/failures-table.md`.
 | (none): Android Auto on this screen | Couldn’t connect | Android Auto stopped unexpectedly. If it keeps happening, send a report. | **Try again** | Another phone |
 | PHONE_REFUSED_WIFI: car hotspot, after Wi-Fi Direct failed too | Your phone couldn’t join the Wi-Fi | On the phone, turn Wi-Fi off and on, then try again. If that fails, check the Wi-Fi password. | **Try again** | Check the Wi-Fi password; Use a USB cable |
 | PHONE_NEVER_REACHED_CAR: car hotspot, after Wi-Fi Direct failed too | Couldn’t connect over Wi-Fi | Your phone got the Wi-Fi details but never opened CarPlay. Turn its Wi-Fi off and on, then try again. | **Try again** | Check the Wi-Fi password; Use a USB cable |
+
+On a stereo that has no Wi-Fi Direct at all, `CAR_WIFI_SETUP_FAILED: Wi-Fi Direct` says “This screen has no Wi-Fi Direct, so wireless needs its hotspot.” instead, without **Open Wi-Fi**: **Try again** goes to the car’s hotspot.

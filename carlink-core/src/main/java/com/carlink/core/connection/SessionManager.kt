@@ -419,6 +419,8 @@ class SessionManager(
     private var wirelessRecovery: Runnable? = null
     /** When the last session failed for good ([QUIET_AFTER_FAILURE_MILLIS]). */
     private var lastFailedAt = Long.MIN_VALUE / 2
+    /** The same in [elapsed] time, which also runs while the stereo sleeps ([onCarStarted]). */
+    private var lastFailedElapsed = Long.MIN_VALUE / 2
     /** The failed phones whose services are being read, by address ([readingServices]). */
     private val serviceReads = mutableMapOf<String, ServicesRead>()
     /**
@@ -952,11 +954,13 @@ class SessionManager(
      * so the session that ended at ACC off still looks recent). The driver's pause still holds.
      *
      * A wireless session the parked car lost ends as a failure, and Home starts only from idle: the next
-     * drive then waited for a tap (#132). That failure is over; one the driver must act on stays.
+     * drive then waited for a tap (#132). That failure is over; one the driver must act on stays, and so does
+     * one from the last [QUIET_AFTER_FAILURE_MILLIS]: any app can send the ACC broadcast, over and over.
      */
     fun onCarStarted() {
         val failed = _state.value as? SessionState.Failed
-        if (failed != null && failed.reason in RECOVERABLE_WIRELESS_FAILURES && failed.request.transport == Transport.WIRELESS &&
+        if (failed != null && (failed.reason in RECOVERABLE_WIRELESS_FAILURES || failed.reason in RADIO_OFF_FAILURES) &&
+            elapsed() - lastFailedElapsed >= QUIET_AFTER_FAILURE_MILLIS && failed.request.transport == Transport.WIRELESS &&
             !failed.request.selfMode && environment.autoConnectBluetooth && !environment.autoConnectPaused) {
             note("the car started: the last drive's failure (${failed.reason}) no longer holds the automatic start back")
             stop()
@@ -1991,6 +1995,7 @@ class SessionManager(
         // session over and over while the failure ("unplug and plug in again") is on screen.
         markDriverStop(_state.value, cableLeft = usbLeftWhileProjecting)
         lastFailedAt = clock()
+        lastFailedElapsed = elapsed()
         token++
         endAttempt(TryResult.FAILED, reason, detail)
         running = null
@@ -2233,6 +2238,9 @@ class SessionManager(
             FailureReason.PHONE_REFUSED_WIFI, FailureReason.PHONE_NEVER_REACHED_CAR, FailureReason.PHONE_DID_NOT_JOIN,
             FailureReason.BLUETOOTH, FailureReason.WIFI_SETUP_FAILED, FailureReason.WIFI_DIRECT_TAKEN, FailureReason.ENGINE_STOPPED,
         )
+
+        /** The stereo switched its radios off with the car; they are back at ACC on. */
+        private val RADIO_OFF_FAILURES = setOf(FailureReason.BLUETOOTH_OFF, FailureReason.WIFI_OFF)
 
         /** The phone did not answer over Bluetooth: what a phone of the other kind looks like, too. */
         private val NO_ANSWER_FAILURES = setOf(FailureReason.BLUETOOTH, FailureReason.PHONE_DID_NOT_ANSWER)

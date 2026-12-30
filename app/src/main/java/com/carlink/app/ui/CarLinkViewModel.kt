@@ -616,7 +616,9 @@ class CarLinkViewModel(application: Application) : AndroidViewModel(application)
             settings.copy(carHotspot = systemHotspot)
         } else settings
         val path = WirelessPolicy.candidates(WirelessPolicy.Inputs(engine, effective, wifi,
-            headUnit = com.carlink.app.ui.theme.UiProfileDetector.looksLikeCarDisplay(app))).first()
+            headUnit = com.carlink.app.ui.theme.UiProfileDetector.looksLikeCarDisplay(app),
+            wifiDirect = com.carlink.core.connection.WifiDirectSupport.supported(app),
+            wifiDirectMissing = com.carlink.core.connection.WifiDirectSupport.missing(app))).first()
         val saved = com.carlink.core.settings.SameWifiNetworks.pick(settings, wifi.joinedSsid)
         _network.value = NetworkPreview(
             path = path,

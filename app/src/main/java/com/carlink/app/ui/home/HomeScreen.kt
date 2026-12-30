@@ -785,8 +785,8 @@ internal fun failureCopy(link: LinkState, network: com.carlink.app.ui.NetworkPre
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && wifiDirectCrashesStereo() -> R.string.carlink_home_error_hotspot_off_body_direct_crashes
         link.problem == LinkProblem.CAR_HOTSPOT_OFF && !wifiDirectHere() -> R.string.carlink_home_error_hotspot_off_body_no_direct
         // Picked by hand here (#179): turning Wi-Fi off and on cannot help.
-        link.problem == LinkProblem.CAR_WIFI_SETUP_FAILED && link.path == WirelessPath.WIFI_DIRECT && !wifiDirectHere() &&
-            !wifiDirectCrashesStereo() -> R.string.carlink_home_error_hotspot_off_body_no_direct
+        link.problem == LinkProblem.CAR_WIFI_SETUP_FAILED && link.path == WirelessPath.WIFI_DIRECT && !link.directOnce &&
+            !wifiDirectHere() && !wifiDirectCrashesStereo() -> R.string.carlink_home_error_hotspot_off_body_no_direct
         // Wi-Fi Direct has no password to check.
         link.problem == LinkProblem.PHONE_REFUSED_WIFI && link.path == WirelessPath.WIFI_DIRECT -> R.string.carlink_home_error_refused_body_direct
         // The cable has no Bluetooth or Wi-Fi to blame.
