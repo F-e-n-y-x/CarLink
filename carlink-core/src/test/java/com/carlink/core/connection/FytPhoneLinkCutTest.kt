@@ -216,6 +216,20 @@ class FytPhoneLinkCutTest {
         assertEquals(1, h.timers.size)
     }
 
+    @Test fun aFailedFurtherCutIsTriedAgainAndThenGivenUp() {
+        val h = Harness()
+        h.cut.onState(connected, enabled = true)
+        h.cut.onPhoneState(0)
+        h.answer = false
+        h.cut.onPhoneState(2) // the link stays up from here: no new state arrives
+        repeat(3) { h.fireTimer() }
+        assertEquals(listOf(1_000L, 5_000L, 15_000L), h.delays)
+        assertEquals(List(4) { true }, h.sent)
+        assertTrue(h.timers.isEmpty())
+        assertEquals(1, h.lines.count { "leaving it" in it })
+        assertTrue("the first cut is still owed back", h.flag.cut)
+    }
+
     @Test fun aCallOnTheStereosPhoneIsNeverCut() {
         val h = Harness()
         h.cut.onState(connected, enabled = true)

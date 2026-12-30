@@ -108,6 +108,8 @@ internal class FytPhoneLinkCut(
             sending = false
             // The stereo did not take it: nothing new is owed (an earlier cut still is).
             if (!ok && !wasOwed) flag.cut = false
+            // Not cut, so a linked state is still a link to cut: the next try is due.
+            if (!ok) downSinceCut = true
             log("FYT: stereo phone link cut: ${if (ok) "ok" else "failed"}")
             again()
             considerRecut()

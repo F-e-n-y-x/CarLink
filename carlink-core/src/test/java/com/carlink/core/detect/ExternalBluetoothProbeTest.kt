@@ -276,7 +276,8 @@ class ExternalBluetoothProbeTest {
 
     @Test fun aVendorMethodIsFoundByName() {
         assertEquals(true, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "close"))
-        assertEquals(false, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "connectRfcom"))
+        assertEquals(false, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "connectRfcom", sdk = 27))
+        assertEquals("Android 9+ hides methods the same way", null, ExternalBluetoothProbe.hasMethod(java.net.Socket::class.java, "connectRfcom", sdk = 29))
     }
 
     @Test fun theAppsBuiltIntoAc8227lStereosAreNamedAndChangeNothingElse() {

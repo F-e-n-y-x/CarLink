@@ -35,7 +35,7 @@ internal class CallMicrophoneWatch(context: Context) {
         runCatching {
             if (on) manager.registerAudioRecordingCallback(callback, handler) else manager.unregisterAudioRecordingCallback(callback)
         }
-        handler.post { noticed = false }
+        handler.post { noticed = false; calling = false }
     }
 
     private fun check(configs: List<AudioRecordingConfiguration>) {

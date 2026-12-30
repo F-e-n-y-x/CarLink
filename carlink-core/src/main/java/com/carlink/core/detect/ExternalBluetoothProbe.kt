@@ -99,7 +99,7 @@ data class AdapterFacts(
  * fixed second, whether or not the phone was reached. Report only; it changes no route.
  */
 data class VendorBluetooth(
-    /** Android's `BluetoothSocket` carries HCT's extra `connectRfcom()` (null: could not be read). */
+    /** Android's `BluetoothSocket` carries HCT's extra `connectRfcom()` (null: could not be read, or hidden from apps, which Android 9+ answers like a missing one). */
     val socketBridge: Boolean?,
     /** HCT's Bluetooth service in a few words (version, enabled, exported, permission); null when it isn't there. */
     val hctService: String?,
@@ -445,11 +445,11 @@ object ExternalBluetoothProbe {
     )
 
     /** Whether [type] has a public method [name] without arguments; null when Android does not say. */
-    internal fun hasMethod(type: Class<*>, name: String): Boolean? = try {
+    internal fun hasMethod(type: Class<*>, name: String, sdk: Int = Build.VERSION.SDK_INT): Boolean? = try {
         type.getMethod(name)
         true
     } catch (_: NoSuchMethodException) {
-        false
+        if (sdk >= 28) null else false
     } catch (_: Throwable) {
         null
     }

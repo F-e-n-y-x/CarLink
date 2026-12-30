@@ -22,11 +22,17 @@ class ProcessStartNoteTest {
     }
 
     @Test fun aCrashIsNamedWithoutItsMessage() {
-        val line = ProcessStartNote.line(5_000, false, Intent.ACTION_BOOT_COMPLETED, listOf(
+        val line = ProcessStartNote.line(90_000, false, Intent.ACTION_BOOT_COMPLETED, wakeAtMillis = 4_000, crash = listOf(
             "crash atEpochMs=1798554000000 thread=main", "java.lang.IllegalStateException: Anna's iPhone", "  at com.carlink.app.X.y(X.kt:1)"))
-        assertTrue(line, line.contains("wake broadcast since then: android.intent.action.BOOT_COMPLETED"))
+        assertTrue(line, line.contains("wake broadcast since then: android.intent.action.BOOT_COMPLETED, 86 s ago;"))
         assertTrue(line, line.endsWith(" java.lang.IllegalStateException at com.carlink.app.X.y(X.kt:1)"))
         assertFalse(line, line.contains("Anna"))
+    }
+
+    @Test fun aCrashWithoutAStackDoesNotShowItsCausesMessage() {
+        val line = ProcessStartNote.line(5_000, false, null, listOf(
+            "crash atEpochMs=1798554000000 thread=main", "java.lang.IllegalStateException", "caused by java.io.IOException: Anna's iPhone"))
+        assertTrue(line, line.endsWith(" java.lang.IllegalStateException"))
     }
 
     @Test fun theWakeBroadcastOfThisBootIsRemembered() {

@@ -220,7 +220,8 @@ class CarPlayMediaFocusForwardingTest {
             CarPlayMediaKeys.attach(app, controller)
             CarPlayMediaKeys.onMediaAudioChanged(true)
             main.idle()
-            CarPlayMediaKeys.detach(controller) // the session ended first
+            CarPlayMediaKeys.detach(controller) // the session ended first, and the next one has no music
+            CarPlayMediaKeys.attach(app, controller)
             main.idleFor(2, java.util.concurrent.TimeUnit.SECONDS)
             assertNull(request())
         } finally {
